@@ -3,7 +3,7 @@
 **Document type:** Development action plan and handoff  
 **Status:** Active  
 **Current phase:** Phase 4A — Imaging Core & Rendering Validation
-**Last updated:** 2026-11-27
+**Last updated:** 2026-11-28
 
 ---
 
@@ -57,19 +57,22 @@ Phase 3 closed on 2026-11-27. Sprint L delivered the Professional profile and na
 | Home Page project management: selection, removal, and catalog refresh | Complete |
 | Seed project names: patient name without the `Caso ` prefix | Complete |
 | Phase 3 closure with remaining Professional screens deferred | Complete |
+| Phase 4A.1 orientation and 3D-bounds test scaffolding | Complete 2026-11-28 |
 
 ### 2.2 Current Validation Baseline
 
-Last recorded baseline after the early Phase 5 workspace module-coupling slice,
-2026-11-28:
+Last recorded baseline after the Phase 4A.1 orientation and 3D-bounds reference tests, 2026-11-28:
 
-- 1951 passed.
+- 1958 passed.
 - 0 failed.
 - 0 errors.
 - 2 skipped.
+- 1 xfailed (intentional, documented; MPR contract pending approval).
 - `ruff check` clean.
-- `ruff format --check` clean (653 files).
+- `ruff format --check` clean (656 files).
 - `mypy src` clean (329 source files).
+
+The previous baseline, rerun on 2026-11-28 after the early Phase 5 workspace module-coupling slice, was: 1951 passed, 0 failed, 0 errors, 2 skipped, 653 files formatted.
 
 This validation was rerun for the current delivery. Update the baseline after each subsequent completed delivery.
 
@@ -111,8 +114,22 @@ patient-independent CT volume with:
 
 `tests/integration/imaging/test_reference_phantom.py` verifies deterministic
 generation, physical sampling, and NumPy-to-VTK preservation of geometry and
-intensity values. MPR orientation and 3D rendering acceptance results remain
-pending, so Phase 4A.1 is not yet complete.
+intensity values.
+
+On 2026-11-28, the orientation and 3D-bounds test scaffolding was added:
+
+- `tests/integration/imaging/test_reference_phantom_orientation.py` — 5
+  deterministic orientation tests (direction-matrix reading, marker physical
+  placement, physical bounds) plus 1 `xfail(strict=True)` placeholder for the
+  production MPR assertion. Does not import production MPR code.
+- `tests/integration/imaging/test_reference_phantom_3d_bounds.py` — 2
+  deterministic 3D physical bounds tests against `VtkImageAdapter` via
+  `TransformIndexToPhysicalPoint`. No render window.
+
+The phantom direction matrix is a −90° rotation about RAS Z. The corrected
+reading is recorded in `mpr_contract_decision_input.md` §2.4. MPR orientation
+acceptance results remain pending the MPR contract implementation, so
+Phase 4A.1 is not yet complete.
 
 ### 2.5 Early Phase 5 Delivery — Workspace Module Coupling
 
@@ -138,18 +155,11 @@ work.
 
 The DICOM visualization bug is considered resolved and must not be reopened as an active task. The current execution sequence is:
 
-1. [Completed 2026-11-27] Establish the synthetic asymmetric phantom and its
-   geometry/intensity reference tests.
-2. Establish objective MPR orientation and 3D rendering results against the
-   phantom. The decision input for the MPR mechanism is recorded in
-   `mpr_contract_decision_input.md`. `vtkImageReslice` was approved with a
-   caveat: the team previously experienced problems with this library, and
-   the migration must begin with a documented investigation of those
-   problems before any production change.
-   [Completed] The orientation and 3D-bounds test scaffolding is in place
-   (`test_reference_phantom_orientation.py`,
-   `test_reference_phantom_3d_bounds.py`). Orientation assertions remain
-   `xfail` pending the MPR contract implementation.
+1. [Completed 2026-11-27] Establish the synthetic asymmetric phantom and its geometry/intensity reference tests.
+2. Establish objective MPR orientation and 3D rendering results against the phantom.
+   - [Completed 2026-11-28] The decision input for the MPR mechanism is recorded in `mpr_contract_decision_input.md`. `vtkImageReslice` was approved with a caveat: the team previously experienced problems with this library, and the migration must begin with a documented investigation of those problems before any production change.
+   - [Completed 2026-11-28] The orientation and 3D-bounds test scaffolding is in place (`test_reference_phantom_orientation.py`, `test_reference_phantom_3d_bounds.py`). 3D bounds assertions pass strictly. Orientation assertions remain `xfail` pending the MPR contract implementation.
+   - [Next] Investigate and document the historical `vtkImageReslice` problems before any production change.
 3. Validate Scene integration and persistence.
 4. Complete the minimal `RenderingAdapter`.
 5. Run the Phase 4A acceptance suite on Windows.
@@ -157,9 +167,7 @@ The DICOM visualization bug is considered resolved and must not be reopened as a
 
 Professional Telas 3–7, L.0.2 Deliveries C/D, and the remaining Professional capabilities are future backlog work. They do not block Phase 4A.
 
-The next parallel Workspace slice, approved by the developer for the next
-conversation, is attaching and removing Editors inside existing Areas.
-It must not expand into Flow mutation or general module management.
+The next parallel Workspace slice, approved by the developer for the next conversation, is attaching and removing Editors inside existing Areas. It must not expand into Flow mutation or general module management.
 
 ## 4. Sprint L — Closed Professional Module Scope
 
@@ -321,15 +329,15 @@ Phase 4 is divided into two milestones. This section is a handoff summary; `impl
 **Current increment:** Imaging Reference Phantom v1 and its deterministic
 geometry/intensity tests are complete. The MPR contract decision input is
 recorded in `mpr_contract_decision_input.md`: `vtkImageReslice` was
-approved by the developer with an explicit caveat that the team previously
-experienced problems with this library. Migration to `vtkImageReslice`
-must begin with a documented investigation of those problems, not with a
-direct rewrite. Orientation tests against the phantom are in place and
-marked `xfail` until the contract is implemented.
+approved by the developer on 2026-11-28 with an explicit caveat that the
+team previously experienced problems with this library. Migration to
+`vtkImageReslice` must begin with a documented investigation of those
+problems, not with a direct rewrite. Orientation tests against the phantom
+are in place and marked `xfail` until the contract is implemented.
 
 Note: `docs/known_issues/dicom_visualization_bug.md` no longer exists.
-The resolved DICOM visualization bug is treated as a precondition per
-§3 and is not reopened. If the historical `vtkImageReslice` investigation
+The resolved DICOM visualization bug is treated as a precondition per §3
+and is not reopened. If the historical `vtkImageReslice` investigation
 reveals an interaction with axis interpretation, the `xfail` orientation
 tests must be re-scoped before promotion.
 
@@ -337,7 +345,11 @@ Initial sequence:
 
 1. [Completed] Define the Imaging Reference Dataset using a synthetic asymmetric phantom.
 2. [Completed] Specify known dimensions, spacing, orientation, origin, slice positions, and intensity regions.
-3. [Next] Establish objective reference results for MPR and 3D.
+3. [In progress 2026-11-28] Establish objective reference results for MPR and 3D.
+   - The orientation and 3D-bounds test scaffolding is in place.
+   - Orientation assertions remain `xfail` pending the MPR contract.
+   - The decision input is recorded in `mpr_contract_decision_input.md`.
+   - [Next] Investigate and document the historical `vtkImageReslice` problems before any production change.
 4. Complete Scene integration and persistence.
 5. Implement the minimal `RenderingAdapter`.
 6. Validate MPR and 3D against the reference dataset.
@@ -442,83 +454,113 @@ The following constraints apply to all upcoming work:
 
 Run the complete validation suite after each delivery and before closing a phase or milestone.
 
-### 9.1 Pytest
+    .venv\Scripts\python.exe -m ruff check . --fix
+    .venv\Scripts\python.exe -m ruff format
+    .venv\Scripts\python.exe -m mypy src
+    .venv\Scripts\python.exe -m pytest -q
 
-```powershell
-.venv\Scripts\python.exe -m pytest
-```
+### 9.1 Validation Rules
+Do not accept new test failures.
 
-### 9.2 Ruff
+Do not introduce new Ruff violations.
 
-```powershell
-.venv\Scripts\python.exe -m ruff check .
-.venv\Scripts\python.exe -m ruff format --check .
-```
+Do not introduce new mypy errors.
 
-### 9.3 Mypy
+Investigate regressions against the last recorded baseline.
 
-```powershell
-.venv\Scripts\python.exe -m mypy src
-```
+Do not reduce test coverage merely to obtain a passing suite.
 
-### 9.4 Validation Rules
-
-- Do not accept new test failures.
-- Do not introduce new Ruff violations.
-- Do not introduce new mypy errors.
-- Investigate regressions against the last recorded baseline.
-- Do not reduce test coverage merely to obtain a passing suite.
-- Record the execution date and actual results after each completed delivery.
+Record the execution date and actual results after each completed delivery.
 
 ## 10. Next Handoff
 
-**Immediate task:** Establish objective MPR orientation results against
-Imaging Reference Phantom v1. Do not reopen the resolved DICOM visualization
-bug and do not expand the visualization UI.
+Immediate task: propose the incremental MPR migration to
+`vtkImageReslice`, starting with the axial plane against the phantom.
+Do not reopen the resolved DICOM visualization bug and do not expand the
+visualization UI.
 
-1. Use the phantom's non-identity direction matrix to define expected axial,
-   coronal, and sagittal slice content and anatomical orientation.
-2. Resolve and record whether the accepted MPR contract is the current NumPy
-   slice implementation or the `vtkImageReslice` path described in the
-   imaging architecture. This is an architectural decision and must be
-   approved before production code changes.
-3. Add focused orientation and slice-selection regression tests.
-4. Establish 3D bounds and rendering/resource-lifecycle reference results.
-5. Validate Scene integration and persistence.
-6. Implement and validate the minimal `RenderingAdapter`.
-7. Run the Phase 4A acceptance suite before beginning Phase 4B.
+[Completed 2026-11-28] Historical `vtkImageReslice` investigation.
+Documented in `vtk_image_reslice_investigation.md`. The historical
+failures are explained by adapter↔reslicer contract violations,
+`vtkImageActor`/mapper wiring, per-volume W/L, and Qt/VTK context
+management — not by `vtkImageReslice` itself. Two documentation gaps
+are recorded and mitigated (undocumented VTK→NumPy migration commit;
+`known_issues` removed without a resolution record).
 
-### Parallel Phase 5 Handoff — Editor Coupling and Removal in Areas
+[Next] Propose the incremental migration:
+1. Axial plane first, using reslice axes derived from
+   `VolumeGeometry.direction`. Validate against the phantom.
+2. Promote `test_axial_slice_preserves_in_plane_orientation` from
+   `xfail(strict=True)` to a strict assertion.
+3. Coronal plane, then sagittal plane, each validated before proceeding.
+4. Do not reintroduce `vtkResliceImageViewer` or `RenderingAdapter`.
+5. Do not mix the migration with presentation changes (W/L, LUT,
+   presets).
 
+[Completed 2026-11-28] Use the phantom's non-identity direction matrix to
+define expected axial, coronal, and sagittal slice content and anatomical
+orientation. The phantom direction matrix is a −90° rotation about RAS Z;
+see mpr_contract_decision_input.md §2.4 for the corrected reading.
+
+[Completed 2026-11-28] Record the MPR contract decision. vtkImageReslice
+was approved by the developer with an explicit caveat that the team
+previously experienced problems with this library. See
+mpr_contract_decision_input.md §3 and §6.
+
+[Completed 2026-11-28] Add focused orientation and slice-selection
+regression tests. Orientation tests are xfail pending the contract
+implementation; 3D bounds tests pass strictly.
+
+[Completed 2026-11-28] Establish 3D bounds reference results. Rendering
+and resource-lifecycle reference results remain part of item 7.
+
+Validate Scene integration and persistence.
+
+Implement and validate the minimal RenderingAdapter — **re-evaluate
+after MPR validation whether it is needed at all; it was deleted in
+`2ca96f0` because it was never implemented nor consumed**.
+
+Run the Phase 4A acceptance suite before beginning Phase 4B.
+
+## Parallel Phase 5 Handoff — Editor Coupling and Removal in Areas
 The next Workspace debug increment is limited to individual Editor attachment
 and removal within existing Areas.
 
-1. Define the public Area operation for attaching one Editor and removing one
-   Editor without rebuilding unrelated Areas.
-2. Preserve the Area's Editor Layout Tree, active Editor selection, and
-   visibility state across those operations.
-3. Dispose removed Editor instances and release their activation-scoped
-   resources exactly once.
-4. Add focused unit and integration tests for attach, remove, last-Editor
-   behavior, layout refresh, and failure rollback.
-5. Do not include persistent Flow editing, module catalog creation, or generic
-   drag-and-drop.
+Define the public Area operation for attaching one Editor and removing one
+Editor without rebuilding unrelated Areas.
+
+Preserve the Area's Editor Layout Tree, active Editor selection, and
+visibility state across those operations.
+
+Dispose removed Editor instances and release their activation-scoped
+resources exactly once.
+
+Add focused unit and integration tests for attach, remove, last-Editor
+behavior, layout refresh, and failure rollback.
+
+Do not include persistent Flow editing, module catalog creation, or generic
+drag-and-drop.
 
 Professional Telas 3–7 remain deferred. They may resume in a future,
 separately scoped Professional module cycle.
 
-### Reference Documents
+## Reference Documents
+implementation_plan.md — authoritative roadmap and completion criteria.
 
-- `implementation_plan.md` — authoritative roadmap and completion criteria.
-- `docs/architecture/widgets/widget_catalog.md` — widget inventory and contracts.
-- `docs/architecture/modules/professional/professional.md` — Professional domain and persistence.
-- `docs/architecture/appearance/` — theme and design-token architecture.
-- `ADR-0003` — widget, overlay, and tool classification.
-- `ADR-0015` — Editor and Module package boundaries.
-- `ADR-0016` — ProjectIndex synchronization.
-- `ADR-0018` — Professional module SQLite persistence.
-- `monitor_logs.md` — deferred Logs Monitor specification.
+docs/architecture/widgets/widget_catalog.md — widget inventory and contracts.
 
----
+docs/architecture/modules/professional/professional.md — Professional domain and persistence.
 
-**Authority:** `implementation_plan.md` defines phase scope and completion criteria. ADRs define accepted architectural constraints. `widget_catalog.md` defines reusable widget contracts. This document defines immediate execution priorities and handoff.
+docs/architecture/appearance/ — theme and design-token architecture.
+
+ADR-0003 — widget, overlay, and tool classification.
+
+ADR-0015 — Editor and Module package boundaries.
+
+ADR-0016 — ProjectIndex synchronization.
+
+ADR-0018 — Professional module SQLite persistence.
+
+monitor_logs.md — deferred Logs Monitor specification.
+
+Authority: implementation_plan.md defines phase scope and completion criteria. ADRs define accepted architectural constraints. widget_catalog.md defines reusable widget contracts. This document defines immediate execution priorities and handoff.
