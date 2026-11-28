@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import os
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import QEvent, QObject, QPoint, Qt
@@ -48,6 +48,13 @@ from cranioz.ui.icons.provider import IconProvider
 from cranioz.ui.theme.service import ThemeService
 from cranioz.ui.tools.registry.tool_registry import ToolRegistry
 from cranioz.ui.workspace.areas.placement import Placement
+from cranioz.ui.workspace.module_controller import (
+    WorkspaceModule,
+    WorkspaceModuleController,
+    workspace_modules_from_flow,
+)
+from cranioz.ui.workspace.specs.module_ui_spec import ModuleUISpec
+from cranioz.ui.workspace.specs.professional import PROFESSIONAL_UI_SPEC
 from cranioz.ui.workspace.structure import (
     ExtrasSegment,
     HomeSegment,
@@ -61,6 +68,7 @@ from cranioz.ui.workspace.workspace_spec import (
     DEFAULT as WORKSPACE_SPEC_DEFAULT,
 )
 from cranioz.ui.workspace.workspace_spec import (
+    NO_MODULE,
     PLACEHOLDER_EDITOR_CLASS,
     PLACEHOLDER_EDITOR_ID,
 )
@@ -77,6 +85,17 @@ _logger = logging.getLogger(__name__)
 
 BORDER_WIDTH = 8
 CONTAINER_MARGIN = 4
+
+
+def _resolve_workspace_module_specs(
+    workspace_module_specs: Mapping[str, ModuleUISpec] | None,
+) -> dict[str, ModuleUISpec]:
+    if workspace_module_specs is not None:
+        return dict(workspace_module_specs)
+    return {
+        "professional": PROFESSIONAL_UI_SPEC,
+        "tomography": WORKSPACE_SPEC_DEFAULT,
+    }
 
 
 class WindowDragFilter(QObject):
@@ -113,6 +132,11 @@ class WindowDragFilter(QObject):
 class MainWindow(QMainWindow):
     """Application shell: hosts HomePage and Workspace."""
 
+    _current_project_id: ProjectId | None
+    _workspace: Workspace | None
+    _workspace_module_controller: WorkspaceModuleController | None
+    _management_return_widget: QWidget | None
+
     def __init__(
         self,
         *,
@@ -132,6 +156,7 @@ class MainWindow(QMainWindow):
         scene_provider: SceneProvider | None = None,
         domain_object_store: DomainObjectStore | None = None,
         editor_context_extras: dict[str, Any] | None = None,
+        workspace_module_specs: Mapping[str, ModuleUISpec] | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -151,10 +176,10 @@ class MainWindow(QMainWindow):
         self._scene_provider = scene_provider
         self._domain_object_store = domain_object_store
         self._editor_context_extras = dict(editor_context_extras or {})
+        self._workspace_module_specs = _resolve_workspace_module_specs(workspace_module_specs)
 
-        self._current_project_id: ProjectId | None = None
-        self._workspace: Workspace | None = None
-        self._management_return_widget: QWidget | None = None
+        self._current_project_id = self._workspace = self._workspace_module_controller = None
+        self._management_return_widget = None
         self._debug_mesh = os.environ.get("CRANIOZ_DEBUG_MESH") == "1"
 
         self.setWindowFlags(
@@ -449,7 +474,6 @@ class MainWindow(QMainWindow):
         extras_segment = ExtrasSegment(self._icon_provider)
 
         modules_segment.modules_changed.connect(self._on_top_bar_content_changed)
-        modules_segment.set_modules((("tomography", "Tomografia"),))
 
         home_segment.set_project_open(True)
 
@@ -461,10 +485,54 @@ class MainWindow(QMainWindow):
 
         workspace.top_overlay().widget().installEventFilter(self._drag_filter)
 
-        spec = WORKSPACE_SPEC_DEBUG_MESH if self._debug_mesh else WORKSPACE_SPEC_DEFAULT
-        workspace.load_spec(spec)
+        if self._debug_mesh:
+            modules_segment.set_modules(
+                (
+                    (
+                        "tomography",
+                        self._tr("workspace.modules.tomography", "Tomography"),
+                    ),
+                )
+            )
+            workspace.load_spec(WORKSPACE_SPEC_DEBUG_MESH)
+        else:
+            flow = self._resolve_workspace_flow(context)
+            modules: tuple[WorkspaceModule, ...]
+            if flow is None:
+                modules = (
+                    WorkspaceModule(
+                        module_id="tomography",
+                        label=self._tr("workspace.modules.tomography", "Tomography"),
+                        ui_spec=WORKSPACE_SPEC_DEFAULT,
+                    ),
+                )
+            else:
+                modules = workspace_modules_from_flow(
+                    flow,
+                    self._workspace_module_specs,
+                    translate=self._tr,
+                )
+
+            controller = WorkspaceModuleController(
+                workspace=workspace,
+                segment=modules_segment,
+                modules=modules,
+                fallback_spec=NO_MODULE,
+            )
+            controller.bind_initial()
+            self._workspace_module_controller = controller
 
         return workspace
+
+    def _resolve_workspace_flow(self, context: ProjectContext) -> FlowDefinition | None:
+        flow_id = context.workflow_id
+        if flow_id is None or self._flow_catalog is None:
+            return None
+        try:
+            return self._flow_catalog.get_flow(flow_id)
+        except Exception:
+            _logger.exception("cannot resolve workspace flow %r", flow_id)
+            return None
 
     def _wire_top_bar_segments(
         self,
@@ -589,6 +657,9 @@ class MainWindow(QMainWindow):
 
         self._manager.close_project(self._actor, self._current_project_id)
         self._unregister_dicom_import_handler()
+        if self._workspace_module_controller is not None:
+            self._workspace_module_controller.dispose()
+            self._workspace_module_controller = None
         self._stack.removeWidget(self._workspace)
         self._workspace.setParent(None)
         self._workspace.deleteLater()

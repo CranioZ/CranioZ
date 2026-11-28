@@ -10,8 +10,8 @@ module via ``set_selected``. Each user intention emits a signal:
 - ``module_selected(module_id)`` — a module button was clicked.
 - ``add_module_requested()`` — the "+" button was clicked.
 
-Until Phase 5 delivers ``WorkflowEngine``, the MainWindow feeds a
-placeholder list. That is a temporary source, not a contract.
+The MainWindow supplies the modules declared by the selected Flow.
+Modules without a ``ModuleUISpec`` are shown as unavailable.
 """
 
 from __future__ import annotations
@@ -59,11 +59,18 @@ class ModulesSegment(QWidget):
         self._layout.addWidget(self._add_button)
 
         self._module_buttons: dict[str, QPushButton] = {}
+        self._unavailable_ids: frozenset[str] = frozenset()
         self._selected_id: str | None = None
+        self._selection_required = False
 
     # ----- Public API -----------------------------------------------
 
-    def set_modules(self, modules: tuple[tuple[str, str], ...]) -> None:
+    def set_modules(
+        self,
+        modules: tuple[tuple[str, str], ...],
+        *,
+        unavailable_ids: frozenset[str] = frozenset(),
+    ) -> None:
         """Rebuild the segment from (module_id, display_label) pairs.
 
         The current selection is preserved when the selected module is
@@ -79,6 +86,7 @@ class ModulesSegment(QWidget):
             button.setParent(None)
             button.deleteLater()
         self._module_buttons.clear()
+        self._unavailable_ids = unavailable_ids
 
         previous = self._selected_id
         self._selected_id = None
@@ -88,6 +96,14 @@ class ModulesSegment(QWidget):
             button.setObjectName(f"workspace.top_bar.modules_segment.module.{module_id}")
             button.setCheckable(True)
             button.setCursor(Qt.CursorShape.PointingHandCursor)
+            if module_id in unavailable_ids:
+                button.setEnabled(False)
+                unavailable_text = tr(
+                    "workspace.top_bar.module_unavailable",
+                    "Module not implemented yet",
+                )
+                button.setToolTip(unavailable_text)
+                button.setAccessibleName(label)
             button.clicked.connect(
                 lambda _checked=False, mid=module_id: self._on_module_clicked(mid)
             )
@@ -95,7 +111,11 @@ class ModulesSegment(QWidget):
             self._layout.insertWidget(self._layout.count() - 1, button)
             self._module_buttons[module_id] = button
 
-        if previous is not None and previous in self._module_buttons:
+        if (
+            previous is not None
+            and previous in self._module_buttons
+            and previous not in self._unavailable_ids
+        ):
             self.set_selected(previous)
 
         # Emit once at the end. The selection restoration above may
@@ -103,8 +123,16 @@ class ModulesSegment(QWidget):
         # is harmless (the Workspace handler is idempotent) but
         # skipping it when no selection was restored keeps the
         # no-op case quiet.
-        if previous is None or previous not in self._module_buttons:
+        if (
+            previous is None
+            or previous not in self._module_buttons
+            or previous in self._unavailable_ids
+        ):
             self.modules_changed.emit()
+
+    def set_selection_required(self, required: bool) -> None:
+        """Keep one module selected when the caller owns module activation."""
+        self._selection_required = required
 
     def set_selected(self, module_id: str | None) -> None:
         """Mark a module as selected.
@@ -117,6 +145,8 @@ class ModulesSegment(QWidget):
         """
         if module_id is not None and module_id not in self._module_buttons:
             raise KeyError(f"unknown module_id: {module_id!r}")
+        if module_id is not None and module_id in self._unavailable_ids:
+            raise ValueError(f"module_id is unavailable: {module_id!r}")
         self._selected_id = module_id
         for mid, button in self._module_buttons.items():
             button.setChecked(mid == module_id)
@@ -128,6 +158,9 @@ class ModulesSegment(QWidget):
     def module_ids(self) -> tuple[str, ...]:
         return tuple(self._module_buttons.keys())
 
+    def available_module_ids(self) -> tuple[str, ...]:
+        return tuple(mid for mid in self._module_buttons if mid not in self._unavailable_ids)
+
     # ----- Internals ------------------------------------------------
 
     def _on_module_clicked(self, module_id: str) -> None:
@@ -135,6 +168,9 @@ class ModulesSegment(QWidget):
         # clicked the currently-selected module, Qt unchecks it; we
         # interpret that as "deselect" and keep it consistent.
         button = self._module_buttons[module_id]
+        if self._selection_required and module_id == self._selected_id:
+            button.setChecked(True)
+            return
         if not button.isChecked():
             self.set_selected(None)
             return

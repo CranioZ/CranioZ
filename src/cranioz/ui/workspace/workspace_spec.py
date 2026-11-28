@@ -29,6 +29,7 @@ __all__ = [
     "DEBUG_MESH",
     "DEBUG_STACK",
     "DEFAULT",
+    "NO_MODULE",
     "PLACEHOLDER_EDITOR_CLASS",
     "PLACEHOLDER_EDITOR_ID",
 ]
@@ -59,6 +60,17 @@ DEFAULT: ModuleUISpec = ModuleUISpec(
             area_id="area.bottom",
             title="Bottom",
             placement=Placement.BOTTOM,
+            editor_layout=EditorLayoutSpec.leaf(PLACEHOLDER_EDITOR_ID),
+        ),
+    ),
+)
+
+NO_MODULE: ModuleUISpec = ModuleUISpec(
+    areas=(
+        AreaSpec(
+            area_id="area.central",
+            title="No Module",
+            placement=Placement.CENTRAL,
             editor_layout=EditorLayoutSpec.leaf(PLACEHOLDER_EDITOR_ID),
         ),
     ),
