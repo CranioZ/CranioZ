@@ -12,9 +12,9 @@ The primary objectives are:
 - To minimize unnecessary code changes.
 - To optimize token consumption without compromising implementation quality.
 - To keep development tasks focused and subject to independent verification.
-- To preserve developer control over architectural decisions.
-- To treat testing as an integral part of development; whenever appropriate, after creating files or functions, the corresponding tests must be created to validate system robustness.
-- To define a restricted scope of actions, test them, and bring them to completion.
+- To ensure developers retain control over significant architectural decisions (while allowing agents to handle trivial decisions).
+- To treat testing as an integral part of development; whenever appropriate, new files or functions should be accompanied by corresponding tests to validate system robustness.
+- To define a restricted scope of actions, test them, and carry them through to completion.
 
 These guidelines apply regardless of the AI ​​model or development tool being used.
 
@@ -26,8 +26,8 @@ These guidelines apply regardless of the AI ​​model or development tool bein
 4. Do not introduce unnecessary abstractions, dependencies, files, or complexities.
 5. Reuse existing implementations and components whenever appropriate.
 6. Do not modify code unrelated to the task at hand.
-7. Do not assume that a technically feasible change is architecturally desirable.
-8. If requirements are unclear, request clarification before proceeding based on significant assumptions. Whenever possible, consolidate all relevant questions into a single message. **The agent must resolve the requested issue by making the smallest appropriate change.**
+7. Do not assume that a technically feasible change is necessarily architecturally desirable.
+8. If requirements are unclear, request clarification rather than proceeding based on assumptions. Whenever possible, consolidate all relevant questions into a single message. **The agent must resolve the requested issue by making the smallest appropriate change.**
 
 ## 3. Documentation-Driven Workflow
 
@@ -61,7 +61,7 @@ If the documentation is incomplete, contradictory, or insufficient:
 1. Identify the specific issue.
 2. Explain its impact on the implementation.
 3. Present a concise proposal.
-4. Await approval from a developer when an architectural or structural decision is required.
+4. Wait for approval from a developer when an architectural or structural decision is required.
 
 Do not establish new architectural conventions on your own. ## 4. Architectural Decisions
 
@@ -89,8 +89,4 @@ Agents may independently make minor implementation decisions that remain within 
 
 ### 5.1 Token Efficiency and Context Management
 
-The development environment may operate using models with limited context windows and varying token costs. Agents must optimize context consumption and execution efficiency.
-
-Follow these practices:
-
-- Keep responses concise.
+The development environment may operate using models with limited context windows and varying token costs. Agents must optimize consumption.
