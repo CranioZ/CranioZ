@@ -131,3 +131,40 @@ def test_only_one_module_selected_at_a_time(segment: ModulesSegment) -> None:
     assert segment.selected_module_id() == "b"
     assert segment._module_buttons["a"].isChecked() is False  # noqa: SLF001
     assert segment._module_buttons["b"].isChecked() is True  # noqa: SLF001
+
+
+@pytest.mark.qt
+def test_unavailable_module_is_disabled(segment: ModulesSegment) -> None:
+    segment.set_modules(
+        (("a", "A"), ("b", "B")),
+        unavailable_ids=frozenset({"b"}),
+    )
+
+    assert segment.available_module_ids() == ("a",)
+    assert segment._module_buttons["a"].isEnabled() is True  # noqa: SLF001
+    assert segment._module_buttons["b"].isEnabled() is False  # noqa: SLF001
+
+
+@pytest.mark.qt
+def test_unavailable_module_cannot_be_selected(segment: ModulesSegment) -> None:
+    segment.set_modules(
+        (("a", "A"), ("b", "B")),
+        unavailable_ids=frozenset({"b"}),
+    )
+
+    with pytest.raises(ValueError, match="unavailable"):
+        segment.set_selected("b")
+
+
+@pytest.mark.qt
+def test_required_selection_survives_clicking_selected_module(
+    segment: ModulesSegment,
+) -> None:
+    segment.set_modules((("a", "A"), ("b", "B")))
+    segment.set_selection_required(True)
+    segment.set_selected("a")
+
+    segment._module_buttons["a"].click()  # noqa: SLF001
+
+    assert segment.selected_module_id() == "a"
+    assert segment._module_buttons["a"].isChecked() is True  # noqa: SLF001

@@ -270,6 +270,27 @@ The initial dataset should include a synthetic asymmetric phantom with:
 
 The dataset must be reproducible and independent of patient data.
 
+**Current dataset baseline (2026-11-27):**
+
+- `tests/fixtures/imaging/reference_phantom.py` defines the versioned
+  asymmetric phantom, including dimensions, spacing, origin, direction,
+  background intensity, and four independently probeable HU regions.
+- `tests/integration/imaging/test_reference_phantom.py` verifies deterministic
+  generation, index-to-world mapping, physical sampling, and NumPy-to-VTK
+  preservation of dimensions, spacing, origin, direction, and intensities.
+
+MPR orientation and 3D rendering expected results against this dataset remain
+pending. The reference dataset is therefore established, but Phase 4A.1 is not
+complete until those acceptance results are added.
+
+The MPR contract decision input is recorded in
+`mpr_contract_decision_input.md`. `vtkImageReslice` was approved by the
+developer on 2026-11-28 with an explicit caveat: the team previously
+experienced problems with this library. Migration must begin with a
+documented investigation of those problems. Orientation tests are in place
+and marked `xfail` pending the contract implementation. Phase 4A.1 remains
+incomplete until the MPR orientation acceptance results are added.
+
 #### 4A.2 Imaging and Scene Integration
 
 - Complete `CommandDispatcher` integration into Editors.
@@ -434,7 +455,12 @@ The Console remains a clinical/application notification channel, distinct from t
 
 **Tests:** Workflow transitions, requirement evaluation, Flow persistence, PanelRegistry contracts, Area composition, and layout round-trips.
 
-**Status:** Planned.
+**Status:** Planned. An early Workspace module-coupling slice was completed on
+2026-11-28: the selected Flow now projects its ordered module IDs to the Top
+Bar, `ModuleUISpec` availability is explicit, module selection atomically
+loads the corresponding composition, and the controller reference is released
+when the project closes. Workflow execution, Flow mutation, `PanelRegistry`,
+and layout persistence remain planned.
 
 ### Phase 6 — Clinical Pipeline
 
@@ -758,15 +784,16 @@ The complete DICOM-to-Scene-to-rendering path must still pass the Phase 4A refer
 
 ### 9.6 Validation Baseline
 
-The last recorded full validation baseline, rerun on 2026-11-27 after the Home Page refinement and project-management UI delivery, is:
+The last recorded full validation baseline, rerun on 2026-11-28 after the early
+Workspace module-coupling delivery, is:
 
-- 1935 passed.
+- 1951 passed.
 - 0 failed.
 - 0 errors.
 - 2 skipped.
 - `ruff check` clean.
-- `ruff format --check` clean (649 files).
-- `mypy src` clean (328 source files).
+- `ruff format --check` clean (653 files).
+- `mypy src` clean (329 source files).
 
 Each subsequent sprint must record its own validation results.
 

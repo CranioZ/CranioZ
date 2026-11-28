@@ -9,6 +9,7 @@
     "toggle_area_right": { "message": "Toggle Area Right", "description": "Tooltip for the Right Area toggle." },
     "toggle_area_bottom": { "message": "Toggle Area Bottom", "description": "Tooltip for the Bottom Area toggle." },
     "add_module": { "message": "Add module", "description": "Tooltip for the '+' button in Modules." },
+    "module_unavailable": { "message": "Module not implemented yet", "description": "Tooltip for flow modules that do not yet have a UI composition." },
     "window": {
       "minimize": { "message": "Minimize", "description": "Tooltip for the window minimize control." },
       "maximize": { "message": "Maximize", "description": "Tooltip for the window maximize control." },

@@ -60,16 +60,16 @@ Phase 3 closed on 2026-11-27. Sprint L delivered the Professional profile and na
 
 ### 2.2 Current Validation Baseline
 
-Last recorded baseline after the Home Page refinement and project-management UI delivery,
-2026-11-27:
+Last recorded baseline after the early Phase 5 workspace module-coupling slice,
+2026-11-28:
 
-- 1935 passed.
+- 1951 passed.
 - 0 failed.
 - 0 errors.
 - 2 skipped.
 - `ruff check` clean.
-- `ruff format --check` clean (649 files).
-- `mypy src` clean (328 source files).
+- `ruff format --check` clean (653 files).
+- `mypy src` clean (329 source files).
 
 This validation was rerun for the current delivery. Update the baseline after each subsequent completed delivery.
 
@@ -98,18 +98,68 @@ use the centralized SVG asset catalog. The implemented interface includes:
 - Seed data stores the patient name directly, without the `Caso ` prefix, and
   normalizes projects created by previous seed runs.
 
+### 2.4 Latest Phase 4A Delivery
+
+The **Imaging Reference Phantom v1** is now available at
+`tests/fixtures/imaging/reference_phantom.py`. It provides a deterministic,
+patient-independent CT volume with:
+
+- Dimensions `(14, 12, 10)` and spacing `(0.6, 0.7, 1.5)` mm.
+- Explicit RAS origin and a non-identity, orthonormal direction matrix.
+- Four asymmetric HU markers with known voxel-index and physical positions.
+- Fixed provenance and metadata identifying the synthetic reference source.
+
+`tests/integration/imaging/test_reference_phantom.py` verifies deterministic
+generation, physical sampling, and NumPy-to-VTK preservation of geometry and
+intensity values. MPR orientation and 3D rendering acceptance results remain
+pending, so Phase 4A.1 is not yet complete.
+
+### 2.5 Early Phase 5 Delivery — Workspace Module Coupling
+
+On 2026-11-28, a small Phase 5 slice was advanced to improve individual
+Workspace element debugging:
+
+- The selected Flow now supplies the ordered, deduplicated module IDs shown in
+  the Top Bar instead of the previous hardcoded module tuple.
+- `WorkspaceModuleController` resolves each module to an injected
+  `ModuleUISpec` and materializes it through `Workspace.load_spec()`.
+- Modules without a UI composition are visible but disabled, so stubs are not
+  presented as working features.
+- The active module remains selected while it exists; selecting another
+  available module replaces the Workspace composition atomically.
+- The controller disconnects and releases its Workspace reference when the
+  project closes.
+
+This does not implement Flow creation/editing, persistent add/remove of modules,
+`WorkflowEngine`, `PanelRegistry`, or layout persistence. Those remain Phase 5
+work.
+
 ## 3. Immediate Priorities
 
 The DICOM visualization bug is considered resolved and must not be reopened as an active task. The current execution sequence is:
 
-1. Define the Phase 4A Imaging Reference Dataset using a synthetic asymmetric phantom.
-2. Establish objective reference results for geometry, MPR, and 3D rendering.
+1. [Completed 2026-11-27] Establish the synthetic asymmetric phantom and its
+   geometry/intensity reference tests.
+2. Establish objective MPR orientation and 3D rendering results against the
+   phantom. The decision input for the MPR mechanism is recorded in
+   `mpr_contract_decision_input.md`. `vtkImageReslice` was approved with a
+   caveat: the team previously experienced problems with this library, and
+   the migration must begin with a documented investigation of those
+   problems before any production change.
+   [Completed] The orientation and 3D-bounds test scaffolding is in place
+   (`test_reference_phantom_orientation.py`,
+   `test_reference_phantom_3d_bounds.py`). Orientation assertions remain
+   `xfail` pending the MPR contract implementation.
 3. Validate Scene integration and persistence.
 4. Complete the minimal `RenderingAdapter`.
 5. Run the Phase 4A acceptance suite on Windows.
 6. Close Phase 4A before beginning Phase 4B.
 
 Professional Telas 3–7, L.0.2 Deliveries C/D, and the remaining Professional capabilities are future backlog work. They do not block Phase 4A.
+
+The next parallel Workspace slice, approved by the developer for the next
+conversation, is attaching and removing Editors inside existing Areas.
+It must not expand into Flow mutation or general module management.
 
 ## 4. Sprint L — Closed Professional Module Scope
 
@@ -268,11 +318,26 @@ Phase 4 is divided into two milestones. This section is a handoff summary; `impl
 
 **Status:** In progress.
 
+**Current increment:** Imaging Reference Phantom v1 and its deterministic
+geometry/intensity tests are complete. The MPR contract decision input is
+recorded in `mpr_contract_decision_input.md`: `vtkImageReslice` was
+approved by the developer with an explicit caveat that the team previously
+experienced problems with this library. Migration to `vtkImageReslice`
+must begin with a documented investigation of those problems, not with a
+direct rewrite. Orientation tests against the phantom are in place and
+marked `xfail` until the contract is implemented.
+
+Note: `docs/known_issues/dicom_visualization_bug.md` no longer exists.
+The resolved DICOM visualization bug is treated as a precondition per
+§3 and is not reopened. If the historical `vtkImageReslice` investigation
+reveals an interaction with axis interpretation, the `xfail` orientation
+tests must be re-scoped before promotion.
+
 Initial sequence:
 
-1. Define the Imaging Reference Dataset using a synthetic asymmetric phantom.
-2. Specify known dimensions, spacing, orientation, origin, slice positions, and intensity regions.
-3. Establish objective reference results for MPR and 3D.
+1. [Completed] Define the Imaging Reference Dataset using a synthetic asymmetric phantom.
+2. [Completed] Specify known dimensions, spacing, orientation, origin, slice positions, and intensity regions.
+3. [Next] Establish objective reference results for MPR and 3D.
 4. Complete Scene integration and persistence.
 5. Implement the minimal `RenderingAdapter`.
 6. Validate MPR and 3D against the reference dataset.
@@ -407,15 +472,37 @@ Run the complete validation suite after each delivery and before closing a phase
 
 ## 10. Next Handoff
 
-**Immediate task:** Establish the Phase 4A Imaging Reference Dataset and its
-regression tests. Do not reopen the resolved DICOM visualization bug and do
-not expand the visualization UI.
+**Immediate task:** Establish objective MPR orientation results against
+Imaging Reference Phantom v1. Do not reopen the resolved DICOM visualization
+bug and do not expand the visualization UI.
 
-1. Define the synthetic asymmetric phantom and its expected geometry.
-2. Add objective tests for NumPy → VTK conversion and MPR orientation.
-3. Establish reference results for 3D rendering and resource lifecycle.
-4. Validate Scene integration, persistence, and the minimal `RenderingAdapter`.
-5. Run the Phase 4A acceptance suite before beginning Phase 4B.
+1. Use the phantom's non-identity direction matrix to define expected axial,
+   coronal, and sagittal slice content and anatomical orientation.
+2. Resolve and record whether the accepted MPR contract is the current NumPy
+   slice implementation or the `vtkImageReslice` path described in the
+   imaging architecture. This is an architectural decision and must be
+   approved before production code changes.
+3. Add focused orientation and slice-selection regression tests.
+4. Establish 3D bounds and rendering/resource-lifecycle reference results.
+5. Validate Scene integration and persistence.
+6. Implement and validate the minimal `RenderingAdapter`.
+7. Run the Phase 4A acceptance suite before beginning Phase 4B.
+
+### Parallel Phase 5 Handoff — Editor Coupling and Removal in Areas
+
+The next Workspace debug increment is limited to individual Editor attachment
+and removal within existing Areas.
+
+1. Define the public Area operation for attaching one Editor and removing one
+   Editor without rebuilding unrelated Areas.
+2. Preserve the Area's Editor Layout Tree, active Editor selection, and
+   visibility state across those operations.
+3. Dispose removed Editor instances and release their activation-scoped
+   resources exactly once.
+4. Add focused unit and integration tests for attach, remove, last-Editor
+   behavior, layout refresh, and failure rollback.
+5. Do not include persistent Flow editing, module catalog creation, or generic
+   drag-and-drop.
 
 Professional Telas 3–7 remain deferred. They may resume in a future,
 separately scoped Professional module cycle.
