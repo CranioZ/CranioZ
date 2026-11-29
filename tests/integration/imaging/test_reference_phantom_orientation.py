@@ -14,9 +14,12 @@ empirically for every slice against the phantom. The mapping is
 ``arr[nx - 1 - i, j]``, which is the standard radiological axial
 view (top = +Y anterior, screen-right = -X patient-left).
 
-The coronal and sagittal planes remain covered by geometry-only
-tests until they are migrated to ``vtkImageReslice`` in a later
-step, one plane at a time, as required by
+The coronal plane is covered by a strict assertion
+(``test_coronal_slice_preserves_in_plane_orientation``) since
+2026-11-29, migrated to ``vtkImageReslice`` with the same RAS
+contract as the axial plane. The sagittal plane remains covered by
+geometry-only tests until it is migrated in a later step, one plane
+at a time, as required by
 ``docs/development/planning/vtk_image_reslice_investigation.md`` §6.
 
 Retained for Phase 7 as the orientation acceptance reference. See:
@@ -195,6 +198,52 @@ def _assert_ras_axial_matches(arr: np.ndarray, volume, k: int) -> None:
     )
 
 
+def _expected_ras_coronal(volume, j: int) -> np.ndarray:
+    """Return the expected RAS-aligned coronal slice for ``volume`` at ``j``.
+
+    The ``vtkImageReslice`` path produces exactly this array for the
+    phantom and for any volume whose direction cosines are derived
+    from ``volume.geometry.direction``. Proven at ``j=2`` and ``j=8``
+    (``j=5`` is a phantom symmetry and is not discriminating). See
+    ``vtk_image_reslice_investigation.md`` §3.1.1.
+    """
+    return np.flipud(volume.data[:, j, :].T)
+
+
+def _assert_ras_coronal_matches(arr: np.ndarray, volume, j: int) -> None:
+    """Assert that ``arr`` is the RAS-aligned coronal slice at ``j``.
+
+    Checks shape ``(nx, nz)``, full-array equality, and unique-value
+    equality. The error message pinpoints the first mismatch so
+    failures are diagnosable without re-running the REPL.
+    """
+    nx, _, nz = volume.geometry.dimensions
+    assert arr.shape == (nx, nz), (
+        f"Expected RAS-aligned coronal shape ({nx}, {nz}) for j={j}, "
+        f"got {arr.shape}. The reslice output must be (nx, nz), not "
+        f"(nz, nx)."
+    )
+
+    expected = _expected_ras_coronal(volume, j)
+    if not np.array_equal(arr, expected):
+        mismatches = np.argwhere(arr != expected)
+        first = mismatches[0] if len(mismatches) else None
+        raise AssertionError(
+            f"RAS-aligned coronal slice at j={j} does not match "
+            f"np.flipud(volume.data[:, j, :].T). "
+            f"First mismatch at row={first[0]}, col={first[1]}: "
+            f"got {arr[first[0], first[1]]}, "
+            f"expected {expected[first[0], first[1]]}. "
+            f"Total mismatches: {len(mismatches)}."
+        )
+
+    assert np.array_equal(np.unique(arr), np.unique(volume.data[:, j, :])), (
+        f"RAS-aligned coronal slice at j={j} has different unique values "
+        f"than volume.data[:, j, :]. Got {np.unique(arr)}, "
+        f"expected {np.unique(volume.data[:, j, :])}."
+    )
+
+
 def test_axial_slice_preserves_in_plane_orientation() -> None:
     """The axial reslice must produce the RAS-aligned axial image.
 
@@ -229,3 +278,43 @@ def test_axial_slice_preserves_in_plane_orientation() -> None:
     view._slice_index = 5
     arr_k5 = view._axial_slice_via_reslice(volume)
     _assert_ras_axial_matches(arr_k5, volume, 5)
+
+
+def test_coronal_slice_preserves_in_plane_orientation() -> None:
+    """The coronal reslice must produce the RAS-aligned coronal image.
+
+    The ``vtkImageReslice`` output for slice ``j`` equals
+    ``np.flipud(volume.data[:, j, :].T)`` exactly. This test validates
+    the full slice content for two discriminating ``j`` values:
+
+    - ``j=2``: near ``positive_x`` (index i in 10..12) and outside
+      ``positive_y`` (index j in 8..11), so the flip and the in-plane
+      orientation are both observable.
+    - ``j=8``: inside ``positive_y`` (index i in 1..3, index k in 1..3),
+      covering a different in-plane arrangement.
+
+    ``j=5`` is intentionally excluded: the phantom is symmetric in the
+    vertical direction at that index, so it does not discriminate the
+    ``flipud``. See ``vtk_image_reslice_investigation.md`` §3.1.1.
+
+    The test is headless: ``_coronal_slice_via_reslice`` is a pure VTK
+    data filter (no render window, no QApplication). It exercises the
+    production reslice path directly, without widget creation.
+    """
+    volume = build_reference_phantom()
+    view = MPRView(view_id="view.mpr_coronal.test", view_type="coronal")
+
+    # Bypass widget creation: the helper only reads _volume and
+    # _slice_index. We do not call set_volume() to avoid QWidget
+    # creation in a headless test.
+    view._volume = volume
+
+    # --- Slice j=2: discriminating for the flipud. ---
+    view._slice_index = 2
+    arr_j2 = view._coronal_slice_via_reslice(volume)
+    _assert_ras_coronal_matches(arr_j2, volume, 2)
+
+    # --- Slice j=8: different in-plane arrangement. ---
+    view._slice_index = 8
+    arr_j8 = view._coronal_slice_via_reslice(volume)
+    _assert_ras_coronal_matches(arr_j8, volume, 8)

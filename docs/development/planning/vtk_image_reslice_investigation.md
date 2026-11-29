@@ -80,6 +80,61 @@ to the `vtkImageData`. The script's own docstring states:
 **This is not a `vtkImageReslice` limitation.** It is a contract
 between the adapter and the reslicer that was violated.
 
+### 3.1.1 Coronal reslice contract (proven 2026-11-29)
+
+**Symptom class:** none observed. This section records the coronal
+contract derived from the same adapter↔reslicer rule as §3.1, and
+proves it empirically against the phantom before migrating the
+coronal plane.
+
+**Context:** the coronal plane was migrated incrementally, after the
+axial plane, as required by §6. The reslice axes are derived from
+`VolumeGeometry.direction` (same rule as §3.1: use the same direction
+matrix that `VtkImageAdapter` applied to the `vtkImageData`).
+
+**Configuration used:**
+
+- `x_axis = direction[:, 0]` (index i → physical +Y, in-plane horizontal)
+- `y_axis = direction[:, 2]` (index k → physical +Z, in-plane vertical)
+- `normal = direction[:, 1]` (index j → physical -X, slice normal)
+- slice origin: `origin + j * spacing[1] * normal`
+
+**Result against the phantom** (14, 12, 10; direction = -90° about RAS Z):
+
+| Slice | Shape | Exact NumPy match |
+|---|---|---|
+| j=2 | (14, 10) | `np.flipud(data[:, j, :].T)` |
+| j=5 | (14, 10) | symmetric in the phantom; not discriminating |
+| j=8 | (14, 10) | `np.flipud(data[:, j, :].T)` |
+
+**Contract:** for every coronal slice `j`, the reslice output is
+
+    arr == np.flipud(volume.data[:, j, :].T) # shape (nx, nz)   
+
+
+This is the RAS-aligned coronal view: the image top is +Z
+(superior) and the screen-right is the physical direction of
+`x_axis` projected onto the plane, consistent with the axial
+convention proved in §3.1. The `flipud` is real (proven at j=2 and
+j=8); j=5 is a phantom symmetry, not evidence that the flip is
+optional. Tests must therefore use j=2 and/or j=8, not j=5 alone.
+
+**Sagittal (informational only, not migrated in this step):** the
+same derivation with `x_axis=direction[:, 1]`,
+`y_axis=direction[:, 2]`, `normal=direction[:, 0]` yields
+`arr == np.flipud(volume.data[:, :, i].T)` (shape (ny, nz)), proven
+at i=2 and i=11. This is recorded to accelerate §6 step 3; it does
+not change the sagittal production path in this delivery.
+
+**Evidence:** `scripts/debug/dicom/2D/vtk/investigate_coronal_reslice.py`,
+run 2026-11-29 against the Phase 4A reference phantom. Full output
+reproduced in the delivery record for the coronal migration.
+
+**Not a `vtkImageReslice` limitation.** As in §3.1 and §3.2, the
+contract violation class is adapter↔reslicer mismatch, not library
+failure. Deriving both axes and the normal from `direction` is what
+prevents the double rotation.
+
 ### 3.2 `vtkImageActor` default mapper not configured
 
 **Symptom (inferred from `debug_render_reslice.py`):** even with correct
@@ -222,11 +277,10 @@ Rationale:
    satisfies that prerequisite; migration can now proceed, but in
    small, verifiable steps.
 
-2. **The failure mode is contract violation, not library failure.**
-   §3.1 and §3.2 show that the historical failures are preventable by
-   construction. An incremental migration can encode the correct
-   contract once per plane and validate it against the phantom before
-   proceeding.
+2. **Coronal plane.** Same contract, derived axes; validate against
+   the phantom. **Completed 2026-11-29** — contract proven in §3.1.1,
+   migration in `MPRView._coronal_slice_via_reslice`, strict test
+   `test_coronal_slice_preserves_in_plane_orientation`.
 
 3. **`debug_render_reslice.py` already validates axial only.** The
    experimental evidence covers the axial plane. Coronal and sagittal
