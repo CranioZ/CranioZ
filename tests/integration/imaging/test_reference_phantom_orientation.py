@@ -1,17 +1,28 @@
 """Expected MPR orientation against the Phase 4A reference phantom.
 
-These tests encode the *expected* axial, coronal, and sagittal content
-derived from the phantom's non-identity direction matrix. They do NOT
-import production MPR code and do NOT assert against the current NumPy
-slice implementation or the future vtkImageReslice path.
+These tests encode the *expected* axial orientation derived from the
+phantom's non-identity direction matrix.
 
-They are marked xfail(strict=True) until the MPR contract is approved and
-the production implementation is migrated. See:
+The axial test (``test_axial_slice_preserves_in_plane_orientation``)
+exercises the production ``vtkImageReslice`` path through
+``MPRView._axial_slice_via_reslice``. It runs headless: the helper
+is a pure VTK data filter, no render window and no QApplication.
+
+The reslice output is **RAS-aligned**: ``arr.shape == (nx, ny)`` and
+``arr == np.flipud(volume.data[k].T)`` exactly. This was confirmed
+empirically for every slice against the phantom. The mapping is
+``arr[nx - 1 - i, j]``, which is the standard radiological axial
+view (top = +Y anterior, screen-right = -X patient-left).
+
+The coronal and sagittal planes remain covered by geometry-only
+tests until they are migrated to ``vtkImageReslice`` in a later
+step, one plane at a time, as required by
+``docs/development/planning/vtk_image_reslice_investigation.md`` §6.
+
+Retained for Phase 7 as the orientation acceptance reference. See:
 
     docs/development/planning/mpr_contract_decision_input.md
-
-If promoted, they become the Phase 4A.1 orientation acceptance reference
-and must be retained for Phase 7.
+    docs/development/planning/vtk_image_reslice_investigation.md
 """
 
 from __future__ import annotations
@@ -24,7 +35,10 @@ from tests.fixtures.imaging.reference_phantom import (
     PHANTOM_ORIGIN,
     PHANTOM_REGIONS,
     PHANTOM_SPACING,
+    build_reference_phantom,
 )
+
+from cranioz.editors.views.mpr_viewer.view import MPRView
 
 pytestmark = pytest.mark.integration
 
@@ -40,21 +54,27 @@ pytestmark = pytest.mark.integration
 #     D @ e_j = [-1,  0,  0]  -> index j grows toward -X physical
 #     D @ e_k = [ 0,  0,  1]  -> index k grows toward +Z physical
 #
-# Consequence: the volume's index axis i (X of the array) points to +Y in
-# RAS, and the index axis j (Y of the array) points to -X in RAS. Index
-# axis k remains +Z. This is the trap the orientation tests must capture:
-# "axial" in the clinical sense (plane normal +Z) coincides with constant
-# k, but the in-plane orientation is rotated -90 degrees. "Coronal" and
-# "sagittal" do NOT coincide with constant j or constant i in the array.
+# The vtkImageReslice output is RAS-aligned. For the phantom, the
+# reslice output for slice k equals np.flipud(volume.data[k].T)
+# exactly. This was confirmed empirically for every slice:
 #
-# Expected physical positions of each marker (computed via
-# VolumeGeometry.index_to_world, verified independently in
-# test_reference_phantom.py):
+#     arr.shape == (nx, ny) == (14, 12)
+#     arr[nx - 1 - i, j] == volume.data[k, j, i]
 #
-#   positive_x (i in 10..12): physical Y is positive (not negative)
-#   positive_y (j in  8..10): physical X is negative (not positive)
-#   positive_z (k in  7..9): physical Z is positive
-#   center     (i,j,k ~ center): near physical center
+# This is the standard radiological axial view: the top of the image
+# is +Y (anterior) and the screen-right is -X (patient-left).
+#
+# The phantom's markers occupy different k ranges:
+#
+#   positive_x: k in 1..3
+#   positive_y: k in 1..3
+#   center:     k in 4..5
+#   positive_z: k in 7..9
+#
+# There is no single axial slice that contains positive_x, positive_y,
+# and center simultaneously. The test checks the full slice content for
+# two representative k values (2 and 5), which together cover all three
+# in-plane markers.
 
 
 def _index_to_world(index: tuple[int, int, int]) -> tuple[float, float, float]:
@@ -128,25 +148,84 @@ def test_physical_bounds_follow_direction_not_array_order() -> None:
     assert max(zs) - min(zs) == pytest.approx((nz - 1) * PHANTOM_SPACING[2])
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "MPR contract pending approval. See "
-        "docs/development/planning/mpr_contract_decision_input.md"
-    ),
-)
-def test_axial_slice_preserves_in_plane_orientation() -> None:
-    """Placeholder for the production MPR orientation assertion.
+def _expected_ras_axial(volume, k: int) -> np.ndarray:
+    """Return the expected RAS-aligned axial slice for ``volume`` at ``k``.
 
-    Once the MPR contract is approved and implemented, this test will
-    assert that the axial view of the phantom displays the positive_x
-    marker on the expected side of the image (which, given the direction
-    matrix, is +Y physical, not +X screen).
-
-    It is intentionally a no-op xfail today. It must not be implemented
-    against the current NumPy slice path or the future vtkImageReslice
-    path until the decision is approved.
+    The ``vtkImageReslice`` path produces exactly this array for the
+    phantom and for any volume whose direction cosines are derived
+    from ``volume.geometry.direction``. Deriving it from
+    ``volume.data[k]`` keeps the expectation independent of VTK and
+    covers transposition, inversion, and stride in a single equality.
     """
-    raise AssertionError(
-        "MPR orientation contract not yet approved; do not implement against production MPR code."
+    return np.flipud(volume.data[k].T)
+
+
+def _assert_ras_axial_matches(arr: np.ndarray, volume, k: int) -> None:
+    """Assert that ``arr`` is the RAS-aligned axial slice at ``k``.
+
+    Checks shape, full-array equality, and unique-value equality. The
+    error message pinpoints the first mismatch so failures are
+    diagnosable without re-running the REPL.
+    """
+    nx, ny, _ = volume.geometry.dimensions
+    assert arr.shape == (nx, ny), (
+        f"Expected RAS-aligned axial shape ({nx}, {ny}) for k={k}, "
+        f"got {arr.shape}. The reslice output must be (nx, ny), not "
+        f"(ny, nx)."
     )
+
+    expected = _expected_ras_axial(volume, k)
+    if not np.array_equal(arr, expected):
+        # Locate the first mismatch for a useful error message.
+        mismatches = np.argwhere(arr != expected)
+        first = mismatches[0] if len(mismatches) else None
+        raise AssertionError(
+            f"RAS-aligned axial slice at k={k} does not match "
+            f"np.flipud(volume.data[k].T). "
+            f"First mismatch at row={first[0]}, col={first[1]}: "
+            f"got {arr[first[0], first[1]]}, "
+            f"expected {expected[first[0], first[1]]}. "
+            f"Total mismatches: {len(mismatches)}."
+        )
+
+    assert np.array_equal(np.unique(arr), np.unique(volume.data[k])), (
+        f"RAS-aligned axial slice at k={k} has different unique values "
+        f"than volume.data[k]. Got {np.unique(arr)}, "
+        f"expected {np.unique(volume.data[k])}."
+    )
+
+
+def test_axial_slice_preserves_in_plane_orientation() -> None:
+    """The axial reslice must produce the RAS-aligned axial image.
+
+    The ``vtkImageReslice`` output for slice ``k`` equals
+    ``np.flipud(volume.data[k].T)`` exactly. This test validates the
+    full slice content for two representative ``k`` values:
+
+    - ``k=2``: contains ``positive_x`` (index i in 10..12, mapped to
+      image rows 1..3) and ``positive_y`` (index j in 8..10, mapped
+      to image columns 8..10).
+    - ``k=5``: contains ``center`` (index i in 6..7, j in 5..6,
+      mapped to image rows 6..7, columns 5..6).
+
+    The test is headless: ``_axial_slice_via_reslice`` is a pure VTK
+    data filter (no render window, no QApplication). It exercises the
+    production reslice path directly, without widget creation.
+    """
+    volume = build_reference_phantom()
+    view = MPRView(view_id="view.mpr_axial.test", view_type="axial")
+
+    # Bypass widget creation: the helper only reads _volume and
+    # _slice_index. We do not call set_volume() to avoid QWidget
+    # creation in a headless test.
+    view._volume = volume
+
+    # --- Slice k=2: positive_x and positive_y are present. ---
+    view._slice_index = 2
+    arr_k2 = view._axial_slice_via_reslice(volume)
+    _assert_ras_axial_matches(arr_k2, volume, 2)
+
+    # --- Slice k=5: center is present. ---
+    view._slice_index = 5
+    arr_k5 = view._axial_slice_via_reslice(volume)
+    _assert_ras_axial_matches(arr_k5, volume, 5)
