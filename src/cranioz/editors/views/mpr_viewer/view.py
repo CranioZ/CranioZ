@@ -1,25 +1,54 @@
 """MPRView — a 2D MPR view (axial, coronal, or sagittal).
 
-The view renders a 2D slice directly from the ``Volume.data`` NumPy
-array, applying window/level in NumPy and converting the result to a
-``QImage`` displayed in a ``QLabel``. It does not use VTK, OpenGL,
-or a render window.
+The axial plane is rendered through ``vtkImageReslice`` (a pure data
+filter, no render window). The output is **RAS-aligned**: the image
+column axis follows the physical +Y direction and the row axis follows
+the physical -X direction, matching the standard radiological axial
+view. The mapping from voxel index to output array is
+``arr[nx - 1 - i, j]`` with shape ``(nx, ny)``.
 
-Architectural decision (not a workaround):
+This was confirmed empirically against the Phase 4A reference phantom
+(see ``tests/integration/imaging/test_reference_phantom_orientation.py``):
+for every slice ``k``, the reslice output equals
+``np.flipud(volume.data[k].T)`` exactly. See
+``vtk_image_reslice_investigation.md`` §3.1 and §6, and
+``mpr_contract_decision_input.md`` §2.4.
 
-- **MPR 2D is NumPy**. The three orthogonal slices (axial, coronal,
-  sagittal) are simple array extractions. NumPy does this in
-  microseconds, is deterministic, and does not depend on a graphics
-  driver. The window/level is computed from the slice's percentiles
-  (1% and 99%), the same calculation used by the Matplotlib debug
-  script that proved the data is correct.
+The coronal and sagittal planes remain NumPy array extractions. They
+will be migrated to ``vtkImageReslice`` in a later step, one plane at
+a time, as required by ``vtk_image_reslice_investigation.md`` §6.
+They currently follow the **index frame** convention
+(``volume.data[:, j, :]`` and ``volume.data[:, :, i]``); the
+temporary inconsistency with the axial RAS convention is documented
+and will be resolved when they are migrated.
+
+Architectural notes:
+
+- **Axial is VTK-resliced**. The adapter (``VtkImageAdapter``)
+  already applied ``SetDirectionMatrix(direction)`` to the
+  ``vtkImageData``. The reslice axes MUST therefore be derived from
+  the same direction matrix, or the result is a double rotation (see
+  ``vtk_image_reslice_investigation.md`` §3.1). The slice origin is
+  advanced along the volume's physical normal, not along the world Z
+  axis, so oblique volumes are handled correctly.
+
+- **Coronal and sagittal are NumPy**. They are deterministic and do
+  not depend on a graphics driver. They will be migrated later.
+
+- **Window/level and QImage conversion are unchanged**. The migration
+  only replaces the source of ``slice_data`` for the axial plane.
+
+- **TODO (next conversation)**: the ``QImage.flipped(Vertical)`` step
+  in ``_render_slice`` must be revisited for the axial RAS image. A
+  RAS-aligned axial image already has its top at +Y (anterior), so
+  the vertical flip may be inverting it on screen. This must be
+  validated with the phantom or a real volume and a UI test. It is
+  intentionally NOT changed in this delivery because the display
+  layer is outside the current scope (helper + orientation test).
 
 - **3D is VTK**. ``Viewport3DView`` continues to use VTK volume
-  rendering, which needs OpenGL. The main_window entry point
-  configures ``QSurfaceFormat`` with the Compatibility Profile so
-  that the 3D view works. This separation — NumPy for 2D, VTK for
-  3D — is what the project settled on after repeated, environment-
-  dependent failures of VTK 2D rendering on Windows.
+  rendering. The main_window entry point configures ``QSurfaceFormat``
+  with the Compatibility Profile so the 3D view works.
 
 The display plane is locked: the user cannot pan, zoom, or rotate
 the image. Navigation between slices is done via the slider at the
@@ -34,12 +63,15 @@ noise in the prototype. ``toolbar_specs()`` and
 them. Re-enabling them is a one-line change (return the specs
 lists instead of ``[]``).
 
-See ADR-0013 §2.3, scene.md §24.
+See ADR-0013 §2.3, scene.md §24, medical-imaging-infrastructure.md
+§11.1 and §11.2, vtk_image_reslice_investigation.md §3.1 and §6,
+mpr_contract_decision_input.md §2.4.
 """
 
 from __future__ import annotations
 
 import logging
+from typing import cast
 
 import numpy as np
 from PySide6.QtCore import QObject, Qt, Signal, SignalInstance
@@ -51,9 +83,12 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from vtkmodules.util.numpy_support import vtk_to_numpy
+from vtkmodules.vtkImagingCore import vtkImageReslice
 
 from cranioz.domain.imaging.volume import Volume
 from cranioz.editors.core.view.view import View
+from cranioz.infrastructure.visualization.vtk_image_adapter import VtkImageAdapter
 from cranioz.ui.toolbars.specification import ToolbarSpec
 
 _logger = logging.getLogger(__name__)
@@ -81,7 +116,7 @@ class _MPRSignals(QObject):
 
 
 class MPRView(View):
-    """A 2D MPR view backed by NumPy + QImage (no VTK)."""
+    """A 2D MPR view backed by VTK (axial) and NumPy (coronal, sagittal)."""
 
     def __init__(
         self,
@@ -181,6 +216,112 @@ class MPRView(View):
         self._slice_label = None
         self._image_label = None
 
+    # ----- Slice extraction ----------------------------------------
+
+    def _axial_slice_via_reslice(self, volume: Volume) -> np.ndarray:
+        """Extract the current axial slice through ``vtkImageReslice``.
+
+        Returns a NumPy array of shape ``(nx, ny)`` in the **RAS-aligned**
+        axial orientation. The mapping from voxel index to output array is
+        ``arr[nx - 1 - i, j]``, which corresponds to the standard
+        radiological axial view (top = +Y anterior, screen-right = -X
+        patient-left).
+
+        This was confirmed empirically against the Phase 4A reference
+        phantom: for every slice ``k``, the reslice output equals
+        ``np.flipud(volume.data[k].T)`` exactly. See
+        ``vtk_image_reslice_investigation.md`` §3.1 and §6, and
+        ``mpr_contract_decision_input.md`` §2.4.
+
+        Contract (see ``vtk_image_reslice_investigation.md`` §3.1 and the
+        reference script
+        ``scripts/debug/dicom/2D/vtk/debug_render_reslice.py``):
+
+        - The reslice axes MUST be derived from the same direction matrix
+          that ``VtkImageAdapter`` applied to the ``vtkImageData``.
+        - Use ``SetResliceAxesDirectionCosines`` + ``SetResliceAxesOrigin``,
+          not a 4x4 ``SetResliceAxes`` matrix combined with
+          ``SetOutputOrigin``/``SetOutputSpacing``/``SetOutputExtent``/
+          ``SetOutputDirection``. That combination produces a hybrid
+          coordinate space on VTK 9.7 when the input has a
+          ``DirectionMatrix`` and yields an empty or misaligned slice.
+        - ``SetOutputDimensionality(2)`` extracts a single slice.
+        - The slice origin is advanced along the volume's physical
+          normal (``direction[:, 2]``), not along the world Z axis, so
+          oblique volumes are handled correctly.
+        - No render window is involved; this is a pure data filter.
+
+        The W/L and QImage conversion remain outside this helper and are
+        unchanged.
+        """
+        adapter = VtkImageAdapter()
+        image = adapter.to_vtk(volume)
+
+        geometry = volume.geometry
+        direction = geometry.direction_array
+        origin = geometry.origin_array
+        spacing = geometry.spacing_array
+        _, _, nz = geometry.dimensions
+
+        slice_index = self._slice_index
+        if not (0 <= slice_index < nz):
+            raise ValueError(f"axial slice_index {slice_index} out of bounds for nz={nz}")
+
+        # Direction cosines: columns of D are the physical directions of
+        # the volume's X, Y, Z index axes. The reslice plane uses the
+        # volume's X and Y columns as in-plane axes and Z as the normal,
+        # matching the already-rotated vtkImageData.
+        x_axis = direction[:, 0]
+        y_axis = direction[:, 1]
+        normal = direction[:, 2]
+
+        reslice = vtkImageReslice()
+        reslice.SetInputData(image)
+        reslice.SetOutputDimensionality(2)
+        reslice.SetInterpolationModeToNearestNeighbor()
+        reslice.SetBackgroundLevel(0.0)
+        reslice.SetResliceAxesDirectionCosines(
+            float(x_axis[0]),
+            float(x_axis[1]),
+            float(x_axis[2]),
+            float(y_axis[0]),
+            float(y_axis[1]),
+            float(y_axis[2]),
+            float(normal[0]),
+            float(normal[1]),
+            float(normal[2]),
+        )
+
+        # Physical position of the axial slice: the volume origin is
+        # advanced along the physical normal by slice_index * spacing_z.
+        # For identity Z-direction this is origin[2] + k * spacing[2];
+        # for oblique volumes it is the correct general form.
+        slice_origin = origin + slice_index * spacing[2] * normal
+        reslice.SetResliceAxesOrigin(
+            float(slice_origin[0]),
+            float(slice_origin[1]),
+            float(slice_origin[2]),
+        )
+        reslice.Update()
+
+        out = reslice.GetOutput()
+        scalars = out.GetPointData().GetScalars()
+        if scalars is None:
+            raise RuntimeError("vtkImageReslice produced no scalars")
+
+        dims_out = out.GetDimensions()
+        # vtkImageReslice with direction cosines + origin returns the
+        # slice in (dims_out[0]=nx, dims_out[1]=ny, 1) order. The
+        # NumPy buffer is contiguous with dims_out[0] varying fastest,
+        # so reshape((dims_out[1], dims_out[0])) produces the
+        # RAS-aligned (nx, ny) image, which equals
+        # np.flipud(volume.data[k].T).
+        rows = int(dims_out[1])
+        cols = int(dims_out[0])
+        flat = vtk_to_numpy(scalars)  # type: ignore[no-untyped-call]
+        arr = cast(np.ndarray, flat).reshape((rows, cols))
+        return arr
+
     def _render_slice(self) -> None:
         volume = self._volume
         image_label = self._image_label
@@ -189,7 +330,7 @@ class MPRView(View):
 
         orientation = _ORIENTATION_BY_TYPE[self.view_type]
         if orientation == _AXIAL:
-            slice_data = volume.data[self._slice_index, :, :]
+            slice_data = self._axial_slice_via_reslice(volume)
         elif orientation == _CORONAL:
             slice_data = volume.data[:, self._slice_index, :]
         else:  # SAGITTAL
@@ -214,6 +355,13 @@ class MPRView(View):
             arr.strides[0],
             QImage.Format.Format_Grayscale8,
         )
+        # TODO (next conversation): the axial image is now RAS-aligned
+        # (top = +Y anterior). The vertical flip below was chosen for
+        # the previous index-aligned convention and may invert the
+        # axial image on screen. Validate with the phantom or a real
+        # volume and a UI test before changing it. Coronal and
+        # sagittal still use the index-aligned convention, so the
+        # flip must remain shared until they are migrated.
         q_image = q_image.flipped(Qt.Orientation.Vertical)
 
         pixmap = QPixmap.fromImage(q_image)

@@ -61,22 +61,23 @@ Phase 3 closed on 2026-11-27. Sprint L delivered the Professional profile and na
 
 ### 2.2 Current Validation Baseline
 
-Last recorded baseline after the Phase 4A.1 orientation and 3D-bounds reference tests, 2026-11-28:
+Last recorded baseline after the Phase 4A.1 axial MPR migration, 2026-11-29:
 
-- 1958 passed.
+- 1959 passed.
 - 0 failed.
 - 0 errors.
 - 2 skipped.
-- 1 xfailed (intentional, documented; MPR contract pending approval).
+- 0 xfailed.
 - `ruff check` clean.
-- `ruff format --check` clean (656 files).
+- `ruff format --check` clean (658 files).
 - `mypy src` clean (329 source files).
 
-The previous baseline, rerun on 2026-11-28 after the early Phase 5 workspace module-coupling slice, was: 1951 passed, 0 failed, 0 errors, 2 skipped, 653 files formatted.
+The previous baseline, recorded on 2026-11-28 after the Phase 4A.1
+orientation and 3D-bounds test scaffolding, was: 1958 passed, 0 failed,
+0 errors, 2 skipped, 1 xfailed, 656 files formatted. The `xfail` was
+promoted to a strict assertion as part of the axial migration.
 
-This validation was rerun for the current delivery. Update the baseline after each subsequent completed delivery.
-
-Focused L.1 validation on 2026-11-26: 9 tests passed for the Professional Module contract, Editor/Workspace materialization, and dependency boundaries.
+Update the baseline after each subsequent completed delivery.
 
 ### 2.3 Latest UI Delivery
 
@@ -474,28 +475,35 @@ Record the execution date and actual results after each completed delivery.
 
 ## 10. Next Handoff
 
-Immediate task: propose the incremental MPR migration to
-`vtkImageReslice`, starting with the axial plane against the phantom.
-Do not reopen the resolved DICOM visualization bug and do not expand the
-visualization UI.
+[Completed 2026-11-29] Axial plane migrated to `vtkImageReslice`.
 
-[Completed 2026-11-28] Historical `vtkImageReslice` investigation.
-Documented in `vtk_image_reslice_investigation.md`. The historical
-failures are explained by adapter↔reslicer contract violations,
-`vtkImageActor`/mapper wiring, per-volume W/L, and Qt/VTK context
-management — not by `vtkImageReslice` itself. Two documentation gaps
-are recorded and mitigated (undocumented VTK→NumPy migration commit;
-`known_issues` removed without a resolution record).
+The axial MPR path now uses `vtkImageReslice` with direction cosines
+derived from `VolumeGeometry.direction` and a slice origin advanced
+along the physical normal. The output is **RAS-aligned**:
+`arr == np.flipud(volume.data[k].T)` exactly, shape `(nx, ny)`.
 
-[Next] Propose the incremental migration:
-1. Axial plane first, using reslice axes derived from
-   `VolumeGeometry.direction`. Validate against the phantom.
-2. Promote `test_axial_slice_preserves_in_plane_orientation` from
-   `xfail(strict=True)` to a strict assertion.
-3. Coronal plane, then sagittal plane, each validated before proceeding.
-4. Do not reintroduce `vtkResliceImageViewer` or `RenderingAdapter`.
-5. Do not mix the migration with presentation changes (W/L, LUT,
-   presets).
+This contract was proven empirically against the Phase 4A reference
+phantom for `k=2` and `k=5`, and is now enforced by
+`test_axial_slice_preserves_in_plane_orientation` (strict, no xfail).
+See `mpr_contract_decision_input.md` §5 for the decision record.
+
+**Pendências registradas para as próximas conversas:**
+
+1. **Coronal plane** — próxima conversa. Migrar para `vtkImageReslice`
+   seguindo o mesmo contrato RAS agora provado para o axial. Validar
+   contra o phantom antes de prosseguir.
+2. **Sagittal plane** — conversa seguinte. Mesmo contrato, mesma
+   validação contra o phantom.
+3. **`QImage.flipped(Vertical)` no `_render_slice`** — revisar para o
+   axial RAS. A imagem RAS já tem o topo em +Y (anterior); o flip
+   vertical pode estar invertendo. Validar com o phantom ou volume
+   real, com teste de UI. Fora do escopo desta conversa.
+4. **Phantom com direção oblíqua** — Fase 7. O phantom atual tem
+   `normal = [0,0,1]`; um phantom oblíquo cobre o cálculo geral da
+   normal (`origin + k * spacing[2] * normal`).
+
+**Não expandir a UI de visualização antes dos critérios de aceitação
+de renderização da Fase 4A estarem satisfeitos.**
 
 [Completed 2026-11-28] Use the phantom's non-identity direction matrix to
 define expected axial, coronal, and sagittal slice content and anatomical
