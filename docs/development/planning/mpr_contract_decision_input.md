@@ -91,40 +91,45 @@ Consequences of this caveat:
 
 ### 3.1 Execution record — axial plane (2026-11-29)
 
-The historical `vtkImageReslice` investigation is complete; see
-`vtk_image_reslice_investigation.md`. The axial plane was migrated
-to `vtkImageReslice` on 2026-11-29.
-
-**Contract proved empirically against the Phase 4A reference phantom:**
-
-- The reslice output is **RAS-aligned**: `arr == np.flipud(volume.data[k].T)`
-  exactly, with shape `(nx, ny)`.
-- The mapping from voxel index to output array is `arr[nx - 1 - i, j]`.
-- The slice origin is advanced along the physical normal
-  (`direction[:, 2]`), not the world Z axis, so oblique volumes are
-  handled correctly.
-- The contract holds for `k=2` (positive_x, positive_y) and `k=5`
-  (center).
-
-The contract is enforced by
-`tests/integration/imaging/test_reference_phantom_orientation.py::test_axial_slice_preserves_in_plane_orientation`,
-which is now a strict assertion (no xfail).
-
 **Open items recorded for future conversations:**
 
-1. Coronal and sagittal planes remain NumPy-based and follow the
-   index-frame convention. They must be migrated to `vtkImageReslice`
-   one at a time, with the same RAS contract, validated against the
-   phantom.
+1. The sagittal plane remains NumPy-based and follows the index-frame
+   convention. It must be migrated to `vtkImageReslice` with the same
+   RAS contract, validated against the phantom. (The coronal plane was
+   migrated on 2026-11-29; see below.)
 2. The `QImage.flipped(Vertical)` step in `_render_slice` must be
-   revisited for the axial RAS image. A RAS-aligned axial image
-   already has its top at +Y (anterior); the vertical flip may be
-   inverting it on screen. Validate with the phantom or a real volume
-   and a UI test.
+   revisited for the axial and coronal RAS images. A RAS-aligned axial
+   image already has its top at +Y (anterior), and a RAS-aligned
+   coronal image has its top at +Z (superior); the shared vertical
+   flip may be inverting one or both on screen. Validate with the
+   phantom or a real volume and a UI test. The sagittal plane still
+   uses the index-aligned convention and shares the same flip.
 3. An oblique-direction phantom is needed to validate the general
    normal calculation (`origin + k * spacing[2] * normal`). The
    current phantom has `normal = [0,0,1]`, which makes the general
    and special-case forms coincide.
+
+**Execution record — coronal plane (2026-11-29):**
+
+The coronal plane was migrated to `vtkImageReslice` on 2026-11-29,
+following the same adapter↔reslicer rule as the axial plane. The
+contract is proven in `vtk_image_reslice_investigation.md` §3.1.1:
+
+- `arr == np.flipud(volume.data[:, j, :].T)` exactly, shape `(nx, nz)`.
+- `x_axis = direction[:, 0]` (in-plane horizontal, index i).
+- `y_axis = direction[:, 2]` (in-plane vertical, index k).
+- `normal = direction[:, 1]` (slice normal, index j).
+- Slice origin advanced along `direction[:, 1]` by `j * spacing[1]`.
+- Proven at `j=2` and `j=8`; `j=5` is a phantom symmetry and is not
+  discriminating.
+
+The contract is enforced by
+`tests/integration/imaging/test_reference_phantom_orientation.py::test_coronal_slice_preserves_in_plane_orientation`,
+a strict assertion (no xfail). Production helper:
+`MPRView._coronal_slice_via_reslice`.
+
+Validation baseline after this delivery: 1960 passed, 2 skipped,
+0 xfailed; `ruff` and `mypy` clean.
 
 ## 4. Options Considered
 

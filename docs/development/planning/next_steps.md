@@ -3,7 +3,7 @@
 **Document type:** Development action plan and handoff  
 **Status:** Active  
 **Current phase:** Phase 4A — Imaging Core & Rendering Validation
-**Last updated:** 2026-11-28
+**Last updated:** 2026-11-29
 
 ---
 
@@ -58,12 +58,14 @@ Phase 3 closed on 2026-11-27. Sprint L delivered the Professional profile and na
 | Seed project names: patient name without the `Caso ` prefix | Complete |
 | Phase 3 closure with remaining Professional screens deferred | Complete |
 | Phase 4A.1 orientation and 3D-bounds test scaffolding | Complete 2026-11-28 |
+| Phase 4A.1 axial MPR migration to `vtkImageReslice` | Complete 2026-11-29 |
+| Phase 4A.1 coronal MPR migration to `vtkImageReslice` | Complete 2026-11-29 |
 
 ### 2.2 Current Validation Baseline
 
-Last recorded baseline after the Phase 4A.1 axial MPR migration, 2026-11-29:
+Last recorded baseline after the Phase 4A.1 coronal MPR migration, 2026-11-29:
 
-- 1959 passed.
+- 1960 passed.
 - 0 failed.
 - 0 errors.
 - 2 skipped.
@@ -72,10 +74,15 @@ Last recorded baseline after the Phase 4A.1 axial MPR migration, 2026-11-29:
 - `ruff format --check` clean (658 files).
 - `mypy src` clean (329 source files).
 
-The previous baseline, recorded on 2026-11-28 after the Phase 4A.1
-orientation and 3D-bounds test scaffolding, was: 1958 passed, 0 failed,
-0 errors, 2 skipped, 1 xfailed, 656 files formatted. The `xfail` was
-promoted to a strict assertion as part of the axial migration.
+The previous baselines, in order:
+
+- 2026-11-28, after the orientation and 3D-bounds test scaffolding:
+  1958 passed, 2 skipped, 1 xfailed, 656 files formatted.
+- 2026-11-29, after the axial migration: 1959 passed, 2 skipped,
+  0 xfailed, 658 files formatted. The single `xfail` was promoted to a
+  strict assertion as part of the axial migration.
+- 2026-11-29, after the coronal migration: 1960 passed (the strict
+  coronal orientation test added).
 
 Update the baseline after each subsequent completed delivery.
 
@@ -117,20 +124,28 @@ patient-independent CT volume with:
 generation, physical sampling, and NumPy-to-VTK preservation of geometry and
 intensity values.
 
-On 2026-11-28, the orientation and 3D-bounds test scaffolding was added:
+The MPR orientation work on 2026-11-28 and 2026-11-29 produced:
 
 - `tests/integration/imaging/test_reference_phantom_orientation.py` — 5
   deterministic orientation tests (direction-matrix reading, marker physical
-  placement, physical bounds) plus 1 `xfail(strict=True)` placeholder for the
-  production MPR assertion. Does not import production MPR code.
+  placement, physical bounds), the strict axial assertion
+  (`test_axial_slice_preserves_in_plane_orientation`), and the strict
+  coronal assertion
+  (`test_coronal_slice_preserves_in_plane_orientation`). The axial test
+  was promoted from `xfail` on 2026-11-29; the coronal test was added
+  strict on 2026-11-29. No production MPR code is imported by the
+  geometry-only tests; the two strict assertions exercise the production
+  reslice helpers directly.
 - `tests/integration/imaging/test_reference_phantom_3d_bounds.py` — 2
   deterministic 3D physical bounds tests against `VtkImageAdapter` via
   `TransformIndexToPhysicalPoint`. No render window.
 
 The phantom direction matrix is a −90° rotation about RAS Z. The corrected
-reading is recorded in `mpr_contract_decision_input.md` §2.4. MPR orientation
-acceptance results remain pending the MPR contract implementation, so
-Phase 4A.1 is not yet complete.
+reading is recorded in `mpr_contract_decision_input.md` §2.4. The axial
+and coronal MPR contracts are proven and strict-tested; the sagittal
+plane remains on the NumPy index frame and is the next migration target.
+Phase 4A.1 is not yet complete until the sagittal plane is migrated and
+the acceptance results are recorded.
 
 ### 2.5 Early Phase 5 Delivery — Workspace Module Coupling
 
@@ -159,10 +174,12 @@ The DICOM visualization bug is considered resolved and must not be reopened as a
 1. [Completed 2026-11-27] Establish the synthetic asymmetric phantom and its geometry/intensity reference tests.
 2. Establish objective MPR orientation and 3D rendering results against the phantom.
    - [Completed 2026-11-28] The decision input for the MPR mechanism is recorded in `mpr_contract_decision_input.md`. `vtkImageReslice` was approved with a caveat: the team previously experienced problems with this library, and the migration must begin with a documented investigation of those problems before any production change.
-   - [Completed 2026-11-28] The orientation and 3D-bounds test scaffolding is in place (`test_reference_phantom_orientation.py`, `test_reference_phantom_3d_bounds.py`). 3D bounds assertions pass strictly. Orientation assertions remain `xfail` pending the MPR contract implementation.
-   - [Next] Investigate and document the historical `vtkImageReslice` problems before any production change.
+   - [Completed 2026-11-28] The investigation is recorded in `vtk_image_reslice_investigation.md`. The orientation and 3D-bounds test scaffolding is in place (`test_reference_phantom_orientation.py`, `test_reference_phantom_3d_bounds.py`). 3D bounds assertions pass strictly.
+   - [Completed 2026-11-29] Axial plane migrated to `vtkImageReslice`. Contract `arr == np.flipud(volume.data[k].T)`, shape `(nx, ny)`, proven at `k=2` and `k=5`; strict test in place.
+   - [Completed 2026-11-29] Coronal plane migrated to `vtkImageReslice`. Contract `arr == np.flipud(volume.data[:, j, :].T)`, shape `(nx, nz)`, proven at `j=2` and `j=8`; strict test in place. See `vtk_image_reslice_investigation.md` §3.1.1.
+   - [Next] Sagittal plane. Same contract, `arr == np.flipud(volume.data[:, :, i].T)`, shape `(ny, nz)`; the investigation script already validated it at `i=2` and `i=11`. Document, add the helper, add the strict test, and migrate.
 3. Validate Scene integration and persistence.
-4. Complete the minimal `RenderingAdapter`.
+4. Complete the minimal `RenderingAdapter` — re-evaluate whether it is needed at all; it was deleted in `2ca96f0` because it was never implemented nor consumed.
 5. Run the Phase 4A acceptance suite on Windows.
 6. Close Phase 4A before beginning Phase 4B.
 
@@ -328,31 +345,34 @@ Phase 4 is divided into two milestones. This section is a handoff summary; `impl
 **Status:** In progress.
 
 **Current increment:** Imaging Reference Phantom v1 and its deterministic
-geometry/intensity tests are complete. The MPR contract decision input is
-recorded in `mpr_contract_decision_input.md`: `vtkImageReslice` was
-approved by the developer on 2026-11-28 with an explicit caveat that the
-team previously experienced problems with this library. Migration to
-`vtkImageReslice` must begin with a documented investigation of those
-problems, not with a direct rewrite. Orientation tests against the phantom
-are in place and marked `xfail` until the contract is implemented.
+geometry/intensity tests are complete. Axial and coronal MPR paths are
+migrated to `vtkImageReslice` with proven RAS contracts and strict tests.
+The sagittal plane remains on the NumPy index frame and is the next
+migration target; it will use the same contract
+(`arr == np.flipud(volume.data[:, :, i].T)`, shape `(ny, nz)`), already
+validated by the investigation script at `i=2` and `i=11`.
+
+The historical `vtkImageReslice` investigation is complete; see
+`vtk_image_reslice_investigation.md`. The developer's caveat was honored
+by documenting the historical problems before any production change.
+See `mpr_contract_decision_input.md` §3 and §5.
 
 Note: `docs/known_issues/dicom_visualization_bug.md` no longer exists.
 The resolved DICOM visualization bug is treated as a precondition per §3
-and is not reopened. If the historical `vtkImageReslice` investigation
-reveals an interaction with axis interpretation, the `xfail` orientation
-tests must be re-scoped before promotion.
+and is not reopened.
 
 Initial sequence:
 
 1. [Completed] Define the Imaging Reference Dataset using a synthetic asymmetric phantom.
 2. [Completed] Specify known dimensions, spacing, orientation, origin, slice positions, and intensity regions.
-3. [In progress 2026-11-28] Establish objective reference results for MPR and 3D.
+3. [In progress 2026-11-29] Establish objective reference results for MPR and 3D.
    - The orientation and 3D-bounds test scaffolding is in place.
-   - Orientation assertions remain `xfail` pending the MPR contract.
-   - The decision input is recorded in `mpr_contract_decision_input.md`.
-   - [Next] Investigate and document the historical `vtkImageReslice` problems before any production change.
+   - The decision input and the historical investigation are recorded.
+   - Axial contract proven and strict-tested (`k=2`, `k=5`).
+   - Coronal contract proven and strict-tested (`j=2`, `j=8`).
+   - [Next] Sagittal contract. Same shape and expression as axial/coronal, different axes; already validated by the investigation script.
 4. Complete Scene integration and persistence.
-5. Implement the minimal `RenderingAdapter`.
+5. Re-evaluate the minimal `RenderingAdapter` — it was deleted in `2ca96f0` because it was never implemented nor consumed.
 6. Validate MPR and 3D against the reference dataset.
 7. Validate geometry, orientation, intensity, crosshair, and resource lifecycle.
 8. Run Windows rendering and integration tests.
@@ -483,22 +503,43 @@ along the physical normal. The output is **RAS-aligned**:
 `arr == np.flipud(volume.data[k].T)` exactly, shape `(nx, ny)`.
 
 This contract was proven empirically against the Phase 4A reference
-phantom for `k=2` and `k=5`, and is now enforced by
+phantom for `k=2` and `k=5`, and is enforced by
 `test_axial_slice_preserves_in_plane_orientation` (strict, no xfail).
 See `mpr_contract_decision_input.md` §5 for the decision record.
 
+[Completed 2026-11-29] Coronal plane migrated to `vtkImageReslice`.
+
+The coronal MPR path uses the same adapter↔reslicer rule:
+`x_axis = direction[:, 0]`, `y_axis = direction[:, 2]`,
+`normal = direction[:, 1]`, slice origin advanced along the normal by
+`j * spacing[1]`. The output is RAS-aligned:
+`arr == np.flipud(volume.data[:, j, :].T)` exactly, shape `(nx, nz)`.
+
+Proven empirically against the phantom for `j=2` and `j=8` (`j=5` is a
+phantom symmetry and is not discriminating). Enforced by
+`test_coronal_slice_preserves_in_plane_orientation` (strict, no xfail).
+See `vtk_image_reslice_investigation.md` §3.1.1 for the contract record.
+
 **Pendências registradas para as próximas conversas:**
 
-1. **Coronal plane** — próxima conversa. Migrar para `vtkImageReslice`
-   seguindo o mesmo contrato RAS agora provado para o axial. Validar
-   contra o phantom antes de prosseguir.
-2. **Sagittal plane** — conversa seguinte. Mesmo contrato, mesma
-   validação contra o phantom.
-3. **`QImage.flipped(Vertical)` no `_render_slice`** — revisar para o
-   axial RAS. A imagem RAS já tem o topo em +Y (anterior); o flip
-   vertical pode estar invertendo. Validar com o phantom ou volume
-   real, com teste de UI. Fora do escopo desta conversa.
-4. **Phantom com direção oblíqua** — Fase 7. O phantom atual tem
+1. **Sagittal plane** — próxima conversa. Migrar para
+   `vtkImageReslice` seguindo o mesmo contrato RAS
+   (`arr == np.flipud(volume.data[:, :, i].T)`, shape `(ny, nz)`,
+   `x_axis = direction[:, 1]`, `y_axis = direction[:, 2]`,
+   `normal = direction[:, 0]`, slice origin advanced along the normal
+   by `i * spacing[0]`). O script de investigação já validou o
+   contrato em `i=2` e `i=11`; falta documentar, adicionar o helper,
+   ativar o teste estrito e migrar. Evitar `i=7` como caso único
+   (simetria do phantom).
+2. **`QImage.flipped(Vertical)` no `_render_slice`** — revisar para
+   axial **e** coronal RAS. O axial RAS já tem o topo em +Y (anterior);
+   o coronal RAS tem o topo em +Z (superior). O flip vertical
+   compartilhado pode estar correto para um plano e errado para o
+   outro (ou errado para ambos). O sagital ainda usa index-frame e
+   compartilha o mesmo flip. Validar os três planos com o phantom ou
+   volume real, com teste de UI. Fora do escopo das conversas de
+   migração de planos.
+3. **Phantom com direção oblíqua** — Fase 7. O phantom atual tem
    `normal = [0,0,1]`; um phantom oblíquo cobre o cálculo geral da
    normal (`origin + k * spacing[2] * normal`).
 
@@ -516,8 +557,9 @@ previously experienced problems with this library. See
 mpr_contract_decision_input.md §3 and §6.
 
 [Completed 2026-11-28] Add focused orientation and slice-selection
-regression tests. Orientation tests are xfail pending the contract
-implementation; 3D bounds tests pass strictly.
+regression tests. Axial and coronal are now strict (the axial `xfail`
+was promoted on 2026-11-29; the coronal test was added strict on
+2026-11-29). Sagittal remains geometry-only until migrated.
 
 [Completed 2026-11-28] Establish 3D bounds reference results. Rendering
 and resource-lifecycle reference results remain part of item 7.
