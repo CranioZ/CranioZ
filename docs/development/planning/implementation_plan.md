@@ -1,9 +1,9 @@
 # Implementation Plan
 
-**Document type:** Roadmap and execution plan  
-**Status:** Living document  
-**Scope:** Phased implementation of the CranioZ platform, from foundation to release  
-**Last updated:** 2026-11-27
+**Document type:** Roadmap and execution plan
+**Status:** Living document
+**Scope:** Phased implementation of the CranioZ platform, from foundation to release
+**Last updated:** 2026-11-30
 
 ---
 
@@ -57,12 +57,12 @@ The roadmap contains eleven phases. Phase 4 is divided into two milestones to is
 | 1 | Contracts, Core Domain & i18n | Complete | Domain contracts, repositories, localization |
 | 2 | Workspace Engine & Icons | Complete | Workspace, themes, icon infrastructure |
 | 3 | Project, Home Page & Professional Module | Complete | Project lifecycle, Professional module foundation |
-| 4A | Imaging Core & Rendering Validation | In progress | DICOM-to-Scene pipeline, validated MPR/3D |
+| 4A | Imaging Core & Rendering Validation | In progress | DICOM-to-Scene pipeline, Scene persistence, validated MPR/3D |
 | 4B | Import & Visualization UI | Planned | Import Dialog, layouts, tools, presets |
 | 5 | Clinical Flows & Panel Registry | Planned | WorkflowEngine, panels, layout persistence |
 | 6 | Clinical Pipeline | Planned | Segmentation, cephalometry, osteotomy, guides |
 | 7 | Scientific Validation | Planned | Geometric, clinical, usability validation |
-| 8 | Scientific Product (Release 1.0) | Planned | Packaging, persistence, documentation, publication |
+| 8 | Scientific Product (Release 1.0) | Planned | Packaging, project-wide persistence, documentation, publication |
 | 9 | Extensibility (Release 2.0) | Planned | Module and Plugin APIs |
 | 10 | AI and Nodes (Release 3.0) | Planned | Node system, AI assistance, MCP |
 
@@ -99,6 +99,9 @@ Phase 4A is the active implementation phase. The remaining Professional screens 
 | Icon Foundation | 2 | SVG provider, fallback, recolor, cache, HiDPI, and six Professional assets | Complete |
 | Home Page Refinement | 3 | SVG action icons, collapsible search, StartButton sizing, and project management with selection/removal | Complete |
 | Phase 3 Closure | 3 | Project lifecycle, Home Page, Professional profile and navigation; remaining Professional screens deferred | Complete |
+| Phase 4A.1 | 4A | Imaging Reference Phantom v1; axial, coronal, and sagittal MPR migrated to `vtkImageReslice` with strict RAS tests | Complete 2026-11-29 |
+| Phase 4A.2 (read/write) | 4A | `ProjectPathResolver.scene_file`, `scene_persistence.py`, `FilesystemSceneProvider` (read), `Scene.revision`, `Scene.mark_clean()` | Complete 2026-11-30 |
+| Phase 4A.2 (autosave) | 4A | `ScenePersistence` Protocol, `FilesystemSceneProvider.save`, `MainWindow` autosave, bootstrap wiring | Complete 2026-11-30 |
 
 ### 5.2 Sprint L — Professional Module
 
@@ -111,12 +114,9 @@ Phase 4A is the active implementation phase. The remaining Professional screens 
 - **L.1:** Professional domain, SQLite profile persistence, repository/service, command/query flow, ProfessionalEditor, Tela 2, central-Area composition, and `professional.*` settings — complete.
 - **L.2:** Navigation, section organization, drag ordering, and persistence for the delivered profile workflow — complete for the accepted Phase 3 scope. `IconSidebar` provides the six Professional tabs; the active tab is restored and persisted through `professional.ui.last_section`, and unimplemented tabs show localized placeholder pages. `CollapsibleSection` is integrated into the Tela 2 profile groups. Their `DragList` order and expanded/collapsed state are restored and persisted through `professional.ui.navigation_order` and `professional.ui.collapsed_sections`. The Tela 2 ordering interface was visually approved on 2026-11-26.
 
-The `ModuleUISpec` ownership decision and the visual approval of Tela 2
-were completed on 2026-11-26.
+The `ModuleUISpec` ownership decision and the visual approval of Tela 2 were completed on 2026-11-26.
 
-Tela 2 does not expose visibility controls in its profile sections. Per the
-UI prototype, top-level module tab visibility and ordering belong to the
-Tela 7 reorganization dialog.
+Tela 2 does not expose visibility controls in its profile sections. Per the UI prototype, top-level module tab visibility and ordering belong to the Tela 7 reorganization dialog.
 
 On 2026-11-27, the developer determined that the remaining Professional pages neither block nor unlock any phase. Phase 3 is therefore closed with Telas 3–7 and the remaining Professional capabilities deferred to future module work. Their progress, owner, and target dates are recorded in `next_steps.md`.
 
@@ -255,6 +255,11 @@ SQLite persistence and background disk reconciliation are deferred to Phase 8.
 
 This milestone is the principal technical gate for the imaging subsystem. UI expansion must not conceal unresolved rendering or geometry problems.
 
+**Current increment (2026-11-30):** Scene persistence read/write, revision
+tracking, and Scene-level autosave are complete. Phase 4A remains open for
+the outstanding MPR rendering acceptance items and the `RenderingAdapter`
+re-evaluation. See §4A.2 and §4A.6.
+
 #### 4A.1 Reference Dataset
 
 Create a controlled **Imaging Reference Dataset** before declaring the rendering pipeline validated.
@@ -270,7 +275,7 @@ The initial dataset should include a synthetic asymmetric phantom with:
 
 The dataset must be reproducible and independent of patient data.
 
-**Current dataset baseline (2026-11-27):**
+**Current dataset baseline (2026-11-30):**
 
 - `tests/fixtures/imaging/reference_phantom.py` defines the versioned
   asymmetric phantom, including dimensions, spacing, origin, direction,
@@ -278,18 +283,42 @@ The dataset must be reproducible and independent of patient data.
 - `tests/integration/imaging/test_reference_phantom.py` verifies deterministic
   generation, index-to-world mapping, physical sampling, and NumPy-to-VTK
   preservation of dimensions, spacing, origin, direction, and intensities.
-
-MPR orientation and 3D rendering expected results against this dataset remain
-pending. The reference dataset is therefore established, but Phase 4A.1 is not
-complete until those acceptance results are added.
+- `tests/integration/imaging/test_reference_phantom_orientation.py` contains
+  three strict per-plane assertions:
+  - `test_axial_slice_preserves_in_plane_orientation`, proven at `k=2` and `k=5`.
+  - `test_coronal_slice_preserves_in_plane_orientation`, proven at `j=2` and `j=8`.
+  - `test_sagittal_slice_preserves_in_plane_orientation`, proven at `i=2` and `i=11`.
+  The axial assertion was promoted from `xfail` on 2026-11-29; the coronal
+  and sagittal assertions were added strict on 2026-11-29. No production MPR
+  code is imported by the geometry-only tests; the three strict assertions
+  exercise the production reslice helpers directly.
+- `tests/integration/imaging/test_reference_phantom_3d_bounds.py` contains
+  two deterministic 3D physical bounds tests against `VtkImageAdapter` via
+  `TransformIndexToPhysicalPoint`. No render window.
 
 The MPR contract decision input is recorded in
 `mpr_contract_decision_input.md`. `vtkImageReslice` was approved by the
 developer on 2026-11-28 with an explicit caveat: the team previously
-experienced problems with this library. Migration must begin with a
-documented investigation of those problems. Orientation tests are in place
-and marked `xfail` pending the contract implementation. Phase 4A.1 remains
-incomplete until the MPR orientation acceptance results are added.
+experienced problems with this library. Migration began with a documented
+investigation (`vtk_image_reslice_investigation.md`). The per-plane contracts
+are recorded in §3.1, §3.1.1, and §3.1.2 of that document.
+
+The phantom's direction matrix is a −90° rotation about RAS Z. The corrected
+reading is recorded in `mpr_contract_decision_input.md` §2.4. The three
+MPR planes (axial, coronal, sagittal) are migrated to `vtkImageReslice`
+with proven RAS contracts, strict tests, and documented helpers in `MPRView`
+(`_axial_slice_via_reslice`, `_coronal_slice_via_reslice`,
+`_sagittal_slice_via_reslice`).
+
+Phase 4A.1 remains open only for the following items, which do not block
+Scene persistence but are required for Phase 4A acceptance:
+
+1. **`QImage.flipped(Vertical)` review** in `_render_slice` for the three
+   RAS planes.
+2. **Oblique-direction phantom** for the general normal calculation
+   (deferred to Phase 7).
+3. **Performance benchmark** of `vtkImageReslice` on the reference
+   clinical dataset (400×400×248).
 
 #### 4A.2 Imaging and Scene Integration
 
@@ -306,6 +335,38 @@ incomplete until the MPR orientation acceptance results are added.
 - Preserve source DICOM as canonical data.
 - Define External Reference and Managed Copy behavior.
 - Implement VTI export with round-trip validation.
+
+**Scene persistence — completed 2026-11-30:**
+
+- `ProjectPathResolver.scene_file` and `SCENE_FILE_NAME`.
+- `scene_persistence.py`: `read_scene_file` and `write_scene_file` with
+  atomic writes (`.tmp` + `rename`) and error mapping to
+  `ProjectCorrupted` / `ProjectStorageError` / `ProjectNotFound` per
+  ADR-0009 §2.7.
+- `FilesystemSceneProvider` (read side): `get_scene`, `set_project`,
+  `clear`, `has_cached_scene`, `current_project_id`.
+- `Scene.revision` with effective-mutation-only increments.
+- `Scene.mark_clean()` and `scene_from_dict` baseline reset, so a Scene
+  loaded from disk starts at revision 0 and does not trigger autosave
+  immediately after opening a clean project.
+
+**Scene autosave — completed 2026-11-30:**
+
+- `ScenePersistence` Protocol (`set_project`, `save(scene)`, `clear`).
+- `FilesystemSceneProvider.save(scene: Scene)`.
+- `MainWindow` autosave timer (5 s), dirty tracking via `Scene.revision`,
+  final save on close, and safe project switching.
+- Bootstrap wiring in `__main__.py`.
+
+Scene-level autosave is implemented in Phase 4A as a *subset* of the
+Phase 8 project-wide autosave. It persists `scene.json` only while the
+project is open. It does not persist `DomainObjectStore`, `layout.json`,
+or `workflow.json`, and it does not include backup rotation, a
+transaction journal, crash recovery, configurable intervals, or an
+explicit Save button. Those remain Phase 8 responsibilities.
+
+See `next_steps.md` §10.3 for the full approved scope, decisions,
+file list, and test plan.
 
 Existing implementations of `DicomSorter`, `DicomValidator`, `DicomSeriesReader`, `ImportReport`, and `VtkImageAdapter` must be validated through the complete pipeline rather than treated as proof of end-to-end correctness.
 
@@ -347,9 +408,38 @@ Complete module discovery and registration for:
 
 This milestone provides module infrastructure and discovery only. It does not execute clinical workflows.
 
-**Tests:** DICOM import, geometry, calibration, NumPy/VTK interoperability, Scene lifecycle, persistence, reference dataset, MPR/3D rendering, and module registration.
+#### 4A.6 Scene Persistence Subsystem (added 2026-11-30)
 
-**Status:** In progress.
+This sub-milestone records the Scene persistence work explicitly. It is
+a dependency for the DICOM-to-Scene acceptance criteria in §4A.4 and
+for Phase 4B resource management.
+
+Deliverables:
+
+- `ProjectPathResolver.scene_file` — Complete 2026-11-30.
+- `scene_persistence.read_scene_file` / `write_scene_file` — Complete 2026-11-30.
+- `FilesystemSceneProvider` (read side) — Complete 2026-11-30.
+- `Scene.revision` and `Scene.mark_clean()` — Complete 2026-11-30.
+- `ScenePersistence` Protocol — Complete 2026-11-30.
+- `FilesystemSceneProvider.save(scene)` — Complete 2026-11-30.
+- `MainWindow` autosave (5 s timer) — Complete 2026-11-30.
+- Bootstrap wiring in `__main__.py` — Complete 2026-11-30.
+
+Architectural constraints:
+
+- The `ProjectManager` remains ignorant of Scene (ADR-0008 §2.4).
+- The `ProjectContext` carries no services (`project.md` §17); the
+  `MainWindow` receives `scene_provider` and `scene_persistence` by
+  dependency injection.
+- `save` is synchronous on the GUI thread; no `TaskManager`, no lock,
+  no additional concurrency abstraction.
+- The `QTimer` used for autosave is a UI tick, not a substitute for
+  `TaskManager` off-thread execution. See §7.4.
+
+**Tests:** DICOM import, geometry, calibration, NumPy/VTK interoperability, Scene lifecycle, persistence, reference dataset, MPR/3D rendering, Scene revision, `mark_clean`, and module registration.
+
+**Status:** Scene persistence complete. Phase 4A remains in progress for
+the MPR rendering acceptance items and `RenderingAdapter` re-evaluation.
 
 ### Phase 4B — Import & Visualization UI
 
@@ -578,7 +668,12 @@ Clinical validation must use the approved dataset and protocol established in Ph
 
 **Distribution and reliability**
 - Windows installer.
-- Autosave and crash recovery.
+- Project-wide autosave and crash recovery. (Scene-level autosave was
+  anticipated to Phase 4A on 2026-11-30; see §4A.2 and §4A.6. Phase 8
+  remains responsible for `DomainObjectStore` persistence, `layout.json`
+  and `workflow.json` persistence, backup rotation, transaction journal,
+  crash recovery / session restoration, and configurable autosave
+  intervals.)
 - Performance profiling and optimization.
 - Release packaging and versioning.
 - Final user and developer documentation.
@@ -686,6 +781,17 @@ These are targets, not verified performance claims.
 - Cancellation is cooperative.
 - `QTimer` must not be used as a substitute for background execution.
 
+**Clarification for the Scene autosave (2026-11-30):** the Scene autosave
+uses a `QTimer` to schedule writes of `scene.json`. This is not a
+violation of the rule above. The rule prohibits using `QTimer` to *simulate*
+off-thread execution for work that should use `TaskManager`. The Scene
+autosave writes a small JSON payload (KBs, not MBs) synchronously on the
+GUI thread; there is no long-running work to offload. The `QTimer` is a
+UI tick that triggers a fast, synchronous write; it is not used as a
+background-execution mechanism. If future Scene persistence grows to
+include large payloads or external backends, the write must move to
+`TaskManager`.
+
 ### 7.5 Telemetry and Privacy
 
 - Long-running operations emit telemetry through `TelemetrySink`, using correlation IDs (ADR-0012).
@@ -784,16 +890,16 @@ The complete DICOM-to-Scene-to-rendering path must still pass the Phase 4A refer
 
 ### 9.6 Validation Baseline
 
-The last recorded full validation baseline, rerun on 2026-11-28 after the early
-Workspace module-coupling delivery, is:
+The last recorded full validation baseline, rerun on 2026-11-30 after the
+Scene autosave delivery, is:
 
-- 1951 passed.
+- 2032 passed.
 - 0 failed.
 - 0 errors.
 - 2 skipped.
 - `ruff check` clean.
-- `ruff format --check` clean (653 files).
-- `mypy src` clean (329 source files).
+- `ruff format --check` clean (664 files).
+- `mypy src` clean (332 source files).
 
 Each subsequent sprint must record its own validation results.
 

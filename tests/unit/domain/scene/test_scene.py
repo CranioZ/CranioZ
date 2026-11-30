@@ -125,6 +125,18 @@ def test_revision_bumps_on_set_parent() -> None:
     assert scene.revision == 3
 
 
+def test_revision_does_not_bump_on_set_parent_when_same() -> None:
+    scene = Scene()
+    scene.add_object("parent")
+    scene.add_object("child")
+    scene.set_parent("child", "parent")
+    before = scene.revision
+
+    scene.set_parent("child", "parent")
+
+    assert scene.revision == before
+
+
 def test_revision_bumps_on_clear_parent() -> None:
     scene = Scene()
     scene.add_object("parent")
@@ -134,11 +146,32 @@ def test_revision_bumps_on_clear_parent() -> None:
     assert scene.revision == 4
 
 
+def test_revision_does_not_bump_on_clear_parent_when_already_root() -> None:
+    scene = Scene()
+    scene.add_object("root")
+    before = scene.revision
+
+    scene.clear_parent("root")
+
+    assert scene.revision == before
+
+
 def test_revision_bumps_on_set_transform() -> None:
     scene = Scene()
     scene.add_object("o-1")
     scene.set_transform("o-1", Transform(translation=Vector3(1.0, 2.0, 3.0)))
     assert scene.revision == 2
+
+
+def test_revision_does_not_bump_on_identical_transform() -> None:
+    scene = Scene()
+    scene.add_object("o-1")
+    scene.set_transform("o-1", Transform(translation=Vector3(1.0, 2.0, 3.0)))
+    before = scene.revision
+
+    scene.set_transform("o-1", Transform(translation=Vector3(1.0, 2.0, 3.0)))
+
+    assert scene.revision == before
 
 
 def test_revision_bumps_on_add_relationship() -> None:

@@ -81,9 +81,6 @@ from cranioz.application.project.index_synchronizer import (  # noqa: E402
     SynchronizedProjectIndex,
 )
 from cranioz.application.project.manager import ProjectManager  # noqa: E402
-from cranioz.application.scene.scene_provider import (  # noqa: E402
-    InMemorySceneProvider,
-)
 from cranioz.config.loader import ConfigurationLoader  # noqa: E402
 from cranioz.config.schema import Config  # noqa: E402
 
@@ -123,6 +120,9 @@ from cranioz.infrastructure.professional import (  # noqa: E402
 )
 from cranioz.infrastructure.project.filesystem_project_repository import (  # noqa: E402
     FilesystemProjectRepository,
+)
+from cranioz.infrastructure.scene.filesystem_scene_provider import (  # noqa: E402
+    FilesystemSceneProvider,
 )
 from cranioz.infrastructure.settings.filesystem_settings_service import (  # noqa: E402
     FilesystemSettingsService,
@@ -383,7 +383,7 @@ def main() -> int:
     catalog, manager = _build_project_subsystem(app_paths, event_bus)
 
     # ----- Scene -----------------------------------------------------
-    scene_provider = InMemorySceneProvider()
+    scene_provider = FilesystemSceneProvider(projects_root=app_paths.projects_root)
     domain_object_store = DomainObjectStore()
     _logger.debug("SceneProvider initialized: %r", scene_provider)
     _logger.debug("DomainObjectStore initialized: %r", domain_object_store)
@@ -432,6 +432,7 @@ def main() -> int:
         command_dispatcher=command_dispatcher,
         command_bus=command_bus,
         scene_provider=scene_provider,
+        scene_persistence=scene_provider,
         domain_object_store=domain_object_store,
         translation_service=translation_service,
         editor_context_extras=editor_context_extras,

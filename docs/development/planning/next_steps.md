@@ -61,28 +61,29 @@ Phase 3 closed on 2026-11-27. Sprint L delivered the Professional profile and na
 | Phase 4A.1 axial MPR migration to `vtkImageReslice` | Complete 2026-11-29 |
 | Phase 4A.1 coronal MPR migration to `vtkImageReslice` | Complete 2026-11-29 |
 | Phase 4A.1 sagittal MPR migration to `vtkImageReslice` | Complete 2026-11-29 |
-| Phase 4A.2 ProjectPathResolver.scene_file | Complete 2026-11-30 |
-| Phase 4A.2 scene.json read/write (`scene_persistence.py`) | Complete 2026-11-30 |
-| Phase 4A.2 FilesystemSceneProvider (read-only) | Complete 2026-11-30 |
-| Phase 4A.2 Scene.revision | Pending |
-| Phase 4A.2 ScenePersistence Protocol | Pending |
-| Phase 4A.2 FilesystemSceneProvider.save | Pending |
-| Phase 4A.2 Scene autosave (5 s timer, dirty tracking) | Pending |
-| Phase 4A.2 MainWindow integration | Pending |
-| Phase 4A.2 bootstrap wiring in `__main__.py` | Pending |
+| Phase 4A.2 `ProjectPathResolver.scene_file` | Complete 2026-11-30 |
+| Phase 4A.2 `scene.json` read/write (`scene_persistence.py`) | Complete 2026-11-30 |
+| Phase 4A.2 `FilesystemSceneProvider` (read-only) | Complete 2026-11-30 |
+| Phase 4A.2 `Scene.revision` counter | Complete 2026-11-30 |
+| Phase 4A.2 `Scene.mark_clean()` and `scene_from_dict` baseline | Complete 2026-11-30 |
+| Phase 4A.2 `ScenePersistence` Protocol | Complete 2026-11-30 |
+| Phase 4A.2 `FilesystemSceneProvider.save(scene)` | Complete 2026-11-30 |
+| Phase 4A.2 Scene autosave (5 s timer, dirty tracking) | Complete 2026-11-30 |
+| Phase 4A.2 `MainWindow` autosave integration | Complete 2026-11-30 |
+| Phase 4A.2 bootstrap wiring in `__main__.py` | Complete 2026-11-30 |
 
 ### 2.2 Current Validation Baseline
 
-Last recorded baseline after the `FilesystemSceneProvider` delivery, 2026-11-30:
+Last recorded baseline after the Scene autosave delivery, 2026-11-30:
 
-- 1992 passed.
+- 2032 passed.
 - 0 failed.
 - 0 errors.
 - 2 skipped.
 - 0 xfailed.
 - `ruff check` clean.
-- `ruff format --check` clean (660 files).
-- `mypy src` clean (331 source files).
+- `ruff format --check` clean (664 files).
+- `mypy src` clean (332 source files).
 
 The previous baselines, in order:
 
@@ -91,15 +92,13 @@ The previous baselines, in order:
 - 2026-11-29, after the axial migration: 1959 passed, 2 skipped,
   0 xfailed, 658 files formatted. The single `xfail` was promoted to a
   strict assertion as part of the axial migration.
-- 2026-11-29, after the coronal migration: 1960 passed (the strict
-  coronal orientation test added).
-- 2026-11-29, after the sagittal migration: 1961 passed (the strict
-  sagittal orientation test added).
-- 2026-11-30, after the ProjectPathResolver.scene_file delivery:
-  1962 passed.
-- 2026-11-30, after the scene_persistence.py delivery: 1978 passed.
-- 2026-11-30, after the FilesystemSceneProvider (read-only) delivery:
-  1992 passed.
+- 2026-11-29, after the coronal migration: 1960 passed.
+- 2026-11-29, after the sagittal migration: 1961 passed.
+- 2026-11-30, after `ProjectPathResolver.scene_file`: 1962 passed.
+- 2026-11-30, after `scene_persistence.py`: 1978 passed.
+- 2026-11-30, after `FilesystemSceneProvider` (read-only): 1992 passed.
+- 2026-11-30, after `Scene.revision` and `Scene.mark_clean()`: 2013 passed.
+- 2026-11-30, after Scene autosave: 2032 passed.
 
 Update the baseline after each subsequent completed delivery.
 
@@ -144,17 +143,10 @@ intensity values.
 The MPR orientation work on 2026-11-28 and 2026-11-29 produced:
 
 - `tests/integration/imaging/test_reference_phantom_orientation.py` — 5
-  deterministic geometry tests (direction-matrix reading, marker physical
-  placement, physical bounds) plus three strict per-plane assertions:
-  - `test_axial_slice_preserves_in_plane_orientation` (promoted from
-    `xfail` on 2026-11-29), proven at `k=2` and `k=5`.
-  - `test_coronal_slice_preserves_in_plane_orientation` (added strict
-    on 2026-11-29), proven at `j=2` and `j=8`.
-  - `test_sagittal_slice_preserves_in_plane_orientation` (added strict
-    on 2026-11-29), proven at `i=2` and `i=11`.
-  No production MPR code is imported by the geometry-only tests; the
-  three strict assertions exercise the production reslice helpers
-  directly.
+  deterministic geometry tests plus three strict per-plane assertions:
+  axial (promoted from `xfail` on 2026-11-29, proven at `k=2` and `k=5`),
+  coronal (added strict, proven at `j=2` and `j=8`), and sagittal
+  (added strict, proven at `i=2` and `i=11`).
 - `tests/integration/imaging/test_reference_phantom_3d_bounds.py` — 2
   deterministic 3D physical bounds tests against `VtkImageAdapter` via
   `TransformIndexToPhysicalPoint`. No render window.
@@ -167,14 +159,14 @@ helpers in `MPRView` (`_axial_slice_via_reslice`,
 `_coronal_slice_via_reslice`, `_sagittal_slice_via_reslice`). The
 per-plane contracts are recorded in `vtk_image_reslice_investigation.md`
 §3.1, §3.1.1, and §3.1.2. Phase 4A.1 remains open only for the flip
-vertical, oblique phantom, and performance benchmark items listed in §10.
+vertical, oblique phantom, and performance benchmark items listed in §10.2.
 
 **Antecipação 2026-11-30 — Scene-level autosave.** Scene-level autosave
 (5 s timer, dirty tracking via `Scene.revision`) is being implemented as
 part of Phase 4A.2. It persists `scene.json` only. Phase 8 remains
 responsible for project-wide autosave (`DomainObjectStore`,
 `layout.json`, `workflow.json`, backup rotation, journal, crash recovery)
-and configurable intervals. See §7 and §10 for the full scope.
+and configurable intervals. See §7 and §10.3 for the full scope.
 
 ### 2.5 Early Phase 5 Delivery — Workspace Module Coupling
 
@@ -202,26 +194,27 @@ The DICOM visualization bug is considered resolved and must not be reopened as a
 
 1. [Completed 2026-11-27] Establish the synthetic asymmetric phantom and its geometry/intensity reference tests.
 2. Establish objective MPR orientation and 3D rendering results against the phantom.
-   - [Completed 2026-11-28] The decision input for the MPR mechanism is recorded in `mpr_contract_decision_input.md`. `vtkImageReslice` was approved with a caveat: the team previously experienced problems with this library, and the migration must begin with a documented investigation of those problems before any production change.
-   - [Completed 2026-11-28] The investigation is recorded in `vtk_image_reslice_investigation.md`. The orientation and 3D-bounds test scaffolding is in place (`test_reference_phantom_orientation.py`, `test_reference_phantom_3d_bounds.py`). 3D bounds assertions pass strictly.
-   - [Completed 2026-11-29] Axial plane migrated to `vtkImageReslice`. Contract `arr == np.flipud(volume.data[k].T)`, shape `(nx, ny)`, proven at `k=2` and `k=5`; strict test in place.
-   - [Completed 2026-11-29] Coronal plane migrated to `vtkImageReslice`. Contract `arr == np.flipud(volume.data[:, j, :].T)`, shape `(nx, nz)`, proven at `j=2` and `j=8`; strict test in place. See `vtk_image_reslice_investigation.md` §3.1.1.
-   - [Completed 2026-11-29] Sagittal plane migrated to `vtkImageReslice`. Contract `arr == np.flipud(volume.data[:, :, i].T)`, shape `(ny, nz)`, proven at `i=2` and `i=11`; strict test in place. See `vtk_image_reslice_investigation.md` §3.1.2.
+   - [Completed 2026-11-28] The decision input for the MPR mechanism is recorded in `mpr_contract_decision_input.md`. `vtkImageReslice` was approved with a caveat.
+   - [Completed 2026-11-28] The investigation is recorded in `vtk_image_reslice_investigation.md`. Orientation and 3D-bounds test scaffolding in place.
+   - [Completed 2026-11-29] Axial plane migrated. Contract proven at `k=2` and `k=5`.
+   - [Completed 2026-11-29] Coronal plane migrated. Contract proven at `j=2` and `j=8`.
+   - [Completed 2026-11-29] Sagittal plane migrated. Contract proven at `i=2` and `i=11`.
 3. Validate Scene integration and persistence.
-   - [Em progresso 2026-11-30] `ProjectPathResolver.scene_file` (Complete)
-   - [Em progresso 2026-11-30] `scene_persistence.py` — `read_scene_file`/`write_scene_file` (Complete)
-   - [Em progresso 2026-11-30] `FilesystemSceneProvider` — leitura via `get_scene`, `set_project`, `clear` (Complete)
-   - [Pendente] `Scene.revision` (contador de dirty tracking)
-   - [Pendente] `ScenePersistence` Protocol (`set_project`, `save(scene)`, `clear`)
-   - [Pendente] `FilesystemSceneProvider.save(scene)`
-   - [Pendente] Autosave de Scene por timer de 5 s no `MainWindow`
-   - [Pendente] Integração `MainWindow` (`_on_project_open_requested`, `_close_active_project`, `_on_autosave_tick`)
-   - [Pendente] Wiring no `__main__.py`
+   - [Completed 2026-11-30] `ProjectPathResolver.scene_file`
+   - [Completed 2026-11-30] `scene_persistence.py` — `read_scene_file`/`write_scene_file`
+   - [Completed 2026-11-30] `FilesystemSceneProvider` — `get_scene`, `set_project`, `clear`
+   - [Completed 2026-11-30] `Scene.revision` counter
+   - [Completed 2026-11-30] `Scene.mark_clean()` and `scene_from_dict` baseline
+   - [Completed 2026-11-30] `ScenePersistence` Protocol (`set_project`, `save(scene)`, `clear`)
+   - [Completed 2026-11-30] `FilesystemSceneProvider.save(scene)`
+   - [Completed 2026-11-30] Autosave de Scene por timer de 5 s no `MainWindow`
+   - [Completed 2026-11-30] Integração `MainWindow`
+   - [Completed 2026-11-30] Wiring no `__main__.py`
 4. Re-evaluate the minimal `RenderingAdapter` — it was deleted in `2ca96f0` because it was never implemented nor consumed.
 5. Run the Phase 4A acceptance suite on Windows.
 6. Close Phase 4A before beginning Phase 4B.
 
-The flip-vertical, oblique-phantom, and performance-benchmark items listed in §10 remain open but do not block item 3. They are required for Phase 4A acceptance and must be resolved or explicitly deferred before the phase is closed.
+The flip-vertical, oblique-phantom, and performance-benchmark items listed in §10.2 remain open but do not block item 3. They are required for Phase 4A acceptance and must be resolved or explicitly deferred before the phase is closed.
 
 Professional Telas 3–7, L.0.2 Deliveries C/D, and the remaining Professional capabilities are future backlog work. They do not block Phase 4A.
 
@@ -257,7 +250,7 @@ Remaining actions:
 - [x] Decide the ownership and exposure contract for `ModuleUISpec`, respecting the package dependency rules established by ADR-0015.
 - [x] Align `professional.md` and related architecture documentation with the approved decision.
 - [x] Validate the Editor registration and Workspace materialization path.
-- [x] Decide whether application-level selection of `PROFESSIONAL_UI_SPEC` belongs to Sprint L or to the future module activation flow. The decision assigns selection to the UI Workspace composition root; the harness and integration test prove spec materialization.
+- [x] Decide whether application-level selection of `PROFESSIONAL_UI_SPEC` belongs to Sprint L or to the future module activation flow.
 - [x] Perform manual visual review of Tela 2.
 - [x] Record approval or required corrections.
 
@@ -265,7 +258,7 @@ Visual review on 2026-11-26 identified that the Tela 2 title was hidden
 under the Workspace Top Bar. Header clearance was corrected and the
 corrected Tela 2 was approved by the developer on 2026-11-26.
 
-**Approved decision (2026-11-26):** `PROFESSIONAL_UI_SPEC` remains owned by the UI Workspace composition layer and is selected and registered by the composition root. Built-in Modules must not import Workspace components or concrete Editors. This preserves the dependency boundaries established by ADR-0015 and the existing architecture guard.
+**Approved decision (2026-11-26):** `PROFESSIONAL_UI_SPEC` remains owned by the UI Workspace composition layer and is selected and registered by the composition root. Built-in Modules must not import Workspace components or concrete Editors.
 
 ### 4.2 L.2 — Professional Navigation
 
@@ -293,17 +286,9 @@ The following items belong to the future Professional backlog and do not block a
 - Migrate remaining appearance and icon usage in Professional widgets.
 - Validate keyboard and accessibility behavior across the complete Professional module.
 
-Visual validation on 2026-11-26 confirmed the Tela 2 section layout,
-expansion/collapse behavior, drag handles, ordering, and preview rendering.
-The developer approved the resulting interface.
-
 Tela 2 section visibility is not required by the approved prototype.
 Visibility and ordering controls belong to the Tela 7 top-level tab
 reorganization dialog.
-
-Tela 2 section order and expansion state are now restored and persisted
-independently through `professional.ui.navigation_order` and
-`professional.ui.collapsed_sections`.
 
 Professional-specific compositions must remain inside the Professional Editor unless a demonstrated reuse case justifies extracting them into system widgets.
 
@@ -385,35 +370,31 @@ Phase 4 is divided into two milestones. This section is a handoff summary; `impl
 **Status:** In progress.
 
 **Current increment:** Imaging Reference Phantom v1 and its deterministic
-geometry/intensity tests are complete. All three MPR planes (axial,
-coronal, sagittal) are migrated to `vtkImageReslice` with proven RAS
-contracts and strict tests. The per-plane contracts are recorded in
-`vtk_image_reslice_investigation.md` §3.1, §3.1.1, and §3.1.2.
+geometry/intensity tests are complete. All three MPR planes are migrated
+to `vtkImageReslice` with proven RAS contracts and strict tests.
+
+Scene persistence has two completed halves:
+
+- **Read/write:** `read_scene_file`, `write_scene_file`, and
+  `FilesystemSceneProvider` (`get_scene`, `set_project`, `clear`).
+- **Revision tracking:** `Scene.revision` with effective-mutation-only
+  increments, and `Scene.mark_clean()` called by `scene_from_dict` so a
+  Scene loaded from disk starts at revision 0.
+
+Scene-level autosave is complete. It persists only `scene.json`; the
+project-wide persistence responsibilities remain in Phase 8. See §10.3.
 
 The historical `vtkImageReslice` investigation is complete; see
 `vtk_image_reslice_investigation.md`. The developer's caveat was honored
 by documenting the historical problems before any production change.
-See `mpr_contract_decision_input.md` §3 and §5.
-
-The original record of the DICOM visualization bug
-(`docs/known_issues/dicom_visualization_bug.md`) was deleted in commit
-`4e3cb5a` (2026-11-27). A recovered copy is preserved and referenced by
-`vtk_image_reslice_investigation.md` §2. The resolved DICOM
-visualization bug is treated as a precondition per §3 and is not
-reopened.
 
 Initial sequence:
 
 1. [Completed] Define the Imaging Reference Dataset using a synthetic asymmetric phantom.
 2. [Completed] Specify known dimensions, spacing, orientation, origin, slice positions, and intensity regions.
 3. [Completed 2026-11-29] Establish objective reference results for MPR and 3D.
-   - The orientation and 3D-bounds test scaffolding is in place.
-   - The decision input and the historical investigation are recorded.
-   - Axial contract proven and strict-tested (`k=2`, `k=5`).
-   - Coronal contract proven and strict-tested (`j=2`, `j=8`).
-   - Sagittal contract proven and strict-tested (`i=2`, `i=11`).
-4. Complete Scene integration and persistence. (In progress; see §10.)
-5. Re-evaluate the minimal `RenderingAdapter` — it was deleted in `2ca96f0` because it was never implemented nor consumed.
+4. Complete Scene integration and persistence. (In progress; see §10.3.)
+5. Re-evaluate the minimal `RenderingAdapter`.
 6. Validate MPR and 3D against the reference dataset.
 7. Validate geometry, orientation, intensity, crosshair, and resource lifecycle.
 8. Run Windows rendering and integration tests.
@@ -457,13 +438,13 @@ It does not implement workflow execution. `WorkflowEngine` and Flow execution be
 | VTK `GetData()` deprecation | Deferred | VTK compatibility work |
 | Test stub documentation | Maintenance | Infrastructure tests |
 | Remaining hardcoded appearance literals | Tracked debt | Appearance architecture |
-| Botão Salvar explícito para Scene | Deferred | Backlog de UX; autosave cobre o caso de uso principal |
+| Explicit Save button for Scene | Deferred | UX backlog; autosave covers the main use case |
 | Autosave project-wide (Phase 8) | Planned | Phase 8 |
 | `DomainObjectStore` persistence | Planned | Phase 8 |
-| Journal de transações | Planned | Phase 8 |
+| Transaction journal | Planned | Phase 8 |
 | Backup rotation | Planned | Phase 8 |
 | Crash recovery | Planned | Phase 8 |
-| Configuração de intervalo de autosave via UI | Planned | Phase 8 |
+| Configurable autosave interval via UI | Planned | Phase 8 |
 
 ### 7.1 Logs Monitor
 
@@ -485,9 +466,7 @@ without a migrated SVG continue to use Unicode without changing their
 consumers. Progressive migration of the remaining assets is planned for Phase
 8. Do not create a second icon-management system.
 
-New SVG assets are added to:
-
-`src/cranioz/assets/icons/`
+New SVG assets are added to `src/cranioz/assets/icons/`.
 
 Rules for manual asset addition:
 
@@ -548,80 +527,39 @@ Record the execution date and actual results after each completed delivery.
 ### 10.1 Completed — MPR migrations (2026-11-29)
 
 [Completed 2026-11-29] Axial plane migrated to `vtkImageReslice`.
-
-The axial MPR path now uses `vtkImageReslice` with direction cosines
-derived from `VolumeGeometry.direction` and a slice origin advanced
-along the physical normal. The output is **RAS-aligned**:
-`arr == np.flipud(volume.data[k].T)` exactly, shape `(nx, ny)`.
-
-This contract was proven empirically against the Phase 4A reference
-phantom for `k=2` and `k=5`, and is enforced by
-`test_axial_slice_preserves_in_plane_orientation` (strict, no xfail).
-See `mpr_contract_decision_input.md` §3.1 and
-`vtk_image_reslice_investigation.md` §3.1 for the contract record.
+Contract: `arr == np.flipud(volume.data[k].T)`, shape `(nx, ny)`,
+proven at `k=2` and `k=5`. Strict test in place.
 
 [Completed 2026-11-29] Coronal plane migrated to `vtkImageReslice`.
-
-The coronal MPR path uses the same adapter↔reslicer rule:
-`x_axis = direction[:, 0]`, `y_axis = direction[:, 2]`,
-`normal = direction[:, 1]`, slice origin advanced along the normal by
-`j * spacing[1]`. The output is RAS-aligned:
-`arr == np.flipud(volume.data[:, j, :].T)` exactly, shape `(nx, nz)`.
-
-Proven empirically against the phantom for `j=2` and `j=8` (`j=5` is a
-phantom symmetry and is not discriminating). Enforced by
-`test_coronal_slice_preserves_in_plane_orientation` (strict, no xfail).
-See `vtk_image_reslice_investigation.md` §3.1.1 for the contract record.
+Contract: `arr == np.flipud(volume.data[:, j, :].T)`, shape `(nx, nz)`,
+proven at `j=2` and `j=8` (`j=5` is a phantom symmetry). Strict test in place.
 
 [Completed 2026-11-29] Sagittal plane migrated to `vtkImageReslice`.
-
-The sagittal MPR path uses the same adapter↔reslicer rule:
-`x_axis = direction[:, 1]`, `y_axis = direction[:, 2]`,
-`normal = direction[:, 0]`, slice origin advanced along the normal by
-`i * spacing[0]`. The output is RAS-aligned:
-`arr == np.flipud(volume.data[:, :, i].T)` exactly, shape `(ny, nz)`.
-
-Proven empirically against the phantom for `i=2` and `i=11` (`i=7` is a
-phantom symmetry along the in-plane horizontal axis and is not
-discriminating). Enforced by
-`test_sagittal_slice_preserves_in_plane_orientation` (strict, no xfail).
-See `vtk_image_reslice_investigation.md` §3.1.2 for the contract record.
+Contract: `arr == np.flipud(volume.data[:, :, i].T)`, shape `(ny, nz)`,
+proven at `i=2` and `i=11` (`i=7` is a phantom symmetry). Strict test in place.
 
 ### 10.2 Open MPR pendências (não bloqueiam Scene persistence)
 
 1. **`QImage.flipped(Vertical)` no `_render_slice`** — revisar para os
-   três planos RAS. O axial RAS já tem o topo em +Y (anterior); o
-   coronal e o sagital RAS têm o topo em +Z (superior). O flip vertical
-   compartilhado foi escolhido para a convenção index-frame anterior e
-   pode estar correto para um plano e errado para os outros (ou errado
-   para todos). Validar os três planos com o phantom ou volume real,
-   com teste de UI. Fora do escopo das conversas de migração de planos.
-   Ver `mpr_contract_decision_input.md` §3.1 item 1.
-2. **Phantom com direção oblíqua** — Fase 7. O phantom atual tem
-   `normal` alinhada com um eixo cardinal em cada plano, o que faz a
-   forma geral e a forma especial coincidirem. Um phantom oblíquo
-   cobre o cálculo geral da normal (`origin + i * spacing[i] * normal`).
-   Ver `mpr_contract_decision_input.md` §3.1 item 2.
+   três planos RAS. Ver `mpr_contract_decision_input.md` §3.1 item 1.
+2. **Phantom com direção oblíqua** — Fase 7. Ver
+   `mpr_contract_decision_input.md` §3.1 item 2.
 3. **Benchmark de performance** — executar `vtkImageReslice` no dataset
-   clínico de referência (400×400×248) e registrar o resultado como
-   parte da suíte de aceitação da Fase 4A
-   (`implementation_plan.md` §7.2). Ver
+   clínico de referência (400×400×248). Ver
    `mpr_contract_decision_input.md` §3.1 item 3.
 
 **Não expandir a UI de visualização antes dos critérios de aceitação
 de renderização da Fase 4A estarem satisfeitos.**
 
-### 10.3 Scene Autosave — Antecipação para Phase 4A (2026-11-30)
+### 10.3 Scene Autosave — Completed 2026-11-30
 
-Scene-level autosave is being implemented in Phase 4A as a subset of
-the Phase 8 project-wide autosave. This section is the authoritative
-handoff for the next conversation.
+Scene-level autosave was implemented in Phase 4A as a subset of the
+Phase 8 project-wide autosave.
 
 #### 10.3.1 Scope (approved by the developer on 2026-11-30)
 
 In scope:
 
-- `Scene.revision` counter (in-memory dirty tracking; not persistent versioning).
 - `ScenePersistence` Protocol (`set_project(project_id)`, `save(scene)`, `clear()`).
 - `FilesystemSceneProvider` implements both `SceneProvider` and `ScenePersistence`.
 - `FilesystemSceneProvider.save(scene: Scene)` method.
@@ -648,7 +586,7 @@ Out of scope (Phase 8):
 2. **Write signature:** `ScenePersistence.save(scene: Scene) -> None`. The Scene is passed explicitly; no implicit cache dependency.
 3. **`ScenePersistence` Protocol:** `set_project(project_id)`, `save(scene)`, `clear()`. `InMemorySceneProvider` does **not** implement `ScenePersistence`.
 4. **`MainWindow` injection:** receives `scene_provider: SceneProvider | None` and `scene_persistence: ScenePersistence | None`, both optional. In production, both point to the same `FilesystemSceneProvider`.
-5. **`Scene.revision` semantics:** increment only on effective mutation. See the table in §10.3.3.
+5. **`Scene.revision` semantics:** increment only on effective mutation. See §10.3.3.
 6. **`add_relationship`:** keeps current behavior (duplicates allowed, always increments). Registered as an A-Parte-1 pendência referencing `scene.md` §14.
 7. **`save` is synchronous:** no `TaskManager`, no thread, no lock. GUI thread serializes read and write.
 8. **Close behavior:** final save respects the same error handling as the autosave tick; failure is logged and the close proceeds (no user-facing dialog in this version). Project switch completes the previous project's close and persistence before configuring the new one.
@@ -656,8 +594,9 @@ Out of scope (Phase 8):
 10. **Timer creation:** only when `scene_persistence is not None`.
 11. **Tests:** deterministic; timer interval reduced or monkeypatched; no 5.5 s waits in the fast suite. Optional real-interval integration test may exist separately.
 12. **No lock, no `TaskManager`, no additional concurrency abstractions.** The GUI thread serializes reads and writes; the JSON payload is KBs, not MBs.
+13. **`scene_from_dict` baseline:** a Scene loaded from disk is, by definition, already persisted. `scene_from_dict` calls `Scene.mark_clean()` before returning, so the loaded Scene starts at `revision == 0` and does not trigger autosave immediately after opening a clean project.
 
-#### 10.3.3 `Scene.revision` table (approved)
+#### 10.3.3 `Scene.revision` table (approved, implemented 2026-11-30)
 
 | Método | Comportamento | Incrementa `revision`? |
 |---|---|---|
@@ -674,137 +613,52 @@ Out of scope (Phase 8):
 | `add_relationship` | Inclusão bem-sucedida | Sim |
 | `remove_relationship` | Relação removida | Sim |
 | `remove_relationship` | Relação inexistente | Não |
+| `mark_clean` | Sempre | Reseta para 0 (não incrementa) |
 
-#### 10.3.4 Files already created/modified in the 2026-11-30 session
+#### 10.3.4 Delivered files
 
 Created:
 
-- `src/cranioz/infrastructure/scene/scene_persistence.py` — `read_scene_file`, `write_scene_file`. Atomic write (`.tmp` + `rename`), error mapping to `ProjectCorrupted` / `ProjectStorageError` / `ProjectNotFound`. Validated by 16 tests.
-- `src/cranioz/infrastructure/scene/filesystem_scene_provider.py` — `FilesystemSceneProvider` with `get_scene`, `set_project`, `clear`, `has_cached_scene`, `current_project_id`. **Still missing `save(scene)`** — to be added in the next session.
-- `tests/infrastructure/scene/test_scene_persistence.py` — 16 tests.
-- `tests/infrastructure/scene/test_filesystem_scene_provider.py` — 14 tests.
+- `src/cranioz/application/scene/scene_persistence.py` — `ScenePersistence`
+  Protocol.
+- `tests/integration/ui/test_main_window_scene_persistence.py` —
+  deterministic autosave, retry, project-switch, and close tests.
 
 Modified:
 
-- `src/cranioz/infrastructure/project/project_path_resolver.py` — added `SCENE_FILE_NAME = "scene.json"` and `scene_file` property.
-- `tests/unit/infrastructure/project/test_project_path_resolver.py` — added `test_scene_file` and `assert SCENE_FILE_NAME == "scene.json"`; removed the duplicate `test_standard_file_names_are_constants` (F811 resolved).
+- `src/cranioz/infrastructure/scene/filesystem_scene_provider.py` —
+  implements `SceneProvider`, `ScenePersistence`, and `save(scene)`.
+- `src/cranioz/domain/scene/scene.py` — completes effective-mutation-only
+  revision semantics.
+- `src/cranioz/ui/main_window.py` — 5 s autosave timer, dirty tracking,
+  final save, and project-switch ordering.
+- `src/cranioz/__main__.py` — production wiring uses one
+  `FilesystemSceneProvider` for both ports.
+- Scene, provider, and MainWindow tests were extended.
 
-Not modified (untouched):
+#### 10.3.5 Validation
 
-- `ProjectManager`, `ProjectContext`, `ProjectRepository`, `DomainObjectStore`, `Scene` (to be modified for `revision`), `scene_commands`, `scene_handlers`, `MainWindow` (to be modified for autosave), `__main__` (to be wired).
+- Protocol conformance and `save` behavior are covered.
+- No-op hierarchy and transform mutations do not increment `revision`.
+- Autosave skips clean Scenes, preserves dirty state on failure, retries,
+  isolates project state, saves on close, and allows close after a failed
+  final save.
+- Full validation: 2032 passed, 2 skipped, 0 failed; Ruff and formatting
+  clean; mypy clean.
 
-#### 10.3.5 Files the next conversation needs to read
+#### 10.3.6 Remaining Phase 4A work
 
-The next conversation must read **only** the following files. Everything
-else is summarized in this handoff and must not be re-read.
+Scene persistence no longer blocks Phase 4A. The remaining acceptance work is:
 
-Production code (already read or created in the 2026-11-30 session):
-
-- `src/cranioz/domain/scene/scene.py` — current state before `revision` (to be modified).
-- `src/cranioz/infrastructure/scene/scene_persistence.py` — created; do not modify.
-- `src/cranioz/infrastructure/scene/filesystem_scene_provider.py` — created; extend with `save(scene)`.
-- `src/cranioz/infrastructure/scene/scene_serialization.py` — current state (do not modify).
-- `src/cranioz/infrastructure/project/project_path_resolver.py` — current state (do not modify).
-- `src/cranioz/ui/main_window.py` — current state (to be modified).
-- `src/cranioz/__main__.py` — current state (to be wired).
-
-Test files (already read or created in the 2026-11-30 session):
-
-- `tests/unit/domain/scene/test_scene.py` — current state (to be extended).
-- `tests/infrastructure/scene/test_scene_persistence.py` — created; do not modify.
-- `tests/infrastructure/scene/test_filesystem_scene_provider.py` — created; extend with `save` tests.
-- `tests/conftest.py` — already read (fixtures `main_window_with_open_project`, `make_theme_service`, `make_icon_provider`, `qapp`).
-
-Documents (already read; do not re-read in full):
-
-- `agents.md` — required reading.
-- `implementation_plan.md` — update §4A.2 and §8 per the diff below.
-- `next_steps.md` — this file.
-
-Do **not** re-read: ADR-0001 through ADR-0018, `scene.md`, `project.md`,
-`overview.md`, `medical-imaging-infrastructure.md`, `objects.md`,
-`scene_provider.py`, `scene_query.py`, `domain_object_store.py`,
-`transform.py`, `scene_query_adapter.py`, `scene_commands.py`,
-`scene_handlers.py`, `project_manager.py`, `project_context.py`,
-`project_events.py`, `project_errors.py`, `filesystem_project_repository.py`,
-`editor_context.py`, `command_bus.py`, `service_container.py`,
-`test_project_path_resolver.py`, `test_main_window.py`,
-`test_scene_serialization.py`, `test_scene_provider.py`, `test_import_dicom.py`.
-
-#### 10.3.6 Files to create in the next conversation
-
-- `src/cranioz/application/scene/scene_persistence.py` — `ScenePersistence` Protocol with `set_project`, `save(scene)`, `clear`.
-- `tests/integration/ui/test_main_window_scene_persistence.py` — integration tests (see §10.3.7).
-
-#### 10.3.7 Tests to add in the next conversation
-
-`tests/unit/domain/scene/test_scene.py` — extend with `Scene.revision` cases:
-
-- `test_revision_starts_at_zero`
-- `test_revision_increments_on_add_object`
-- `test_revision_does_not_increment_on_duplicate_add`
-- `test_revision_increments_on_remove_object`
-- `test_revision_does_not_increment_on_missing_remove`
-- `test_revision_increments_on_set_parent_when_different`
-- `test_revision_does_not_increment_on_set_parent_when_same`
-- `test_revision_increments_on_clear_parent_when_present`
-- `test_revision_does_not_increment_on_clear_parent_when_already_root`
-- `test_revision_increments_on_set_transform_when_different`
-- `test_revision_does_not_increment_on_set_transform_when_identical`
-- `test_revision_increments_on_add_relationship`
-- `test_revision_increments_on_remove_relationship`
-- `test_revision_does_not_increment_on_missing_relationship`
-
-`tests/infrastructure/scene/test_filesystem_scene_provider.py` — extend with `save` cases:
-
-- `test_save_before_set_project_raises`
-- `test_save_writes_scene_json`
-- `test_save_overwrites_existing`
-- `test_save_uses_configured_project`
-- `test_save_does_not_use_cache` (verify `save(scene)` writes the argument, not `get_scene()`)
-
-`tests/integration/ui/test_main_window_scene_persistence.py` — new file:
-
-- `test_timer_not_created_without_persistence` — `MainWindow` without `scene_persistence` → `_autosave_timer is None`.
-- `test_timer_created_with_persistence` — `MainWindow` with `FilesystemSceneProvider` → timer non-null and active.
-- `test_autosave_writes_on_revision_change` — reduce timer interval via monkeypatch; modify Scene; `qtbot.wait(...)`; verify `scene.json` exists.
-- `test_autosave_skips_when_no_change` — no change; tick; verify `_last_saved_revision` unchanged and no write.
-- `test_autosave_failure_keeps_dirty` — monkeypatch `write_scene_file` to fail; tick; verify `_last_saved_revision` unchanged and dirty remains.
-- `test_autosave_retries_after_failure` — first tick fails, second succeeds; verify `scene.json` written on second.
-- `test_project_switch_does_not_mix_state` — open p-001, modify, close; open p-002; verify `_last_saved_revision` reset and p-002 target.
-- `test_close_saves_last_revision` — modify; close project; verify `scene.json` reflects final revision.
-
-#### 10.3.8 Execution order (next conversation)
-
-1. Extend `Scene` with `revision` (per §10.3.3). Extend `test_scene.py`.
-2. Create `ScenePersistence` Protocol in `application/scene/scene_persistence.py`.
-3. Extend `FilesystemSceneProvider` with `save(scene)`. Extend `test_filesystem_scene_provider.py`.
-4. Modify `MainWindow`:
-   - new `scene_persistence` parameter;
-   - `_autosave_timer`, `_last_saved_revision`, `_scene_dirty` (derived);
-   - `_start_autosave_timer()`, `_on_autosave_tick()`;
-   - `_on_project_open_requested`: `set_project`, reset counters, start timer;
-   - `_close_active_project`: stop timer, final save, `manager.close_project`, `scene_persistence.clear()`, reset counters.
-5. Create `test_main_window_scene_persistence.py`.
-6. Modify `__main__.py` to instantiate `FilesystemSceneProvider` and pass it for both ports.
-7. Update `implementation_plan.md` and this `next_steps.md`.
-8. Run complete validation.
-
-**Expected baseline after steps 1–7:** ~2025 passed (1992 + 14 `Scene.revision` + 5 `save` + 8 integration + adjustments). Confirm the real number and record it in §2.2.
-
-#### 10.3.9 Updates required to other documents
-
-`implementation_plan.md` §4A.2 — after the bullet "Implement filesystem-backed Scene persistence", add:
-
-> [Antecipado 2026-11-30] Implement Scene autosave (5 s timer, dirty tracking via `Scene.revision`). This is a *subset* of Phase 8 autosave: it persists only `scene.json` while the project is open. Phase 8 remains responsible for project-wide autosave (`DomainObjectStore`, `layout.json`, `workflow.json`, backup rotation, journal, crash recovery) and configurable intervals.
-
-`implementation_plan.md` §8 — replace the bullet "Autosave and crash recovery" with:
-
-> Project-wide autosave and crash recovery. (Scene-level autosave was anticipated to Phase 4A on 2026-11-30; see §4A.2. Phase 8 remains responsible for `DomainObjectStore`, `layout.json`, `workflow.json`, backup rotation, journal, crash recovery, and configurable intervals.)
+1. Review `QImage.flipped(Vertical)` for all three RAS planes.
+2. Add the oblique-direction phantom in Phase 7.
+3. Benchmark `vtkImageReslice` on the 400×400×248 clinical reference dataset.
+4. Re-evaluate the minimal `RenderingAdapter`.
+5. Run the complete Phase 4A rendering acceptance suite on Windows.
 
 ### 10.4 Deferred Work Explicitly Outside This Scope
 
-Do not implement in this cycle:
+Do not implement as part of Scene autosave:
 
 - Explicit Save button for Scene (UI, i18n, icon, visual dirty state).
 - Project-wide autosave of Phase 8 (`DomainObjectStore`, `layout.json`, `workflow.json`).
@@ -824,6 +678,7 @@ These are not part of the autosave scope and must not be addressed here:
 4. `test_scene_query_adapter.py` is empty (a stub).
 
 ## Reference Documents
+
 `implementation_plan.md` — authoritative roadmap and completion criteria.
 
 `docs/architecture/widgets/widget_catalog.md` — widget inventory and contracts.
