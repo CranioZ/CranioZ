@@ -84,17 +84,20 @@ Phase 3 closed on 2026-11-27. Sprint L delivered the Professional profile and na
 
 ### 2.2 Current Validation Baseline
 
-Last recorded baseline after the RenderingAdapter and benchmark deliveries,
+Last recorded baseline after the standard-DICOM MPR orientation correction,
 2026-11-30:
 
-- 2043 passed.
+- 2049 passed.
 - 0 failed.
 - 0 errors.
 - 2 skipped.
 - 0 xfailed.
 - `ruff check` clean.
-- `ruff format --check` clean (669 files after the two reformatted files).
+- `ruff format --check` clean (670 files).
 - `mypy src` clean (332 source files).
+
+This baseline is from the complete `pytest -q` suite, including the
+three `vtkImageReslice` benchmarks.
 
 The previous baselines, in order:
 
@@ -192,19 +195,24 @@ The MPR orientation work on 2026-11-28 and 2026-11-29 produced:
 - `tests/integration/imaging/test_reference_phantom_3d_bounds.py` — 2
   deterministic 3D physical bounds tests against `VtkImageAdapter` via
   `TransformIndexToPhysicalPoint`. No render window.
+- `tests/integration/imaging/test_reference_phantom_standard_dicom_orientation.py`
+  tests the standard axial DICOM direction (`diag(-1, -1, 1)` after
+  LPS-to-RAS conversion) for axial, coronal, and sagittal planes.
 
 The phantom direction matrix is a −90° rotation about RAS Z. The corrected
 reading is recorded in `mpr_contract_decision_input.md` §2.4. All three
-MPR planes (axial, coronal, sagittal) are now migrated to
-`vtkImageReslice` with proven RAS contracts, strict tests, and documented
-helpers in `MPRView` (`_axial_slice_via_reslice`,
+MPR planes (axial, coronal, sagittal) are migrated to
+`vtkImageReslice` with strict final-display tests and documented helpers
+in `MPRView` (`_axial_slice_via_reslice`,
 `_coronal_slice_via_reslice`, `_sagittal_slice_via_reslice`). The
-per-plane contracts are recorded in `vtk_image_reslice_investigation.md`
-§3.1, §3.1.1, and §3.1.2. The final display-orientation review replaced
-the shared post-conversion flip with a plane-specific layout: axial is
-converted directly, while coronal and sagittal are transposed and
-reoriented for `QImage`. Pixel-level phantom regression tests cover all
-three planes.
+per-plane phantom evidence is recorded in
+`vtk_image_reslice_investigation.md`
+§3.1, §3.1.1, and §3.1.2; the standard-DICOM correction is recorded in
+§3.7. Production requests the final physical screen basis with
+`SetOutputDirection`, including an explicit origin, spacing, and
+single-slice extent. No plane-specific transpose or flip is applied
+after reslicing. Pixel-level regression tests cover the original phantom
+and the standard DICOM direction.
 
 **Antecipação 2026-11-30 — Scene-level autosave.** Scene-level autosave
 (5 s timer, dirty tracking via `Scene.revision`) was implemented as
@@ -229,10 +237,11 @@ recorded on 2026-11-30; see §2.2.1.
 acceptance criteria §4A.4 items 1–9 were verified. Criteria 1, 3, 7
 are covered by automated tests; criteria 2, 4, 5, 6 were confirmed
 visually on the clinical CBCT dataset (400×400×248); criterion 8 by
-the Scene persistence tests; criterion 9 by the Windows fast suite
-(2043 passed, 2 skipped, 3 deselected) and benchmark (3 passed). The
-oblique-direction phantom remains deferred to Phase 7 and does not
-block closure.
+the Scene persistence tests; criterion 9 by the complete suite
+(2049 passed, 2 skipped) and its benchmark results. Final MPR
+orientation was confirmed visually on the clinical CBCT after the
+standard-DICOM correction. The oblique-direction phantom remains
+deferred to Phase 7 and does not block closure.
 
 ### 2.5 Early Phase 5 Delivery — Workspace Module Coupling
 
@@ -423,7 +432,7 @@ Phase 3 was formally closed on 2026-11-27:
 - [x] Update documentation and record remaining technical debt.
 - [x] Defer Professional Telas 3–7 and remaining module capabilities to future work.
 
-The deferral was approved by the developer because the remaining Professional pages neither block nor unlock any phase. Phase 4A is active.
+The deferral was approved by the developer because the remaining Professional pages neither block nor unlock any phase. Phase 4A is closed; Phase 4B is next.
 
 ## 6. Current Phase — Phase 4
 
@@ -437,7 +446,8 @@ Phase 4 was divided into two milestones. Phase 4A is closed.
 
 **Delivered increment:** Imaging Reference Phantom v1 and its deterministic
 geometry/intensity tests. All three MPR planes migrated to
-`vtkImageReslice` with proven RAS contracts and strict tests. The
+`vtkImageReslice` with strict final-display orientation tests,
+including the standard axial DICOM direction. The
 `RenderingAdapter` role is materialized in `SceneBridge`. The
 `vtkImageReslice` benchmark on the 400×400×248 synthetic clinical-scale
 volume is recorded.
@@ -461,9 +471,11 @@ by documenting the historical problems before any production change.
 acceptance criteria §4A.4 items 1–9 were verified. Criteria 1, 3, 7 are
 covered by automated tests; criteria 2, 4, 5, 6 were confirmed visually
 on the clinical CBCT dataset (400×400×248); criterion 8 by the Scene
-persistence tests; criterion 9 by the Windows fast suite (2043 passed,
-2 skipped, 3 deselected) and benchmark (3 passed). The oblique-direction
-phantom remains deferred to Phase 7 and does not block closure.
+persistence tests; criterion 9 by the complete suite (2049 passed,
+2 skipped) and its benchmark results. Final MPR orientation was also
+confirmed visually after the standard-DICOM correction. The
+oblique-direction phantom remains deferred to Phase 7 and does not block
+closure.
 
 The reference dataset and its tests remain available for reuse in Phase 7.
 
@@ -590,7 +602,7 @@ Do not reduce test coverage merely to obtain a passing suite.
 Record the execution date and actual results after each completed delivery.
 
 10. Next Handoff
-10.1 Completed — MPR migrations (2026-11-29)
+10.1 Completed — MPR migrations and orientation (2026-11-29; corrected 2026-11-30)
 [Completed 2026-11-29] Axial plane migrated to vtkImageReslice.
 Contract: arr == np.flipud(volume.data[k].T), shape (nx, ny),
 proven at k=2 and k=5. Strict test in place.
@@ -603,7 +615,7 @@ proven at j=2 and j=8 (j=5 is a phantom symmetry). Strict test in place.
 Display contract: arr == np.flipud(volume.data[:, :, i]), shape (nz, ny),
 proven at i=2 and i=11 (i=7 is a phantom symmetry). Strict test in place.
 
-10.2 MPR pendências (não bloqueiam Scene persistence)
+10.2 MPR closure and deferred items
 [Completed 2026-11-30] QImage.flipped(Vertical) no
 _render_slice — o VTK agora recebe a direção física final da imagem
 por SetOutputDirection e entrega o array já orientado para o QImage.
