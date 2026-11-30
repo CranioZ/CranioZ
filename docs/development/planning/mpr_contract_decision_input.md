@@ -98,11 +98,13 @@ Consequences of this caveat:
 
 **Items recorded for future conversations:**
 
-1. **[Completed 2026-11-30] Final `QImage` layout.** Pixel-level
-   phantom tests proved that the shared vertical flip could not satisfy
-   all three planes. `_render_slice` now converts axial directly and
-   transposes/reorients coronal and sagittal. The display tests retain
-   the final marker rows and columns.
+1. **[Corrected 2026-11-30] Final `QImage` layout.** The initial
+   phantom-only transform was not invariant for the standard DICOM
+   direction `diag(-1, -1, 1)` and rotated coronal/sagittal output by
+   90°. The production reslicer now requests the final screen basis
+   through `SetOutputDirection` and applies no plane-specific NumPy
+   transpose or flip afterward. Phantom-direction and standard-DICOM
+   display tests both retain marker rows and columns.
 2. An oblique-direction phantom is needed to validate the general
    normal calculation (`origin + i * spacing[i] * normal`). The
    current phantom has `normal` aligned with a cardinal axis, which

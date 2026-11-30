@@ -62,7 +62,7 @@ Phase 3 closed on 2026-11-27. Sprint L delivered the Professional profile and na
 | Phase 4A.1 axial MPR migration to `vtkImageReslice` | Complete 2026-11-29 |
 | Phase 4A.1 coronal MPR migration to `vtkImageReslice` | Complete 2026-11-29 |
 | Phase 4A.1 sagittal MPR migration to `vtkImageReslice` | Complete 2026-11-29 |
-| Phase 4A.1 final MPR display orientation and vertical-flip review | Complete 2026-11-30 |
+| Phase 4A.1 final MPR display orientation and standard-DICOM correction | Complete 2026-11-30 |
 | Phase 4A.2 `ProjectPathResolver.scene_file` | Complete 2026-11-30 |
 | Phase 4A.2 `scene.json` read/write (`scene_persistence.py`) | Complete 2026-11-30 |
 | Phase 4A.2 `FilesystemSceneProvider` (read-only) | Complete 2026-11-30 |
@@ -596,20 +596,21 @@ Contract: arr == np.flipud(volume.data[k].T), shape (nx, ny),
 proven at k=2 and k=5. Strict test in place.
 
 [Completed 2026-11-29] Coronal plane migrated to vtkImageReslice.
-Contract: arr == np.flipud(volume.data[:, j, :].T), shape (nx, nz),
+Display contract: arr == np.flipud(volume.data[:, j, :]), shape (nz, nx),
 proven at j=2 and j=8 (j=5 is a phantom symmetry). Strict test in place.
 
 [Completed 2026-11-29] Sagittal plane migrated to vtkImageReslice.
-Contract: arr == np.flipud(volume.data[:, :, i].T), shape (ny, nz),
+Display contract: arr == np.flipud(volume.data[:, :, i]), shape (nz, ny),
 proven at i=2 and i=11 (i=7 is a phantom symmetry). Strict test in place.
 
 10.2 MPR pendências (não bloqueiam Scene persistence)
 [Completed 2026-11-30] QImage.flipped(Vertical) no
-_render_slice — a revisão do pixmap final substituiu o flip
-compartilhado por uma conversão específica por plano. O axial usa o
-array diretamente; coronal e sagittal são transpostos e reorientados.
+_render_slice — o VTK agora recebe a direção física final da imagem
+por SetOutputDirection e entrega o array já orientado para o QImage.
 test_reference_phantom_display_orientation.py protege linhas e
-colunas físicas dos marcadores.
+colunas físicas dos marcadores no phantom original, e
+test_reference_phantom_standard_dicom_orientation.py cobre a direção
+DICOM axial padrão.
 
 Phantom com direção oblíqua — Fase 7. Ver
 mpr_contract_decision_input.md §3.1 item 2.

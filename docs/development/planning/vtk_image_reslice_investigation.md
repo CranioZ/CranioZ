@@ -264,6 +264,33 @@ version and platform.
 
 ---
 
+### 3.7 Standard-DICOM correction (2026-11-30)
+
+The contracts in §3.1–§3.1.2 are specific to the reference phantom's
+−90° direction. They are not invariant for other direction matrices.
+With the standard axial DICOM orientation converted from LPS to RAS
+(`diag(-1, -1, 1)`), the raw reslice buffer changes axis order: the
+coronal and sagittal QImages were emitted with transposed dimensions,
+and the axial image was inverted.
+
+The production MPR path now specifies the final screen basis through
+`SetOutputDirection`, together with an explicit output extent, spacing,
+origin, and a single-slice extent. It does not apply a plane-specific
+NumPy transpose or flip after reslicing. `SetOutputDimensionality(2)`
+is intentionally not used because it forces the output Z coordinate to
+zero when a non-zero slice origin must be preserved.
+
+Regression coverage:
+
+- `test_reference_phantom_orientation.py` checks the original −90°
+  phantom.
+- `test_reference_phantom_display_orientation.py` checks the final
+  QImage marker rows and columns for that phantom.
+- `test_reference_phantom_standard_dicom_orientation.py` checks the
+  standard DICOM direction independently for all three planes.
+
+---
+
 ## 4. Context (question b)
 
 | Dimension | Value |
