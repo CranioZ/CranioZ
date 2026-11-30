@@ -129,6 +129,16 @@ an explicit orientation test.
 Potential inconsistencies have also been identified in the application of
 axis spacing and anatomical orientation.
 
+**Update (2026-11-30):** The MPR orientation portion is resolved. The
+shared `QImage` flip and plane-specific post-reslice transforms were
+removed. `MPRView` now requests the final physical screen basis through
+`vtkImageReslice.SetOutputDirection`, with explicit origin, spacing, and
+single-slice extent. Regression tests cover the −90° reference phantom
+and the standard axial DICOM direction; the clinical CBCT orientation
+was confirmed visually. The remaining items below that are unrelated to
+this correction, such as anatomical labels and physical-aspect-ratio
+presentation, remain separate follow-up work.
+
 #### Status (2026-11-15)
 
 - Done: `QImage.mirrored(False, True)` migrated to

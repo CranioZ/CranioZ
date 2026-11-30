@@ -406,13 +406,16 @@ Rationale:
 ## 7. Open questions
 
 1. **[Resolved 2026-11-30] Final `QImage` layout.** Pixel-level phantom
-   tests validate the plane-specific presentation transform. Axial is
-   converted directly; coronal and sagittal are transposed and
-   reoriented so +Z is at the top and `x_axis` grows to the right.
-2. **Reslice axes.** Axial (§3.1), coronal (§3.1.1), and sagittal
-   (§3.1.2) reslice axes are exercised against the phantom; the
-   respective contracts are proven and enforced by strict tests.
-   No further reslice-axis validation is open for Phase 4A.
+   tests validate the final physical screen orientation. `MPRView`
+   derives the right, down, and normal axes from the volume geometry and
+   requests that basis through `SetOutputDirection`; no plane-specific
+   transpose or flip is applied after reslicing. Coverage includes the
+   original phantom and the standard axial DICOM direction.
+2. **Reslice output orientation.** Axial (§3.1), coronal (§3.1.1), and
+   sagittal (§3.1.2) phantom evidence remains valid, while §3.7 records
+   the standard-DICOM correction and supersedes the assumption that the
+   raw output axis order is invariant. No orientation item is open for
+   Phase 4A.
 3. **Oblique MPR** (`medical-imaging-infrastructure.md` §11.4) is out of
    scope for Phase 4A. The migration must not attempt it. An
    oblique-direction phantom is recorded in `next_steps.md` §10.2 item 2

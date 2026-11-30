@@ -797,6 +797,12 @@ The MPR implementation should use a controlled VTK reslicing pipeline based on `
 
 The reslicing pipeline must receive the volume's spatial geometry and preserve the relationship between voxel indices and physical coordinates.
 
+For `vtkImageData` carrying a direction matrix, the output display basis
+must be explicit. The implementation specifies the physical right,
+down, and slice-normal axes through `SetOutputDirection`, together with
+the output origin, spacing, and single-slice extent. Raw reslice buffer
+order must not be assumed to be invariant across volume directions.
+
 This choice does not eliminate the need to manage Qt/VTK rendering contexts and OpenGL lifecycle correctly.
 
 ### 11.2 Orthogonal MPR

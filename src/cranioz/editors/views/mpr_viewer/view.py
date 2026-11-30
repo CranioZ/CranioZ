@@ -20,19 +20,18 @@ Contracts proven empirically against the Phase 4A reference phantom:
 - Coronal:  ``arr == np.flipud(volume.data[:, j, :])`` (proven j=2, j=8)
 - Sagittal: ``arr == np.flipud(volume.data[:, :, i])`` (proven i=2, i=11)
 
-See ``vtk_image_reslice_investigation.md`` §3.1, §3.1.1, §3.1.2;
-``mpr_contract_decision_input.md`` §2.4; and
+See ``vtk_image_reslice_investigation.md`` §3.1, §3.1.1, §3.1.2, and
+§3.7; ``mpr_contract_decision_input.md`` §2.4; and
 ``tests/integration/imaging/test_reference_phantom_orientation.py``.
 
 Architectural notes:
 
 - **All three planes are VTK-resliced**. The adapter
-  (``VtkImageAdapter``) already applied ``SetDirectionMatrix(direction)``
-  to the ``vtkImageData``. The reslice axes MUST therefore be derived
-  from the same direction matrix, or the result is a double rotation
-  (see ``vtk_image_reslice_investigation.md`` §3.1). The slice origin
-  is advanced along the volume's physical normal, not along a world
-  axis, so oblique volumes are handled correctly.
+  (``VtkImageAdapter``) applies ``SetDirectionMatrix(direction)`` to the
+  ``vtkImageData``. The reslicer receives an explicit physical output
+  direction, origin, spacing, and one-slice extent. MPR remains limited
+  to planes aligned with the volume's acquisition axes; arbitrary
+  oblique reformatting is deferred to Phase 7.
 
 - **Window/level remains unchanged**. The reslice migration only
   replaces the source of ``slice_data``; the final layout transform is
@@ -63,7 +62,7 @@ lists instead of ``[]``).
 
 See ADR-0013 §2.3, scene.md §24, medical-imaging-infrastructure.md
 §11.1 and §11.2, vtk_image_reslice_investigation.md §3.1, §3.1.1,
-§3.1.2 and §6, mpr_contract_decision_input.md §2.4.
+§3.1.2, §3.7, and §6, and mpr_contract_decision_input.md §2.4.
 """
 
 from __future__ import annotations

@@ -80,7 +80,7 @@ The appearance architecture is documented in `../../architecture/appearance`.
 
 Phases 0, 1, 2, and 3 are closed. The Editor Architecture Refactoring (ADR-0015) is complete.
 
-Phase 4A is the active implementation phase. The remaining Professional screens are deferred and do not block any phase.
+Phase 4A is closed. Phase 4B is the next planned milestone. The remaining Professional screens are deferred and do not block any phase.
 
 ### 5.1 Completed Work
 
@@ -99,10 +99,12 @@ Phase 4A is the active implementation phase. The remaining Professional screens 
 | Icon Foundation | 2 | SVG provider, fallback, recolor, cache, HiDPI, and six Professional assets | Complete |
 | Home Page Refinement | 3 | SVG action icons, collapsible search, StartButton sizing, and project management with selection/removal | Complete |
 | Phase 3 Closure | 3 | Project lifecycle, Home Page, Professional profile and navigation; remaining Professional screens deferred | Complete |
-| Phase 4A.1 | 4A | Imaging Reference Phantom v1; axial, coronal, and sagittal MPR migrated to `vtkImageReslice` with strict RAS tests | Complete 2026-11-29 |
-| Phase 4A.1 | 4A | Final plane-specific `QImage` display layout for all three MPR planes | Complete 2026-11-30 |
+| Phase 4A.1 | 4A | Imaging Reference Phantom v1; axial, coronal, and sagittal MPR migrated to `vtkImageReslice` with strict orientation tests | Complete 2026-11-29 |
+| Phase 4A.1 | 4A | Standard-DICOM physical output orientation for all three MPR planes | Complete 2026-11-30 |
 | Phase 4A.2 (read/write) | 4A | `ProjectPathResolver.scene_file`, `scene_persistence.py`, `FilesystemSceneProvider` (read), `Scene.revision`, `Scene.mark_clean()` | Complete 2026-11-30 |
 | Phase 4A.2 (autosave) | 4A | `ScenePersistence` Protocol, `FilesystemSceneProvider.save`, `MainWindow` autosave, bootstrap wiring | Complete 2026-11-30 |
+| Phase 4A.3 | 4A | `RenderingAdapter` role materialized in `SceneBridge`; dirty synchronization tests | Complete 2026-11-30 |
+| Phase 4A.4 | 4A | Rendering acceptance, benchmark, clinical visual validation, and Phase 4A closure | Complete 2026-11-30 |
 
 ### 5.2 Sprint L — Professional Module
 
@@ -256,11 +258,11 @@ SQLite persistence and background disk reconciliation are deferred to Phase 8.
 
 This milestone is the principal technical gate for the imaging subsystem. UI expansion must not conceal unresolved rendering or geometry problems.
 
-**Current increment (2026-11-30):** Scene persistence read/write, revision
-tracking, Scene-level autosave, and final MPR display orientation are
-complete. Phase 4A remains open for the outstanding MPR performance
-acceptance item, the `RenderingAdapter` re-evaluation, and the Windows
-acceptance suite. See §4A.1, §4A.2, and §4A.6.
+**Status (2026-11-30): Complete.** Scene persistence read/write,
+revision tracking, Scene-level autosave, the `RenderingAdapter` role,
+MPR performance benchmark, standard-DICOM orientation correction, and
+the Windows acceptance suite are complete. Phase 4A is formally closed.
+See §4A.1, §4A.2, and §4A.6.
 
 #### 4A.1 Reference Dataset
 
@@ -299,8 +301,11 @@ The dataset must be reproducible and independent of patient data.
   `TransformIndexToPhysicalPoint`. No render window.
 - `tests/integration/imaging/test_reference_phantom_display_orientation.py`
   exercises the final `QLabel` pixmap for all three planes. It proves the
-  markers occupy the expected physical rows and columns after the
-  plane-specific display layout.
+  markers occupy the expected physical rows and columns in the final
+  screen-oriented output.
+- `tests/integration/imaging/test_reference_phantom_standard_dicom_orientation.py`
+  independently covers the standard axial DICOM direction
+  (`diag(-1, -1, 1)` after LPS-to-RAS conversion) in all three planes.
 
 The MPR contract decision input is recorded in
 `mpr_contract_decision_input.md`. `vtkImageReslice` was approved by the
@@ -312,17 +317,19 @@ are recorded in §3.1, §3.1.1, and §3.1.2 of that document.
 The phantom's direction matrix is a −90° rotation about RAS Z. The corrected
 reading is recorded in `mpr_contract_decision_input.md` §2.4. The three
 MPR planes (axial, coronal, sagittal) are migrated to `vtkImageReslice`
-with proven RAS contracts, strict tests, and documented helpers in `MPRView`
+with strict final-display tests and documented helpers in `MPRView`
 (`_axial_slice_via_reslice`, `_coronal_slice_via_reslice`,
-`_sagittal_slice_via_reslice`).
+`_sagittal_slice_via_reslice`). The reslicer receives the final physical
+screen basis through `SetOutputDirection`, with explicit origin, spacing,
+and a single-slice extent. No post-reslice transpose or flip is used.
 
-Phase 4A.1 remains open only for the following items, which do not block
-Scene persistence but are required for Phase 4A acceptance:
+Phase 4A.1 is complete:
 
-1. **Oblique-direction phantom** for the general normal calculation
-   (deferred to Phase 7).
-2. **Performance benchmark** of `vtkImageReslice` on the reference
-   clinical dataset (400×400×248).
+1. **Standard-DICOM orientation** is covered by a strict regression test.
+2. **Performance benchmark** on the 400×400×248 synthetic clinical-scale
+   volume is recorded in §9.6.1.
+3. **Oblique-direction phantom** remains deferred to Phase 7 and is not
+   a Phase 4A acceptance item.
 
 #### 4A.2 Imaging and Scene Integration
 
@@ -386,18 +393,20 @@ Existing implementations of `DicomSorter`, `DicomValidator`, `DicomSeriesReader`
   §2.4 and §10.3.6 item 1.
 - Validate MPR using the existing `vtkImageReslice` pipeline.
   <!-- ATUALIZADO 2026-11-30 --> **Completed 2026-11-29.** All three
-  planes are migrated to `vtkImageReslice` with proven RAS contracts
-  and strict tests. Per-plane contracts are recorded in
+  planes are migrated to `vtkImageReslice` with strict final-display
+  tests. Per-plane phantom evidence is recorded in
   `vtk_image_reslice_investigation.md` §3.1, §3.1.1, and §3.1.2;
-  display orientation is covered by
-  `tests/integration/imaging/test_reference_phantom_display_orientation.py`.
+  the standard-DICOM correction and final physical output direction are
+  recorded in §3.7. Display orientation is covered by
+  `tests/integration/imaging/test_reference_phantom_display_orientation.py`
+  and `tests/integration/imaging/test_reference_phantom_standard_dicom_orientation.py`.
 - Validate 3D volume rendering using `vtkSmartVolumeMapper`.
-  <!-- ATUALIZADO 2026-11-30 --> **Partially validated.** 3D physical
+  <!-- ATUALIZADO 2026-11-30 --> **Completed.** 3D physical
   bounds are proven against `VtkImageAdapter` via
   `TransformIndexToPhysicalPoint` in
   `tests/integration/imaging/test_reference_phantom_3d_bounds.py`
-  (no render window). The visual 3D acceptance criterion in §4A.4
-  item 6 remains pending human verification on Windows.
+  (no render window), and the visual acceptance criterion in §4A.4
+  item 6 was confirmed on the clinical CBCT on Windows.
 - Verify voxel ordering, scalar type, origin, spacing, direction matrix,
   physical coordinates, and camera bounds.
   <!-- ATUALIZADO 2026-11-30 --> **Covered by tests.** Voxel ordering,
@@ -409,8 +418,8 @@ Existing implementations of `DicomSorter`, `DicomValidator`, `DicomSeriesReader`
   <!-- ATUALIZADO 2026-11-30 --> **Scene-level ownership validated**
   (Scene owns spatial state; the renderer owns VTK actors; the bridge
   owns dirty tracking). Repeated open/close of the imaging pipeline at
-  the UI level remains part of the Windows visual acceptance checklist
-  (§4A.4 item 9).
+  the UI level was included in the completed Windows visual acceptance
+  checklist (§4A.4 item 9).
 - Ensure rendering does not mutate clinical source data.
   <!-- ATUALIZADO 2026-11-30 --> **Invariant held.** The
   `VtkImageAdapter` copies the NumPy buffer (`deep=True`); the
@@ -438,6 +447,11 @@ The pipeline is considered validated only when:
 9. Tests pass on the supported Windows environment, including rendering lifecycle checks.
 
 The reference dataset and acceptance tests must be retained for Phase 7.
+
+**Status:** Complete 2026-11-30. Items 1–9 were verified through the
+automated suite and clinical visual acceptance. Final MPR orientation
+was confirmed after the standard-DICOM correction. The oblique-direction
+phantom remains deferred to Phase 7.
 
 #### 4A.5 Module Infrastructure
 
@@ -481,8 +495,9 @@ Architectural constraints:
 
 **Tests:** DICOM import, geometry, calibration, NumPy/VTK interoperability, Scene lifecycle, persistence, reference dataset, MPR/3D rendering, Scene revision, `mark_clean`, and module registration.
 
-**Status:** Scene persistence complete. Phase 4A remains in progress for
-the MPR rendering acceptance items and `RenderingAdapter` re-evaluation.
+**Status:** Complete 2026-11-30. Scene persistence, MPR orientation and
+rendering acceptance, the `RenderingAdapter` role, the benchmark, and
+the Windows acceptance suite are complete.
 
 ### Phase 4B — Import & Visualization UI
 
@@ -929,24 +944,25 @@ The imaging foundation includes:
 - Explicit intensity calibration state.
 - MPR and 3D view implementations.
 
-The complete DICOM-to-Scene-to-rendering path must still pass the Phase 4A reference dataset and acceptance criteria. Existing implementations must not be interpreted as proof of end-to-end validation.
+The complete DICOM-to-Scene-to-rendering path passed the Phase 4A
+reference dataset and acceptance criteria on 2026-11-30. Future changes
+to that path must rerun the Phase 4A acceptance checks.
 
 ### 9.6 Validation Baseline
 
 The last recorded full validation baseline, rerun on 2026-11-30 after the
-RenderingAdapter role and benchmark deliveries, is:
+standard-DICOM MPR orientation correction, is:
 
-- 2043 passed.
+- 2049 passed.
 - 0 failed.
 - 0 errors.
 - 2 skipped.
 - `ruff check` clean.
-- `ruff format --check` clean (669 files).
+- `ruff format --check` clean (670 files).
 - `mypy src` clean (332 source files).
 
-The baseline covers the fast suite (`pytest -q -m "not slow"`). The
-benchmark suite is recorded separately in §9.6.1 and is not part of the
-pass/fail gate.
+The baseline covers the complete `pytest -q` suite, including the three
+benchmark tests. Benchmark timings are recorded separately in §9.6.1.
 
 Previous baselines, in order:
 

@@ -105,14 +105,14 @@ Consequences of this caveat:
    through `SetOutputDirection` and applies no plane-specific NumPy
    transpose or flip afterward. Phantom-direction and standard-DICOM
    display tests both retain marker rows and columns.
-2. An oblique-direction phantom is needed to validate the general
-   normal calculation (`origin + i * spacing[i] * normal`). The
-   current phantom has `normal` aligned with a cardinal axis, which
-   makes the general and special-case forms coincide for each plane.
-   See `next_steps.md` §10 item 3 (Phase 7).
-3. Performance of `vtkImageReslice` on the reference clinical dataset
-   (400×400×248) has not been benchmarked. Phase 4A acceptance should
-   include a benchmark per `implementation_plan.md` §7.2.
+2. **[Deferred to Phase 7] Arbitrary oblique reformatting.** The current
+   implementation remains limited to planes aligned with the volume's
+   acquisition axes. A future oblique phantom must validate any
+   non-acquisition-aligned display plane independently.
+3. **[Completed 2026-11-30] Performance benchmark.**
+   `vtkImageReslice` was benchmarked on the 400×400×248 synthetic
+   clinical-scale volume; results are recorded in
+   `implementation_plan.md` §9.6.1.
 
 **Execution record — axial plane (2026-11-29):**
 
@@ -169,6 +169,21 @@ The contract is enforced by
 `tests/integration/imaging/test_reference_phantom_orientation.py::test_sagittal_slice_preserves_in_plane_orientation`,
 a strict assertion (no xfail). Production helper:
 `MPRView._sagittal_slice_via_reslice`.
+
+**Current production contract (updated 2026-11-30):** all three helpers
+return final display-oriented arrays:
+
+- Axial, reference phantom: `np.flipud(volume.data[k].T)`.
+- Coronal, reference phantom: `np.flipud(volume.data[:, j, :])`,
+  shape `(nz, nx)`.
+- Sagittal, reference phantom: `np.flipud(volume.data[:, :, i])`,
+  shape `(nz, ny)`.
+
+The reslicer receives the physical right, down, and normal axes and an
+explicit single-slice extent through `SetOutputDirection`. The earlier
+per-plane axis bullets above remain historical evidence for the phantom;
+§3.7 of `vtk_image_reslice_investigation.md` records why they are not a
+general raw-output contract.
 
 Validation baseline after this delivery: 1961 passed, 2 skipped,
 0 xfailed; `ruff` and `mypy` clean (658 files formatted, 329 source
