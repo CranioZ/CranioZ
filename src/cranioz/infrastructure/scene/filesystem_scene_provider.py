@@ -42,7 +42,10 @@ from cranioz.domain.scene.scene import Scene
 from cranioz.infrastructure.project.project_path_resolver import (
     ProjectPathResolver,
 )
-from cranioz.infrastructure.scene.scene_persistence import read_scene_file
+from cranioz.infrastructure.scene.scene_persistence import (
+    read_scene_file,
+    write_scene_file,
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -111,6 +114,33 @@ class FilesystemSceneProvider:
         scene = read_scene_file(scene_path, project_id=self._current_project_id)
         self._current_scene = scene
         return scene
+
+    # ----- ScenePersistence -----------------------------------------
+
+    def save(self, scene: Scene) -> None:
+        """Persist the supplied Scene for the configured project.
+
+        The explicit ``scene`` argument is authoritative; the cached Scene
+        is not used as implicit input. On success, the persisted Scene
+        replaces the cache.
+
+        Raises:
+            RuntimeError: ``set_project`` was not called.
+            ProjectStorageError: the Scene cannot be written.
+        """
+        if self._current_project_id is None:
+            raise RuntimeError("FilesystemSceneProvider.save() called before set_project()")
+
+        resolver = ProjectPathResolver(
+            projects_root=self._projects_root,
+            project_id=self._current_project_id,
+        )
+        write_scene_file(
+            scene,
+            resolver.scene_file,
+            project_id=self._current_project_id,
+        )
+        self._current_scene = scene
 
     # ----- Lifecycle -------------------------------------------------
 

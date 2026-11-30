@@ -8,7 +8,7 @@ import uuid
 from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
-from PySide6.QtCore import QEvent, QObject, QPoint, Qt
+from PySide6.QtCore import QEvent, QObject, QPoint, Qt, QTimer
 from PySide6.QtGui import QCloseEvent, QIcon, QMouseEvent
 from PySide6.QtWidgets import (
     QFileDialog,
@@ -76,6 +76,7 @@ from cranioz.ui.workspace.workspace_spec import (
 if TYPE_CHECKING:
     from cranioz.application.commands.bus import CommandBus
     from cranioz.application.commands.dispatcher import CommandDispatcher
+    from cranioz.application.scene.scene_persistence import ScenePersistence
     from cranioz.application.scene.scene_provider import SceneProvider
     from cranioz.application.tasks.base import TaskManager
     from cranioz.application.telemetry.base import TelemetrySink
@@ -85,6 +86,7 @@ _logger = logging.getLogger(__name__)
 
 BORDER_WIDTH = 8
 CONTAINER_MARGIN = 4
+AUTOSAVE_INTERVAL_MS = 5_000
 
 
 def _resolve_workspace_module_specs(
@@ -154,6 +156,7 @@ class MainWindow(QMainWindow):
         command_bus: CommandBus | None = None,
         flow_catalog: FlowCatalog | None = None,
         scene_provider: SceneProvider | None = None,
+        scene_persistence: ScenePersistence | None = None,
         domain_object_store: DomainObjectStore | None = None,
         editor_context_extras: dict[str, Any] | None = None,
         workspace_module_specs: Mapping[str, ModuleUISpec] | None = None,
@@ -173,8 +176,11 @@ class MainWindow(QMainWindow):
         self._command_dispatcher = command_dispatcher
         self._command_bus = command_bus
         self._flow_catalog = flow_catalog
-        self._scene_provider = scene_provider
-        self._domain_object_store = domain_object_store
+        self._configure_scene_services(
+            scene_provider,
+            scene_persistence,
+            domain_object_store,
+        )
         self._editor_context_extras = dict(editor_context_extras or {})
         self._workspace_module_specs = _resolve_workspace_module_specs(workspace_module_specs)
 
@@ -238,6 +244,22 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(self._tr("core.app.name", "CranioZ"))
         self.resize(1000, 650)
         self._update_window_control_state()
+
+    def _configure_scene_services(
+        self,
+        scene_provider: SceneProvider | None,
+        scene_persistence: ScenePersistence | None,
+        domain_object_store: DomainObjectStore | None,
+    ) -> None:
+        self._scene_provider = scene_provider
+        self._scene_persistence = scene_persistence
+        self._domain_object_store = domain_object_store
+        self._last_saved_revision: int | None = None
+        self._autosave_timer: QTimer | None = None
+        if scene_persistence is not None:
+            self._autosave_timer = QTimer(self)
+            self._autosave_timer.setInterval(AUTOSAVE_INTERVAL_MS)
+            self._autosave_timer.timeout.connect(self._on_autosave_tick)
 
     # ----- Redimensionamento Nativo (Qt 6) ---------------------------
     # (idêntico ao original; omitido aqui por brevidade — NÃO MUDA)
@@ -410,6 +432,9 @@ class MainWindow(QMainWindow):
         Workspace creation is synchronous on GUI thread (Qt requirement).
         If Workspace creation fails, we roll back by closing the project.
         """
+        if self._current_project_id is not None:
+            self._close_active_project()
+
         try:
             context = self._manager.open_project(
                 self._actor,
@@ -426,6 +451,10 @@ class MainWindow(QMainWindow):
             return
 
         try:
+            if self._scene_persistence is not None:
+                self._scene_persistence.set_project(project_id)
+            if self._scene_provider is not None:
+                self._last_saved_revision = self._scene_provider.get_scene().revision
             workspace = self._create_workspace(context)
         except Exception as exc:
             _logger.exception("Workspace creation failed for project %s; rolling back", project_id)
@@ -438,6 +467,9 @@ class MainWindow(QMainWindow):
                     detail=str(exc),
                 ),
             )
+            if self._scene_persistence is not None:
+                self._scene_persistence.clear()
+            self._last_saved_revision = None
             self._manager.close_project(self._actor, project_id)
             return
 
@@ -446,6 +478,7 @@ class MainWindow(QMainWindow):
         self._workspace = workspace
         self._current_project_id = project_id
         self._register_dicom_import_handler()
+        self._start_autosave_timer()
         self._update_window_control_state()
 
     def _create_workspace(self, context: ProjectContext) -> Workspace:
@@ -619,6 +652,60 @@ class MainWindow(QMainWindow):
         if event.type() == QEvent.Type.WindowStateChange:
             self._update_window_control_state()
 
+    @property
+    def _scene_dirty(self) -> bool:
+        """Whether the active Scene changed since the last successful save."""
+        if (
+            self._scene_provider is None
+            or self._current_project_id is None
+            or self._last_saved_revision is None
+        ):
+            return False
+        return self._scene_provider.get_scene().revision != self._last_saved_revision
+
+    def _start_autosave_timer(self) -> None:
+        if self._autosave_timer is not None and self._scene_provider is not None:
+            self._autosave_timer.start()
+
+    def _stop_autosave_timer(self) -> None:
+        if self._autosave_timer is not None:
+            self._autosave_timer.stop()
+
+    def _on_autosave_tick(self) -> None:
+        self._save_scene_if_dirty("autosave")
+
+    def _save_scene_if_dirty(self, reason: str) -> bool:
+        if (
+            self._scene_provider is None
+            or self._scene_persistence is None
+            or self._current_project_id is None
+            or self._last_saved_revision is None
+        ):
+            return False
+
+        try:
+            scene = self._scene_provider.get_scene()
+            revision = scene.revision
+            if revision == self._last_saved_revision:
+                return False
+            self._scene_persistence.save(scene)
+        except Exception:
+            _logger.exception(
+                "Scene save failed for project %s during %s",
+                self._current_project_id,
+                reason,
+            )
+            return False
+
+        self._last_saved_revision = revision
+        _logger.debug(
+            "Saved Scene revision %d for project %s during %s",
+            revision,
+            self._current_project_id,
+            reason,
+        )
+        return True
+
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
         if self._current_project_id is not None:
             reply = QMessageBox.question(
@@ -655,6 +742,8 @@ class MainWindow(QMainWindow):
         if self._current_project_id is None or self._workspace is None:
             return
 
+        self._stop_autosave_timer()
+        self._save_scene_if_dirty("project close")
         self._manager.close_project(self._actor, self._current_project_id)
         self._unregister_dicom_import_handler()
         if self._workspace_module_controller is not None:
@@ -665,6 +754,9 @@ class MainWindow(QMainWindow):
         self._workspace.deleteLater()
         self._workspace = None
         self._current_project_id = None
+        if self._scene_persistence is not None:
+            self._scene_persistence.clear()
+        self._last_saved_revision = None
 
     def _register_dicom_import_handler(self) -> None:
         if self._command_bus is None:

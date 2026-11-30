@@ -171,6 +171,8 @@ class Scene:
                 )
             member = self._members.get(current)
             current = member.parent_id if member is not None else None
+        if self._members[child_id].parent_id == parent_id:
+            return
         self._members[child_id].parent_id = parent_id
         self._bump_revision()
 
@@ -178,6 +180,8 @@ class Scene:
         """Remove the parent of an object (it becomes root-level)."""
         if child_id not in self._members:
             raise ObjectNotInScene(f"object not in scene: {child_id!r}")
+        if self._members[child_id].parent_id is None:
+            return
         self._members[child_id].parent_id = None
         self._bump_revision()
 
@@ -194,6 +198,8 @@ class Scene:
     def set_transform(self, object_id: str, transform: Transform) -> None:
         if object_id not in self._members:
             raise ObjectNotInScene(f"object not in scene: {object_id!r}")
+        if self._members[object_id].transform == transform:
+            return
         self._members[object_id].transform = transform
         self._bump_revision()
 
