@@ -12,8 +12,7 @@ The primary objectives are:
 - To minimize unnecessary code changes.
 - To optimize token consumption without compromising implementation quality.
 - To keep development tasks focused and subject to independent verification.
-- To ensure developers retain control over significant architectural decisions (while allowing agents to handle trivial decisions).
-- To treat testing as an integral part of development; whenever appropriate, new files or functions should be accompanied by corresponding tests to validate system robustness.
+- To treat testing as an integral part of development; Whenever appropriate, new files or functions should be accompanied by corresponding tests to validate system robustness.
 - To define a restricted scope of actions, test them, and carry them through to completion.
 
 These guidelines apply regardless of the AI ​​model or development tool being used.
@@ -63,30 +62,8 @@ If the documentation is incomplete, contradictory, or insufficient:
 3. Present a concise proposal.
 4. Wait for approval from a developer when an architectural or structural decision is required.
 
-Do not establish new architectural conventions on your own. ## 4. Architectural Decisions
+## 4. Code Development Guidelines
 
-Architectural decisions are the responsibility of the developer.
-
-Agents must not, on their own initiative:
-
-- Alter established architectural boundaries.
-- Introduce new architectural or infrastructure patterns.
-- Change the responsibilities of application modules or layers.
-- Modify public APIs or domain contracts without approval.
-- Introduce new dependencies without approval.
-- Perform extensive refactoring within the scope of an unrelated task.
-
-For decisions that may affect the architecture:
-
-1. Explain the current situation.
-2. Identify the problem or limitation.
-3. Present the proposed solution and its implications.
-4. Wait for explicit approval from a developer.
-
-Agents may independently make minor implementation decisions that remain within established architectural boundaries.
-
-## 5. Code Development Guidelines
-
-### 5.1 Token Efficiency and Context Management
+### 4.1 Token Efficiency and Context Management
 
 The development environment may operate using models with limited context windows and varying token costs. Agents must optimize consumption.

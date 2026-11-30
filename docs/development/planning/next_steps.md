@@ -61,6 +61,7 @@ Phase 3 closed on 2026-11-27. Sprint L delivered the Professional profile and na
 | Phase 4A.1 axial MPR migration to `vtkImageReslice` | Complete 2026-11-29 |
 | Phase 4A.1 coronal MPR migration to `vtkImageReslice` | Complete 2026-11-29 |
 | Phase 4A.1 sagittal MPR migration to `vtkImageReslice` | Complete 2026-11-29 |
+| Phase 4A.1 final MPR display orientation and vertical-flip review | Complete 2026-11-30 |
 | Phase 4A.2 `ProjectPathResolver.scene_file` | Complete 2026-11-30 |
 | Phase 4A.2 `scene.json` read/write (`scene_persistence.py`) | Complete 2026-11-30 |
 | Phase 4A.2 `FilesystemSceneProvider` (read-only) | Complete 2026-11-30 |
@@ -74,15 +75,16 @@ Phase 3 closed on 2026-11-27. Sprint L delivered the Professional profile and na
 
 ### 2.2 Current Validation Baseline
 
-Last recorded baseline after the Scene autosave delivery, 2026-11-30:
+Last recorded baseline after the final MPR display-orientation review,
+2026-11-30:
 
-- 2032 passed.
+- 2035 passed.
 - 0 failed.
 - 0 errors.
 - 2 skipped.
 - 0 xfailed.
 - `ruff check` clean.
-- `ruff format --check` clean (664 files).
+- `ruff format --check` clean (665 files).
 - `mypy src` clean (332 source files).
 
 The previous baselines, in order:
@@ -99,6 +101,7 @@ The previous baselines, in order:
 - 2026-11-30, after `FilesystemSceneProvider` (read-only): 1992 passed.
 - 2026-11-30, after `Scene.revision` and `Scene.mark_clean()`: 2013 passed.
 - 2026-11-30, after Scene autosave: 2032 passed.
+- 2026-11-30, after final MPR display orientation: 2035 passed.
 
 Update the baseline after each subsequent completed delivery.
 
@@ -158,8 +161,12 @@ MPR planes (axial, coronal, sagittal) are now migrated to
 helpers in `MPRView` (`_axial_slice_via_reslice`,
 `_coronal_slice_via_reslice`, `_sagittal_slice_via_reslice`). The
 per-plane contracts are recorded in `vtk_image_reslice_investigation.md`
-§3.1, §3.1.1, and §3.1.2. Phase 4A.1 remains open only for the flip
-vertical, oblique phantom, and performance benchmark items listed in §10.2.
+§3.1, §3.1.1, and §3.1.2. The final display-orientation review replaced
+the shared post-conversion flip with a plane-specific layout: axial is
+converted directly, while coronal and sagittal are transposed and
+reoriented for `QImage`. Pixel-level phantom regression tests cover all
+three planes. Phase 4A.1 remains open only for the oblique phantom and
+performance benchmark items listed in §10.2.
 
 **Antecipação 2026-11-30 — Scene-level autosave.** Scene-level autosave
 (5 s timer, dirty tracking via `Scene.revision`) is being implemented as
@@ -199,6 +206,7 @@ The DICOM visualization bug is considered resolved and must not be reopened as a
    - [Completed 2026-11-29] Axial plane migrated. Contract proven at `k=2` and `k=5`.
    - [Completed 2026-11-29] Coronal plane migrated. Contract proven at `j=2` and `j=8`.
    - [Completed 2026-11-29] Sagittal plane migrated. Contract proven at `i=2` and `i=11`.
+   - [Completed 2026-11-30] Final `QImage` display orientation validated for all three planes; plane-specific display layout implemented.
 3. Validate Scene integration and persistence.
    - [Completed 2026-11-30] `ProjectPathResolver.scene_file`
    - [Completed 2026-11-30] `scene_persistence.py` — `read_scene_file`/`write_scene_file`
@@ -214,7 +222,10 @@ The DICOM visualization bug is considered resolved and must not be reopened as a
 5. Run the Phase 4A acceptance suite on Windows.
 6. Close Phase 4A before beginning Phase 4B.
 
-The flip-vertical, oblique-phantom, and performance-benchmark items listed in §10.2 remain open but do not block item 3. They are required for Phase 4A acceptance and must be resolved or explicitly deferred before the phase is closed.
+The oblique-phantom and performance-benchmark items listed in §10.2
+remain open but do not block item 3. They are required for Phase 4A
+acceptance and must be resolved or explicitly deferred before the phase
+is closed.
 
 Professional Telas 3–7, L.0.2 Deliveries C/D, and the remaining Professional capabilities are future backlog work. They do not block Phase 4A.
 
@@ -538,10 +549,14 @@ proven at `j=2` and `j=8` (`j=5` is a phantom symmetry). Strict test in place.
 Contract: `arr == np.flipud(volume.data[:, :, i].T)`, shape `(ny, nz)`,
 proven at `i=2` and `i=11` (`i=7` is a phantom symmetry). Strict test in place.
 
-### 10.2 Open MPR pendências (não bloqueiam Scene persistence)
+### 10.2 MPR pendências (não bloqueiam Scene persistence)
 
-1. **`QImage.flipped(Vertical)` no `_render_slice`** — revisar para os
-   três planos RAS. Ver `mpr_contract_decision_input.md` §3.1 item 1.
+1. **[Completed 2026-11-30] `QImage.flipped(Vertical)` no
+   `_render_slice`** — a revisão do pixmap final substituiu o flip
+   compartilhado por uma conversão específica por plano. O axial usa o
+   array diretamente; coronal e sagittal são transpostos e reorientados.
+   `test_reference_phantom_display_orientation.py` protege linhas e
+   colunas físicas dos marcadores.
 2. **Phantom com direção oblíqua** — Fase 7. Ver
    `mpr_contract_decision_input.md` §3.1 item 2.
 3. **Benchmark de performance** — executar `vtkImageReslice` no dataset
@@ -650,11 +665,10 @@ Modified:
 
 Scene persistence no longer blocks Phase 4A. The remaining acceptance work is:
 
-1. Review `QImage.flipped(Vertical)` for all three RAS planes.
-2. Add the oblique-direction phantom in Phase 7.
-3. Benchmark `vtkImageReslice` on the 400×400×248 clinical reference dataset.
-4. Re-evaluate the minimal `RenderingAdapter`.
-5. Run the complete Phase 4A rendering acceptance suite on Windows.
+1. Add the oblique-direction phantom in Phase 7.
+2. Benchmark `vtkImageReslice` on the 400×400×248 clinical reference dataset.
+3. Re-evaluate the minimal `RenderingAdapter`.
+4. Run the complete Phase 4A rendering acceptance suite on Windows.
 
 ### 10.4 Deferred Work Explicitly Outside This Scope
 

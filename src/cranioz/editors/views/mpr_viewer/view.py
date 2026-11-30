@@ -1,16 +1,15 @@
 """MPRView — a 2D MPR view (axial, coronal, or sagittal).
 
 All three planes are rendered through ``vtkImageReslice`` (a pure data
-filter, no render window). The output is **RAS-aligned**:
+filter, no render window). Its output arrays use these contracts:
 
-- Axial: image top = +Y (anterior), screen-right = -X (patient-left).
-  Mapping: ``arr[nx - 1 - i, j]``, shape ``(nx, ny)``.
-- Coronal: image top = +Z (superior), screen-right = physical direction
-  of ``direction[:, 0]``. Mapping: ``arr[nx - 1 - i, k]``, shape
-  ``(nx, nz)``.
-- Sagittal: image top = +Z (superior), screen-right = physical direction
-  of ``direction[:, 1]``. Mapping: ``arr[ny - 1 - j, k]``, shape
-  ``(ny, nz)``.
+- Axial: ``arr[nx - 1 - i, j]``, shape ``(nx, ny)``.
+- Coronal: ``arr[nx - 1 - i, k]``, shape ``(nx, nz)``.
+- Sagittal: ``arr[ny - 1 - j, k]``, shape ``(ny, nz)``.
+
+The final displayed image is oriented so that axial has +Y at the top,
+coronal and sagittal have +Z at the top, and the in-plane x-axis grows
+to the screen-right.
 
 Contracts proven empirically against the Phase 4A reference phantom:
 
@@ -32,19 +31,15 @@ Architectural notes:
   is advanced along the volume's physical normal, not along a world
   axis, so oblique volumes are handled correctly.
 
-- **Window/level and QImage conversion are unchanged**. The migration
-  only replaces the source of ``slice_data`` for each plane.
+- **Window/level remains unchanged**. The reslice migration only
+  replaces the source of ``slice_data``; the final layout transform is
+  limited to the presentation boundary.
 
-- **TODO (Conversa 3)**: the ``QImage.flipped(Vertical)`` step in
-  ``_render_slice`` must be revisited for all three RAS planes. A
-  RAS-aligned axial image has its top at +Y; RAS-aligned coronal and
-  sagittal images have their top at +Z. The shared vertical flip was
-  chosen for the previous index-aligned convention and may be correct
-  for one plane and wrong for the others (or wrong for all). Validate
-  with the phantom or a real volume and a UI test before changing.
-  See ``next_steps.md`` §10 item 2. Intentionally NOT changed in this
-  delivery because the display layer is outside the reslice-migration
-  scope.
+- **Presentation layout is plane-specific**. Axial reslice arrays are
+  converted to ``QImage`` directly. Coronal and sagittal reslice arrays
+  are transposed and flipped on both axes so ``+Z`` is at the image top
+  and the in-plane ``x_axis`` grows to the screen-right. The Phase 4A
+  phantom display tests prove the final marker rows and columns.
 
 - **3D is VTK**. ``Viewport3DView`` continues to use VTK volume
   rendering. The main_window entry point configures ``QSurfaceFormat``
@@ -496,13 +491,21 @@ class MPRView(View):
         if slice_data.size == 0:
             return
 
+        if orientation == _AXIAL:
+            display_data = slice_data
+        else:
+            # Coronal and sagittal reslice arrays use (in-plane axis,
+            # slice-normal) order. Reorient them for QImage so +Z is at
+            # the top and x_axis grows to the right.
+            display_data = np.flipud(np.fliplr(slice_data.T))
+
         # Window/level by percentiles (1% and 99%).
-        p1, p99 = np.percentile(slice_data, [1, 99])
+        p1, p99 = np.percentile(display_data, [1, 99])
         if p99 <= p1:
             p99 = p1 + 1.0
-        arr = slice_data.astype(np.float32)
+        arr = display_data.astype(np.float32)
         arr = np.clip((arr - p1) / (p99 - p1), 0.0, 1.0)
-        arr = (arr * 255.0).astype(np.uint8)
+        arr = np.ascontiguousarray(arr * 255.0, dtype=np.uint8)
 
         height, width = arr.shape
         q_image = QImage(
@@ -512,15 +515,6 @@ class MPRView(View):
             arr.strides[0],
             QImage.Format.Format_Grayscale8,
         )
-        # TODO (Conversa 3): all three planes are now RAS-aligned
-        # (axial: top = +Y; coronal: top = +Z; sagittal: top = +Z).
-        # The vertical flip below was chosen for the previous
-        # index-aligned convention. It may be correct for one plane
-        # and wrong for the others (or wrong for all). Validate all
-        # three planes with the phantom or a real volume and a UI
-        # test before changing it. See `next_steps.md` §10 item 2.
-        q_image = q_image.flipped(Qt.Orientation.Vertical)
-
         pixmap = QPixmap.fromImage(q_image)
         image_label.setPixmap(pixmap)
 

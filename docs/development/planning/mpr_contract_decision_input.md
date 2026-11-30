@@ -96,16 +96,13 @@ Consequences of this caveat:
 
 ### 3.1 Execution record — all three planes (2026-11-29)
 
-**Open items recorded for future conversations:**
+**Items recorded for future conversations:**
 
-1. The `QImage.flipped(Vertical)` step in `_render_slice` must be
-   revisited for all three RAS planes. A RAS-aligned axial image has
-   its top at +Y (anterior); RAS-aligned coronal and sagittal images
-   have their top at +Z (superior). The shared vertical flip was
-   chosen for the previous index-aligned convention and may be
-   correct for one plane and wrong for the others (or wrong for all).
-   Validate with the phantom or a real volume and a UI test. See
-   `next_steps.md` §10 item 2.
+1. **[Completed 2026-11-30] Final `QImage` layout.** Pixel-level
+   phantom tests proved that the shared vertical flip could not satisfy
+   all three planes. `_render_slice` now converts axial directly and
+   transposes/reorients coronal and sagittal. The display tests retain
+   the final marker rows and columns.
 2. An oblique-direction phantom is needed to validate the general
    normal calculation (`origin + i * spacing[i] * normal`). The
    current phantom has `normal` aligned with a cardinal axis, which
@@ -225,19 +222,15 @@ execution is gated on the investigation.
   against the phantom. See §3.1.
 - Phase 4A.1 remains **not complete** until the MPR acceptance results
   are recorded (`implementation_plan.md` §4A.4) and the open items in
-  §3.1 (flip vertical, oblique phantom, performance benchmark) are
-  either resolved or explicitly deferred per the Definition of Done.
+  §3.1 (oblique phantom and performance benchmark) are either resolved
+  or explicitly deferred per the Definition of Done.
 
 ## 6. Open Questions for the Next Conversation
 
-1. **Flip vertical in `_render_slice`.** Validate the shared
-   `QImage.flipped(Vertical)` against the phantom or a real volume for
-   all three RAS planes, with a UI test. See §3.1 item 1 and
-   `next_steps.md` §10 item 2.
-2. **Oblique-direction phantom.** Defer to Phase 7 per
+1. **Oblique-direction phantom.** Defer to Phase 7 per
    `next_steps.md` §10 item 3; the current phantom covers the
    axis-aligned case, which is the Phase 4A scope.
-3. **Performance benchmark.** Run `vtkImageReslice` on the reference
+2. **Performance benchmark.** Run `vtkImageReslice` on the reference
    clinical dataset (400×400×248) and record the result as part of
    the Phase 4A acceptance suite (`implementation_plan.md` §7.2).
 

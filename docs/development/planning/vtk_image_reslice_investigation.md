@@ -270,7 +270,7 @@ version and platform.
 |---|---|
 | VTK version | **9.7.2** (`uv.lock`, verified 2026-11-28) |
 | Platform | Windows (PowerShell 5.1, WGL) |
-| Qt | PySide6 ≥ 6.9 (raised in `2ca96f0` for `QImage.flipped`) |
+| Qt | PySide6 ≥ 6.9 (runtime baseline; `QImage.flipped` is no longer used) |
 | Render context | `QSurfaceFormat` Compatibility Profile, depth 24, stencil 8, `AA_ShareOpenGLContexts` |
 | Clinical dataset | CT/CBCT, dims (400, 400, 248), spacing (0.2, 0.2, 0.2), `intensity_scale=UNCALIBRATED`, range (−6114, 16383) |
 | Synthetic dataset | 64³ gradient, identity direction (`debug_mpr_synthetic.py`) |
@@ -378,15 +378,19 @@ Rationale:
 
 ## 7. Open questions
 
-1. **Reslice axes.** Axial (§3.1), coronal (§3.1.1), and sagittal
+1. **[Resolved 2026-11-30] Final `QImage` layout.** Pixel-level phantom
+   tests validate the plane-specific presentation transform. Axial is
+   converted directly; coronal and sagittal are transposed and
+   reoriented so +Z is at the top and `x_axis` grows to the right.
+2. **Reslice axes.** Axial (§3.1), coronal (§3.1.1), and sagittal
    (§3.1.2) reslice axes are exercised against the phantom; the
    respective contracts are proven and enforced by strict tests.
    No further reslice-axis validation is open for Phase 4A.
-2. **Oblique MPR** (`medical-imaging-infrastructure.md` §11.4) is out of
+3. **Oblique MPR** (`medical-imaging-infrastructure.md` §11.4) is out of
    scope for Phase 4A. The migration must not attempt it. An
    oblique-direction phantom is recorded in `next_steps.md` §10 item 3
    as future work for Phase 7.
-3. **Performance** of `vtkImageReslice` on the reference clinical
+4. **Performance** of `vtkImageReslice` on the reference clinical
    dataset (400×400×248) has not been benchmarked in this
    investigation. Phase 4A acceptance should include a benchmark, per
    `implementation_plan.md` §7.2.
