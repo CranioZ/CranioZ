@@ -100,6 +100,7 @@ Phase 4A is the active implementation phase. The remaining Professional screens 
 | Home Page Refinement | 3 | SVG action icons, collapsible search, StartButton sizing, and project management with selection/removal | Complete |
 | Phase 3 Closure | 3 | Project lifecycle, Home Page, Professional profile and navigation; remaining Professional screens deferred | Complete |
 | Phase 4A.1 | 4A | Imaging Reference Phantom v1; axial, coronal, and sagittal MPR migrated to `vtkImageReslice` with strict RAS tests | Complete 2026-11-29 |
+| Phase 4A.1 | 4A | Final plane-specific `QImage` display layout for all three MPR planes | Complete 2026-11-30 |
 | Phase 4A.2 (read/write) | 4A | `ProjectPathResolver.scene_file`, `scene_persistence.py`, `FilesystemSceneProvider` (read), `Scene.revision`, `Scene.mark_clean()` | Complete 2026-11-30 |
 | Phase 4A.2 (autosave) | 4A | `ScenePersistence` Protocol, `FilesystemSceneProvider.save`, `MainWindow` autosave, bootstrap wiring | Complete 2026-11-30 |
 
@@ -256,9 +257,10 @@ SQLite persistence and background disk reconciliation are deferred to Phase 8.
 This milestone is the principal technical gate for the imaging subsystem. UI expansion must not conceal unresolved rendering or geometry problems.
 
 **Current increment (2026-11-30):** Scene persistence read/write, revision
-tracking, and Scene-level autosave are complete. Phase 4A remains open for
-the outstanding MPR rendering acceptance items and the `RenderingAdapter`
-re-evaluation. See §4A.2 and §4A.6.
+tracking, Scene-level autosave, and final MPR display orientation are
+complete. Phase 4A remains open for the outstanding MPR performance
+acceptance item, the `RenderingAdapter` re-evaluation, and the Windows
+acceptance suite. See §4A.1, §4A.2, and §4A.6.
 
 #### 4A.1 Reference Dataset
 
@@ -295,6 +297,10 @@ The dataset must be reproducible and independent of patient data.
 - `tests/integration/imaging/test_reference_phantom_3d_bounds.py` contains
   two deterministic 3D physical bounds tests against `VtkImageAdapter` via
   `TransformIndexToPhysicalPoint`. No render window.
+- `tests/integration/imaging/test_reference_phantom_display_orientation.py`
+  exercises the final `QLabel` pixmap for all three planes. It proves the
+  markers occupy the expected physical rows and columns after the
+  plane-specific display layout.
 
 The MPR contract decision input is recorded in
 `mpr_contract_decision_input.md`. `vtkImageReslice` was approved by the
@@ -313,11 +319,9 @@ with proven RAS contracts, strict tests, and documented helpers in `MPRView`
 Phase 4A.1 remains open only for the following items, which do not block
 Scene persistence but are required for Phase 4A acceptance:
 
-1. **`QImage.flipped(Vertical)` review** in `_render_slice` for the three
-   RAS planes.
-2. **Oblique-direction phantom** for the general normal calculation
+1. **Oblique-direction phantom** for the general normal calculation
    (deferred to Phase 7).
-3. **Performance benchmark** of `vtkImageReslice` on the reference
+2. **Performance benchmark** of `vtkImageReslice` on the reference
    clinical dataset (400×400×248).
 
 #### 4A.2 Imaging and Scene Integration
