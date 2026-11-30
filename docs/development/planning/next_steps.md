@@ -2,7 +2,8 @@
 
 **Document type:** Development action plan and handoff
 **Status:** Active
-**Current phase:** Phase 4A — Imaging Core & Rendering Validation
+**Current phase:** Phase 4B — Import & Visualization UI (next)
+**Last closed phase:** Phase 4A — Imaging Core & Rendering Validation (closed 2026-11-30)
 **Last updated:** 2026-11-30
 
 ---
@@ -28,13 +29,13 @@ The widget catalog must be consulted before creating or modifying reusable syste
 
 ## 2. Current Project Status
 
-Phases 0, 1, 2, and 3 are closed.
+Phases 0, 1, 2, 3, and 4A are closed.
 
 The Editor Architecture Refactoring (ADR-0015) and Sprints I, J, and K are complete.
 
 Phase 3 closed on 2026-11-27. Sprint L delivered the Professional profile and navigation workflow. The developer determined that the remaining Professional screens neither block nor unlock any phase, so Telas 3–7 and the remaining Professional capabilities are deferred.
 
-**Phase 4A is now active.**
+**Phase 4A closed on 2026-11-30.** Phase 4B is the next planned milestone.
 
 ### 2.1 Completed Deliverables
 
@@ -72,13 +73,14 @@ Phase 3 closed on 2026-11-27. Sprint L delivered the Professional profile and na
 | Phase 4A.2 Scene autosave (5 s timer, dirty tracking) | Complete 2026-11-30 |
 | Phase 4A.2 `MainWindow` autosave integration | Complete 2026-11-30 |
 | Phase 4A.2 bootstrap wiring in `__main__.py` | Complete 2026-11-30 |
-<!-- ATUALIZADO 2026-11-30: novas entregas -->
 | Phase 4A.3 `RenderingAdapter` role materialized in `SceneBridge` | Complete 2026-11-30 |
 | Phase 4A.3 `VTKSceneRenderer.scene` read-only accessor | Complete 2026-11-30 |
 | Phase 4A.3 `SceneBridge.sync_if_dirty()` dirty tracking via `Scene.revision` | Complete 2026-11-30 |
 | Phase 4A.3 `tests/unit/infrastructure/rendering/test_scene_bridge.py` | Complete 2026-11-30 |
 | Phase 4A.1 `vtkImageReslice` benchmark on 400×400×248 synthetic clinical-scale volume | Complete 2026-11-30 |
-<!-- /ATUALIZADO -->
+| Phase 4A.4 rendering acceptance criteria (items 1–9) | Complete 2026-11-30 |
+| Phase 4A.4 visual acceptance on clinical CBCT 400×400×248 | Complete 2026-11-30 |
+| Phase 4A closure | Complete 2026-11-30 |
 
 ### 2.2 Current Validation Baseline
 
@@ -118,7 +120,6 @@ The previous baselines, in order:
 Update the baseline after each subsequent completed delivery.
 
 #### 2.2.1 Recorded benchmark — `vtkImageReslice` on 400×400×248
-<!-- ATUALIZADO 2026-11-30 -->
 
 Synthetic clinical-scale volume equivalent to the reference dataset
 described in `vtk_image_reslice_investigation.md` §4:
@@ -203,17 +204,15 @@ per-plane contracts are recorded in `vtk_image_reslice_investigation.md`
 the shared post-conversion flip with a plane-specific layout: axial is
 converted directly, while coronal and sagittal are transposed and
 reoriented for `QImage`. Pixel-level phantom regression tests cover all
-three planes. Phase 4A.1 remains open only for the oblique phantom item
-listed in §10.2.
+three planes.
 
 **Antecipação 2026-11-30 — Scene-level autosave.** Scene-level autosave
-(5 s timer, dirty tracking via `Scene.revision`) is being implemented as
+(5 s timer, dirty tracking via `Scene.revision`) was implemented as
 part of Phase 4A.2. It persists `scene.json` only. Phase 8 remains
 responsible for project-wide autosave (`DomainObjectStore`,
 `layout.json`, `workflow.json`, backup rotation, journal, crash recovery)
 and configurable intervals. See §7 and §10.3 for the full scope.
 
-<!-- ATUALIZADO 2026-11-30: RenderingAdapter e benchmark -->
 **Antecipação 2026-11-30 — RenderingAdapter role and benchmark.**
 The `RenderingAdapter` role of ADR-0008 §2.4/§5 was materialized on
 2026-11-30 in `SceneBridge`, not in a new class. `SceneBridge` now
@@ -222,11 +221,18 @@ compares `Scene.revision` and exposes `sync_if_dirty()`; the
 public API unchanged. The role was placed in the existing bridge to
 avoid duplicating responsibilities, consistent with §2.4/§2.6 of
 `agents.md` and the non-recommendation in
-`vtk_image_reslice_investigation.md` §6 ("do not reintroduce
-`RenderingAdapter`" as a parallel abstraction). The `vtkImageReslice`
+`vtk_image_reslice_investigation.md` §6. The `vtkImageReslice`
 benchmark on the 400×400×248 synthetic clinical-scale volume was also
 recorded on 2026-11-30; see §2.2.1.
-<!-- /ATUALIZADO -->
+
+**Phase 4A closure (2026-11-30).** Phase 4A is closed. The rendering
+acceptance criteria §4A.4 items 1–9 were verified. Criteria 1, 3, 7
+are covered by automated tests; criteria 2, 4, 5, 6 were confirmed
+visually on the clinical CBCT dataset (400×400×248); criterion 8 by
+the Scene persistence tests; criterion 9 by the Windows fast suite
+(2043 passed, 2 skipped, 3 deselected) and benchmark (3 passed). The
+oblique-direction phantom remains deferred to Phase 7 and does not
+block closure.
 
 ### 2.5 Early Phase 5 Delivery — Workspace Module Coupling
 
@@ -250,39 +256,35 @@ work.
 
 ## 3. Immediate Priorities
 
-The DICOM visualization bug is considered resolved and must not be reopened as an active task. The current execution sequence is:
+The DICOM visualization bug is considered resolved and must not be reopened
+as an active task. Phase 4A closed on 2026-11-30.
 
-1. [Completed 2026-11-27] Establish the synthetic asymmetric phantom and its geometry/intensity reference tests.
-2. Establish objective MPR orientation and 3D rendering results against the phantom.
-   - [Completed 2026-11-28] The decision input for the MPR mechanism is recorded in `mpr_contract_decision_input.md`. `vtkImageReslice` was approved with a caveat.
-   - [Completed 2026-11-28] The investigation is recorded in `vtk_image_reslice_investigation.md`. Orientation and 3D-bounds test scaffolding in place.
-   - [Completed 2026-11-29] Axial plane migrated. Contract proven at `k=2` and `k=5`.
-   - [Completed 2026-11-29] Coronal plane migrated. Contract proven at `j=2` and `j=8`.
-   - [Completed 2026-11-29] Sagittal plane migrated. Contract proven at `i=2` and `i=11`.
-   - [Completed 2026-11-30] Final `QImage` display orientation validated for all three planes; plane-specific display layout implemented.
-   - [Completed 2026-11-30] `vtkImageReslice` benchmark on the 400×400×248 synthetic clinical-scale volume recorded. See §2.2.1.
-3. Validate Scene integration and persistence.
-   - [Completed 2026-11-30] `ProjectPathResolver.scene_file`
-   - [Completed 2026-11-30] `scene_persistence.py` — `read_scene_file`/`write_scene_file`
-   - [Completed 2026-11-30] `FilesystemSceneProvider` — `get_scene`, `set_project`, `clear`
-   - [Completed 2026-11-30] `Scene.revision` counter
-   - [Completed 2026-11-30] `Scene.mark_clean()` and `scene_from_dict` baseline
-   - [Completed 2026-11-30] `ScenePersistence` Protocol (`set_project`, `save(scene)`, `clear`)
-   - [Completed 2026-11-30] `FilesystemSceneProvider.save(scene)`
-   - [Completed 2026-11-30] Autosave de Scene por timer de 5 s no `MainWindow`
-   - [Completed 2026-11-30] Integração `MainWindow`
-   - [Completed 2026-11-30] Wiring no `__main__.py`
-4. [Completed 2026-11-30] Re-evaluate the minimal `RenderingAdapter`. <!-- ATUALIZADO 2026-11-30 --> The role was materialized in `SceneBridge`, not in a new class. See §2.4 and §10.3.6.
-5. Run the Phase 4A acceptance suite on Windows. <!-- ATUALIZADO 2026-11-30 --> Fast suite and benchmark have passed on Windows (§2.2, §2.2.1). The visual acceptance checklist from `implementation_plan.md` §4A.4 items 2–6 remains pending human verification on Windows.
-6. Close Phase 4A before beginning Phase 4B.
+1. [Completed 2026-11-30] Phase 4A — Imaging Core & Rendering Validation.
+   - Phantom and geometry/intensity tests.
+   - Axial, coronal, and sagittal MPR migration to `vtkImageReslice`.
+   - Plane-specific `QImage` display orientation.
+   - Scene persistence, revision tracking, and Scene-level autosave.
+   - `RenderingAdapter` role materialized in `SceneBridge`.
+   - `vtkImageReslice` benchmark on the 400×400×248 clinical-scale volume.
+   - Rendering acceptance criteria §4A.4 items 1–9.
+2. Phase 4B — Import & Visualization UI.
+   - Unified Import Dialog and category-specific importers.
+   - Resource preview and management.
+   - `ViewerLayoutManager` and dynamic layouts.
+   - 2D and 3D tools.
+   - Clinical transfer functions.
+   - Viewer status indicators.
+   - VTK lifecycle and UI integration tests.
+3. Phase 4B must reuse the Phase 4A reference dataset and its acceptance
+   tests. The phantom is retained for Phase 7.
 
-The oblique-phantom item listed in §10.2 remains open but does not block
-item 3. It is required for Phase 4A acceptance and must be resolved or
-explicitly deferred before the phase is closed.
+Professional Telas 3–7, L.0.2 Deliveries C/D, and the remaining
+Professional capabilities are future backlog work. They do not block
+Phase 4B.
 
-Professional Telas 3–7, L.0.2 Deliveries C/D, and the remaining Professional capabilities are future backlog work. They do not block Phase 4A.
-
-The next parallel Workspace slice, approved by the developer for the next conversation, is attaching and removing Editors inside existing Areas. It must not expand into Flow mutation or general module management.
+The next parallel Workspace slice, approved by the developer for the next
+conversation, is attaching and removing Editors inside existing Areas. It
+must not expand into Flow mutation or general module management.
 
 ## 4. Sprint L — Closed Professional Module Scope
 
@@ -425,22 +427,22 @@ The deferral was approved by the developer because the remaining Professional pa
 
 ## 6. Current Phase — Phase 4
 
-Phase 4 is divided into two milestones. This section is a handoff summary; `implementation_plan.md` contains the complete scope and acceptance criteria.
+Phase 4 was divided into two milestones. Phase 4A is closed.
 
 ### 6.1 Phase 4A — Imaging Core & Rendering Validation
 
 **Primary objective:** Validate the complete DICOM → Volume → Scene → VTK → MPR/3D path.
 
-**Status:** In progress.
+**Status:** Complete 2026-11-30.
 
-**Current increment:** Imaging Reference Phantom v1 and its deterministic
-geometry/intensity tests are complete. All three MPR planes are migrated
-to `vtkImageReslice` with proven RAS contracts and strict tests. The
-`RenderingAdapter` role is materialized in `SceneBridge` and the
+**Delivered increment:** Imaging Reference Phantom v1 and its deterministic
+geometry/intensity tests. All three MPR planes migrated to
+`vtkImageReslice` with proven RAS contracts and strict tests. The
+`RenderingAdapter` role is materialized in `SceneBridge`. The
 `vtkImageReslice` benchmark on the 400×400×248 synthetic clinical-scale
 volume is recorded.
 
-Scene persistence has two completed halves:
+Scene persistence is complete:
 
 - **Read/write:** `read_scene_file`, `write_scene_file`, and
   `FilesystemSceneProvider` (`get_scene`, `set_project`, `clear`).
@@ -455,20 +457,18 @@ The historical `vtkImageReslice` investigation is complete; see
 `vtk_image_reslice_investigation.md`. The developer's caveat was honored
 by documenting the historical problems before any production change.
 
-Initial sequence:
+**Closure record (2026-11-30):** Phase 4A closed after the rendering
+acceptance criteria §4A.4 items 1–9 were verified. Criteria 1, 3, 7 are
+covered by automated tests; criteria 2, 4, 5, 6 were confirmed visually
+on the clinical CBCT dataset (400×400×248); criterion 8 by the Scene
+persistence tests; criterion 9 by the Windows fast suite (2043 passed,
+2 skipped, 3 deselected) and benchmark (3 passed). The oblique-direction
+phantom remains deferred to Phase 7 and does not block closure.
 
-1. [Completed] Define the Imaging Reference Dataset using a synthetic asymmetric phantom.
-2. [Completed] Specify known dimensions, spacing, orientation, origin, slice positions, and intensity regions.
-3. [Completed 2026-11-29] Establish objective reference results for MPR and 3D.
-4. Complete Scene integration and persistence. (In progress; see §10.3.)
-5. [Completed 2026-11-30] Re-evaluate the minimal `RenderingAdapter`. <!-- ATUALIZADO 2026-11-30 --> Materialized in `SceneBridge`.
-6. Validate MPR and 3D against the reference dataset.
-7. Validate geometry, orientation, intensity, crosshair, and resource lifecycle.
-8. Run Windows rendering and integration tests. <!-- ATUALIZADO 2026-11-30 --> Automated fast suite and benchmark have passed on Windows. Visual acceptance checklist from `implementation_plan.md` §4A.4 items 2–6 remains pending human verification.
-
-The reference dataset and its tests must remain available for reuse in Phase 7.
+The reference dataset and its tests remain available for reuse in Phase 7.
 
 **Do not expand the visualization UI before the rendering acceptance criteria are satisfied.**
+(Phase 4A is closed; Phase 4B may now expand the visualization UI.)
 
 ### 6.2 Phase 4B — Import & Visualization UI
 
@@ -520,7 +520,7 @@ The Logs Monitor is a developer-facing diagnostic subsystem specified in
 implemented; `LogsDialog`, `QtLogHandler`, and diagnostic routing remain
 deferred.
 
-It is distinct from the clinical Console, History, and Telemetry. Its implementation belongs to a dedicated sprint and does not block Phase 4A.
+It is distinct from the clinical Console, History, and Telemetry. Its implementation belongs to a dedicated sprint and does not block Phase 4B.
 
 ### 7.2 Icon Infrastructure
 
@@ -623,7 +623,7 @@ e tipo escalar. Ver
 mpr_contract_decision_input.md §3.1 item 3.
 
 Não expandir a UI de visualização antes dos critérios de aceitação
-de renderização da Fase 4A estarem satisfeitos.
+de renderização da Fase 4A estarem satisfeitos. (Satisfeitos; Fase 4A fechada.)
 
 10.3 Scene Autosave — Completed 2026-11-30
 Scene-level autosave was implemented in Phase 4A as a subset of the
@@ -747,30 +747,10 @@ Full validation: 2032 passed, 2 skipped, 0 failed; Ruff and formatting
 clean; mypy clean.
 
 10.3.6 Remaining Phase 4A work
-Scene persistence no longer blocks Phase 4A. The remaining acceptance work is:
+None. Phase 4A closed on 2026-11-30.
 
-[Completed 2026-11-30] Re-evaluate the minimal RenderingAdapter.
-The role was materialized in SceneBridge, not in a new class. The
-bridge now tracks Scene.revision and exposes sync_if_dirty(); the
-VTKSceneRenderer exposes a read-only scene accessor and keeps its
-public API unchanged. See §2.4. <!-- ATUALIZADO 2026-11-30 -->
-
-[Completed 2026-11-30] Benchmark vtkImageReslice on the
-400×400×248 synthetic clinical-scale volume. Numbers recorded in
-§2.2.1. No threshold is asserted. See
-vtk_image_reslice_investigation.md §7 item 4. <!-- ATUALIZADO 2026-11-30 -->
-
-[Partially completed 2026-11-30] Run the complete Phase 4A
-rendering acceptance suite on Windows. The automated fast suite
-(2043 passed, 2 skipped, 3 deselected) and the benchmark (3 passed)
-have run on Windows. The visual acceptance checklist from
-implementation_plan.md §4A.4 items 2–6 — crosshair, slice
-navigation, W/L, 3D bounds, orientation inspection — remains
-pending human verification on Windows before Phase 4A can close.
-
-<!-- ATUALIZADO 2026-11-30 -->
-Add the oblique-direction phantom. Deferred to Phase 7. See
-next_steps.md §10.2 item 2. <!-- ATUALIZADO 2026-11-30: merged from the previous item 1, since it is the only remaining Phase 4A MPR item. -->
+The oblique-direction phantom remains deferred to Phase 7
+(next_steps.md §10.2 item 2) and is not a Phase 4A acceptance item.
 
 10.4 Deferred Work Explicitly Outside This Scope
 Do not implement as part of Scene autosave:
