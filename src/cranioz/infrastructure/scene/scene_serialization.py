@@ -102,4 +102,5 @@ def scene_from_dict(data: dict[str, Any]) -> Scene:
                 data=dict(r.get("data", {})),
             )
         )
+    scene.mark_clean()
     return scene

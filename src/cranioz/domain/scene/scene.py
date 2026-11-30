@@ -25,7 +25,6 @@ See ADR-0008, scene.md.
 
 from __future__ import annotations
 
-import contextlib
 from dataclasses import dataclass, field
 
 from cranioz.domain.scene.relationship import SpatialRelationship
@@ -66,12 +65,38 @@ class Scene:
         self._scene_id = scene_id
         self._members: dict[str, _SceneMember] = {}
         self._relationships: list[SpatialRelationship] = []
+        self._revision: int = 0
 
     # ----- Identity -------------------------------------------------
 
     @property
     def scene_id(self) -> str:
         return self._scene_id
+
+    @property
+    def revision(self) -> int:
+        """In-memory dirty-tracking counter.
+
+        Incremented on every successful state mutation. Not persisted;
+        a Scene loaded from disk starts at 0. Used by the MainWindow
+        autosave to detect changes since the last save.
+        """
+        return self._revision
+
+    def mark_clean(self) -> None:
+        """Mark the current state as the clean baseline.
+
+        Resets the revision counter to 0. Used after deserialization
+        (a Scene loaded from disk is, by definition, already persisted)
+        so the autosave does not write immediately after loading a
+        clean project.
+
+        Idempotent.
+        """
+        self._revision = 0
+
+    def _bump_revision(self) -> None:
+        self._revision += 1
 
     # ----- Membership -----------------------------------------------
 
@@ -89,6 +114,7 @@ class Scene:
         if object_id in self._members:
             raise ObjectAlreadyInScene(f"object already in scene: {object_id!r}")
         self._members[object_id] = _SceneMember(object_id=object_id)
+        self._bump_revision()
 
     def remove_object(self, object_id: str) -> None:
         """Remove an object from the Scene.
@@ -110,6 +136,7 @@ class Scene:
             rel for rel in self._relationships if object_id not in (rel.source_id, rel.target_id)
         ]
         del self._members[object_id]
+        self._bump_revision()
 
     def contains(self, object_id: str) -> bool:
         return object_id in self._members
@@ -145,12 +172,14 @@ class Scene:
             member = self._members.get(current)
             current = member.parent_id if member is not None else None
         self._members[child_id].parent_id = parent_id
+        self._bump_revision()
 
     def clear_parent(self, child_id: str) -> None:
         """Remove the parent of an object (it becomes root-level)."""
         if child_id not in self._members:
             raise ObjectNotInScene(f"object not in scene: {child_id!r}")
         self._members[child_id].parent_id = None
+        self._bump_revision()
 
     def get_parent(self, object_id: str) -> str | None:
         if object_id not in self._members:
@@ -166,6 +195,7 @@ class Scene:
         if object_id not in self._members:
             raise ObjectNotInScene(f"object not in scene: {object_id!r}")
         self._members[object_id].transform = transform
+        self._bump_revision()
 
     def get_transform(self, object_id: str) -> Transform:
         if object_id not in self._members:
@@ -180,10 +210,14 @@ class Scene:
         if rel.target_id not in self._members:
             raise ObjectNotInScene(f"target not in scene: {rel.target_id!r}")
         self._relationships.append(rel)
+        self._bump_revision()
 
     def remove_relationship(self, rel: SpatialRelationship) -> None:
-        with contextlib.suppress(ValueError):
+        try:
             self._relationships.remove(rel)
+        except ValueError:
+            return
+        self._bump_revision()
 
     def list_relationships(self) -> tuple[SpatialRelationship, ...]:
         return tuple(self._relationships)
