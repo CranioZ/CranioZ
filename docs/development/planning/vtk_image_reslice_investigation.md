@@ -135,6 +135,56 @@ contract violation class is adapter↔reslicer mismatch, not library
 failure. Deriving both axes and the normal from `direction` is what
 prevents the double rotation.
 
+
+### 3.1.2 Sagittal reslice contract (proven 2026-11-29)
+
+**Symptom class:** none observed. This section records the sagittal
+contract derived from the same adapter↔reslicer rule as §3.1 and
+§3.1.1, and proves it empirically against the phantom before migrating
+the sagittal plane.
+
+**Context:** incremental migration, after axial (§3.1) and coronal
+(§3.1.1), as required by §6. The reslice axes are derived from
+`VolumeGeometry.direction` (same rule as §3.1: use the same direction
+matrix that `VtkImageAdapter` applied to the `vtkImageData`).
+
+**Configuration used:**
+
+- `x_axis = direction[:, 1]` (index j, in-plane horizontal)
+- `y_axis = direction[:, 2]` (index k, in-plane vertical)
+- `normal = direction[:, 0]` (index i, slice normal)
+- slice origin: `origin + i * spacing[0] * normal`
+
+**Result against the phantom** (14, 12, 10; direction = -90° about RAS Z):
+
+| Slice | Shape | Exact NumPy match |
+|---|---|---|
+| i=2 | (12, 10) | `np.flipud(data[:, :, i].T)` |
+| i=7 | (12, 10) | symmetric in the phantom along the in-plane horizontal (j) axis; not discriminating |
+| i=11 | (12, 10) | `np.flipud(data[:, :, i].T)` |
+
+**Contract:** for every sagittal slice `i`, the reslice output is
+
+    arr == np.flipud(volume.data[:, :, i].T)   # shape (ny, nz)
+
+This is the RAS-aligned sagittal view: the image top is +Z (superior)
+and the screen-right is the physical direction of `x_axis` projected
+onto the plane. For the phantom, `x_axis = direction[:, 1] = [-1, 0, 0]`,
+so the screen-right is -X (patient-right). The `flipud` is real (proven
+at i=2 and i=11); i=7 is a phantom symmetry and is not evidence that the
+flip is optional. Tests must therefore use i=2 and/or i=11, not i=7
+alone.
+
+**Evidence:** `scripts/debug/dicom/2D/vtk/investigate_coronal_reslice.py`,
+section "SAGITTAL", run 2026-11-29 against the Phase 4A reference phantom.
+Full output reproduced in the delivery record for the sagittal migration.
+
+**Not a `vtkImageReslice` limitation.** As in §3.1 (adapter↔reslicer
+mismatch), §3.1.1 (coronal adapter↔reslicer mismatch), and §3.2
+(`vtkImageActor`/mapper wiring), the failure class documented historically
+was never a `vtkImageReslice` library defect. Deriving both in-plane axes
+and the normal from `direction` is what prevents the double rotation.
+
 ### 3.2 `vtkImageActor` default mapper not configured
 
 **Symptom (inferred from `debug_render_reslice.py`):** even with correct
@@ -328,15 +378,18 @@ Rationale:
 
 ## 7. Open questions
 
-1. **Coronal and sagittal reslice axes** have not been exercised in the
-   debug scripts. The incremental migration must validate them against
-   the phantom before considering the contract closed.
+1. **Reslice axes.** Axial (§3.1), coronal (§3.1.1), and sagittal
+   (§3.1.2) reslice axes are exercised against the phantom; the
+   respective contracts are proven and enforced by strict tests.
+   No further reslice-axis validation is open for Phase 4A.
 2. **Oblique MPR** (`medical-imaging-infrastructure.md` §11.4) is out of
-   scope for Phase 4A. The migration must not attempt it.
+   scope for Phase 4A. The migration must not attempt it. An
+   oblique-direction phantom is recorded in `next_steps.md` §10 item 3
+   as future work for Phase 7.
 3. **Performance** of `vtkImageReslice` on the reference clinical
    dataset (400×400×248) has not been benchmarked in this
-   investigation. Phase 4A acceptance should include a benchmark.
-
+   investigation. Phase 4A acceptance should include a benchmark, per
+   `implementation_plan.md` §7.2.
 ---
 
 ## 8. References

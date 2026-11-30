@@ -1,59 +1,50 @@
 """MPRView — a 2D MPR view (axial, coronal, or sagittal).
 
-The axial plane is rendered through ``vtkImageReslice`` (a pure data
-filter, no render window). The output is **RAS-aligned**: the image
-column axis follows the physical +Y direction and the row axis follows
-the physical -X direction, matching the standard radiological axial
-view. The mapping from voxel index to output array is
-``arr[nx - 1 - i, j]`` with shape ``(nx, ny)``.
+All three planes are rendered through ``vtkImageReslice`` (a pure data
+filter, no render window). The output is **RAS-aligned**:
 
-This was confirmed empirically against the Phase 4A reference phantom
-(see ``tests/integration/imaging/test_reference_phantom_orientation.py``):
-for every slice ``k``, the reslice output equals
-``np.flipud(volume.data[k].T)`` exactly. See
-``vtk_image_reslice_investigation.md`` §3.1 and §6, and
-``mpr_contract_decision_input.md`` §2.4.
+- Axial: image top = +Y (anterior), screen-right = -X (patient-left).
+  Mapping: ``arr[nx - 1 - i, j]``, shape ``(nx, ny)``.
+- Coronal: image top = +Z (superior), screen-right = physical direction
+  of ``direction[:, 0]``. Mapping: ``arr[nx - 1 - i, k]``, shape
+  ``(nx, nz)``.
+- Sagittal: image top = +Z (superior), screen-right = physical direction
+  of ``direction[:, 1]``. Mapping: ``arr[ny - 1 - j, k]``, shape
+  ``(ny, nz)``.
 
-The coronal plane is rendered through ``vtkImageReslice`` as of
-2026-11-29, with the same RAS-aligned contract as the axial plane:
-``arr == np.flipud(volume.data[:, j, :].T)``, shape ``(nx, nz)``.
-See ``vtk_image_reslice_investigation.md`` §3.1.1. The coronal
-reslice axes are ``direction[:, 0]`` (in-plane horizontal),
-``direction[:, 2]`` (in-plane vertical), and ``direction[:, 1]``
-(slice normal), with the origin advanced along the normal by
-``j * spacing[1]``.
+Contracts proven empirically against the Phase 4A reference phantom:
 
-The sagittal plane remains a NumPy array extraction
-(``volume.data[:, :, i]``), still in the index frame. It will be
-migrated in a later step, per ``vtk_image_reslice_investigation.md``
-§6. The temporary inconsistency between sagittal and the axial/coronal
-RAS convention is intentional and documented.
+- Axial:    ``arr == np.flipud(volume.data[k].T)``     (proven k=2, k=5)
+- Coronal:  ``arr == np.flipud(volume.data[:, j, :].T)`` (proven j=2, j=8)
+- Sagittal: ``arr == np.flipud(volume.data[:, :, i].T)`` (proven i=2, i=11)
+
+See ``vtk_image_reslice_investigation.md`` §3.1, §3.1.1, §3.1.2;
+``mpr_contract_decision_input.md`` §2.4; and
+``tests/integration/imaging/test_reference_phantom_orientation.py``.
 
 Architectural notes:
 
-- **Axial is VTK-resliced**. The adapter (``VtkImageAdapter``)
-  already applied ``SetDirectionMatrix(direction)`` to the
-  ``vtkImageData``. The reslice axes MUST therefore be derived from
-  the same direction matrix, or the result is a double rotation (see
-  ``vtk_image_reslice_investigation.md`` §3.1). The slice origin is
-  advanced along the volume's physical normal, not along the world Z
+- **All three planes are VTK-resliced**. The adapter
+  (``VtkImageAdapter``) already applied ``SetDirectionMatrix(direction)``
+  to the ``vtkImageData``. The reslice axes MUST therefore be derived
+  from the same direction matrix, or the result is a double rotation
+  (see ``vtk_image_reslice_investigation.md`` §3.1). The slice origin
+  is advanced along the volume's physical normal, not along a world
   axis, so oblique volumes are handled correctly.
 
-- **Coronal is VTK-resliced** (same contract as axial, §3.1.1).
-
-- **Sagittal is NumPy**. Deterministic, no graphics driver. To be
-  migrated later.
-
 - **Window/level and QImage conversion are unchanged**. The migration
-  only replaces the source of ``slice_data`` for the axial plane.
+  only replaces the source of ``slice_data`` for each plane.
 
-- **TODO (next conversation)**: the ``QImage.flipped(Vertical)`` step
-  in ``_render_slice`` must be revisited for the axial RAS image. A
-  RAS-aligned axial image already has its top at +Y (anterior), so
-  the vertical flip may be inverting it on screen. This must be
-  validated with the phantom or a real volume and a UI test. It is
-  intentionally NOT changed in this delivery because the display
-  layer is outside the current scope (helper + orientation test).
+- **TODO (Conversa 3)**: the ``QImage.flipped(Vertical)`` step in
+  ``_render_slice`` must be revisited for all three RAS planes. A
+  RAS-aligned axial image has its top at +Y; RAS-aligned coronal and
+  sagittal images have their top at +Z. The shared vertical flip was
+  chosen for the previous index-aligned convention and may be correct
+  for one plane and wrong for the others (or wrong for all). Validate
+  with the phantom or a real volume and a UI test before changing.
+  See ``next_steps.md`` §10 item 2. Intentionally NOT changed in this
+  delivery because the display layer is outside the reslice-migration
+  scope.
 
 - **3D is VTK**. ``Viewport3DView`` continues to use VTK volume
   rendering. The main_window entry point configures ``QSurfaceFormat``
@@ -73,8 +64,8 @@ them. Re-enabling them is a one-line change (return the specs
 lists instead of ``[]``).
 
 See ADR-0013 §2.3, scene.md §24, medical-imaging-infrastructure.md
-§11.1 and §11.2, vtk_image_reslice_investigation.md §3.1 and §6,
-mpr_contract_decision_input.md §2.4.
+§11.1 and §11.2, vtk_image_reslice_investigation.md §3.1, §3.1.1,
+§3.1.2 and §6, mpr_contract_decision_input.md §2.4.
 """
 
 from __future__ import annotations
@@ -125,7 +116,7 @@ class _MPRSignals(QObject):
 
 
 class MPRView(View):
-    """A 2D MPR view backed by VTK (axial) and NumPy (coronal, sagittal)."""
+    """A 2D MPR view backed by VTK ``vtkImageReslice`` for all planes."""
 
     def __init__(
         self,
@@ -408,6 +399,86 @@ class MPRView(View):
         arr = cast(np.ndarray, flat).reshape((rows, cols))
         return arr
 
+    def _sagittal_slice_via_reslice(self, volume: Volume) -> np.ndarray:
+        """Extract the current sagittal slice through ``vtkImageReslice``.
+
+        Returns a NumPy array of shape ``(ny, nz)`` in the **RAS-aligned**
+        sagittal orientation. The mapping from voxel index to output array
+        is ``arr == np.flipud(volume.data[:, :, i].T)``, proven
+        empirically against the Phase 4A reference phantom at ``i=2`` and
+        ``i=11`` (``i=7`` is a phantom symmetry and is not
+        discriminating). See ``vtk_image_reslice_investigation.md``
+        §3.1.2.
+
+        Contract (same adapter↔reslicer rule as the axial and coronal
+        planes, §3.1 and §3.1.1):
+
+        - The reslice axes MUST be derived from the same direction matrix
+          that ``VtkImageAdapter`` applied to the ``vtkImageData``.
+        - ``x_axis = direction[:, 1]`` (in-plane horizontal, index j).
+        - ``y_axis = direction[:, 2]`` (in-plane vertical, index k).
+        - ``normal = direction[:, 0]`` (slice normal, index i).
+        - The slice origin is ``origin + i * spacing[0] * normal``, so
+          oblique volumes are handled correctly.
+        - No render window is involved; this is a pure data filter.
+
+        The W/L and QImage conversion remain outside this helper and are
+        unchanged.
+        """
+        adapter = VtkImageAdapter()
+        image = adapter.to_vtk(volume)
+
+        geometry = volume.geometry
+        direction = geometry.direction_array
+        origin = geometry.origin_array
+        spacing = geometry.spacing_array
+        nx, _, _ = geometry.dimensions
+
+        slice_index = self._slice_index
+        if not (0 <= slice_index < nx):
+            raise ValueError(f"sagittal slice_index {slice_index} out of bounds for nx={nx}")
+
+        x_axis = direction[:, 1]
+        y_axis = direction[:, 2]
+        normal = direction[:, 0]
+
+        reslice = vtkImageReslice()
+        reslice.SetInputData(image)
+        reslice.SetOutputDimensionality(2)
+        reslice.SetInterpolationModeToNearestNeighbor()
+        reslice.SetBackgroundLevel(0.0)
+        reslice.SetResliceAxesDirectionCosines(
+            float(x_axis[0]),
+            float(x_axis[1]),
+            float(x_axis[2]),
+            float(y_axis[0]),
+            float(y_axis[1]),
+            float(y_axis[2]),
+            float(normal[0]),
+            float(normal[1]),
+            float(normal[2]),
+        )
+
+        slice_origin = origin + slice_index * spacing[0] * normal
+        reslice.SetResliceAxesOrigin(
+            float(slice_origin[0]),
+            float(slice_origin[1]),
+            float(slice_origin[2]),
+        )
+        reslice.Update()
+
+        out = reslice.GetOutput()
+        scalars = out.GetPointData().GetScalars()
+        if scalars is None:
+            raise RuntimeError("vtkImageReslice produced no scalars")
+
+        dims_out = out.GetDimensions()
+        rows = int(dims_out[1])
+        cols = int(dims_out[0])
+        flat = vtk_to_numpy(scalars)  # type: ignore[no-untyped-call]
+        arr = cast(np.ndarray, flat).reshape((rows, cols))
+        return arr
+
     def _render_slice(self) -> None:
         volume = self._volume
         image_label = self._image_label
@@ -420,7 +491,7 @@ class MPRView(View):
         elif orientation == _CORONAL:
             slice_data = self._coronal_slice_via_reslice(volume)
         else:  # SAGITTAL
-            slice_data = volume.data[:, :, self._slice_index]
+            slice_data = self._sagittal_slice_via_reslice(volume)
 
         if slice_data.size == 0:
             return
@@ -441,14 +512,13 @@ class MPRView(View):
             arr.strides[0],
             QImage.Format.Format_Grayscale8,
         )
-        # TODO (Conversa 3): the axial and coronal images are now
-        # RAS-aligned (axial: top = +Y; coronal: top = +Z). The
-        # vertical flip below was chosen for the previous
+        # TODO (Conversa 3): all three planes are now RAS-aligned
+        # (axial: top = +Y; coronal: top = +Z; sagittal: top = +Z).
+        # The vertical flip below was chosen for the previous
         # index-aligned convention. It may be correct for one plane
-        # and wrong for the other, or wrong for both. Sagittal still
-        # uses the index-aligned convention and shares this flip.
-        # Validate all three planes with the phantom or a real volume
-        # and a UI test before changing it.
+        # and wrong for the others (or wrong for all). Validate all
+        # three planes with the phantom or a real volume and a UI
+        # test before changing it. See `next_steps.md` §10 item 2.
         q_image = q_image.flipped(Qt.Orientation.Vertical)
 
         pixmap = QPixmap.fromImage(q_image)

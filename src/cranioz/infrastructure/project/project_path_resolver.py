@@ -52,6 +52,7 @@ from cranioz.domain.project.project_id import ProjectId
 # repository without risk of typo.
 PROJECT_FILE_NAME = "project.json"
 PATIENT_RECORD_FILE_NAME = "patient_record.json"
+SCENE_FILE_NAME = "scene.json"
 WORKFLOW_FILE_NAME = "workflow.json"
 
 
@@ -104,6 +105,11 @@ class ProjectPathResolver:
     def patient_record_file(self) -> Path:
         """The patient_record.json file of this project."""
         return self.project_dir / PATIENT_RECORD_FILE_NAME
+
+    @property
+    def scene_file(self) -> Path:
+        """The scene.json file of this project."""
+        return self.project_dir / SCENE_FILE_NAME
 
     @property
     def workflow_file(self) -> Path:

@@ -1,26 +1,27 @@
 """Expected MPR orientation against the Phase 4A reference phantom.
 
-These tests encode the *expected* axial orientation derived from the
-phantom's non-identity direction matrix.
+These tests encode the *expected* MPR orientation derived from the
+phantom's non-identity direction matrix, for all three planes.
 
-The axial test (``test_axial_slice_preserves_in_plane_orientation``)
-exercises the production ``vtkImageReslice`` path through
-``MPRView._axial_slice_via_reslice``. It runs headless: the helper
-is a pure VTK data filter, no render window and no QApplication.
+The axial, coronal, and sagittal tests exercise the production
+``vtkImageReslice`` path through ``MPRView._axial_slice_via_reslice``,
+``MPRView._coronal_slice_via_reslice``, and
+``MPRView._sagittal_slice_via_reslice`` respectively. They run
+headless: the helpers are pure VTK data filters, no render window and
+no QApplication.
 
-The reslice output is **RAS-aligned**: ``arr.shape == (nx, ny)`` and
-``arr == np.flipud(volume.data[k].T)`` exactly. This was confirmed
-empirically for every slice against the phantom. The mapping is
-``arr[nx - 1 - i, j]``, which is the standard radiological axial
-view (top = +Y anterior, screen-right = -X patient-left).
+The reslice output is **RAS-aligned** for every plane:
 
-The coronal plane is covered by a strict assertion
-(``test_coronal_slice_preserves_in_plane_orientation``) since
-2026-11-29, migrated to ``vtkImageReslice`` with the same RAS
-contract as the axial plane. The sagittal plane remains covered by
-geometry-only tests until it is migrated in a later step, one plane
-at a time, as required by
-``docs/development/planning/vtk_image_reslice_investigation.md`` §6.
+- Axial:    ``arr.shape == (nx, ny)`` and
+            ``arr == np.flipud(volume.data[k].T)`` exactly.
+- Coronal:  ``arr.shape == (nx, nz)`` and
+            ``arr == np.flipud(volume.data[:, j, :].T)`` exactly.
+- Sagittal: ``arr.shape == (ny, nz)`` and
+            ``arr == np.flipud(volume.data[:, :, i].T)`` exactly.
+
+These were confirmed empirically against the phantom at the
+discriminating slice indices documented in
+``vtk_image_reslice_investigation.md`` §3.1, §3.1.1, and §3.1.2.
 
 Retained for Phase 7 as the orientation acceptance reference. See:
 
@@ -58,14 +59,11 @@ pytestmark = pytest.mark.integration
 #     D @ e_k = [ 0,  0,  1]  -> index k grows toward +Z physical
 #
 # The vtkImageReslice output is RAS-aligned. For the phantom, the
-# reslice output for slice k equals np.flipud(volume.data[k].T)
-# exactly. This was confirmed empirically for every slice:
+# reslice output for each plane is exactly:
 #
-#     arr.shape == (nx, ny) == (14, 12)
-#     arr[nx - 1 - i, j] == volume.data[k, j, i]
-#
-# This is the standard radiological axial view: the top of the image
-# is +Y (anterior) and the screen-right is -X (patient-left).
+#     axial    k: np.flipud(volume.data[k].T)          shape (nx, ny)
+#     coronal  j: np.flipud(volume.data[:, j, :].T)    shape (nx, nz)
+#     sagittal i: np.flipud(volume.data[:, :, i].T)    shape (ny, nz)
 #
 # The phantom's markers occupy different k ranges:
 #
@@ -75,9 +73,9 @@ pytestmark = pytest.mark.integration
 #   positive_z: k in 7..9
 #
 # There is no single axial slice that contains positive_x, positive_y,
-# and center simultaneously. The test checks the full slice content for
-# two representative k values (2 and 5), which together cover all three
-# in-plane markers.
+# and center simultaneously. The axial test checks the full slice
+# content for two representative k values (2 and 5), which together
+# cover all three in-plane markers.
 
 
 def _index_to_world(index: tuple[int, int, int]) -> tuple[float, float, float]:
@@ -244,6 +242,52 @@ def _assert_ras_coronal_matches(arr: np.ndarray, volume, j: int) -> None:
     )
 
 
+def _expected_ras_sagittal(volume, i: int) -> np.ndarray:
+    """Return the expected RAS-aligned sagittal slice for ``volume`` at ``i``.
+
+    The ``vtkImageReslice`` path produces exactly this array for the
+    phantom and for any volume whose direction cosines are derived
+    from ``volume.geometry.direction``. Proven at ``i=2`` and ``i=11``
+    (``i=7`` is a phantom symmetry and is not discriminating). See
+    ``vtk_image_reslice_investigation.md`` §3.1.2.
+    """
+    return np.flipud(volume.data[:, :, i].T)
+
+
+def _assert_ras_sagittal_matches(arr: np.ndarray, volume, i: int) -> None:
+    """Assert that ``arr`` is the RAS-aligned sagittal slice at ``i``.
+
+    Checks shape ``(ny, nz)``, full-array equality, and unique-value
+    equality. The error message pinpoints the first mismatch so
+    failures are diagnosable without re-running the REPL.
+    """
+    _, ny, nz = volume.geometry.dimensions
+    assert arr.shape == (ny, nz), (
+        f"Expected RAS-aligned sagittal shape ({ny}, {nz}) for i={i}, "
+        f"got {arr.shape}. The reslice output must be (ny, nz), not "
+        f"(nz, ny)."
+    )
+
+    expected = _expected_ras_sagittal(volume, i)
+    if not np.array_equal(arr, expected):
+        mismatches = np.argwhere(arr != expected)
+        first = mismatches[0] if len(mismatches) else None
+        raise AssertionError(
+            f"RAS-aligned sagittal slice at i={i} does not match "
+            f"np.flipud(volume.data[:, :, i].T). "
+            f"First mismatch at row={first[0]}, col={first[1]}: "
+            f"got {arr[first[0], first[1]]}, "
+            f"expected {expected[first[0], first[1]]}. "
+            f"Total mismatches: {len(mismatches)}."
+        )
+
+    assert np.array_equal(np.unique(arr), np.unique(volume.data[:, :, i])), (
+        f"RAS-aligned sagittal slice at i={i} has different unique values "
+        f"than volume.data[:, :, i]. Got {np.unique(arr)}, "
+        f"expected {np.unique(volume.data[:, :, i])}."
+    )
+
+
 def test_axial_slice_preserves_in_plane_orientation() -> None:
     """The axial reslice must produce the RAS-aligned axial image.
 
@@ -318,3 +362,45 @@ def test_coronal_slice_preserves_in_plane_orientation() -> None:
     view._slice_index = 8
     arr_j8 = view._coronal_slice_via_reslice(volume)
     _assert_ras_coronal_matches(arr_j8, volume, 8)
+
+
+def test_sagittal_slice_preserves_in_plane_orientation() -> None:
+    """The sagittal reslice must produce the RAS-aligned sagittal image.
+
+    The ``vtkImageReslice`` output for slice ``i`` equals
+    ``np.flipud(volume.data[:, :, i].T)`` exactly. This test validates
+    the full slice content for two discriminating ``i`` values:
+
+    - ``i=2``: outside ``positive_z`` (index k in 7..9) and inside
+      ``positive_x`` (index i in 10..12 is the *normal* here, so this
+      slice is near the ``positive_y`` marker's i range 1..3), giving
+      a distinctive in-plane arrangement.
+    - ``i=11``: inside ``positive_x`` (the normal axis for sagittal
+      is i, and ``positive_x`` spans i in 10..12), so this slice
+      isolates that marker.
+
+    ``i=7`` is intentionally excluded: the phantom is symmetric in the
+    horizontal direction at that index, so it does not discriminate the
+    ``flipud``. See ``vtk_image_reslice_investigation.md`` §3.1.2.
+
+    The test is headless: ``_sagittal_slice_via_reslice`` is a pure VTK
+    data filter (no render window, no QApplication). It exercises the
+    production reslice path directly, without widget creation.
+    """
+    volume = build_reference_phantom()
+    view = MPRView(view_id="view.mpr_sagittal.test", view_type="sagittal")
+
+    # Bypass widget creation: the helper only reads _volume and
+    # _slice_index. We do not call set_volume() to avoid QWidget
+    # creation in a headless test.
+    view._volume = volume
+
+    # --- Slice i=2: discriminating for the flipud. ---
+    view._slice_index = 2
+    arr_i2 = view._sagittal_slice_via_reslice(volume)
+    _assert_ras_sagittal_matches(arr_i2, volume, 2)
+
+    # --- Slice i=11: isolates positive_x. ---
+    view._slice_index = 11
+    arr_i11 = view._sagittal_slice_via_reslice(volume)
+    _assert_ras_sagittal_matches(arr_i11, volume, 11)

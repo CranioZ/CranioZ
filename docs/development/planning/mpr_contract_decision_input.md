@@ -1,9 +1,9 @@
 # MPR Contract Decision Input
 
 **Document type:** Architectural decision input (non-ADR)
-**Status:** Pending developer approval
+**Status:** Developer decision recorded; execution in progress
 **Scope:** Phase 4A.1 — MPR orientation validation
-**Last updated:** 2026-11-28
+**Last updated:** 2026-11-29
 
 ---
 
@@ -35,21 +35,26 @@ This is the accepted architectural direction. It is consistent with:
 
 ### 2.2 Current production implementation
 
-The current MPR production path uses NumPy slice extraction, not
-`vtkImageReslice`. This is the "documented difference" referenced in
-`next_steps.md` §6.1.
+The MPR production path uses `vtkImageReslice` for all three planes
+(axial, coronal, sagittal) as of 2026-11-29. The previous NumPy slice
+extraction has been removed from the MPR production path. See §3.1
+for the per-plane execution records.
 
-### 2.3 Documented bug no longer available
+### 2.3 Documented bug no longer an active task
 
 The DICOM visualization bug is declared resolved in `next_steps.md` §3
-and must not be reopened as an active task. The original record
-(`docs/known_issues/dicom_visualization_bug.md`) no longer exists.
+and must not be reopened as an active task. Its original record
+(`docs/known_issues/dicom_visualization_bug.md`) was deleted in commit
+`4e3cb5a` (2026-11-27); a recovered copy is preserved and referenced by
+`vtk_image_reslice_investigation.md` §2.
 
 **This document does not reopen the bug and does not assume its root
 cause.** If the decision below reveals that the bug was related to axis
 interpretation, the orientation tests in
 `tests/integration/imaging/test_reference_phantom_orientation.py` must be
 reassessed before being promoted from `xfail` to strict verification.
+All three orientation tests (axial, coronal, sagittal) are now strict
+assertions; see §3.1.
 
 ### 2.4 Phantom direction matrix — corrected interpretation
 
@@ -89,25 +94,43 @@ Consequences of this caveat:
    - (d) Should migration be incremental (one plane at a time) or complete?
 3. Only after that investigation should production changes be proposed.
 
-### 3.1 Execution record — axial plane (2026-11-29)
+### 3.1 Execution record — all three planes (2026-11-29)
 
 **Open items recorded for future conversations:**
 
-1. The sagittal plane remains NumPy-based and follows the index-frame
-   convention. It must be migrated to `vtkImageReslice` with the same
-   RAS contract, validated against the phantom. (The coronal plane was
-   migrated on 2026-11-29; see below.)
-2. The `QImage.flipped(Vertical)` step in `_render_slice` must be
-   revisited for the axial and coronal RAS images. A RAS-aligned axial
-   image already has its top at +Y (anterior), and a RAS-aligned
-   coronal image has its top at +Z (superior); the shared vertical
-   flip may be inverting one or both on screen. Validate with the
-   phantom or a real volume and a UI test. The sagittal plane still
-   uses the index-aligned convention and shares the same flip.
-3. An oblique-direction phantom is needed to validate the general
-   normal calculation (`origin + k * spacing[2] * normal`). The
-   current phantom has `normal = [0,0,1]`, which makes the general
-   and special-case forms coincide.
+1. The `QImage.flipped(Vertical)` step in `_render_slice` must be
+   revisited for all three RAS planes. A RAS-aligned axial image has
+   its top at +Y (anterior); RAS-aligned coronal and sagittal images
+   have their top at +Z (superior). The shared vertical flip was
+   chosen for the previous index-aligned convention and may be
+   correct for one plane and wrong for the others (or wrong for all).
+   Validate with the phantom or a real volume and a UI test. See
+   `next_steps.md` §10 item 2.
+2. An oblique-direction phantom is needed to validate the general
+   normal calculation (`origin + i * spacing[i] * normal`). The
+   current phantom has `normal` aligned with a cardinal axis, which
+   makes the general and special-case forms coincide for each plane.
+   See `next_steps.md` §10 item 3 (Phase 7).
+3. Performance of `vtkImageReslice` on the reference clinical dataset
+   (400×400×248) has not been benchmarked. Phase 4A acceptance should
+   include a benchmark per `implementation_plan.md` §7.2.
+
+**Execution record — axial plane (2026-11-29):**
+
+The axial plane was migrated to `vtkImageReslice` on 2026-11-29.
+The contract is proven in `vtk_image_reslice_investigation.md` §3.1:
+
+- `arr == np.flipud(volume.data[k].T)` exactly, shape `(nx, ny)`.
+- `x_axis = direction[:, 0]` (in-plane horizontal, index i).
+- `y_axis = direction[:, 1]` (in-plane vertical, index j).
+- `normal = direction[:, 2]` (slice normal, index k).
+- Slice origin advanced along `direction[:, 2]` by `k * spacing[2]`.
+- Proven at `k=2` and `k=5`.
+
+The contract is enforced by
+`tests/integration/imaging/test_reference_phantom_orientation.py::test_axial_slice_preserves_in_plane_orientation`,
+a strict assertion (no xfail). Production helper:
+`MPRView._axial_slice_via_reslice`.
 
 **Execution record — coronal plane (2026-11-29):**
 
@@ -128,8 +151,29 @@ The contract is enforced by
 a strict assertion (no xfail). Production helper:
 `MPRView._coronal_slice_via_reslice`.
 
-Validation baseline after this delivery: 1960 passed, 2 skipped,
-0 xfailed; `ruff` and `mypy` clean.
+**Execution record — sagittal plane (2026-11-29):**
+
+The sagittal plane was migrated to `vtkImageReslice` on 2026-11-29,
+following the same adapter↔reslicer rule as the axial and coronal
+planes. The contract is proven in
+`vtk_image_reslice_investigation.md` §3.1.2:
+
+- `arr == np.flipud(volume.data[:, :, i].T)` exactly, shape `(ny, nz)`.
+- `x_axis = direction[:, 1]` (in-plane horizontal, index j).
+- `y_axis = direction[:, 2]` (in-plane vertical, index k).
+- `normal = direction[:, 0]` (slice normal, index i).
+- Slice origin advanced along `direction[:, 0]` by `i * spacing[0]`.
+- Proven at `i=2` and `i=11`; `i=7` is a phantom symmetry along the
+  in-plane horizontal axis and is not discriminating.
+
+The contract is enforced by
+`tests/integration/imaging/test_reference_phantom_orientation.py::test_sagittal_slice_preserves_in_plane_orientation`,
+a strict assertion (no xfail). Production helper:
+`MPRView._sagittal_slice_via_reslice`.
+
+Validation baseline after this delivery: 1961 passed, 2 skipped,
+0 xfailed; `ruff` and `mypy` clean (658 files formatted, 329 source
+files checked).
 
 ## 4. Options Considered
 
@@ -171,32 +215,44 @@ execution is gated on the investigation.
 - The phantom and its geometry/intensity tests remain unchanged and valid.
 - The orientation and 3D-bounds tests
   (`test_reference_phantom_orientation.py`,
-  `test_reference_phantom_3d_bounds.py`) are strict. The axial
-  orientation test was promoted from `xfail` to a strict assertion
-  on 2026-11-29, after the axial plane was migrated to
-  `vtkImageReslice`. See §3.1.
+  `test_reference_phantom_3d_bounds.py`) are strict. All three
+  orientation tests — axial, coronal, sagittal — are strict assertions.
+  The axial test was promoted from `xfail` on 2026-11-29; the coronal
+  and sagittal tests were added strict on 2026-11-29. See §3.1.
 - 3D bounds are independent of the MPR mechanism and remain verified
   strictly.
-- The axial plane is migrated. Coronal and sagittal remain pending;
-  see §3.1.
-- Phase 4A.1 is **not complete** until coronal and sagittal are
-  migrated and validated against the phantom, and the MPR acceptance
-  results are recorded.
+- All three planes are migrated to `vtkImageReslice` and validated
+  against the phantom. See §3.1.
+- Phase 4A.1 remains **not complete** until the MPR acceptance results
+  are recorded (`implementation_plan.md` §4A.4) and the open items in
+  §3.1 (flip vertical, oblique phantom, performance benchmark) are
+  either resolved or explicitly deferred per the Definition of Done.
 
 ## 6. Open Questions for the Next Conversation
 
-1. What were the previous `vtkImageReslice` problems? (symptoms, datasets,
-   VTK version, platform)
-2. Is there a record (issue, commit, sprint note) that can be linked?
-3. Should migration be incremental per plane, or complete?
-4. Does the resolved DICOM visualization bug interact with the axis
-   interpretation assumed by the orientation tests? If yes, the `xfail`
-   tests must be re-scoped before promotion.
+1. **Flip vertical in `_render_slice`.** Validate the shared
+   `QImage.flipped(Vertical)` against the phantom or a real volume for
+   all three RAS planes, with a UI test. See §3.1 item 1 and
+   `next_steps.md` §10 item 2.
+2. **Oblique-direction phantom.** Defer to Phase 7 per
+   `next_steps.md` §10 item 3; the current phantom covers the
+   axis-aligned case, which is the Phase 4A scope.
+3. **Performance benchmark.** Run `vtkImageReslice` on the reference
+   clinical dataset (400×400×248) and record the result as part of
+   the Phase 4A acceptance suite (`implementation_plan.md` §7.2).
+
+The historical investigation questions (a)–(d) from §3 are answered
+in `vtk_image_reslice_investigation.md` and are no longer open.
 
 ## 7. References
 
 - `docs/architecture/imaging/medical-imaging-infrastructure.md` §11.1, §11.2
-- `docs/development/planning/implementation_plan.md` Phase 4A.3
-- `docs/development/planning/next_steps.md` §3, §6.1, §10
+- `docs/development/planning/implementation_plan.md` Phase 4A.3, §4A.4, §7.2
+- `docs/development/planning/next_steps.md` §2.2, §2.4, §3, §10
+- `docs/development/planning/vtk_image_reslice_investigation.md` §3.1,
+  §3.1.1, §3.1.2, §6, §7
 - `docs/adr/ADR-0011_Threading_and_Task_Execution.md`
 - `tests/fixtures/imaging/reference_phantom.py`
+- `tests/integration/imaging/test_reference_phantom_orientation.py`
+- `tests/integration/imaging/test_reference_phantom_3d_bounds.py`
+- `src/cranioz/editors/views/mpr_viewer/view.py`
