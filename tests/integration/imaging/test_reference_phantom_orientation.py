@@ -10,14 +10,15 @@ The axial, coronal, and sagittal tests exercise the production
 headless: the helpers are pure VTK data filters, no render window and
 no QApplication.
 
-The reslice output is **RAS-aligned** for every plane:
+The reslice helpers return each plane directly in its final display
+orientation:
 
 - Axial:    ``arr.shape == (nx, ny)`` and
             ``arr == np.flipud(volume.data[k].T)`` exactly.
-- Coronal:  ``arr.shape == (nx, nz)`` and
-            ``arr == np.flipud(volume.data[:, j, :].T)`` exactly.
-- Sagittal: ``arr.shape == (ny, nz)`` and
-            ``arr == np.flipud(volume.data[:, :, i].T)`` exactly.
+- Coronal:  ``arr.shape == (nz, nx)`` and
+            ``arr == np.flipud(volume.data[:, j, :])`` exactly.
+- Sagittal: ``arr.shape == (nz, ny)`` and
+            ``arr == np.flipud(volume.data[:, :, i])`` exactly.
 
 These were confirmed empirically against the phantom at the
 discriminating slice indices documented in
@@ -58,12 +59,11 @@ pytestmark = pytest.mark.integration
 #     D @ e_j = [-1,  0,  0]  -> index j grows toward -X physical
 #     D @ e_k = [ 0,  0,  1]  -> index k grows toward +Z physical
 #
-# The vtkImageReslice output is RAS-aligned. For the phantom, the
-# reslice output for each plane is exactly:
+# The final display output for the phantom is exactly:
 #
 #     axial    k: np.flipud(volume.data[k].T)          shape (nx, ny)
-#     coronal  j: np.flipud(volume.data[:, j, :].T)    shape (nx, nz)
-#     sagittal i: np.flipud(volume.data[:, :, i].T)    shape (ny, nz)
+#     coronal  j: np.flipud(volume.data[:, j, :])      shape (nz, nx)
+#     sagittal i: np.flipud(volume.data[:, :, i])      shape (nz, ny)
 #
 # The phantom's markers occupy different k ranges:
 #
@@ -149,8 +149,8 @@ def test_physical_bounds_follow_direction_not_array_order() -> None:
     assert max(zs) - min(zs) == pytest.approx((nz - 1) * PHANTOM_SPACING[2])
 
 
-def _expected_ras_axial(volume, k: int) -> np.ndarray:
-    """Return the expected RAS-aligned axial slice for ``volume`` at ``k``.
+def _expected_display_axial(volume, k: int) -> np.ndarray:
+    """Return the expected axial display slice for ``volume`` at ``k``.
 
     The ``vtkImageReslice`` path produces exactly this array for the
     phantom and for any volume whose direction cosines are derived
@@ -161,8 +161,8 @@ def _expected_ras_axial(volume, k: int) -> np.ndarray:
     return np.flipud(volume.data[k].T)
 
 
-def _assert_ras_axial_matches(arr: np.ndarray, volume, k: int) -> None:
-    """Assert that ``arr`` is the RAS-aligned axial slice at ``k``.
+def _assert_display_axial_matches(arr: np.ndarray, volume, k: int) -> None:
+    """Assert that ``arr`` is the final axial display slice at ``k``.
 
     Checks shape, full-array equality, and unique-value equality. The
     error message pinpoints the first mismatch so failures are
@@ -170,18 +170,16 @@ def _assert_ras_axial_matches(arr: np.ndarray, volume, k: int) -> None:
     """
     nx, ny, _ = volume.geometry.dimensions
     assert arr.shape == (nx, ny), (
-        f"Expected RAS-aligned axial shape ({nx}, {ny}) for k={k}, "
-        f"got {arr.shape}. The reslice output must be (nx, ny), not "
-        f"(ny, nx)."
+        f"Expected axial display shape ({nx}, {ny}) for k={k}, got {arr.shape}."
     )
 
-    expected = _expected_ras_axial(volume, k)
+    expected = _expected_display_axial(volume, k)
     if not np.array_equal(arr, expected):
         # Locate the first mismatch for a useful error message.
         mismatches = np.argwhere(arr != expected)
         first = mismatches[0] if len(mismatches) else None
         raise AssertionError(
-            f"RAS-aligned axial slice at k={k} does not match "
+            f"Axial display slice at k={k} does not match "
             f"np.flipud(volume.data[k].T). "
             f"First mismatch at row={first[0]}, col={first[1]}: "
             f"got {arr[first[0], first[1]]}, "
@@ -190,14 +188,14 @@ def _assert_ras_axial_matches(arr: np.ndarray, volume, k: int) -> None:
         )
 
     assert np.array_equal(np.unique(arr), np.unique(volume.data[k])), (
-        f"RAS-aligned axial slice at k={k} has different unique values "
+        f"Axial display slice at k={k} has different unique values "
         f"than volume.data[k]. Got {np.unique(arr)}, "
         f"expected {np.unique(volume.data[k])}."
     )
 
 
-def _expected_ras_coronal(volume, j: int) -> np.ndarray:
-    """Return the expected RAS-aligned coronal slice for ``volume`` at ``j``.
+def _expected_display_coronal(volume, j: int) -> np.ndarray:
+    """Return the expected coronal display slice for ``volume`` at ``j``.
 
     The ``vtkImageReslice`` path produces exactly this array for the
     phantom and for any volume whose direction cosines are derived
@@ -205,30 +203,28 @@ def _expected_ras_coronal(volume, j: int) -> np.ndarray:
     (``j=5`` is a phantom symmetry and is not discriminating). See
     ``vtk_image_reslice_investigation.md`` §3.1.1.
     """
-    return np.flipud(volume.data[:, j, :].T)
+    return np.flipud(volume.data[:, j, :])
 
 
-def _assert_ras_coronal_matches(arr: np.ndarray, volume, j: int) -> None:
-    """Assert that ``arr`` is the RAS-aligned coronal slice at ``j``.
+def _assert_display_coronal_matches(arr: np.ndarray, volume, j: int) -> None:
+    """Assert that ``arr`` is the final coronal display slice at ``j``.
 
-    Checks shape ``(nx, nz)``, full-array equality, and unique-value
+    Checks shape ``(nz, nx)``, full-array equality, and unique-value
     equality. The error message pinpoints the first mismatch so
     failures are diagnosable without re-running the REPL.
     """
     nx, _, nz = volume.geometry.dimensions
-    assert arr.shape == (nx, nz), (
-        f"Expected RAS-aligned coronal shape ({nx}, {nz}) for j={j}, "
-        f"got {arr.shape}. The reslice output must be (nx, nz), not "
-        f"(nz, nx)."
+    assert arr.shape == (nz, nx), (
+        f"Expected coronal display shape ({nz}, {nx}) for j={j}, got {arr.shape}."
     )
 
-    expected = _expected_ras_coronal(volume, j)
+    expected = _expected_display_coronal(volume, j)
     if not np.array_equal(arr, expected):
         mismatches = np.argwhere(arr != expected)
         first = mismatches[0] if len(mismatches) else None
         raise AssertionError(
-            f"RAS-aligned coronal slice at j={j} does not match "
-            f"np.flipud(volume.data[:, j, :].T). "
+            f"Coronal display slice at j={j} does not match "
+            f"np.flipud(volume.data[:, j, :]). "
             f"First mismatch at row={first[0]}, col={first[1]}: "
             f"got {arr[first[0], first[1]]}, "
             f"expected {expected[first[0], first[1]]}. "
@@ -236,14 +232,14 @@ def _assert_ras_coronal_matches(arr: np.ndarray, volume, j: int) -> None:
         )
 
     assert np.array_equal(np.unique(arr), np.unique(volume.data[:, j, :])), (
-        f"RAS-aligned coronal slice at j={j} has different unique values "
+        f"Coronal display slice at j={j} has different unique values "
         f"than volume.data[:, j, :]. Got {np.unique(arr)}, "
         f"expected {np.unique(volume.data[:, j, :])}."
     )
 
 
-def _expected_ras_sagittal(volume, i: int) -> np.ndarray:
-    """Return the expected RAS-aligned sagittal slice for ``volume`` at ``i``.
+def _expected_display_sagittal(volume, i: int) -> np.ndarray:
+    """Return the expected sagittal display slice for ``volume`` at ``i``.
 
     The ``vtkImageReslice`` path produces exactly this array for the
     phantom and for any volume whose direction cosines are derived
@@ -251,30 +247,28 @@ def _expected_ras_sagittal(volume, i: int) -> np.ndarray:
     (``i=7`` is a phantom symmetry and is not discriminating). See
     ``vtk_image_reslice_investigation.md`` §3.1.2.
     """
-    return np.flipud(volume.data[:, :, i].T)
+    return np.flipud(volume.data[:, :, i])
 
 
-def _assert_ras_sagittal_matches(arr: np.ndarray, volume, i: int) -> None:
-    """Assert that ``arr`` is the RAS-aligned sagittal slice at ``i``.
+def _assert_display_sagittal_matches(arr: np.ndarray, volume, i: int) -> None:
+    """Assert that ``arr`` is the final sagittal display slice at ``i``.
 
-    Checks shape ``(ny, nz)``, full-array equality, and unique-value
+    Checks shape ``(nz, ny)``, full-array equality, and unique-value
     equality. The error message pinpoints the first mismatch so
     failures are diagnosable without re-running the REPL.
     """
     _, ny, nz = volume.geometry.dimensions
-    assert arr.shape == (ny, nz), (
-        f"Expected RAS-aligned sagittal shape ({ny}, {nz}) for i={i}, "
-        f"got {arr.shape}. The reslice output must be (ny, nz), not "
-        f"(nz, ny)."
+    assert arr.shape == (nz, ny), (
+        f"Expected sagittal display shape ({nz}, {ny}) for i={i}, got {arr.shape}."
     )
 
-    expected = _expected_ras_sagittal(volume, i)
+    expected = _expected_display_sagittal(volume, i)
     if not np.array_equal(arr, expected):
         mismatches = np.argwhere(arr != expected)
         first = mismatches[0] if len(mismatches) else None
         raise AssertionError(
-            f"RAS-aligned sagittal slice at i={i} does not match "
-            f"np.flipud(volume.data[:, :, i].T). "
+            f"Sagittal display slice at i={i} does not match "
+            f"np.flipud(volume.data[:, :, i]). "
             f"First mismatch at row={first[0]}, col={first[1]}: "
             f"got {arr[first[0], first[1]]}, "
             f"expected {expected[first[0], first[1]]}. "
@@ -282,14 +276,14 @@ def _assert_ras_sagittal_matches(arr: np.ndarray, volume, i: int) -> None:
         )
 
     assert np.array_equal(np.unique(arr), np.unique(volume.data[:, :, i])), (
-        f"RAS-aligned sagittal slice at i={i} has different unique values "
+        f"Sagittal display slice at i={i} has different unique values "
         f"than volume.data[:, :, i]. Got {np.unique(arr)}, "
         f"expected {np.unique(volume.data[:, :, i])}."
     )
 
 
 def test_axial_slice_preserves_in_plane_orientation() -> None:
-    """The axial reslice must produce the RAS-aligned axial image.
+    """The axial reslice must produce the final axial display image.
 
     The ``vtkImageReslice`` output for slice ``k`` equals
     ``np.flipud(volume.data[k].T)`` exactly. This test validates the
@@ -316,19 +310,19 @@ def test_axial_slice_preserves_in_plane_orientation() -> None:
     # --- Slice k=2: positive_x and positive_y are present. ---
     view._slice_index = 2
     arr_k2 = view._axial_slice_via_reslice(volume)
-    _assert_ras_axial_matches(arr_k2, volume, 2)
+    _assert_display_axial_matches(arr_k2, volume, 2)
 
     # --- Slice k=5: center is present. ---
     view._slice_index = 5
     arr_k5 = view._axial_slice_via_reslice(volume)
-    _assert_ras_axial_matches(arr_k5, volume, 5)
+    _assert_display_axial_matches(arr_k5, volume, 5)
 
 
 def test_coronal_slice_preserves_in_plane_orientation() -> None:
-    """The coronal reslice must produce the RAS-aligned coronal image.
+    """The coronal reslice must produce the final coronal display image.
 
     The ``vtkImageReslice`` output for slice ``j`` equals
-    ``np.flipud(volume.data[:, j, :].T)`` exactly. This test validates
+    ``np.flipud(volume.data[:, j, :])`` exactly. This test validates
     the full slice content for two discriminating ``j`` values:
 
     - ``j=2``: near ``positive_x`` (index i in 10..12) and outside
@@ -356,19 +350,19 @@ def test_coronal_slice_preserves_in_plane_orientation() -> None:
     # --- Slice j=2: discriminating for the flipud. ---
     view._slice_index = 2
     arr_j2 = view._coronal_slice_via_reslice(volume)
-    _assert_ras_coronal_matches(arr_j2, volume, 2)
+    _assert_display_coronal_matches(arr_j2, volume, 2)
 
     # --- Slice j=8: different in-plane arrangement. ---
     view._slice_index = 8
     arr_j8 = view._coronal_slice_via_reslice(volume)
-    _assert_ras_coronal_matches(arr_j8, volume, 8)
+    _assert_display_coronal_matches(arr_j8, volume, 8)
 
 
 def test_sagittal_slice_preserves_in_plane_orientation() -> None:
-    """The sagittal reslice must produce the RAS-aligned sagittal image.
+    """The sagittal reslice must produce the final sagittal display image.
 
     The ``vtkImageReslice`` output for slice ``i`` equals
-    ``np.flipud(volume.data[:, :, i].T)`` exactly. This test validates
+    ``np.flipud(volume.data[:, :, i])`` exactly. This test validates
     the full slice content for two discriminating ``i`` values:
 
     - ``i=2``: outside ``positive_z`` (index k in 7..9) and inside
@@ -398,9 +392,9 @@ def test_sagittal_slice_preserves_in_plane_orientation() -> None:
     # --- Slice i=2: discriminating for the flipud. ---
     view._slice_index = 2
     arr_i2 = view._sagittal_slice_via_reslice(volume)
-    _assert_ras_sagittal_matches(arr_i2, volume, 2)
+    _assert_display_sagittal_matches(arr_i2, volume, 2)
 
     # --- Slice i=11: isolates positive_x. ---
     view._slice_index = 11
     arr_i11 = view._sagittal_slice_via_reslice(volume)
-    _assert_ras_sagittal_matches(arr_i11, volume, 11)
+    _assert_display_sagittal_matches(arr_i11, volume, 11)

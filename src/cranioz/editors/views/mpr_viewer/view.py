@@ -1,11 +1,14 @@
 """MPRView — a 2D MPR view (axial, coronal, or sagittal).
 
 All three planes are rendered through ``vtkImageReslice`` (a pure data
-filter, no render window). Its output arrays use these contracts:
+filter, no render window). The reslicer is configured with an explicit
+physical output direction, so its arrays are already in final display
+orientation:
 
-- Axial: ``arr[nx - 1 - i, j]``, shape ``(nx, ny)``.
-- Coronal: ``arr[nx - 1 - i, k]``, shape ``(nx, nz)``.
-- Sagittal: ``arr[ny - 1 - j, k]``, shape ``(ny, nz)``.
+- Axial: shape ``(display_height, display_width)``; for a standard DICOM
+  series this is ``(ny, nx)``.
+- Coronal: shape ``(nz, nx)``.
+- Sagittal: shape ``(nz, ny)``.
 
 The final displayed image is oriented so that axial has +Y at the top,
 coronal and sagittal have +Z at the top, and the in-plane x-axis grows
@@ -13,9 +16,9 @@ to the screen-right.
 
 Contracts proven empirically against the Phase 4A reference phantom:
 
-- Axial:    ``arr == np.flipud(volume.data[k].T)``     (proven k=2, k=5)
-- Coronal:  ``arr == np.flipud(volume.data[:, j, :].T)`` (proven j=2, j=8)
-- Sagittal: ``arr == np.flipud(volume.data[:, :, i].T)`` (proven i=2, i=11)
+- Axial:    ``arr == np.flipud(volume.data[k].T)``    (proven k=2, k=5)
+- Coronal:  ``arr == np.flipud(volume.data[:, j, :])`` (proven j=2, j=8)
+- Sagittal: ``arr == np.flipud(volume.data[:, :, i])`` (proven i=2, i=11)
 
 See ``vtk_image_reslice_investigation.md`` §3.1, §3.1.1, §3.1.2;
 ``mpr_contract_decision_input.md`` §2.4; and
@@ -35,11 +38,11 @@ Architectural notes:
   replaces the source of ``slice_data``; the final layout transform is
   limited to the presentation boundary.
 
-- **Presentation layout is plane-specific**. Axial reslice arrays are
-  converted to ``QImage`` directly. Coronal and sagittal reslice arrays
-  are transposed and flipped on both axes so ``+Z`` is at the image top
-  and the in-plane ``x_axis`` grows to the screen-right. The Phase 4A
-  phantom display tests prove the final marker rows and columns.
+- **Display direction is explicit**. ``SetOutputDirection`` controls the
+  physical screen right, down, and slice-normal axes before the reslice
+  executes. No plane-specific transpose or flip is applied after the
+  filter. The Phase 4A phantom and standard-DICOM tests prove the final
+  marker rows and columns.
 
 - **3D is VTK**. ``Viewport3DView`` continues to use VTK volume
   rendering. The main_window entry point configures ``QSurfaceFormat``
@@ -213,89 +216,71 @@ class MPRView(View):
 
     # ----- Slice extraction ----------------------------------------
 
-    def _axial_slice_via_reslice(self, volume: Volume) -> np.ndarray:
-        """Extract the current axial slice through ``vtkImageReslice``.
+    def _reslice_slice(self, volume: Volume, plane: str) -> np.ndarray:
+        """Extract one plane directly in its final QImage orientation.
 
-        Returns a NumPy array of shape ``(nx, ny)`` in the **RAS-aligned**
-        axial orientation. The mapping from voxel index to output array is
-        ``arr[nx - 1 - i, j]``, which corresponds to the standard
-        radiological axial view (top = +Y anterior, screen-right = -X
-        patient-left).
-
-        This was confirmed empirically against the Phase 4A reference
-        phantom: for every slice ``k``, the reslice output equals
-        ``np.flipud(volume.data[k].T)`` exactly. See
-        ``vtk_image_reslice_investigation.md`` §3.1 and §6, and
-        ``mpr_contract_decision_input.md`` §2.4.
-
-        Contract (see ``vtk_image_reslice_investigation.md`` §3.1 and the
-        reference script
-        ``scripts/debug/dicom/2D/vtk/debug_render_reslice.py``):
-
-        - The reslice axes MUST be derived from the same direction matrix
-          that ``VtkImageAdapter`` applied to the ``vtkImageData``.
-        - Use ``SetResliceAxesDirectionCosines`` + ``SetResliceAxesOrigin``,
-          not a 4x4 ``SetResliceAxes`` matrix combined with
-          ``SetOutputOrigin``/``SetOutputSpacing``/``SetOutputExtent``/
-          ``SetOutputDirection``. That combination produces a hybrid
-          coordinate space on VTK 9.7 when the input has a
-          ``DirectionMatrix`` and yields an empty or misaligned slice.
-        - ``SetOutputDimensionality(2)`` extracts a single slice.
-        - The slice origin is advanced along the volume's physical
-          normal (``direction[:, 2]``), not along the world Z axis, so
-          oblique volumes are handled correctly.
-        - No render window is involved; this is a pure data filter.
-
-        The W/L and QImage conversion remain outside this helper and are
-        unchanged.
+        VTK expects ``SetOutputDirection`` for reslicing images that have a
+        ``DirectionMatrix``. The output extent selects one slice while
+        preserving the physical output origin, unlike
+        ``SetOutputDimensionality(2)`` which forces the output Z coordinate
+        to zero.
         """
-        adapter = VtkImageAdapter()
-        image = adapter.to_vtk(volume)
-
         geometry = volume.geometry
         direction = geometry.direction_array
-        origin = geometry.origin_array
         spacing = geometry.spacing_array
-        _, _, nz = geometry.dimensions
+        dimensions = geometry.dimensions
+
+        right, down, normal, slice_axis = self._display_basis(volume, plane)
 
         slice_index = self._slice_index
-        if not (0 <= slice_index < nz):
-            raise ValueError(f"axial slice_index {slice_index} out of bounds for nz={nz}")
+        axis_size = dimensions[slice_axis]
+        if not (0 <= slice_index < axis_size):
+            raise ValueError(
+                f"{plane} slice_index {slice_index} out of bounds for axis size {axis_size}"
+            )
 
-        # Direction cosines: columns of D are the physical directions of
-        # the volume's X, Y, Z index axes. The reslice plane uses the
-        # volume's X and Y columns as in-plane axes and Z as the normal,
-        # matching the already-rotated vtkImageData.
-        x_axis = direction[:, 0]
-        y_axis = direction[:, 1]
-        normal = direction[:, 2]
+        slice_corners = self._slice_corner_points(volume, slice_axis, slice_index)
+        right_coordinates = slice_corners @ right
+        down_coordinates = slice_corners @ down
+        right_min = float(np.min(right_coordinates))
+        down_min = float(np.min(down_coordinates))
+        right_spacing = self._projected_spacing(direction, spacing, right)
+        down_spacing = self._projected_spacing(direction, spacing, down)
+        width = int(np.rint((np.max(right_coordinates) - right_min) / right_spacing)) + 1
+        height = int(np.rint((np.max(down_coordinates) - down_min) / down_spacing)) + 1
+
+        output_direction = np.column_stack((right, down, normal))
+        normal_coordinate = float(np.mean(slice_corners @ normal))
+        output_origin = right * right_min + down * down_min + normal * normal_coordinate
 
         reslice = vtkImageReslice()
-        reslice.SetInputData(image)
-        reslice.SetOutputDimensionality(2)
+        reslice.SetInputData(VtkImageAdapter().to_vtk(volume))
         reslice.SetInterpolationModeToNearestNeighbor()
         reslice.SetBackgroundLevel(0.0)
-        reslice.SetResliceAxesDirectionCosines(
-            float(x_axis[0]),
-            float(x_axis[1]),
-            float(x_axis[2]),
-            float(y_axis[0]),
-            float(y_axis[1]),
-            float(y_axis[2]),
-            float(normal[0]),
-            float(normal[1]),
-            float(normal[2]),
+        reslice.SetOutputExtent(
+            0,
+            width - 1,
+            0,
+            height - 1,
+            0,
+            0,
         )
-
-        # Physical position of the axial slice: the volume origin is
-        # advanced along the physical normal by slice_index * spacing_z.
-        # For identity Z-direction this is origin[2] + k * spacing[2];
-        # for oblique volumes it is the correct general form.
-        slice_origin = origin + slice_index * spacing[2] * normal
-        reslice.SetResliceAxesOrigin(
-            float(slice_origin[0]),
-            float(slice_origin[1]),
-            float(slice_origin[2]),
+        reslice.SetOutputSpacing(
+            right_spacing,
+            down_spacing,
+            self._projected_spacing(direction, spacing, normal),
+        )
+        reslice.SetOutputOrigin(*output_origin)
+        reslice.SetOutputDirection(
+            float(output_direction[0, 0]),
+            float(output_direction[0, 1]),
+            float(output_direction[0, 2]),
+            float(output_direction[1, 0]),
+            float(output_direction[1, 1]),
+            float(output_direction[1, 2]),
+            float(output_direction[2, 0]),
+            float(output_direction[2, 1]),
+            float(output_direction[2, 2]),
         )
         reslice.Update()
 
@@ -304,175 +289,133 @@ class MPRView(View):
         if scalars is None:
             raise RuntimeError("vtkImageReslice produced no scalars")
 
-        dims_out = out.GetDimensions()
-        # vtkImageReslice with direction cosines + origin returns the
-        # slice in (dims_out[0]=nx, dims_out[1]=ny, 1) order. The
-        # NumPy buffer is contiguous with dims_out[0] varying fastest,
-        # so reshape((dims_out[1], dims_out[0])) produces the
-        # RAS-aligned (nx, ny) image, which equals
-        # np.flipud(volume.data[k].T).
-        rows = int(dims_out[1])
-        cols = int(dims_out[0])
         flat = vtk_to_numpy(scalars)  # type: ignore[no-untyped-call]
-        arr = cast(np.ndarray, flat).reshape((rows, cols))
-        return arr
+        data = cast(np.ndarray, flat).reshape((height, width))
+        _logger.debug(
+            "MPR reslice plane=%s index=%d shape=%s right=%s down=%s normal=%s",
+            plane,
+            slice_index,
+            data.shape,
+            right,
+            down,
+            normal,
+        )
+        return data
+
+    @staticmethod
+    def _display_basis(
+        volume: Volume,
+        plane: str,
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, int]:
+        """Return physical right, down, normal, and slice axis for a plane."""
+        direction = volume.geometry.direction_array
+        if plane == "axial":
+            right_want = np.array([-1.0, 0.0, 0.0])
+            up_want = np.array([0.0, 1.0, 0.0])
+            normal = direction[:, 2]
+            slice_axis = 2
+        elif plane == "coronal":
+            right_want = direction[:, 0]
+            up_want = np.array([0.0, 0.0, 1.0])
+            normal = direction[:, 1]
+            slice_axis = 1
+        elif plane == "sagittal":
+            right_want = direction[:, 1]
+            up_want = np.array([0.0, 0.0, 1.0])
+            normal = direction[:, 0]
+            slice_axis = 0
+        else:
+            raise ValueError(f"unsupported MPR plane: {plane!r}")
+
+        normal = normal / np.linalg.norm(normal)
+        up = up_want - np.dot(up_want, normal) * normal
+        up = up / np.linalg.norm(up)
+        right = right_want - np.dot(right_want, normal) * normal
+        right -= np.dot(right, up) * up
+        right = right / np.linalg.norm(right)
+        return right, -up, normal, slice_axis
+
+    @staticmethod
+    def _projected_spacing(
+        direction: np.ndarray,
+        spacing: np.ndarray,
+        target: np.ndarray,
+    ) -> float:
+        """Return voxel spacing projected onto a physical screen axis."""
+        alignments = np.abs(direction.T @ target)
+        axis = int(np.argmax(alignments))
+        projected = float(spacing[axis] * alignments[axis])
+        if projected <= 1e-12:
+            raise RuntimeError(f"cannot project voxel spacing onto {target}")
+        return projected
+
+    @staticmethod
+    def _slice_corner_points(
+        volume: Volume,
+        slice_axis: int,
+        slice_index: int,
+    ) -> np.ndarray:
+        """Return the four physical corners of one voxel-axis slice."""
+        geometry = volume.geometry
+        dimensions = geometry.dimensions
+        index_ranges = [
+            (0, dimensions[0] - 1),
+            (0, dimensions[1] - 1),
+            (0, dimensions[2] - 1),
+        ]
+        index_ranges[slice_axis] = (slice_index, slice_index)
+        corner_indices = np.array(
+            [(i, j, k) for i in index_ranges[0] for j in index_ranges[1] for k in index_ranges[2]],
+            dtype=np.float64,
+        )
+        points = (
+            geometry.origin_array
+            + (corner_indices * geometry.spacing_array) @ geometry.direction_array.T
+        )
+        return cast(np.ndarray, points)
+
+    def _axial_slice_via_reslice(self, volume: Volume) -> np.ndarray:
+        """Extract the current axial slice through ``vtkImageReslice``.
+
+        Returns a NumPy array of shape ``(display_height, display_width)``
+        in the final axial display orientation (top = +Y anterior,
+        screen-right = -X patient-left).
+
+        For the Phase 4A reference phantom, ``arr`` equals
+        ``np.flipud(volume.data[k].T)`` exactly. No render window is
+        involved; this is a pure data filter.
+        """
+        return self._reslice_slice(volume, "axial")
 
     def _coronal_slice_via_reslice(self, volume: Volume) -> np.ndarray:
         """Extract the current coronal slice through ``vtkImageReslice``.
 
-        Returns a NumPy array of shape ``(nx, nz)`` in the **RAS-aligned**
-        coronal orientation. The mapping from voxel index to output array
-        is ``arr == np.flipud(volume.data[:, j, :].T)``, proven
+        Returns a NumPy array of shape ``(nz, nx)`` in the final coronal
+        display orientation. The mapping from voxel index to output array
+        is ``arr == np.flipud(volume.data[:, j, :])``, proven
         empirically against the Phase 4A reference phantom at ``j=2`` and
         ``j=8``. See ``vtk_image_reslice_investigation.md`` §3.1.1.
 
-        Contract (same adapter↔reslicer rule as the axial plane, §3.1):
-
-        - The reslice axes MUST be derived from the same direction matrix
-          that ``VtkImageAdapter`` applied to the ``vtkImageData``.
-        - ``x_axis = direction[:, 0]`` (in-plane horizontal, index i).
-        - ``y_axis = direction[:, 2]`` (in-plane vertical, index k).
-        - ``normal = direction[:, 1]`` (slice normal, index j).
-        - The slice origin is ``origin + j * spacing[1] * normal``, so
-          oblique volumes are handled correctly.
-        - No render window is involved; this is a pure data filter.
-
-        The W/L and QImage conversion remain outside this helper and are
-        unchanged.
+        The output direction and single-slice extent are configured by
+        :meth:`_reslice_slice`. No render window is involved.
         """
-        adapter = VtkImageAdapter()
-        image = adapter.to_vtk(volume)
-
-        geometry = volume.geometry
-        direction = geometry.direction_array
-        origin = geometry.origin_array
-        spacing = geometry.spacing_array
-        _, ny, _ = geometry.dimensions
-
-        slice_index = self._slice_index
-        if not (0 <= slice_index < ny):
-            raise ValueError(f"coronal slice_index {slice_index} out of bounds for ny={ny}")
-
-        x_axis = direction[:, 0]
-        y_axis = direction[:, 2]
-        normal = direction[:, 1]
-
-        reslice = vtkImageReslice()
-        reslice.SetInputData(image)
-        reslice.SetOutputDimensionality(2)
-        reslice.SetInterpolationModeToNearestNeighbor()
-        reslice.SetBackgroundLevel(0.0)
-        reslice.SetResliceAxesDirectionCosines(
-            float(x_axis[0]),
-            float(x_axis[1]),
-            float(x_axis[2]),
-            float(y_axis[0]),
-            float(y_axis[1]),
-            float(y_axis[2]),
-            float(normal[0]),
-            float(normal[1]),
-            float(normal[2]),
-        )
-
-        slice_origin = origin + slice_index * spacing[1] * normal
-        reslice.SetResliceAxesOrigin(
-            float(slice_origin[0]),
-            float(slice_origin[1]),
-            float(slice_origin[2]),
-        )
-        reslice.Update()
-
-        out = reslice.GetOutput()
-        scalars = out.GetPointData().GetScalars()
-        if scalars is None:
-            raise RuntimeError("vtkImageReslice produced no scalars")
-
-        dims_out = out.GetDimensions()
-        rows = int(dims_out[1])
-        cols = int(dims_out[0])
-        flat = vtk_to_numpy(scalars)  # type: ignore[no-untyped-call]
-        arr = cast(np.ndarray, flat).reshape((rows, cols))
-        return arr
+        return self._reslice_slice(volume, "coronal")
 
     def _sagittal_slice_via_reslice(self, volume: Volume) -> np.ndarray:
         """Extract the current sagittal slice through ``vtkImageReslice``.
 
-        Returns a NumPy array of shape ``(ny, nz)`` in the **RAS-aligned**
-        sagittal orientation. The mapping from voxel index to output array
-        is ``arr == np.flipud(volume.data[:, :, i].T)``, proven
+        Returns a NumPy array of shape ``(nz, ny)`` in the final sagittal
+        display orientation. The mapping from voxel index to output array
+        is ``arr == np.flipud(volume.data[:, :, i])``, proven
         empirically against the Phase 4A reference phantom at ``i=2`` and
         ``i=11`` (``i=7`` is a phantom symmetry and is not
         discriminating). See ``vtk_image_reslice_investigation.md``
         §3.1.2.
 
-        Contract (same adapter↔reslicer rule as the axial and coronal
-        planes, §3.1 and §3.1.1):
-
-        - The reslice axes MUST be derived from the same direction matrix
-          that ``VtkImageAdapter`` applied to the ``vtkImageData``.
-        - ``x_axis = direction[:, 1]`` (in-plane horizontal, index j).
-        - ``y_axis = direction[:, 2]`` (in-plane vertical, index k).
-        - ``normal = direction[:, 0]`` (slice normal, index i).
-        - The slice origin is ``origin + i * spacing[0] * normal``, so
-          oblique volumes are handled correctly.
-        - No render window is involved; this is a pure data filter.
-
-        The W/L and QImage conversion remain outside this helper and are
-        unchanged.
+        The output direction and single-slice extent are configured by
+        :meth:`_reslice_slice`. No render window is involved.
         """
-        adapter = VtkImageAdapter()
-        image = adapter.to_vtk(volume)
-
-        geometry = volume.geometry
-        direction = geometry.direction_array
-        origin = geometry.origin_array
-        spacing = geometry.spacing_array
-        nx, _, _ = geometry.dimensions
-
-        slice_index = self._slice_index
-        if not (0 <= slice_index < nx):
-            raise ValueError(f"sagittal slice_index {slice_index} out of bounds for nx={nx}")
-
-        x_axis = direction[:, 1]
-        y_axis = direction[:, 2]
-        normal = direction[:, 0]
-
-        reslice = vtkImageReslice()
-        reslice.SetInputData(image)
-        reslice.SetOutputDimensionality(2)
-        reslice.SetInterpolationModeToNearestNeighbor()
-        reslice.SetBackgroundLevel(0.0)
-        reslice.SetResliceAxesDirectionCosines(
-            float(x_axis[0]),
-            float(x_axis[1]),
-            float(x_axis[2]),
-            float(y_axis[0]),
-            float(y_axis[1]),
-            float(y_axis[2]),
-            float(normal[0]),
-            float(normal[1]),
-            float(normal[2]),
-        )
-
-        slice_origin = origin + slice_index * spacing[0] * normal
-        reslice.SetResliceAxesOrigin(
-            float(slice_origin[0]),
-            float(slice_origin[1]),
-            float(slice_origin[2]),
-        )
-        reslice.Update()
-
-        out = reslice.GetOutput()
-        scalars = out.GetPointData().GetScalars()
-        if scalars is None:
-            raise RuntimeError("vtkImageReslice produced no scalars")
-
-        dims_out = out.GetDimensions()
-        rows = int(dims_out[1])
-        cols = int(dims_out[0])
-        flat = vtk_to_numpy(scalars)  # type: ignore[no-untyped-call]
-        arr = cast(np.ndarray, flat).reshape((rows, cols))
-        return arr
+        return self._reslice_slice(volume, "sagittal")
 
     def _render_slice(self) -> None:
         volume = self._volume
@@ -480,24 +423,11 @@ class MPRView(View):
         if volume is None or image_label is None:
             return
 
-        orientation = _ORIENTATION_BY_TYPE[self.view_type]
-        if orientation == _AXIAL:
-            slice_data = self._axial_slice_via_reslice(volume)
-        elif orientation == _CORONAL:
-            slice_data = self._coronal_slice_via_reslice(volume)
-        else:  # SAGITTAL
-            slice_data = self._sagittal_slice_via_reslice(volume)
+        plane = self.view_type
+        display_data = self._reslice_slice(volume, plane)
 
-        if slice_data.size == 0:
+        if display_data.size == 0:
             return
-
-        if orientation == _AXIAL:
-            display_data = slice_data
-        else:
-            # Coronal and sagittal reslice arrays use (in-plane axis,
-            # slice-normal) order. Reorient them for QImage so +Z is at
-            # the top and x_axis grows to the right.
-            display_data = np.flipud(np.fliplr(slice_data.T))
 
         # Window/level by percentiles (1% and 99%).
         p1, p99 = np.percentile(display_data, [1, 99])

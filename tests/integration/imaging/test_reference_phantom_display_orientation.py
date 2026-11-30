@@ -33,7 +33,7 @@ def _expected_display_position(
     region: PhantomRegion,
     slice_index: int,
 ) -> tuple[int, int]:
-    """Return the expected row and column in the displayed image."""
+    """Compute the expected (row, column) of a region's probe on the QImage."""
     i, j, k = region.probe_ijk
     nx, _, nz = build_reference_phantom().geometry.dimensions
 
