@@ -377,12 +377,51 @@ Existing implementations of `DicomSorter`, `DicomValidator`, `DicomSeriesReader`
 #### 4A.3 Rendering Integration
 
 - Implement the minimal `RenderingAdapter` between Scene objects and VTK.
+  <!-- ATUALIZADO 2026-11-30 --> **Completed 2026-11-30.** The role was
+  materialized in `SceneBridge`, not in a new class, consistent with
+  `vtk_image_reslice_investigation.md` §6 and `agents.md` §2.4/§2.6.
+  `SceneBridge` now tracks `Scene.revision` and exposes
+  `sync_if_dirty()`; `VTKSceneRenderer` gained a read-only `scene`
+  accessor and kept its public API unchanged. See `next_steps.md`
+  §2.4 and §10.3.6 item 1.
 - Validate MPR using the existing `vtkImageReslice` pipeline.
+  <!-- ATUALIZADO 2026-11-30 --> **Completed 2026-11-29.** All three
+  planes are migrated to `vtkImageReslice` with proven RAS contracts
+  and strict tests. Per-plane contracts are recorded in
+  `vtk_image_reslice_investigation.md` §3.1, §3.1.1, and §3.1.2;
+  display orientation is covered by
+  `tests/integration/imaging/test_reference_phantom_display_orientation.py`.
 - Validate 3D volume rendering using `vtkSmartVolumeMapper`.
-- Verify voxel ordering, scalar type, origin, spacing, direction matrix, physical coordinates, and camera bounds.
+  <!-- ATUALIZADO 2026-11-30 --> **Partially validated.** 3D physical
+  bounds are proven against `VtkImageAdapter` via
+  `TransformIndexToPhysicalPoint` in
+  `tests/integration/imaging/test_reference_phantom_3d_bounds.py`
+  (no render window). The visual 3D acceptance criterion in §4A.4
+  item 6 remains pending human verification on Windows.
+- Verify voxel ordering, scalar type, origin, spacing, direction matrix,
+  physical coordinates, and camera bounds.
+  <!-- ATUALIZADO 2026-11-30 --> **Covered by tests.** Voxel ordering,
+  scalar type, and intensity preservation are covered by the adapter
+  tests; origin, spacing, direction matrix, and physical coordinates
+  by the phantom geometry and orientation tests. Camera bounds are
+  covered by the 3D-bounds tests.
 - Validate resource ownership and repeated open/close behavior.
+  <!-- ATUALIZADO 2026-11-30 --> **Scene-level ownership validated**
+  (Scene owns spatial state; the renderer owns VTK actors; the bridge
+  owns dirty tracking). Repeated open/close of the imaging pipeline at
+  the UI level remains part of the Windows visual acceptance checklist
+  (§4A.4 item 9).
 - Ensure rendering does not mutate clinical source data.
+  <!-- ATUALIZADO 2026-11-30 --> **Invariant held.** The
+  `VtkImageAdapter` copies the NumPy buffer (`deep=True`); the
+  `SceneBridge` only reads `Scene.revision` and calls
+  `renderer.refresh()`; no rendering path writes to `Volume.data` or
+  to the Scene.
 - Keep VTK render-window operations on the GUI thread (ADR-0011).
+  <!-- ATUALIZADO 2026-11-30 --> **Respected.** `SceneBridge` is
+  synchronous on the GUI thread, with no `QTimer`, no `TaskManager`,
+  and no lock; `vtkImageReslice` is a pure data filter with no render
+  window.
 
 #### 4A.4 Rendering Acceptance Criteria
 
@@ -895,17 +934,60 @@ The complete DICOM-to-Scene-to-rendering path must still pass the Phase 4A refer
 ### 9.6 Validation Baseline
 
 The last recorded full validation baseline, rerun on 2026-11-30 after the
-Scene autosave delivery, is:
+RenderingAdapter role and benchmark deliveries, is:
 
-- 2032 passed.
+- 2043 passed.
 - 0 failed.
 - 0 errors.
 - 2 skipped.
 - `ruff check` clean.
-- `ruff format --check` clean (664 files).
+- `ruff format --check` clean (669 files).
 - `mypy src` clean (332 source files).
 
+The baseline covers the fast suite (`pytest -q -m "not slow"`). The
+benchmark suite is recorded separately in §9.6.1 and is not part of the
+pass/fail gate.
+
+Previous baselines, in order:
+
+- 2026-11-30, after Scene autosave: 2032 passed, 2 skipped, 0 failed;
+  `ruff` and formatting clean (664 files); `mypy src` clean
+  (332 source files).
+- 2026-11-30, after final MPR display orientation: 2035 passed,
+  2 skipped, 0 failed.
+- 2026-11-30, after the RenderingAdapter role and the benchmark
+  (fast suite only, `-m "not slow"`): 2043 passed, 2 skipped,
+  3 deselected.
+
 Each subsequent sprint must record its own validation results.
+
+#### 9.6.1 Recorded benchmark — `vtkImageReslice` on 400×400×248
+<!-- ATUALIZADO 2026-11-30 -->
+
+Synthetic clinical-scale volume equivalent to the reference dataset
+described in `vtk_image_reslice_investigation.md` §4:
+
+- dimensions `(400, 400, 248)`, spacing `(0.2, 0.2, 0.2)` mm,
+  `int16`, range `(−6114, 16383)`, identity direction.
+
+Recorded on Windows, Python 3.12.16, pytest-benchmark 4.0.0. No
+threshold is asserted; these numbers are reviewed, not claimed as a
+performance guarantee (`testing.md` §10, §7.2 above).
+
+| Plane | Min (ms) | Median (ms) | Mean (ms) | StdDev (ms) | OPS |
+|---|---|---|---|---|---|
+| Sagittal | 78.59 | 81.09 | 81.18 | 1.42 | 12.32 |
+| Axial | 78.62 | 81.53 | 81.04 | 1.53 | 12.34 |
+| Coronal | 79.40 | 80.77 | 81.14 | 1.50 | 12.32 |
+
+The three planes are equivalent (~81 ms/slice, ~12 slices/s). The
+reslice cost is dominated by the volume data, not by the plane
+orientation, consistent with the adapter↔reslicer contract in
+`vtk_image_reslice_investigation.md` §3.1. The oblique-direction case
+is Phase 7 work (`next_steps.md` §10.2 item 2).
+
+Test: `tests/performance/test_vtk_image_reslice_benchmark.py`,
+marker `slow`, run with `-m slow --benchmark-only`.
 
 ## 10. Deferred Work and Architectural References
 

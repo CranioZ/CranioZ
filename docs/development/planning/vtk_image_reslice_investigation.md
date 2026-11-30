@@ -388,13 +388,39 @@ Rationale:
    No further reslice-axis validation is open for Phase 4A.
 3. **Oblique MPR** (`medical-imaging-infrastructure.md` §11.4) is out of
    scope for Phase 4A. The migration must not attempt it. An
-   oblique-direction phantom is recorded in `next_steps.md` §10 item 3
+   oblique-direction phantom is recorded in `next_steps.md` §10.2 item 2
    as future work for Phase 7.
-4. **Performance** of `vtkImageReslice` on the reference clinical
-   dataset (400×400×248) has not been benchmarked in this
-   investigation. Phase 4A acceptance should include a benchmark, per
-   `implementation_plan.md` §7.2.
----
+4. **[Resolved 2026-11-30] Performance of `vtkImageReslice` on the
+   reference clinical dataset (400×400×248).** <!-- ATUALIZADO
+   2026-11-30 -->
+   The benchmark was executed on 2026-11-30 against a synthetic
+   clinical-scale volume equivalent to the reference dataset described
+   in §4 (dimensions `(400, 400, 248)`, spacing `(0.2, 0.2, 0.2)` mm,
+   `int16`, range `(−6114, 16383)`, identity direction). The clinical
+   dataset itself is not committed (`testing.md` §13.5); the synthetic
+   volume exercises the same reslice code path with the same
+   dimensions and scalar type.
+
+   Results, recorded on Windows, Python 3.12.16,
+   pytest-benchmark 4.0.0:
+
+   | Plane | Min (ms) | Median (ms) | Mean (ms) | StdDev (ms) | OPS |
+   |---|---|---|---|---|---|
+   | Sagittal | 78.59 | 81.09 | 81.18 | 1.42 | 12.32 |
+   | Axial | 78.62 | 81.53 | 81.04 | 1.53 | 12.34 |
+   | Coronal | 79.40 | 80.77 | 81.14 | 1.50 | 12.32 |
+
+   The three planes are equivalent (~81 ms/slice, ~12 slices/s), which
+   is consistent with the adapter↔reslicer contract proven in §3.1:
+   the reslice cost is dominated by the volume data, not by the plane
+   orientation. No threshold is asserted; the numbers are reviewed,
+   not claimed as a performance guarantee (`testing.md` §10,
+   `implementation_plan.md` §7.2). The benchmark test is
+   `tests/performance/test_vtk_image_reslice_benchmark.py`, marker
+   `slow`, and is recorded in `next_steps.md` §2.2.1 and
+   `implementation_plan.md` §9.6.1.
+
+   The oblique-direction case remains Phase 7 work (item 3 above).
 
 ## 8. References
 

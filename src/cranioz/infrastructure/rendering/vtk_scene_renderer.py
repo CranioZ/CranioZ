@@ -5,8 +5,10 @@ The renderer owns:
 - The ActorRegistry (mapping object_id -> actor).
 - The VTKActorFactory (creating actors from domain objects).
 
-The renderer does NOT own the Scene. It observes it via the
-RenderingAdapter.
+The renderer does NOT own the Scene. It is synchronized with the
+Scene by ``SceneBridge``, which materializes the RenderingAdapter
+role of ADR-0008 §2.4 and decides when ``refresh()`` is needed.
+The renderer itself performs no dirty tracking.
 
 VTK is an optional dependency. The import is deferred to
 ``__init__`` so that the main_window can boot without VTK
@@ -51,6 +53,15 @@ class VTKSceneRenderer:
     @property
     def actor_registry(self) -> ActorRegistry:
         return self._actor_registry
+
+    @property
+    def scene(self) -> Scene | None:
+        """The currently attached Scene, if any.
+
+        Read-only accessor used by ``SceneBridge`` to compare
+        ``Scene.revision``. The renderer does not mutate the Scene.
+        """
+        return self._scene
 
     def attach_scene(self, scene: Scene) -> None:
         self._scene = scene
