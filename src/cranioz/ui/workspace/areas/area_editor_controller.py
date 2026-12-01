@@ -1,0 +1,273 @@
+"""AreaEditorController.
+
+Orchestrates attaching, detaching, and moving Editors between Areas
+that already exist in the Workspace.
+
+Contract (workspace.md §4.4, §5.5, §6.5; ADR-0001 §4.1):
+
+- The Area hosts Editors directly (no EditorHost).
+- Within a single Area, each editor_id is unique.
+- Attaching moves an existing instance between Areas; it never
+  duplicates an editor_id.
+- Detaching never disposes the Editor. Disposal belongs to the
+  Workspace teardown (``Workspace.clear()``).
+- The EditorLayoutSpec is reconciled, not regenerated: existing
+  SPLIT/STACK structure and direction are preserved. Only the
+  leaves are added or removed.
+- User interactions update the model; the renderer never silently
+  alters structure (workspace.md §5.5).
+
+The controller is UI-only. It depends on AreaManager and, optionally,
+on EditorRegistry (for ``attach_by_id``). It has no dependency on
+Workspace, Scene, Commands, or Modules.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from cranioz.editors.core.editor.base_editor import Editor
+from cranioz.editors.core.editor.editor_registry import EditorRegistry
+from cranioz.ui.workspace.areas.area import Area, AreaError
+from cranioz.ui.workspace.areas.area_manager import AreaManager
+from cranioz.ui.workspace.areas.editor_layout_spec import (
+    EditorLayoutSpec,
+    EditorStackOrientation,
+    LayoutType,
+    SplitDirection,
+)
+
+_logger = logging.getLogger(__name__)
+
+
+class AreaEditorControllerError(RuntimeError):
+    """Raised when an Area editor operation cannot be completed."""
+
+
+class AreaEditorController:
+    """Attach, detach, and move Editors between existing Areas."""
+
+    def __init__(
+        self,
+        area_manager: AreaManager,
+        editor_registry: EditorRegistry | None = None,
+    ) -> None:
+        self._area_manager = area_manager
+        self._editor_registry = editor_registry
+        self._available: tuple[Editor, ...] = ()
+
+    # ----- Available Editors (for the plus overlay) -----------------
+
+    def set_available(self, editors: tuple[Editor, ...]) -> None:
+        """Set the Editors offered by the plus overlay.
+
+        The Workspace is the owner of the instances. The controller
+        only exposes them; it never creates them implicitly.
+        """
+        self._available = tuple(editors)
+
+    def available_editors(self) -> tuple[Editor, ...]:
+        return self._available
+
+    # ----- Attach / detach / move -----------------------------------
+
+    def attach(self, editor: Editor, area_id: str) -> None:
+        """Attach an Editor instance to an existing Area.
+
+        If the same editor_id is hosted by another Area in the same
+        AreaManager, the instance is moved (removed from the source,
+        added to the target). If it is already hosted by the target
+        Area, the operation is a no-op and a warning is logged.
+
+        Raises AreaEditorControllerError if the target Area is unknown.
+        """
+        target = self._area_manager.get(area_id)
+        if target is None:
+            raise AreaEditorControllerError(f"area_id not registered: {area_id}")
+
+        if target.contains(editor.editor_id):
+            _logger.warning(
+                "AreaEditorController: editor_id %r already hosted by area %r; attach ignored",
+                editor.editor_id,
+                area_id,
+            )
+            return
+
+        source = self._find_hosting_area(editor.editor_id, exclude=area_id)
+        if source is not None:
+            self._detach_from(source, editor.editor_id)
+            self._sync_spec(source)
+
+        try:
+            target.add_editor(editor)
+        except AreaError as exc:
+            _logger.warning(
+                "AreaEditorController: add_editor rejected %r: %s",
+                editor.editor_id,
+                exc,
+            )
+            return
+
+        self._sync_spec(target)
+
+    def attach_by_id(self, editor_id: str, area_id: str, **kwargs: Any) -> Editor:
+        """Create an Editor via EditorRegistry and attach it.
+
+        Raises AreaEditorControllerError if no registry was injected
+        or if the editor_id is not registered.
+        """
+        if self._editor_registry is None:
+            raise AreaEditorControllerError(
+                "attach_by_id requires an EditorRegistry; none was provided"
+            )
+        kwargs.setdefault("editor_id", editor_id)
+        editor = self._editor_registry.create(editor_id, **kwargs)
+        self.attach(editor, area_id)
+        return editor
+
+    def detach(self, editor_id: str, area_id: str) -> Editor | None:
+        """Detach an Editor from an Area without disposing it.
+
+        Returns the removed instance, or None if the Area does not
+        host the editor_id or the Area is unknown.
+        """
+        area = self._area_manager.get(area_id)
+        if area is None:
+            _logger.info("AreaEditorController: detach from unknown area %r ignored", area_id)
+            return None
+
+        removed = self._detach_from(area, editor_id)
+        if removed is None:
+            _logger.info(
+                "AreaEditorController: detach of %r from %r ignored (not hosted)",
+                editor_id,
+                area_id,
+            )
+            return None
+
+        self._sync_spec(area)
+        return removed
+
+    def move(self, editor_id: str, from_area_id: str, to_area_id: str) -> Editor | None:
+        """Move an Editor between two registered Areas.
+
+        Returns the moved instance, or None if the source does not
+        host it (nothing is done to the target in that case).
+        """
+        if from_area_id == to_area_id:
+            return self._area_manager.require(from_area_id).get_editor(editor_id)
+
+        source = self._area_manager.get(from_area_id)
+        target = self._area_manager.get(to_area_id)
+        if source is None or target is None:
+            return None
+
+        editor = source.get_editor(editor_id)
+        if editor is None:
+            return None
+
+        self._detach_from(source, editor_id)
+        try:
+            target.add_editor(editor)
+        except AreaError as exc:
+            # Restore the source, since the target rejected the move.
+            source.add_editor(editor)
+            _logger.warning(
+                "AreaEditorController: move of %r to %r rejected: %s",
+                editor_id,
+                to_area_id,
+                exc,
+            )
+            return None
+
+        self._sync_spec(source)
+        self._sync_spec(target)
+        return editor
+
+    # ----- Internals ------------------------------------------------
+
+    def _find_hosting_area(self, editor_id: str, *, exclude: str | None = None) -> Area | None:
+        for area in self._area_manager.areas():
+            if exclude is not None and area.area_id == exclude:
+                continue
+            if area.contains(editor_id):
+                return area
+        return None
+
+    def _detach_from(self, area: Area, editor_id: str) -> Editor | None:
+        return area.remove_editor(editor_id)
+
+    # ----- Spec reconciliation --------------------------------------
+
+    def _sync_spec(self, area: Area) -> None:
+        """Reconcile the Area's EditorLayoutSpec with its Editors.
+
+        Rules (workspace.md §5.5, §6.5):
+        - Empty Area: the spec is cleared.
+        - No existing spec: a flat SINGLE/SPLIT spec is produced.
+        - Existing SINGLE with two Editors: converted to a HORIZONTAL
+          SPLIT with the two leaves.
+        - Existing SPLIT/STACK: the leaf is appended or removed; the
+          direction and orientation are preserved.
+        - When a SPLIT or STACK collapses to a single leaf, the node
+          is replaced by that leaf.
+        """
+        editors = area.editors()
+        if not editors:
+            area.set_editor_layout_spec(None)
+            return
+
+        current = area.editor_layout_spec
+        if current is None:
+            area.set_editor_layout_spec(self._flat_spec(editors))
+            return
+
+        reconciled = self._reconcile(current, tuple(e.editor_id for e in editors))
+        area.set_editor_layout_spec(reconciled)
+
+    def _flat_spec(self, editors: tuple[Editor, ...]) -> EditorLayoutSpec:
+        if len(editors) == 1:
+            return EditorLayoutSpec.leaf(editors[0].editor_id)
+        return EditorLayoutSpec.split(
+            SplitDirection.HORIZONTAL,
+            tuple(EditorLayoutSpec.leaf(e.editor_id) for e in editors),
+        )
+
+    def _reconcile(
+        self,
+        spec: EditorLayoutSpec,
+        editor_ids: tuple[str, ...],
+    ) -> EditorLayoutSpec:
+        if spec.type is LayoutType.LEAF:
+            if len(editor_ids) == 1:
+                return EditorLayoutSpec.leaf(editor_ids[0])
+            return EditorLayoutSpec.split(
+                SplitDirection.HORIZONTAL,
+                tuple(EditorLayoutSpec.leaf(eid) for eid in editor_ids),
+            )
+
+        # SPLIT: rebuild the leaves in the requested order, preserving
+        # direction and (for STACK) orientation.
+        children = tuple(EditorLayoutSpec.leaf(eid) for eid in editor_ids)
+        if len(children) == 1:
+            return children[0]
+        if len(children) < 2:
+            # Defensive: an empty children tuple cannot happen for a
+            # non-empty Area, but be explicit.
+            raise AreaEditorControllerError(
+                "Cannot reconcile a SPLIT spec with fewer than two children"
+            )
+
+        if spec.stacked:
+            orientation = spec.orientation or EditorStackOrientation.BOTTOM
+            return EditorLayoutSpec.stack(
+                children=children,
+                direction=spec.direction or SplitDirection.HORIZONTAL,
+                orientation=orientation,
+            )
+
+        return EditorLayoutSpec.split(
+            direction=spec.direction or SplitDirection.HORIZONTAL,
+            children=children,
+        )

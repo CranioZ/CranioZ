@@ -498,6 +498,36 @@ times in the same composition, multiple independent instances are created.
 This is intentional: the user may want two independent Viewport3DEditors
 showing different views.
 
+### 4.5 Editor attach/detach in existing Areas
+
+The Area owns its Editor Layout Tree. Attaching, detaching, and moving
+Editors between Areas that already exist is orchestrated by
+`AreaEditorController` (UI-only, no dependency on Workspace, Scene,
+Commands, or Modules).
+
+Rules (consistent with §5.5 and §6.5):
+
+- **Attaching** moves an existing instance between Areas; it never
+  duplicates an `editor_id`. Attaching an `editor_id` already hosted
+  by the same Area is a no-op and logs a warning (ADR-0001 §4.1).
+- **Detaching** never disposes the Editor. Disposal belongs to the
+  Workspace teardown (`Workspace.clear()`).
+- **The Editor Layout Tree is reconciled, not regenerated.** A LEAF
+  becomes a HORIZONTAL SPLIT on the second attach; a SPLIT or STACK
+  collapses to a LEAF when only one leaf remains. Existing SPLIT
+  direction and STACK orientation are preserved.
+- **User interactions update the model.** The renderer never
+  silently alters structure to reflect a widget (§5.5).
+- **The Workspace owns the available instances.** The controller
+  exposes `set_available()`/`available_editors()` for the plus
+  overlay; it never creates Editors implicitly.
+
+The plus overlay on `AreaWidget` is a `QPushButton` (never a
+`QLabel`, to avoid colliding with the empty placeholder). The close
+button on each Editor container is added by `AreaLayoutRenderer`
+only when a `close_handler` is injected; the default `None` preserves
+the pre-existing rendering contract.
+
 ## 5. Layout Model — Dual N-ary Split Trees
 ### 5.1 The model
 The Workspace has two kinds of layout trees, both following the same N-ary split tree model:

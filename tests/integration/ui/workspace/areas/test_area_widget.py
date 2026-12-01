@@ -23,7 +23,7 @@ QApplication is therefore required.
 from __future__ import annotations
 
 import pytest
-from PySide6.QtWidgets import QLabel, QSplitter, QTabWidget, QWidget
+from PySide6.QtWidgets import QLabel, QPushButton, QSplitter, QTabWidget, QWidget
 from tests.conftest import make_icon_provider, make_theme_service
 from tests.fixtures.editors.test_editor import DummyEditor
 
@@ -348,3 +348,41 @@ def test_area_widget_refresh_idempotent(
 
     # Neither refresh produced Toolbars; the count is stable at zero.
     assert toolbars_before == toolbars_after == []
+
+
+# ----- Attach/detach wiring ----------------------------------------
+
+
+def test_area_widget_plus_overlay_absent_by_default(
+    qtbot,
+    tool_registry: ToolRegistry,
+    theme_service: ThemeService,
+    icon_provider: IconProvider,
+) -> None:
+    area = _area()
+    widget = AreaWidget(area, tool_registry, theme_service, icon_provider=icon_provider)
+    qtbot.addWidget(widget)
+
+    assert widget.findChild(QPushButton, f"area_widget.{area.area_id}.plus") is None
+
+
+def test_area_widget_refresh_preserves_editor_container(
+    qtbot,
+    tool_registry: ToolRegistry,
+    theme_service: ThemeService,
+    icon_provider: IconProvider,
+) -> None:
+    """refresh() after detaching the only Editor returns to the placeholder."""
+    area = _area()
+    editor = _add_editor(area, "editor.a")
+
+    widget = AreaWidget(area, tool_registry, theme_service, icon_provider=icon_provider)
+    qtbot.addWidget(widget)
+    assert widget.isAncestorOf(editor.content_widget())
+
+    area.remove_editor(editor.editor_id)
+    widget.refresh()
+
+    labels = widget.findChildren(QLabel)
+    assert len(labels) == 1
+    assert "empty" in labels[0].text().lower()
