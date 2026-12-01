@@ -81,23 +81,24 @@ Phase 3 closed on 2026-11-27. Sprint L delivered the Professional profile and na
 | Phase 4A.4 rendering acceptance criteria (items 1–9) | Complete 2026-11-30 |
 | Phase 4A.4 visual acceptance on clinical CBCT 400×400×248 | Complete 2026-11-30 |
 | Phase 4A closure | Complete 2026-11-30 |
+| Phase 4B slice — Editor attach/detach in existing Areas | Complete 2026-11-30 |
 
 ### 2.2 Current Validation Baseline
 
-Last recorded baseline after the standard-DICOM MPR orientation correction,
-2026-11-30:
+Last recorded baseline after the attach/detach slice (Phase 4B
+parallel Workspace work), 2026-11-30:
 
-- 2049 passed.
+- 2070 passed.
 - 0 failed.
 - 0 errors.
 - 2 skipped.
 - 0 xfailed.
 - `ruff check` clean.
-- `ruff format --check` clean (670 files).
-- `mypy src` clean (332 source files).
+- `ruff format --check` clean (673 files).
+- `mypy src` clean (333 source files).
 
-This baseline is from the complete `pytest -q` suite, including the
-three `vtkImageReslice` benchmarks.
+- 2026-11-30, after the attach/detach slice: 2070 passed, 2 skipped,
+  673 files formatted, 333 source files type-checked.
 
 The previous baselines, in order:
 
@@ -261,7 +262,22 @@ Workspace element debugging:
 
 This does not implement Flow creation/editing, persistent add/remove of modules,
 `WorkflowEngine`, `PanelRegistry`, or layout persistence. Those remain Phase 5
-work.
+work. Attach/detach of Editors within existing Areas is delivered as a separate
+Phase 4B slice (see §2.6).
+
+### 2.6 Phase 4B slice — Editor attach/detach
+
+`AreaEditorController` (UI-only) orchestrates attaching, detaching, and
+moving Editors between Areas that already exist. The Area's
+`EditorLayoutSpec` is reconciled, not regenerated: existing SPLIT
+direction and STACK orientation are preserved; a LEAF becomes a
+HORIZONTAL SPLIT on the second attach; a SPLIT/STACK collapses to a
+LEAF when one remains. `AreaWidget` exposes an optional plus overlay
+(`QPushButton`) and injects `attach_handler`/`detach_handler`;
+`AreaLayoutRenderer` adds a per-Editor close button only when
+`close_handler` is injected. Detach never disposes the Editor —
+disposal belongs to `Workspace.clear()`. This slice does not implement
+Flow mutation, `WorkflowEngine`, `PanelRegistry`, or layout persistence.
 
 ## 3. Immediate Priorities
 

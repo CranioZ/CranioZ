@@ -604,6 +604,23 @@ Things **not** to do:
 
 ---
 
+### 9.8 Editor attach/detach
+
+| Scenario | Expected |
+|---|---|
+| Attach a new Editor to an Area | Area hosts it; spec becomes LEAF. |
+| Attach a second Editor | Spec converts to HORIZONTAL SPLIT. |
+| Attach an Editor already in the same Area | No-op; warning logged. |
+| Attach an Editor hosted by another Area | Instance moves; source Area spec collapses. |
+| Detach the only Editor | Area becomes empty; spec cleared; instance not disposed. |
+| Detach one of two Editors | Spec collapses to LEAF. |
+| Detach an unknown editor_id | No-op; returns None. |
+| Move between two Areas | Source spec collapses; target spec grows. |
+| Attach into a STACK spec | Leaf appended; direction and orientation preserved. |
+| attach_by_id without registry | AreaEditorControllerError. |
+| Plus overlay without attach_handler | No QPushButton created. |
+| Close handler injected | QPushButton `close` created inside each container. |
+
 ## 10. CI Integration
 
 The CI runs tests in a matrix:

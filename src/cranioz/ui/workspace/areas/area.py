@@ -179,12 +179,10 @@ class Area:
         """Return the Editor Layout Tree spec for this Area, if set."""
         return self._editor_layout_spec
 
-    def set_editor_layout_spec(self, spec: EditorLayoutSpec) -> None:
+    def set_editor_layout_spec(self, spec: EditorLayoutSpec | None) -> None:
         """Set the Editor Layout Tree spec for this Area.
 
-        Called by the Workspace after the LayoutBuilder creates the Area.
-        The AreaLayoutRenderer consumes this spec to materialize the
-        Editor composition (SINGLE, SPLIT, or STACK).
+        ``None`` clears the spec (Area is empty).
         """
         self._editor_layout_spec = spec
 

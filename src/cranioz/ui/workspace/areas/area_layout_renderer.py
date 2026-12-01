@@ -2,11 +2,19 @@
 
 from __future__ import annotations
 
-import logging  # <-- Adicionado
+import logging
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QSizePolicy, QSplitter, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QPushButton,
+    QSizePolicy,
+    QSplitter,
+    QVBoxLayout,
+    QWidget,
+)
 
 from cranioz.editors.core.editor.base_editor import Editor
 from cranioz.ui.workspace.areas.area import Area
@@ -25,14 +33,21 @@ from cranioz.ui.workspace.areas.editor_stack import EditorStack
 if TYPE_CHECKING:
     from cranioz.ui.icons.provider import IconProvider
 
-_logger = logging.getLogger(__name__)  # <-- Adicionado
+_logger = logging.getLogger(__name__)
 
 
 class AreaLayoutRenderer:
     """Materializes the intra-Area layout (Editors only)."""
 
-    def __init__(self, icon_provider: IconProvider | None = None) -> None:
+    def __init__(
+        self,
+        icon_provider: IconProvider | None = None,
+        close_handler: Callable[[str], None] | None = None,
+    ) -> None:
         self._icon_provider = icon_provider
+        self._close_handler = close_handler
+
+    # ----- Public API -----------------------------------------------
 
     def render(
         self,
@@ -40,20 +55,17 @@ class AreaLayoutRenderer:
         content_widgets: dict[str, QWidget],
     ) -> QWidget:
         editors = area.editors()
-        _logger.debug("Renderer: render(%s) - Editores: %d", area.area_id, len(editors))
-
         if not editors:
             raise ValueError("AreaLayoutRenderer.render() requires a non-empty Area.")
 
         layout_spec: EditorLayoutSpec | None = getattr(area, "editor_layout_spec", None)
-        _logger.debug("Renderer: Layout Spec: %s", layout_spec)
-
         if layout_spec is not None:
             return self._materialize_tree(layout_spec, editors, area, content_widgets)
 
-        _logger.debug("Renderer: Sem layout_spec -> Fallback para flat")
         spec = self._resolve_spec(area)
         return self._materialize_flat(spec, editors, area, content_widgets)
+
+    # ----- Tree materialization -------------------------------------
 
     def _materialize_tree(
         self,
@@ -75,9 +87,7 @@ class AreaLayoutRenderer:
 
         if node.type is LayoutType.SPLIT:
             if node.stacked:
-                _logger.debug("Renderer: Materializando STACK com %d filhos.", len(node.children))
                 return self._materialize_stack(node, by_id, area, content_widgets)
-            _logger.debug("Renderer: Materializando SPLIT com %d filhos.", len(node.children))
             return self._materialize_split(node, by_id, area, content_widgets)
 
         raise ValueError(f"Unknown EditorLayoutSpec type: {node.type!r}")
@@ -118,7 +128,6 @@ class AreaLayoutRenderer:
             editor_ids.append(child.editor_id)
 
         editors = tuple(by_id[eid] for eid in editor_ids)
-
         orientation = node.orientation or EditorStackOrientation.BOTTOM
         active_editor_id = area.active_editor_id or editor_ids[0]
 
@@ -130,6 +139,8 @@ class AreaLayoutRenderer:
         )
         content_widgets["__editor_stack__"] = stack
         return stack
+
+    # ----- Flat fallback --------------------------------------------
 
     def _resolve_spec(self, area: Area) -> AreaLayoutSpec:
         editors = area.editors()
@@ -179,6 +190,8 @@ class AreaLayoutRenderer:
             )
         return splitter
 
+    # ----- Editor container -----------------------------------------
+
     def _build_editor_container(
         self,
         editor: Editor,
@@ -194,11 +207,42 @@ class AreaLayoutRenderer:
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
 
+        if self._close_handler is not None:
+            layout.addLayout(self._build_editor_header(editor, area, container))
+
         content = editor.content_widget()
         content.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
         content.setMinimumSize(0, 0)
-
         content.setParent(container)
         layout.addWidget(content)
         content_widgets[editor.editor_id] = content
         return container
+
+    def _build_editor_header(
+        self,
+        editor: Editor,
+        area: Area,
+        parent: QWidget,
+    ) -> QHBoxLayout:
+        header = QHBoxLayout()
+        header.setContentsMargins(0, 0, 0, 0)
+        header.setSpacing(0)
+        header.addStretch(1)
+
+        close_button = QPushButton(parent)
+        close_button.setObjectName(f"area_widget.{area.area_id}.editor.{editor.editor_id}.close")
+        close_button.setAccessibleName("Close editor")
+        close_button.setToolTip("Close editor")
+        close_button.setFixedSize(20, 20)
+        if self._icon_provider is not None:
+            try:
+                close_button.setIcon(self._icon_provider.icon("close"))
+            except Exception:
+                close_button.setText("x")
+        else:
+            close_button.setText("x")
+        close_button.clicked.connect(
+            lambda _checked=False, eid=editor.editor_id: self._close_handler(eid)  # type: ignore[misc]
+        )
+        header.addWidget(close_button)
+        return header
