@@ -2,9 +2,9 @@
 
 **Document type:** Development action plan and handoff
 **Status:** Active
-**Current phase:** Phase 4B — Import & Visualization UI (next)
+**Current phase:** Phase 4B — Editor Tab Bar slice (Delivery 2 next)
 **Last closed phase:** Phase 4A — Imaging Core & Rendering Validation (closed 2026-11-30)
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-01
 
 ---
 
@@ -82,26 +82,29 @@ Phase 3 closed on 2026-11-27. Sprint L delivered the Professional profile and na
 | Phase 4A.4 visual acceptance on clinical CBCT 400×400×248 | Complete 2026-11-30 |
 | Phase 4A closure | Complete 2026-11-30 |
 | Phase 4B slice — Editor attach/detach in existing Areas | Complete 2026-11-30 |
+| Phase 4B slice — Editor Tab Bar Delivery 1 | Complete 2026-12-01 |
 
 ### 2.2 Current Validation Baseline
 
-Last recorded baseline after the attach/detach slice (Phase 4B
-parallel Workspace work), 2026-11-30:
+Last recorded baseline after Editor Tab Bar Delivery 1 (Phase 4B
+parallel Workspace work), 2026-12-01:
 
-- 2070 passed.
+- 2071 passed.
 - 0 failed.
 - 0 errors.
 - 2 skipped.
 - 0 xfailed.
 - `ruff check` clean.
-- `ruff format --check` clean (673 files).
+- `ruff format --check` clean (674 files).
 - `mypy src` clean (333 source files).
 
-- 2026-11-30, after the attach/detach slice: 2070 passed, 2 skipped,
-  673 files formatted, 333 source files type-checked.
+- 2026-12-01, after Editor Tab Bar Delivery 1: 2071 passed, 2 skipped,
+  674 files formatted, 333 source files type-checked.
 
 The previous baselines, in order:
 
+- 2026-11-30, after the attach/detach slice: 2070 passed, 2 skipped,
+  673 files formatted.
 - 2026-11-28, after the orientation and 3D-bounds test scaffolding:
   1958 passed, 2 skipped, 1 xfailed, 656 files formatted.
 - 2026-11-29, after the axial migration: 1959 passed, 2 skipped,
@@ -279,6 +282,22 @@ LEAF when one remains. `AreaWidget` exposes an optional plus overlay
 disposal belongs to `Workspace.clear()`. This slice does not implement
 Flow mutation, `WorkflowEngine`, `PanelRegistry`, or layout persistence.
 
+### 2.7 Phase 4B slice — Editor Tab Bar Delivery 1
+
+Completed on 2026-12-01. `AreaEditorController` now reconciles a LEAF
+with two or more Editors into a bottom-oriented HORIZONTAL STACK
+instead of a SPLIT. `EditorStack` now accepts a single Editor and
+declares the `add_requested`, `expand_toggled`, and `close_requested`
+signals needed by the next delivery.
+
+The confirmed model permits the same Editor type to be opened in
+multiple Area regions. Each opening is an independent Editor instance
+with its own Views, Active View, presentation state, and lifecycle;
+instances do not know about one another. After an Area split, both Tab
+Bars will expose the same Editor catalog with independent selection.
+Area split and the visible Tab Bar remain future deliveries in
+`editor_tab_bar_slice.md`.
+
 ## 3. Immediate Priorities
 
 The DICOM visualization bug is considered resolved and must not be reopened
@@ -307,9 +326,10 @@ Professional Telas 3–7, L.0.2 Deliveries C/D, and the remaining
 Professional capabilities are future backlog work. They do not block
 Phase 4B.
 
-The next parallel Workspace slice, approved by the developer for the next
-conversation, is attaching and removing Editors inside existing Areas. It
-must not expand into Flow mutation or general module management.
+The active parallel Workspace slice is the Editor Tab Bar plan. Delivery 1
+is complete; Delivery 2 must materialize the visible Tab Bar and register
+the existing SVG assets. It must not expand into Flow mutation, Area split,
+or general module management.
 
 ## 4. Sprint L — Closed Professional Module Scope
 

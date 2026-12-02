@@ -119,6 +119,9 @@ class EditorStack(QWidget):
     """A QStackedWidget with a compact switcher. Not a QTabWidget."""
 
     active_editor_changed = Signal(str)
+    add_requested = Signal(str)
+    expand_toggled = Signal(str)
+    close_requested = Signal(str)
 
     def __init__(
         self,
@@ -131,8 +134,8 @@ class EditorStack(QWidget):
     ) -> None:
         super().__init__(parent)
 
-        if len(editors) < 2:
-            raise ValueError("EditorStack requires at least two Editors.")
+        if len(editors) < 1:
+            raise ValueError("EditorStack requires at least one Editor.")
 
         self._editors: dict[str, Editor] = {e.editor_id: e for e in editors}
         self._orientation = orientation

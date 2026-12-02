@@ -46,7 +46,6 @@ class AreaWidget(QWidget):
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
-
         self._icon_provider = icon_provider
         self._area = area
         self._debug_colors = debug_colors
@@ -77,22 +76,7 @@ class AreaWidget(QWidget):
         self._build_plus_overlay()
         self.refresh()
 
-    @staticmethod
-    def _make_close_handler(
-        detach_handler: Callable[[str, str], None] | None,
-        area_id: str,
-    ) -> Callable[[str], None] | None:
-        """Adapt detach_handler(area_id, editor_id) to close_handler(editor_id)."""
-        if detach_handler is None:
-            return None
-
-        def _handler(editor_id: str) -> None:
-            detach_handler(area_id, editor_id)
-
-        return _handler
-
     # ----- Public API -----------------------------------------------
-
     @property
     def area_id(self) -> str:
         return self._area.area_id
@@ -103,12 +87,27 @@ class AreaWidget(QWidget):
     def area(self) -> Area:
         return self._area
 
+    def set_attach_handler(self, handler: Callable[[str], None] | None) -> None:
+        """Set or update the attach handler after construction."""
+        self._attach_handler = handler
+        if handler is not None and self._plus_button is None:
+            self._build_plus_overlay()
+        elif handler is None and self._plus_button is not None:
+            self._plus_button.deleteLater()
+            self._plus_button = None
+
+    def set_detach_handler(self, handler: Callable[[str, str], None] | None) -> None:
+        """Set or update the detach handler after construction."""
+        self._detach_handler = handler
+        self._area_layout_renderer._close_handler = self._make_close_handler(
+            handler, self._area.area_id
+        )
+        self.refresh()
+
     def refresh(self) -> None:
         if not self._area.visible:
             return
-
         self._clear_layout()
-
         if self._area.is_empty():
             self._root_layout.addWidget(self._build_empty_placeholder())
             self.style().unpolish(self)
@@ -125,10 +124,8 @@ class AreaWidget(QWidget):
 
         content = self._area_layout_renderer.render(self._area, self._content_widgets)
         self._root_layout.addWidget(content)
-
         QTimer.singleShot(0, self._force_vtk_render)
         QTimer.singleShot(100, self._force_vtk_render)
-
         self.style().unpolish(self)
         self.style().polish(self)
         self._position_plus_overlay()
@@ -139,13 +136,11 @@ class AreaWidget(QWidget):
             self._position_plus_overlay()
 
     # ----- Qt events ------------------------------------------------
-
     def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
         super().resizeEvent(event)
         self._position_plus_overlay()
 
     # ----- Plus overlay ---------------------------------------------
-
     def _build_plus_overlay(self) -> None:
         if self._attach_handler is None:
             return
@@ -177,7 +172,6 @@ class AreaWidget(QWidget):
         self._plus_button.raise_()
 
     # ----- Content build / teardown ---------------------------------
-
     def _build_empty_placeholder(self) -> QWidget:
         label = QLabel(f"{self._area.title} (empty)")
         label.setObjectName(f"area_widget.{self._area.area_id}.placeholder")
@@ -192,7 +186,6 @@ class AreaWidget(QWidget):
                 stack.dispose()
             except Exception:
                 _logger.exception("EditorStack.dispose() failed in AreaWidget")
-
         for editor in self._area.editors():
             content = self._content_widgets.pop(editor.editor_id, None)
             if content is None:
@@ -204,7 +197,6 @@ class AreaWidget(QWidget):
                     "content_widget for %r was already deleted; skipping detach",
                     editor.editor_id,
                 )
-
         while self._root_layout.count():
             item = self._root_layout.takeAt(0)
             widget = item.widget() if item is not None else None
@@ -213,7 +205,6 @@ class AreaWidget(QWidget):
                 widget.deleteLater()
 
     # ----- Rendering helpers ----------------------------------------
-
     def _force_vtk_render(self) -> None:
         for child in self.findChildren(QWidget):
             render_window = getattr(child, "GetRenderWindow", None)
@@ -243,3 +234,17 @@ class AreaWidget(QWidget):
         self.setAutoFillBackground(True)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setStyleSheet(f"QWidget#{self.objectName()} {{ background-color: {color}; }}")
+
+    @staticmethod
+    def _make_close_handler(
+        detach_handler: Callable[[str, str], None] | None,
+        area_id: str,
+    ) -> Callable[[str], None] | None:
+        """Adapt detach_handler(area_id, editor_id) to close_handler(editor_id)."""
+        if detach_handler is None:
+            return None
+
+        def _handler(editor_id: str) -> None:
+            detach_handler(area_id, editor_id)
+
+        return _handler

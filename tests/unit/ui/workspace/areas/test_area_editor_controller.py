@@ -162,7 +162,7 @@ def test_move_between_areas(manager: AreaManager, controller: AreaEditorControll
     assert not left.contains("editor.a")
 
 
-def test_attach_second_editor_converts_leaf_to_split(
+def test_attach_second_editor_converts_leaf_to_stack(
     manager: AreaManager, controller: AreaEditorController
 ) -> None:
     area = _area()
@@ -175,6 +175,8 @@ def test_attach_second_editor_converts_leaf_to_split(
     assert spec is not None
     assert spec.type is LayoutType.SPLIT
     assert spec.direction is SplitDirection.HORIZONTAL
+    assert spec.stacked is True
+    assert spec.orientation is EditorStackOrientation.BOTTOM
     assert len(spec.children) == 2
 
 

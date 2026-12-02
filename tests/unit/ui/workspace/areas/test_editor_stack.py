@@ -41,6 +41,17 @@ def test_editor_stack_is_not_a_qtabwidget(qtbot, editors):
     assert stack.findChildren(QTabWidget) == []
 
 
+def test_single_editor_stack_renders_one_materialized_editor(qtbot):
+    editor = FakeEditor("editor.a")
+    stack = EditorStack((editor,), EditorStackOrientation.BOTTOM)
+    qtbot.addWidget(stack)
+
+    assert tuple(stack._switcher._buttons) == ("editor.a",)
+    assert stack._stack.count() == 1
+    assert editor.content_calls == 1
+    assert editor.activate_calls == 1
+
+
 def test_lazy_materialization(qtbot, editors):
     a, b, c = editors
     stack = EditorStack(editors, EditorStackOrientation.BOTTOM, active_editor_id="editor.a")
