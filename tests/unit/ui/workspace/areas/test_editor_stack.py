@@ -1,10 +1,11 @@
 import pytest
-from PySide6.QtWidgets import QLabel, QTabWidget
+from PySide6.QtWidgets import QLabel, QPushButton, QTabWidget
 
 from cranioz.editors.core.editor.base_editor import Editor
 from cranioz.ui.workspace.areas.editor_stack import (
     EditorStack,
     EditorStackOrientation,
+    EditorStackSwitcher,
 )
 
 
@@ -52,6 +53,22 @@ def test_single_editor_stack_renders_one_materialized_editor(qtbot):
     assert editor.activate_calls == 1
 
 
+def test_empty_editor_stack_keeps_tab_bar_controls(qtbot):
+    stack = EditorStack(
+        (),
+        EditorStackOrientation.BOTTOM,
+        area_id="area.central",
+        empty_text="Central (empty)",
+    )
+    qtbot.addWidget(stack)
+
+    assert stack._switcher._buttons == {}
+    assert stack.findChild(QLabel, "area_widget.area.central.placeholder") is not None
+    assert stack.findChild(QPushButton, "editor_stack.add") is not None
+    assert stack.findChild(QPushButton, "editor_stack.split.horizontal") is not None
+    assert stack.findChild(QPushButton, "editor_stack.split.vertical") is not None
+
+
 def test_lazy_materialization(qtbot, editors):
     a, b, c = editors
     stack = EditorStack(editors, EditorStackOrientation.BOTTOM, active_editor_id="editor.a")
@@ -96,3 +113,78 @@ def test_active_editor_changed_signal(qtbot, editors):
     stack.active_editor_changed.connect(received.append)
     stack._set_active("editor.b")
     assert received == ["editor.b"]
+
+
+def test_active_tab_exposes_expand_and_close_actions(qtbot, editors):
+    stack = EditorStack(editors, EditorStackOrientation.BOTTOM)
+    qtbot.addWidget(stack)
+
+    active_expand = stack.findChild(QPushButton, "editor_stack.tab.editor.a.expand")
+    active_close = stack.findChild(QPushButton, "editor_stack.tab.editor.a.close")
+    inactive_expand = stack.findChild(QPushButton, "editor_stack.tab.editor.b.expand")
+    inactive_close = stack.findChild(QPushButton, "editor_stack.tab.editor.b.close")
+
+    assert active_expand is not None
+    assert active_close is not None
+    assert inactive_expand is not None
+    assert inactive_close is not None
+    assert not active_expand.isHidden()
+    assert not active_close.isHidden()
+    assert inactive_expand.isHidden()
+    assert inactive_close.isHidden()
+
+
+def test_tab_bar_emits_add_expand_and_close_signals(qtbot, editors):
+    stack = EditorStack(
+        editors,
+        EditorStackOrientation.BOTTOM,
+        area_id="area.central",
+    )
+    qtbot.addWidget(stack)
+
+    add_button = stack.findChild(QPushButton, "editor_stack.add")
+    expand_button = stack.findChild(QPushButton, "editor_stack.tab.editor.a.expand")
+    close_button = stack.findChild(QPushButton, "editor_stack.tab.editor.a.close")
+    assert add_button is not None
+    assert expand_button is not None
+    assert close_button is not None
+
+    with qtbot.waitSignal(stack.add_requested, timeout=500) as add_signal:
+        add_button.click()
+    assert add_signal.args == ["area.central"]
+
+    with qtbot.waitSignal(stack.expand_toggled, timeout=500) as expand_signal:
+        expand_button.click()
+    assert expand_signal.args == ["editor.a"]
+    assert expand_button.toolTip() == "Restore editor"
+
+    with qtbot.waitSignal(stack.close_requested, timeout=500) as close_signal:
+        close_button.click()
+    assert close_signal.args == ["editor.a"]
+
+
+def test_tab_bar_exposes_only_add_and_split_actions(qtbot, editors):
+    stack = EditorStack(editors, EditorStackOrientation.BOTTOM)
+    qtbot.addWidget(stack)
+
+    assert stack.findChild(QPushButton, "editor_stack.add") is not None
+    assert stack.findChild(QPushButton, "editor_stack.split.horizontal") is not None
+    assert stack.findChild(QPushButton, "editor_stack.split.vertical") is not None
+    assert stack.findChild(QPushButton, "editor_stack.layout.grid") is None
+
+
+def test_tab_bar_floats_inside_the_editor_stack(qtbot, editors):
+    stack = EditorStack(editors, EditorStackOrientation.BOTTOM)
+    qtbot.addWidget(stack)
+    stack.resize(640, 420)
+    stack.show()
+    qtbot.wait(0)
+
+    switcher = stack.findChild(EditorStackSwitcher)
+    assert switcher is not None
+    assert switcher.parentWidget() is stack
+    assert switcher.x() > 0
+    assert switcher.y() > 0
+    assert switcher.geometry().right() < stack.width()
+    assert switcher.geometry().bottom() < stack.height()
+    assert switcher.y() < stack._stack.geometry().bottom()

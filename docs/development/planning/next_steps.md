@@ -2,7 +2,7 @@
 
 **Document type:** Development action plan and handoff
 **Status:** Active
-**Current phase:** Phase 4B — Editor Tab Bar slice (Delivery 2 next)
+**Current phase:** Phase 4B — Editor Tab Bar slice (Delivery 3 next)
 **Last closed phase:** Phase 4A — Imaging Core & Rendering Validation (closed 2026-11-30)
 **Last updated:** 2026-12-01
 
@@ -36,7 +36,7 @@ The Editor Architecture Refactoring (ADR-0015) and Sprints I, J, and K are compl
 Phase 3 closed on 2026-11-27. Sprint L delivered the Professional profile and navigation workflow. The developer determined that the remaining Professional screens neither block nor unlock any phase, so Telas 3–7 and the remaining Professional capabilities are deferred.
 
 **Phase 4A closed on 2026-11-30.** Phase 4B is active; the Editor Tab
-Bar slice has completed Delivery 1.
+Bar slice has completed Deliveries 1 and 2.
 
 ### 2.1 Completed Deliverables
 
@@ -84,13 +84,14 @@ Bar slice has completed Delivery 1.
 | Phase 4A closure | Complete 2026-11-30 |
 | Phase 4B slice — Editor attach/detach in existing Areas | Complete 2026-11-30 |
 | Phase 4B slice — Editor Tab Bar Delivery 1 | Complete 2026-12-01 |
+| Phase 4B slice — Editor Tab Bar Delivery 2 | Complete 2026-12-01 |
 
 ### 2.2 Current Validation Baseline
 
-Last recorded baseline after Editor Tab Bar Delivery 1 (Phase 4B
+Last recorded baseline after Editor Tab Bar Delivery 2 (Phase 4B
 parallel Workspace work), 2026-12-01:
 
-- 2071 passed.
+- 2086 passed.
 - 0 failed.
 - 0 errors.
 - 2 skipped.
@@ -99,11 +100,14 @@ parallel Workspace work), 2026-12-01:
 - `ruff format --check` clean (674 files).
 - `mypy src` clean (333 source files).
 
-- 2026-12-01, after Editor Tab Bar Delivery 1: 2071 passed, 2 skipped,
+- 2026-12-01, after Editor Tab Bar Delivery 2: 2086 passed, 2 skipped,
   674 files formatted, 333 source files type-checked.
 
 The previous baselines, in order:
 
+- 2026-12-01, initial Delivery 2 implementation before visual review:
+  2082 passed, 2 skipped.
+- 2026-12-01, after Editor Tab Bar Delivery 1: 2071 passed, 2 skipped.
 - 2026-11-30, after the attach/detach slice: 2070 passed, 2 skipped,
   673 files formatted.
 - 2026-11-28, after the orientation and 3D-bounds test scaffolding:
@@ -276,33 +280,48 @@ moving Editors between Areas that already exist. The Area's
 `EditorLayoutSpec` is reconciled, not regenerated: existing SPLIT
 direction and STACK orientation are preserved; a LEAF becomes a
 HORIZONTAL SPLIT on the second attach; a SPLIT/STACK collapses to a
-LEAF when one remains. `AreaWidget` exposes an optional plus overlay
-(`QPushButton`) and injects `attach_handler`/`detach_handler`;
+LEAF when one remains. That slice initially exposed an optional plus
+overlay; it was superseded by the floating Tab Bar in §2.7. `AreaWidget`
+injects `attach_handler`/`detach_handler`;
 `AreaLayoutRenderer` adds a per-Editor close button only when
 `close_handler` is injected. Detach never disposes the Editor —
 disposal belongs to `Workspace.clear()`. This slice does not implement
 Flow mutation, `WorkflowEngine`, `PanelRegistry`, or layout persistence.
 
-### 2.7 Phase 4B slice — Editor Tab Bar Delivery 1
+### 2.7 Phase 4B slice — Editor Tab Bar Deliveries 1 and 2
 
 Completed on 2026-12-01. `AreaEditorController` now reconciles a LEAF
 with two or more Editors into a bottom-oriented HORIZONTAL STACK
 instead of a SPLIT. `EditorStack` now accepts a single Editor and
-declares the `add_requested`, `expand_toggled`, and `close_requested`
-signals needed by the next delivery.
+emits `add_requested`, `expand_toggled`, and `close_requested`.
+
+Delivery 2 materializes the Tab Bar for every Editor leaf, including a
+single-Editor Stack. The active tab exposes expand/minimize and close
+actions; inactive tabs do not. The Tab Bar floats over the lower edge
+of the Editor content. Only add, Split Horizontal, and Split Vertical
+appear to the right of the tabs; Grid View was removed. The floating
+`+` overlay and the duplicate per-Editor close header were removed.
+Existing add/detach callbacks remain reachable through the Tab Bar.
+
+When the last Editor is removed, the Area retains an empty Editor Stack
+shell with its placeholder page and all Tab Bar controls. The Area model
+remains empty; no synthetic Editor instance is inserted. A removed Editor
+is retained by the controller, so `+` can restore that instance from the
+empty shell. Selecting other Editors from the catalog still depends on
+the list dialog from Delivery 4.
+Split Horizontal and Split Vertical remain local controls until the
+Area-split increment connects them.
 
 The confirmed model permits the same Editor type to be opened in
 multiple Area regions. Each opening is an independent Editor instance
 with its own Views, Active View, presentation state, and lifecycle;
 instances do not know about one another. After an Area split, both Tab
 Bars will expose the same Editor catalog with independent selection.
-Area split and the visible Tab Bar remain future deliveries in
-`editor_tab_bar_slice.md`.
+Area split remains outside this slice in `editor_tab_bar_slice.md`.
 
-Delivery 1 validation is recorded in §2.2. Delivery 2 is next and must
-register the existing SVG assets, render the Tab Bar for both single-
-and multi-Editor Stacks, and remove the floating `+` plus the duplicate
-per-Editor close header.
+Deliveries 1 and 2 validation are recorded in §2.2. Delivery 3 is next
+and must synchronize the visible active tab with `Area.active_editor_id`
+and wire expand state once the ownership question is resolved.
 
 Before Delivery 3, resolve whether maximized Editor state belongs to
 `Area` or to widget presentation state. Before Delivery 4, resolve the
@@ -338,9 +357,9 @@ Professional Telas 3–7, L.0.2 Deliveries C/D, and the remaining
 Professional capabilities are future backlog work. They do not block
 Phase 4B.
 
-The active parallel Workspace slice is the Editor Tab Bar plan. Delivery 1
-is complete; Delivery 2 must materialize the visible Tab Bar and register
-the existing SVG assets. It must not expand into Flow mutation, Area split,
+The active parallel Workspace slice is the Editor Tab Bar plan. Deliveries
+1 and 2 are complete; Delivery 3 must connect tab selection and expand
+state to the Area model. It must not expand into Flow mutation, Area split,
 or general module management.
 
 ## 4. Sprint L — Closed Professional Module Scope

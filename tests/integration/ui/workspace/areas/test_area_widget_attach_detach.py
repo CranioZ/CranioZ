@@ -15,6 +15,7 @@ from cranioz.ui.tools.builtin.toggle_tool import ToggleTool
 from cranioz.ui.tools.registry.tool_registry import ToolRegistry
 from cranioz.ui.workspace.areas.area import Area
 from cranioz.ui.workspace.areas.area_widget import AreaWidget
+from cranioz.ui.workspace.areas.editor_stack import EditorStack
 from cranioz.ui.workspace.areas.placement import Placement
 
 
@@ -45,6 +46,7 @@ def test_area_widget_emits_add_requested(
     qtbot, tool_registry, theme_service, icon_provider
 ) -> None:
     area = _area()
+    area.add_editor(DummyEditor(editor_id="editor.a"))
     widget = AreaWidget(
         area,
         tool_registry,
@@ -55,7 +57,7 @@ def test_area_widget_emits_add_requested(
     qtbot.addWidget(widget)
     widget.show()
 
-    plus = widget.findChild(QPushButton, f"area_widget.{area.area_id}.plus")
+    plus = widget.findChild(QPushButton, "editor_stack.add")
     assert plus is not None
 
     with qtbot.waitSignal(widget.editor_add_requested, timeout=500) as blocker:
@@ -83,9 +85,7 @@ def test_area_widget_close_button_calls_detach_handler(
     qtbot.addWidget(widget)
     widget.show()
 
-    close_button = widget.findChild(
-        QPushButton, f"area_widget.{area.area_id}.editor.{editor.editor_id}.close"
-    )
+    close_button = widget.findChild(QPushButton, f"editor_stack.tab.{editor.editor_id}.close")
     assert close_button is not None
     close_button.click()
 
@@ -93,25 +93,23 @@ def test_area_widget_close_button_calls_detach_handler(
 
 
 @pytest.mark.qt
-def test_area_widget_plus_hidden_without_attach_handler(
+def test_empty_area_widget_keeps_tab_bar_without_an_editor(
     qtbot, tool_registry, theme_service, icon_provider
 ) -> None:
     area = _area()
     widget = AreaWidget(area, tool_registry, theme_service, icon_provider=icon_provider)
     qtbot.addWidget(widget)
 
-    assert widget.findChild(QPushButton, f"area_widget.{area.area_id}.plus") is None
+    assert widget.findChild(EditorStack) is not None
+    assert widget.findChild(QPushButton, "editor_stack.add") is not None
+    assert widget.findChild(QPushButton, "editor_stack.split.horizontal") is not None
+    assert widget.findChild(QPushButton, "editor_stack.split.vertical") is not None
 
 
 @pytest.mark.qt
-def test_area_widget_plus_button_is_not_a_label(
+def test_empty_area_widget_can_request_an_editor(
     qtbot, tool_registry, theme_service, icon_provider
 ) -> None:
-    """The plus overlay must be a QPushButton, never a QLabel.
-
-    Existing tests count QLabel children to detect the empty
-    placeholder; a QLabel-based plus would break them.
-    """
     area = _area()
     widget = AreaWidget(
         area,
@@ -121,7 +119,34 @@ def test_area_widget_plus_button_is_not_a_label(
         attach_handler=lambda _area_id: None,
     )
     qtbot.addWidget(widget)
+    widget.show()
 
-    plus = widget.findChild(QPushButton, f"area_widget.{area.area_id}.plus")
+    plus = widget.findChild(QPushButton, "editor_stack.add")
+    assert plus is not None
+    assert plus.isEnabled()
+
+    with qtbot.waitSignal(widget.editor_add_requested, timeout=500) as blocker:
+        plus.click()
+    assert blocker.args == [area.area_id]
+
+
+@pytest.mark.qt
+def test_area_widget_plus_is_a_tab_bar_button(
+    qtbot, tool_registry, theme_service, icon_provider
+) -> None:
+    """The add action belongs to the Tab Bar and is a QPushButton."""
+    area = _area()
+    area.add_editor(DummyEditor(editor_id="editor.a"))
+    widget = AreaWidget(
+        area,
+        tool_registry,
+        theme_service,
+        icon_provider=icon_provider,
+        attach_handler=lambda _area_id: None,
+    )
+    qtbot.addWidget(widget)
+
+    plus = widget.findChild(QPushButton, "editor_stack.add")
     assert plus is not None
     assert isinstance(plus, QPushButton)
+    assert plus.isEnabled()

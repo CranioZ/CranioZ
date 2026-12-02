@@ -4,8 +4,8 @@ The AreaWidget is the first widget in CranioZ that materializes the
 contents of a single Area: the Editors' content widgets (and, inside
 each Editor, the View Layout Tree with its View-level Toolbars).
 
-Per ADR-0013, multiple Editors are organized in a QSplitter (the
-Editor Layout Tree), not a QTabWidget.
+The AreaLayoutRenderer materializes each Editor leaf through an
+EditorStack. Area splits remain nested QSplitters.
 
 Per ADR-0013 §2.6, Toolbars are declared and materialized by the
 ViewLayoutRenderer inside each Editor, not by the AreaWidget. The
@@ -23,7 +23,7 @@ QApplication is therefore required.
 from __future__ import annotations
 
 import pytest
-from PySide6.QtWidgets import QLabel, QPushButton, QSplitter, QTabWidget, QWidget
+from PySide6.QtWidgets import QLabel, QPushButton, QSplitter, QTabWidget
 from tests.conftest import make_icon_provider, make_theme_service
 from tests.fixtures.editors.test_editor import DummyEditor
 
@@ -36,6 +36,7 @@ from cranioz.ui.tools.builtin.toggle_tool import ToggleTool
 from cranioz.ui.tools.registry.tool_registry import ToolRegistry
 from cranioz.ui.workspace.areas.area import Area
 from cranioz.ui.workspace.areas.area_widget import AreaWidget
+from cranioz.ui.workspace.areas.editor_stack import EditorStack
 from cranioz.ui.workspace.areas.placement import Placement
 
 # ----- Local helpers ------------------------------------------------
@@ -215,15 +216,12 @@ def test_area_widget_editor_container_has_no_toolbar_children(
     widget = AreaWidget(area, tool_registry, theme_service, icon_provider=icon_provider)
     qtbot.addWidget(widget)
 
-    container = widget.findChild(
-        QWidget,
-        f"area_widget.{area.area_id}.editor.{editor.editor_id}",
-    )
-    assert container is not None
-    assert container.isAncestorOf(editor.content_widget())
+    stack = widget.findChild(EditorStack)
+    assert stack is not None
+    assert stack.isAncestorOf(editor.content_widget())
 
     # No Toolbar was materialized by the AreaWidget.
-    assert container.findChildren(Toolbar) == []
+    assert stack.findChildren(Toolbar) == []
 
 
 # ----- Multi-Editor Area --------------------------------------------

@@ -39,6 +39,13 @@ SVG_ICON_ASSETS: Final[dict[str, str]] = {
     "toggle_bottom": "workspace/extra_segment/dock_to_bottom.svg",
     "toggle_right": "workspace/extra_segment/dock_to_right.svg",
     "new": "workspace/modules_segment/add_module.svg",
+    # Area Editor Tab Bar.
+    "plus": "workspace/areas/plus.svg",
+    "close": "workspace/areas/close.svg",
+    "expand_content": "workspace/areas/expand_content.svg",
+    "minimize": "workspace/areas/collapse_content.svg",
+    "split_horizontal": "workspace/areas/horizontal_view.svg",
+    "split_vertical": "workspace/areas/view_column.svg",
     # Professional module.
     "professional_profile": ("modules/professional/professional/professional.svg"),
     "document_templates": "modules/professional/documents/docs.svg",

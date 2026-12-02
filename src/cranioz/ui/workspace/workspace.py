@@ -370,6 +370,12 @@ class Workspace(QWidget):
                 def handler(_aid: str, eid: str) -> None:
                     removed = ctrl.detach(eid, aid)
                     if removed is not None:
+                        available = tuple(
+                            editor
+                            for editor in ctrl.available_editors()
+                            if editor.editor_id != removed.editor_id
+                        )
+                        ctrl.set_available((removed, *available))
                         w.refresh()
 
                 return handler
@@ -403,6 +409,12 @@ class Workspace(QWidget):
         """Handle detach request from close button."""
         removed = controller.detach(editor_id, area_id)
         if removed is not None:
+            available = tuple(
+                editor
+                for editor in controller.available_editors()
+                if editor.editor_id != removed.editor_id
+            )
+            controller.set_available((removed, *available))
             widget.refresh()
 
     def _schedule_layout_update(self) -> None:
