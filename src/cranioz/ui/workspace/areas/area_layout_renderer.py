@@ -7,14 +7,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (
-    QHBoxLayout,
-    QPushButton,
-    QSizePolicy,
-    QSplitter,
-    QVBoxLayout,
-    QWidget,
-)
+from PySide6.QtWidgets import QSplitter, QWidget
 
 from cranioz.editors.core.editor.base_editor import Editor
 from cranioz.ui.workspace.areas.area import Area
@@ -43,9 +36,11 @@ class AreaLayoutRenderer:
         self,
         icon_provider: IconProvider | None = None,
         close_handler: Callable[[str], None] | None = None,
+        add_handler: Callable[[], None] | None = None,
     ) -> None:
         self._icon_provider = icon_provider
         self._close_handler = close_handler
+        self._add_handler = add_handler
 
     # ----- Public API -----------------------------------------------
 
@@ -65,6 +60,14 @@ class AreaLayoutRenderer:
         spec = self._resolve_spec(area)
         return self._materialize_flat(spec, editors, area, content_widgets)
 
+    def render_empty(
+        self,
+        area: Area,
+        content_widgets: dict[str, QWidget],
+    ) -> EditorStack:
+        """Materialize the empty-Editor shell with the Tab Bar controls."""
+        return self._build_editor_stack((), area, content_widgets)
+
     # ----- Tree materialization -------------------------------------
 
     def _materialize_tree(
@@ -83,7 +86,7 @@ class AreaLayoutRenderer:
             editor = by_id.get(editor_id)
             if editor is None:
                 raise ValueError(f"Editor {editor_id!r} not found in Area.")
-            return self._build_editor_container(editor, area, content_widgets)
+            return self._build_editor_stack((editor,), area, content_widgets)
 
         if node.type is LayoutType.SPLIT:
             if node.stacked:
@@ -129,16 +132,12 @@ class AreaLayoutRenderer:
 
         editors = tuple(by_id[eid] for eid in editor_ids)
         orientation = node.orientation or EditorStackOrientation.BOTTOM
-        active_editor_id = area.active_editor_id or editor_ids[0]
-
-        stack = EditorStack(
-            editors=editors,
+        return self._build_editor_stack(
+            editors,
+            area,
+            content_widgets,
             orientation=orientation,
-            active_editor_id=active_editor_id,
-            icon_provider=self._icon_provider,
         )
-        content_widgets["__editor_stack__"] = stack
-        return stack
 
     # ----- Flat fallback --------------------------------------------
 
@@ -167,7 +166,11 @@ class AreaLayoutRenderer:
             raise ValueError("AreaLayoutSpec.editor_ids does not match the Area's Editors.")
 
         if spec.type is AreaLayoutType.SINGLE:
-            return self._build_editor_container(by_id[spec.editor_ids[0]], area, content_widgets)
+            return self._build_editor_stack(
+                (by_id[spec.editor_ids[0]],),
+                area,
+                content_widgets,
+            )
 
         if spec.type is AreaLayoutType.SPLIT:
             return self._render_split(spec, by_id, area, content_widgets)
@@ -186,63 +189,56 @@ class AreaLayoutRenderer:
         splitter.setChildrenCollapsible(False)
         for editor_id in spec.editor_ids:
             splitter.addWidget(
-                self._build_editor_container(by_id[editor_id], area, content_widgets)
+                self._build_editor_stack(
+                    (by_id[editor_id],),
+                    area,
+                    content_widgets,
+                )
             )
         return splitter
 
-    # ----- Editor container -----------------------------------------
+    # ----- Editor stack ---------------------------------------------
 
-    def _build_editor_container(
+    def _build_editor_stack(
         self,
-        editor: Editor,
+        editors: tuple[Editor, ...],
         area: Area,
         content_widgets: dict[str, QWidget],
-    ) -> QWidget:
-        container = QWidget()
-        container.setObjectName(f"area_widget.{area.area_id}.editor.{editor.editor_id}")
-        container.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        container.setMinimumSize(0, 0)
+        *,
+        orientation: EditorStackOrientation = EditorStackOrientation.BOTTOM,
+    ) -> EditorStack:
+        editor_ids = tuple(editor.editor_id for editor in editors)
+        active_editor_id: str | None = None
+        if editor_ids:
+            active_editor_id = (
+                area.active_editor_id if area.active_editor_id in editor_ids else editor_ids[0]
+            )
 
-        layout = QVBoxLayout(container)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
-
-        if self._close_handler is not None:
-            layout.addLayout(self._build_editor_header(editor, area, container))
-
-        content = editor.content_widget()
-        content.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
-        content.setMinimumSize(0, 0)
-        content.setParent(container)
-        layout.addWidget(content)
-        content_widgets[editor.editor_id] = content
-        return container
-
-    def _build_editor_header(
-        self,
-        editor: Editor,
-        area: Area,
-        parent: QWidget,
-    ) -> QHBoxLayout:
-        header = QHBoxLayout()
-        header.setContentsMargins(0, 0, 0, 0)
-        header.setSpacing(0)
-        header.addStretch(1)
-
-        close_button = QPushButton(parent)
-        close_button.setObjectName(f"area_widget.{area.area_id}.editor.{editor.editor_id}.close")
-        close_button.setAccessibleName("Close editor")
-        close_button.setToolTip("Close editor")
-        close_button.setFixedSize(20, 20)
-        if self._icon_provider is not None:
-            try:
-                close_button.setIcon(self._icon_provider.icon("close"))
-            except Exception:
-                close_button.setText("x")
-        else:
-            close_button.setText("x")
-        close_button.clicked.connect(
-            lambda _checked=False, eid=editor.editor_id: self._close_handler(eid)  # type: ignore[misc]
+        stack = EditorStack(
+            editors=editors,
+            orientation=orientation,
+            active_editor_id=active_editor_id,
+            area_id=area.area_id,
+            add_enabled=self._add_handler is not None,
+            icon_provider=self._icon_provider,
+            empty_text=f"{area.title} (empty)",
         )
-        header.addWidget(close_button)
-        return header
+        stack.close_requested.connect(self._on_close_requested)
+        stack.add_requested.connect(self._on_add_requested)
+
+        content_widgets["__editor_stack__"] = stack
+        if active_editor_id is not None:
+            active_editor = editors[editor_ids.index(active_editor_id)]
+            content_widgets[active_editor_id] = active_editor.content_widget()
+        return stack
+
+    def _on_add_requested(self, _area_id: str) -> None:
+        if self._add_handler is not None:
+            self._add_handler()
+
+    def _on_close_requested(self, editor_id: str) -> None:
+        if self._close_handler is not None:
+            self._close_handler(editor_id)
+
+    def set_add_handler(self, handler: Callable[[], None] | None) -> None:
+        self._add_handler = handler

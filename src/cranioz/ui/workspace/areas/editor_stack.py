@@ -17,9 +17,11 @@ from __future__ import annotations
 
 import logging
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtGui import QResizeEvent, QShowEvent
 from PySide6.QtWidgets import (
     QHBoxLayout,
+    QLabel,
     QPushButton,
     QSizePolicy,
     QStackedWidget,
@@ -28,6 +30,7 @@ from PySide6.QtWidgets import (
 )
 
 from cranioz.editors.core.editor.base_editor import Editor
+from cranioz.infrastructure.i18n import tr
 from cranioz.ui.icons.provider import IconProvider
 from cranioz.ui.workspace.areas.editor_layout_spec import EditorStackOrientation
 
@@ -42,6 +45,9 @@ class EditorStackSwitcher(QWidget):
     """
 
     editor_selected = Signal(str)
+    add_requested = Signal()
+    expand_toggled = Signal(str)
+    close_requested = Signal(str)
 
     def __init__(
         self,
@@ -53,23 +59,79 @@ class EditorStackSwitcher(QWidget):
         super().__init__(parent)
         self._orientation = orientation
         self._icon_provider = icon_provider
+        self.setProperty("class", "editor-stack-switcher")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self._buttons: dict[str, QPushButton] = {}
+        self._tabs: dict[str, QWidget] = {}
+        self._expand_buttons: dict[str, QPushButton] = {}
+        self._close_buttons: dict[str, QPushButton] = {}
+        self._expanded_ids: set[str] = set()
 
+        self._layout: QHBoxLayout | QVBoxLayout
         if orientation in (EditorStackOrientation.TOP, EditorStackOrientation.BOTTOM):
-            layout: QHBoxLayout | QVBoxLayout = QHBoxLayout(self)
+            self._layout = QHBoxLayout(self)
             self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         else:
-            layout = QVBoxLayout(self)
+            self._layout = QVBoxLayout(self)
             self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
 
-        layout.setContentsMargins(4, 4, 4, 4)
-        layout.setSpacing(4)
-        self._layout = layout
+        self._layout.setContentsMargins(4, 4, 4, 4)
+        self._layout.setSpacing(4)
 
-        # Aplica o estilo escuro e moderno diretamente nos botões
+        self._tabs_widget = QWidget(self)
+        if orientation in (EditorStackOrientation.TOP, EditorStackOrientation.BOTTOM):
+            self._tabs_layout: QHBoxLayout | QVBoxLayout = QHBoxLayout(self._tabs_widget)
+        else:
+            self._tabs_layout = QVBoxLayout(self._tabs_widget)
+        self._tabs_layout.setContentsMargins(0, 0, 0, 0)
+        self._tabs_layout.setSpacing(2)
+        self._tabs_layout.addStretch(1)
+
+        self._controls_widget = QWidget(self)
+        if orientation in (EditorStackOrientation.TOP, EditorStackOrientation.BOTTOM):
+            controls_layout: QHBoxLayout | QVBoxLayout = QHBoxLayout(self._controls_widget)
+        else:
+            controls_layout = QVBoxLayout(self._controls_widget)
+        controls_layout.setContentsMargins(0, 0, 0, 0)
+        controls_layout.setSpacing(2)
+
+        self._add_button = self._make_action_button(
+            icon_name="plus",
+            object_name="editor_stack.add",
+            tooltip=tr("workspace.editor_tab.add", "Add editor"),
+            parent=self._controls_widget,
+        )
+        self._add_button.clicked.connect(self.add_requested)
+        controls_layout.addWidget(self._add_button)
+
+        for icon_name, object_name, tooltip in (
+            (
+                "split_horizontal",
+                "editor_stack.split.horizontal",
+                tr("workspace.editor_tab.split.horizontal", "Split horizontal"),
+            ),
+            (
+                "split_vertical",
+                "editor_stack.split.vertical",
+                tr("workspace.editor_tab.split.vertical", "Split vertical"),
+            ),
+        ):
+            button = self._make_action_button(
+                icon_name=icon_name,
+                object_name=object_name,
+                tooltip=tooltip,
+                parent=self._controls_widget,
+            )
+            controls_layout.addWidget(button)
+
+        self._layout.addWidget(self._tabs_widget, 1)
+        self._layout.addWidget(self._controls_widget)
+
+        # Floating Tab Bar surface and actions.
         self.setStyleSheet("""
-            QWidget {
+            QWidget[class="editor-stack-switcher"] {
                 background-color: #252526;
+                border-radius: 8px;
             }
             QPushButton {
                 background-color: transparent;
@@ -91,12 +153,19 @@ class EditorStackSwitcher(QWidget):
         """)
 
     def add_editor(self, editor: Editor) -> None:
-        btn = QPushButton(self)
+        tab = QWidget(self)
+        tab.setObjectName(f"editor_stack.tab.{editor.editor_id}")
+        tab_layout = QHBoxLayout(tab)
+        tab_layout.setContentsMargins(0, 0, 0, 0)
+        tab_layout.setSpacing(0)
+
+        btn = QPushButton(tab)
+        btn.setObjectName(f"editor_stack.tab.{editor.editor_id}.select")
         btn.setCheckable(True)
-        btn.setAutoExclusive(True)
         btn.setText(editor.title)
         btn.setToolTip(editor.title)
         btn.setAccessibleName(editor.title)
+        btn.setFixedHeight(24)
 
         if self._icon_provider is not None:
             icon_name = getattr(editor, "icon_name", None)
@@ -106,13 +175,98 @@ class EditorStackSwitcher(QWidget):
         btn.clicked.connect(
             lambda _checked=False, eid=editor.editor_id: self.editor_selected.emit(eid)
         )
+        tab_layout.addWidget(btn, 1)
+
+        expand_button = self._make_action_button(
+            icon_name="expand_content",
+            object_name=f"editor_stack.tab.{editor.editor_id}.expand",
+            tooltip=tr("workspace.editor_tab.expand", "Expand editor"),
+            parent=tab,
+        )
+        expand_button.clicked.connect(
+            lambda _checked=False, eid=editor.editor_id: self.expand_toggled.emit(eid)
+        )
+        tab_layout.addWidget(expand_button)
+
+        close_button = self._make_action_button(
+            icon_name="close",
+            object_name=f"editor_stack.tab.{editor.editor_id}.close",
+            tooltip=tr("workspace.editor_tab.close", "Close editor"),
+            parent=tab,
+        )
+        close_button.clicked.connect(
+            lambda _checked=False, eid=editor.editor_id: self.close_requested.emit(eid)
+        )
+        tab_layout.addWidget(close_button)
+
+        expand_button.hide()
+        close_button.hide()
+
         self._buttons[editor.editor_id] = btn
-        self._layout.addWidget(btn)
+        self._tabs[editor.editor_id] = tab
+        self._expand_buttons[editor.editor_id] = expand_button
+        self._close_buttons[editor.editor_id] = close_button
+        self._tabs_layout.insertWidget(self._tabs_layout.count() - 1, tab)
 
     def set_active(self, editor_id: str) -> None:
-        btn = self._buttons.get(editor_id)
-        if btn is not None:
-            btn.setChecked(True)
+        if editor_id not in self._buttons:
+            return
+        for button_id, button in self._buttons.items():
+            button.setChecked(button_id == editor_id)
+            self._expand_buttons[button_id].setVisible(button_id == editor_id)
+            self._close_buttons[button_id].setVisible(button_id == editor_id)
+        self._update_expand_button(editor_id)
+
+    def set_add_enabled(self, enabled: bool) -> None:
+        self._add_button.setEnabled(enabled)
+
+    def set_expanded(self, editor_id: str, expanded: bool) -> None:
+        if expanded:
+            self._expanded_ids.add(editor_id)
+        else:
+            self._expanded_ids.discard(editor_id)
+        self._update_expand_button(editor_id)
+
+    def is_expanded(self, editor_id: str) -> bool:
+        return editor_id in self._expanded_ids
+
+    def _update_expand_button(self, editor_id: str) -> None:
+        button = self._expand_buttons.get(editor_id)
+        if button is None:
+            return
+        expanded = editor_id in self._expanded_ids
+        icon_name = "minimize" if expanded else "expand_content"
+        tooltip = (
+            tr("workspace.editor_tab.minimize", "Restore editor")
+            if expanded
+            else tr("workspace.editor_tab.expand", "Expand editor")
+        )
+        button.setToolTip(tooltip)
+        button.setAccessibleName(tooltip)
+        if self._icon_provider is not None:
+            button.setIcon(self._icon_provider.icon(icon_name, size=16))
+        else:
+            button.setText("-" if expanded else "+")
+
+    def _make_action_button(
+        self,
+        *,
+        icon_name: str,
+        object_name: str,
+        tooltip: str,
+        parent: QWidget,
+    ) -> QPushButton:
+        button = QPushButton(parent)
+        button.setObjectName(object_name)
+        button.setFlat(True)
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
+        button.setFixedSize(20, 20)
+        button.setIconSize(QSize(14, 14))
+        button.setToolTip(tooltip)
+        button.setAccessibleName(tooltip)
+        if self._icon_provider is not None:
+            button.setIcon(self._icon_provider.icon(icon_name, size=16))
+        return button
 
 
 class EditorStack(QWidget):
@@ -129,16 +283,19 @@ class EditorStack(QWidget):
         orientation: EditorStackOrientation = EditorStackOrientation.BOTTOM,
         active_editor_id: str | None = None,
         *,
+        area_id: str = "",
+        add_enabled: bool = True,
         icon_provider: IconProvider | None = None,
+        empty_text: str = "",
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
 
-        if len(editors) < 1:
-            raise ValueError("EditorStack requires at least one Editor.")
-
         self._editors: dict[str, Editor] = {e.editor_id: e for e in editors}
         self._orientation = orientation
+        self._area_id = area_id
+        self._empty_text = empty_text
+        self._overlay_margin = 8
         # CORREÇÃO: Inicializa como None para que _set_active não pule a
         # primeira ativação devido à verificação de "já é o ativo".
         self._active_editor_id: str | None = None
@@ -151,42 +308,86 @@ class EditorStack(QWidget):
             icon_provider,
             parent=self,
         )
+        self._switcher.add_requested.connect(lambda: self.add_requested.emit(self._area_id))
+        self._switcher.expand_toggled.connect(self._toggle_expanded)
+        self._switcher.close_requested.connect(self.close_requested)
+        self._switcher.set_add_enabled(add_enabled)
 
         self._build(editors)
-        target_id = active_editor_id or editors[0].editor_id
-        self._set_active(target_id, emit_signal=False)
+        if editors:
+            target_id = active_editor_id or editors[0].editor_id
+            self._set_active(target_id, emit_signal=False)
+        self._position_switcher()
 
     def _build(self, editors: tuple[Editor, ...]) -> None:
-        for editor in editors:
-            self._switcher.add_editor(editor)
-            placeholder = QWidget(self)
-            placeholder.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-            self._stack.addWidget(placeholder)
+        if editors:
+            for editor in editors:
+                self._switcher.add_editor(editor)
+                placeholder = QWidget(self)
+                placeholder.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+                self._stack.addWidget(placeholder)
+        else:
+            empty_label = QLabel(self._empty_text, self._stack)
+            empty_label.setObjectName(f"area_widget.{self._area_id}.placeholder")
+            empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            empty_label.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+            self._stack.addWidget(empty_label)
 
         self._switcher.editor_selected.connect(self._set_active)
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
+        outer.addWidget(self._stack)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        self._position_switcher()
+
+    def showEvent(self, event: QShowEvent) -> None:  # noqa: N802
+        super().showEvent(event)
+        self._position_switcher()
+
+    def _position_switcher(self) -> None:
+        self._switcher.ensurePolished()
+        hint = self._switcher.sizeHint()
+        minimum_hint = self._switcher.minimumSizeHint()
+        available_width = max(1, self.width() - 2 * self._overlay_margin)
+        available_height = max(1, self.height() - 2 * self._overlay_margin)
 
         if self._orientation in (EditorStackOrientation.TOP, EditorStackOrientation.BOTTOM):
-            if self._orientation is EditorStackOrientation.TOP:
-                outer.addWidget(self._switcher)
-                outer.addWidget(self._stack)
-            else:
-                outer.addWidget(self._stack)
-                outer.addWidget(self._switcher)
+            bar_width = min(
+                available_width,
+                max(hint.width(), minimum_hint.width()),
+            )
+            bar_height = min(
+                available_height,
+                max(hint.height(), minimum_hint.height()),
+            )
+            x = max(0, (self.width() - bar_width) // 2)
+            y = (
+                self._overlay_margin
+                if self._orientation is EditorStackOrientation.TOP
+                else max(0, self.height() - bar_height - self._overlay_margin)
+            )
         else:
-            row = QHBoxLayout()
-            row.setContentsMargins(0, 0, 0, 0)
-            row.setSpacing(0)
-            if self._orientation is EditorStackOrientation.LEFT:
-                row.addWidget(self._switcher)
-                row.addWidget(self._stack)
-            else:
-                row.addWidget(self._stack)
-                row.addWidget(self._switcher)
-            outer.addLayout(row)
+            bar_width = min(
+                available_width,
+                max(hint.width(), minimum_hint.width()),
+            )
+            bar_height = min(
+                available_height,
+                max(hint.height(), minimum_hint.height()),
+            )
+            x = (
+                self._overlay_margin
+                if self._orientation is EditorStackOrientation.LEFT
+                else max(0, self.width() - bar_width - self._overlay_margin)
+            )
+            y = max(0, (self.height() - bar_height) // 2)
+
+        self._switcher.setGeometry(x, y, bar_width, bar_height)
+        self._switcher.raise_()
 
     def _set_active(self, editor_id: str, emit_signal: bool = True) -> None:
         if editor_id not in self._editors:
@@ -225,6 +426,41 @@ class EditorStack(QWidget):
 
         if emit_signal:
             self.active_editor_changed.emit(editor_id)
+
+    def set_add_enabled(self, enabled: bool) -> None:
+        self._switcher.set_add_enabled(enabled)
+
+    def set_expanded(self, editor_id: str, expanded: bool) -> None:
+        if editor_id not in self._editors:
+            return
+        self._switcher.set_expanded(editor_id, expanded)
+
+    def _toggle_expanded(self, editor_id: str) -> None:
+        expanded = not self._switcher.is_expanded(editor_id)
+        self._switcher.set_expanded(editor_id, expanded)
+        self.expand_toggled.emit(editor_id)
+
+    def detach_contents(self) -> None:
+        """Release materialized content before rebuilding the stack.
+
+        This is used for Area refreshes. It keeps Editor instances alive;
+        disposal remains the Workspace's responsibility.
+        """
+        if self._active_editor_id is not None:
+            active = self._editors.get(self._active_editor_id)
+            if active is not None:
+                active.deactivate()
+
+        for editor_id in tuple(self._materialized):
+            editor = self._editors.get(editor_id)
+            if editor is None:
+                continue
+            content = editor.content_widget()
+            self._stack.removeWidget(content)
+            content.setParent(None)
+
+        self._materialized.clear()
+        self._active_editor_id = None
 
     def dispose(self) -> None:
         """Dispose every Editor exactly once, in insertion order."""

@@ -50,7 +50,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 import pytest
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QPushButton, QWidget
 from pytestqt.qtbot import QtBot
 from tests.conftest import make_icon_provider, make_theme_service
 from tests.fixtures.editors.test_editor import DummyEditor
@@ -69,6 +69,7 @@ from cranioz.ui.theme.tokens import ThemeMode
 from cranioz.ui.tools.builtin.log_tool import LogTool
 from cranioz.ui.tools.builtin.toggle_tool import ToggleTool
 from cranioz.ui.tools.registry.tool_registry import ToolRegistry
+from cranioz.ui.workspace.areas.editor_stack import EditorStack
 from cranioz.ui.workspace.areas.placement import Placement
 from cranioz.ui.workspace.specs.area_spec import AreaSpec
 from cranioz.ui.workspace.specs.editor_layout_spec import EditorLayoutSpec
@@ -224,6 +225,37 @@ def test_load_spec_single_central(workspace: Workspace) -> None:
 
     assert workspace.is_loaded() is True
     assert [a.area_id for a in workspace.areas()] == ["area.central"]
+
+
+def test_empty_area_retains_tab_bar_and_can_restore_removed_editor(
+    qtbot: QtBot,
+    workspace: Workspace,
+) -> None:
+    spec = _spec(_area("area.central", Placement.CENTRAL, "editor.patient"))
+    workspace.load_spec(spec)
+    area = workspace.areas()[0]
+    widget = workspace._layout_renderer.cached_area_widget(area.area_id)  # noqa: SLF001
+    assert widget is not None
+    qtbot.addWidget(widget)
+    widget.show()
+
+    close_button = widget.findChild(
+        QPushButton,
+        "editor_stack.tab.editor.patient.close",
+    )
+    assert close_button is not None
+    close_button.click()
+    qtbot.wait(0)
+
+    assert area.editors() == ()
+    assert widget.findChild(EditorStack) is not None
+    add_button = widget.findChild(QPushButton, "editor_stack.add")
+    assert add_button is not None
+
+    add_button.click()
+    qtbot.wait(0)
+
+    assert tuple(editor.editor_id for editor in area.editors()) == ("editor.patient",)
 
 
 def test_load_spec_left_central_right(workspace: Workspace) -> None:

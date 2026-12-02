@@ -25,7 +25,7 @@ from cranioz.ui.theme.service import ThemeService
 
 _logger = logging.getLogger(__name__)
 
-#: Canonical runtime catalog of 89 icon names.
+#: Canonical runtime catalog of 94 icon names.
 #: Includes the canonical catalog and widget-specific additions.
 _DEFAULT_GLYPHS: Final[dict[str, str]] = {
     # 6.1 Navigation (8)
@@ -118,6 +118,11 @@ _DEFAULT_GLYPHS: Final[dict[str, str]] = {
     "flow_manage": "✎",
     "start": "▶",
     "logs": "▤",
+    "plus": "＋",  # noqa: RUF001 - fullwidth plus matches other add actions
+    "expand_content": "⛶",
+    "minimize": "▁",
+    "split_horizontal": "☰",
+    "split_vertical": "▥",
     "eye-open": "👁",
     "eye-closed": "⊘",
     "clear": "✕",

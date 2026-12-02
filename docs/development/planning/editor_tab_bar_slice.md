@@ -1,7 +1,7 @@
 # Editor Tab Bar Slice — Diagnosis and Plan
 
 **Document type:** Development plan and handoff
-**Status:** In progress — Delivery 1 complete; Delivery 2 next (2026-12-01)
+**Status:** In progress — Delivery 2 complete; Delivery 3 next (2026-12-01)
 **Created:** 2026-12-01
 **Scope:** Phase 4B parallel Workspace slice
 **Predecessor:** Phase 4B slice — Editor attach/detach (closed 2026-11-30, `next_steps.md` §2.6)
@@ -20,10 +20,11 @@ The supporting infrastructure already existed (`EditorStack`,
 the controller to produce a `STACK` and relaxed `EditorStack` for one
 Editor.
 
-The remaining runtime gap is visual and behavioral: a single Editor is
-not yet rendered through an `EditorStack`, the `+` is still a floating
-overlay, and the Tab Bar does not yet expose its attach, close, expand,
-or View-layout actions.
+Delivery 2 closed the visual gap: every Editor leaf is rendered through
+an `EditorStack`, the Tab Bar exposes the add, close, expand/minimize,
+and split actions, and the floating `+` and duplicate close header
+were removed. Synchronizing the active tab and expand state with the Area
+model remains for Delivery 3.
 
 This document must not redefine phase scope. `implementation_plan.md`
 remains authoritative; `next_steps.md` remains the priority index.
@@ -53,6 +54,9 @@ The following gaps were confirmed by reading the current source files
   HORIZONTAL `STACK`.
 - `EditorStack` accepts one Editor and declares the Tab Bar action
   signals.
+- Delivery 2 materializes the visible Tab Bar for single- and
+  multi-Editor Stacks, registers the SVG assets, and keeps the existing
+  add/detach callbacks reachable from the Tab Bar.
 
 ### 2.2 Diagnosis and delivery status
 
@@ -61,23 +65,28 @@ The following gaps were confirmed by reading the current source files
 | 1 | `_reconcile` produced `SPLIT` for a LEAF with 2+ Editors. | `area_editor_controller.py::_reconcile` | Resolved in Delivery 1 |
 | 2 | `_flat_spec` produced `SPLIT` for 2+ Editors. | `area_editor_controller.py::_flat_spec` | Resolved in Delivery 1 |
 | 3 | `EditorStack` rejected fewer than two Editors. | `editor_stack.py::EditorStack.__init__` | Resolved in Delivery 1 |
-| 4 | `+` is a floating overlay instead of part of the Tab Bar. | `area_widget.py::_build_plus_overlay`, `_position_plus_overlay` | Delivery 2 |
-| 5 | Each Editor container renders a duplicate top close button. | `area_layout_renderer.py::_build_editor_header` | Delivery 2 |
-| 6 | Tab Bar action signals are declared but have no buttons or emissions. | `editor_stack.py::EditorStack`, `EditorStackSwitcher` | Delivery 2 |
+| 4 | `+` is a floating overlay instead of part of the Tab Bar. | `area_widget.py::_build_plus_overlay`, `_position_plus_overlay` | Resolved in Delivery 2 |
+| 5 | Each Editor container renders a duplicate top close button. | `area_layout_renderer.py::_build_editor_header` | Resolved in Delivery 2 |
+| 6 | Tab Bar action signals are declared but have no buttons or emissions. | `editor_stack.py::EditorStack`, `EditorStackSwitcher` | Resolved in Delivery 2 |
 | 7 | Tab selection does not update `Area.active_editor_id`. | `area_layout_renderer.py::_materialize_stack` | Delivery 3 |
 | 8 | `+` attaches `available[0]`; the Editor List Dialog does not exist. | `workspace.py::_wire_area_editors`, `_on_attach_requested` | Delivery 4 |
-| 9 | The switcher has no expand/minimize or close icons. | `editor_stack.py::EditorStackSwitcher` | Delivery 2 |
+| 9 | The switcher has no expand/minimize or close icons. | `editor_stack.py::EditorStackSwitcher` | Resolved in Delivery 2 |
 
 ### 2.3 Behavior expected by the prototype
 
-- Each Area has **one or more Editor Stacks**. A Stack is a set of
-  Editors sharing the same region of the Area, switchable via tabs.
-- The Tab Bar sits at the **bottom** of the Stack (default
-  `EditorStackOrientation.BOTTOM`).
+- Each Area has an Editor Stack. A Stack is a set of Editors sharing
+  the same region of the Area, switchable via tabs.
+- The Tab Bar floats over the **bottom** of the Stack (default
+  `EditorStackOrientation.BOTTOM`), with a small inset from the edges.
 - The active Editor's tab shows the Editor title plus two icons:
   `expand_content` / `minimize` and `close`.
-- To the right of the tabs, the Tab Bar shows layout icons
-  (`horizontal_view`, `view_column`, `grid`) and `+`.
+- To the right of the tabs, the Tab Bar shows only `+`,
+  `split_horizontal`, and `split_vertical`. Grid View is not part of
+  the accepted interface.
+- An Area with no hosted Editors keeps an empty Editor Stack shell:
+  the placeholder page and the Tab Bar controls remain available.
+  This is a UI state, not an additional `PlaceholderEditor` instance
+  in the Area model.
 - Splitting the Area (horizontal or vertical) creates a **second
   Stack**, with its own Tab Bar. This is Phase 4B work and is not
   part of this slice; this slice only enables the single-Stack
@@ -94,8 +103,8 @@ The following gaps were confirmed by reading the current source files
   an independent Editor instance with its own `editor_id`, Views,
   Active View, Toolbars, presentation state, and lifecycle. The
   instances do not know about one another.
-- The layout icons in the Tab Bar control the Views of that region's
-  active Editor. They do not create or resize the Area split.
+- The horizontal and vertical split controls are local Tab Bar
+  actions. Their functional Area-split wiring remains future work.
 - Area split remains a later Workspace operation and is still outside
   this slice.
 
@@ -146,6 +155,8 @@ exist for a single Editor.
 
 ### Delivery 2 — Tab Bar with expand/close icons on the active Editor
 
+**Status:** Complete 2026-12-01.
+
 **Goal:** the Tab Bar renders the active Editor with expand/collapse
 and close icons, matching the prototype.
 
@@ -162,8 +173,8 @@ and close icons, matching the prototype.
    inline icons: `expand_content` (which becomes `minimize` when
    maximized) and `close`. Inactive Editor buttons do not show them.
 2. `EditorStackSwitcher`: to the right of all tabs, add the `+`
-   button and the layout icons (`horizontal_view`, `view_column`,
-   `grid`). These are **local actions of the switcher**, not Tools.
+   button and the Split Horizontal and Split Vertical controls.
+   These are **local actions of the switcher**, not Tools.
    ADR-0003 §2.3 governs icon-based actions *inside an Editor*, not
    the Area-level Tab Bar.
 3. `EditorStack`: emit `add_requested`, `expand_toggled(editor_id)`,
@@ -174,16 +185,40 @@ and close icons, matching the prototype.
    action lives in the Tab Bar.
 5. `AreaWidget`: remove `_build_plus_overlay` and
    `_position_plus_overlay`. The `+` is now part of the Tab Bar.
+6. `EditorStack`: render the switcher as a raised overlay rather than
+   a layout row, and accept zero Editors so an empty Area retains the
+   Tab Bar controls and an empty placeholder page.
 
 **Tests:**
 - `tests/unit/ui/workspace/areas/test_editor_stack.py`: the three
   signals are emitted when the corresponding buttons are clicked.
-- Visual review: the Tab Bar matches the prototype.
+- The same tests cover the zero-Editor shell, control set, and raised
+  Tab Bar geometry.
+- `tests/integration/ui/workspace/areas/`: empty and populated Areas
+  render the expected shell.
+- `tests/integration/ui/workspace/workspace/test_workspace.py`:
+  removing the last Editor keeps the shell and the `+` action can
+  restore the removed Editor instance.
+- Visual review: the floating Tab Bar matches the accepted behavior.
+
+**Validation:** 2086 passed, 2 skipped, 0 failed. `ruff check`,
+`ruff format --check` (674 files), and `mypy src` (333 files) are clean.
+
+**Implementation record:** the visual adjustments required during
+review were kept in Delivery 2 because they share the same widget and
+model boundary. Functional behavior remains explicitly divided:
+
+- Delivery 4 owns the full Editor catalog and the dialog opened by `+`.
+  Until then, a removed Editor remains available for reattachment.
+- A later Area-split increment owns the horizontal and vertical split
+  actions and their resulting Stacks.
+- The empty Stack is UI-only. The Area does not gain a synthetic
+  Editor instance.
 
 ### Delivery 3 — Wire `EditorStack` ↔ `Area` ↔ `AreaEditorController`
 
 **Goal:** the UI and the model stay in sync, and the attach/detach
-handlers reach the Tab Bar.
+handlers remain reached through the Tab Bar.
 
 **Files:**
 - `src/cranioz/ui/workspace/areas/area_layout_renderer.py`
@@ -195,16 +230,9 @@ handlers reach the Tab Bar.
 **Changes:**
 1. `AreaLayoutRenderer._materialize_stack`: connect
    `stack.active_editor_changed` → `area.set_active_editor(editor_id)`.
-2. `AreaLayoutRenderer`: accept `attach_handler`, `detach_handler`,
-   and `expand_handler` in `__init__`, and forward them to every
-   materialized `EditorStack`.
-3. `AreaWidget`: construct `AreaLayoutRenderer` with the handlers
-   instead of the current fixed `close_handler`. The `AreaWidget`
-   already receives `attach_handler` and `detach_handler`; add
-   `expand_handler`.
-4. `Workspace._wire_area_editors`: connect `add_requested` and
-   `close_requested` from the `EditorStack` to the controller.
-5. `Workspace`: connect `expand_handler` to a toggle stored in the
+2. Preserve the add/close callbacks already forwarded by `AreaWidget`
+   to `AreaLayoutRenderer` and `EditorStack`.
+3. `Workspace`: connect `expand_handler` to a toggle stored in the
    `Area` (e.g., `Area.maximized_editor_id`) that the
    `AreaLayoutRenderer` reads to render only one Editor maximized.
 
@@ -251,16 +279,15 @@ not Delivery 2.
 
 ### 4.1 Icons
 
-The Tab Bar requires `expand_content`, `close`, `plus` (or
-`add_module`), `horizontal_view`, `view_column`, and `grid`. Their
-SVGs exist under `src/cranioz/assets/icons/workspace/areas/` and
-`src/cranioz/assets/icons/widgets/`; the catalog entries and Unicode
-fallbacks are added by Delivery 2.
+The Tab Bar requires `expand_content`, `minimize`, `close`, `plus`,
+`split_horizontal`, and `split_vertical`. Their SVGs exist under
+`src/cranioz/assets/icons/workspace/areas/`; the catalog entries and
+Unicode fallbacks are added by Delivery 2. Grid View was removed.
 
-**Decision 2026-12-01:** reuse the existing SVGs (`workspace/areas/`
-and `widgets/`). No new SVG is created in this slice. Delivery 2 must
-register the required logical names in
-`src/cranioz/ui/icons/catalog.py` and add Unicode fallbacks.
+**Decision 2026-12-01:** reuse the existing SVGs in `workspace/areas/`.
+No new SVG is created in this slice. Delivery 2 registers the required
+logical names in
+`src/cranioz/ui/icons/catalog.py` and adds Unicode fallbacks.
 
 ### 4.2 Editor category for the list dialog
 
@@ -298,17 +325,26 @@ Tools. The expand/collapse icon lives in the Area-level Tab Bar, not
 inside an Editor.
 
 **Decision 2026-12-01:** expand/collapse is a local action of the
-`EditorStackSwitcher`, not a Tool. The adjacent View-layout icons
-also act on the active Editor's Views and never split the Area.
+`EditorStackSwitcher`, not a Tool. The adjacent horizontal and vertical
+controls request an Area split; they do not modify the Editor's Views.
+
+### 4.5 Empty Area representation
+
+**Decision 2026-12-01:** an Area with no hosted Editors is represented
+by an empty `EditorStack` shell. Its placeholder page and Tab Bar
+remain visible, while `Area.editors()` remains empty. A synthetic
+Editor instance is intentionally not added because Editor IDs are
+unique hosting identities and the controller treats them as instances
+that can be moved.
 
 ---
 
 ## 5. Validation Baseline
 
 Last recorded baseline (`next_steps.md` §2.2, 2026-12-01, after
-Delivery 1):
+Delivery 2):
 
-- 2071 passed, 2 skipped, 0 failed, 0 errors.
+- 2086 passed, 2 skipped, 0 failed, 0 errors.
 - `ruff check` clean.
 - `ruff format --check` clean (674 files).
 - `mypy src` clean (333 source files).
@@ -346,8 +382,7 @@ Each delivery must keep this baseline and record the new baseline in
 
 1. Read this document.
 2. [Completed 2026-12-01] Execute Delivery 1.
-3. Execute Delivery 2: register the icon catalog entries, render the
-   Tab Bar, and remove the floating overlay and duplicate header.
+3. [Completed 2026-12-01] Execute Delivery 2.
 4. Resolve §4.3 before Delivery 3.
 5. Resolve §4.2 before Delivery 4.
 6. Run the full validation suite after each delivery

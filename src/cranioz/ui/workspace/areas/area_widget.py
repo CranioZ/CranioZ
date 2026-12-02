@@ -6,10 +6,9 @@ import logging
 from collections.abc import Callable
 
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QPalette, QResizeEvent
+from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import (
     QLabel,
-    QPushButton,
     QSizePolicy,
     QVBoxLayout,
     QWidget,
@@ -52,11 +51,12 @@ class AreaWidget(QWidget):
         self._content_widgets: dict[str, QWidget] = {}
         self._attach_handler = attach_handler
         self._detach_handler = detach_handler
-        self._plus_button: QPushButton | None = None
+        self._attach_enabled = True
 
         self._area_layout_renderer = AreaLayoutRenderer(
             icon_provider=icon_provider,
-            close_handler=self._make_close_handler(detach_handler, area.area_id),
+            close_handler=self._on_editor_close_requested,
+            add_handler=(self._on_editor_add_requested if attach_handler is not None else None),
         )
 
         self.setObjectName(f"area_widget.{area.area_id}")
@@ -73,7 +73,6 @@ class AreaWidget(QWidget):
         if debug_colors:
             self._apply_debug_background()
 
-        self._build_plus_overlay()
         self.refresh()
 
     # ----- Public API -----------------------------------------------
@@ -90,30 +89,19 @@ class AreaWidget(QWidget):
     def set_attach_handler(self, handler: Callable[[str], None] | None) -> None:
         """Set or update the attach handler after construction."""
         self._attach_handler = handler
-        if handler is not None and self._plus_button is None:
-            self._build_plus_overlay()
-        elif handler is None and self._plus_button is not None:
-            self._plus_button.deleteLater()
-            self._plus_button = None
+        self._area_layout_renderer.set_add_handler(
+            self._on_editor_add_requested if handler is not None else None
+        )
+        self.refresh()
 
     def set_detach_handler(self, handler: Callable[[str, str], None] | None) -> None:
         """Set or update the detach handler after construction."""
         self._detach_handler = handler
-        self._area_layout_renderer._close_handler = self._make_close_handler(
-            handler, self._area.area_id
-        )
-        self.refresh()
 
     def refresh(self) -> None:
         if not self._area.visible:
             return
         self._clear_layout()
-        if self._area.is_empty():
-            self._root_layout.addWidget(self._build_empty_placeholder())
-            self.style().unpolish(self)
-            self.style().polish(self)
-            self._position_plus_overlay()
-            return
 
         if self._debug_colors:
             debug_label = QLabel(f"[{self._area.area_id}]")
@@ -122,81 +110,42 @@ class AreaWidget(QWidget):
             )
             self._root_layout.addWidget(debug_label)
 
-        content = self._area_layout_renderer.render(self._area, self._content_widgets)
+        content = (
+            self._area_layout_renderer.render_empty(self._area, self._content_widgets)
+            if self._area.is_empty()
+            else self._area_layout_renderer.render(self._area, self._content_widgets)
+        )
         self._root_layout.addWidget(content)
+        for stack in self.findChildren(EditorStack):
+            stack.set_add_enabled(self._attach_enabled and self._attach_handler is not None)
         QTimer.singleShot(0, self._force_vtk_render)
         QTimer.singleShot(100, self._force_vtk_render)
         self.style().unpolish(self)
         self.style().polish(self)
-        self._position_plus_overlay()
 
     def set_attach_enabled(self, enabled: bool) -> None:
-        if self._plus_button is not None:
-            self._plus_button.setVisible(enabled and self._area.visible)
-            self._position_plus_overlay()
+        self._attach_enabled = enabled
+        for stack in self.findChildren(EditorStack):
+            stack.set_add_enabled(enabled and self._attach_handler is not None)
 
-    # ----- Qt events ------------------------------------------------
-    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
-        super().resizeEvent(event)
-        self._position_plus_overlay()
-
-    # ----- Plus overlay ---------------------------------------------
-    def _build_plus_overlay(self) -> None:
-        if self._attach_handler is None:
-            return
-        button = QPushButton(self)
-        button.setObjectName(f"area_widget.{self._area.area_id}.plus")
-        button.setAccessibleName("Add editor")
-        button.setToolTip("Add editor")
-        button.setFixedSize(24, 24)
-        try:
-            button.setIcon(self._icon_provider.icon("plus"))
-        except Exception:
-            button.setText("+")
-        button.clicked.connect(self._on_plus_clicked)
-        button.hide()
-        self._plus_button = button
-        self._position_plus_overlay()
-
-    def _on_plus_clicked(self) -> None:
+    def _on_editor_add_requested(self) -> None:
         self.editor_add_requested.emit(self._area.area_id)
         if self._attach_handler is not None:
             self._attach_handler(self._area.area_id)
 
-    def _position_plus_overlay(self) -> None:
-        if self._plus_button is None:
-            return
-        margin = 6
-        size = self._plus_button.size()
-        self._plus_button.move(self.width() - size.width() - margin, margin)
-        self._plus_button.raise_()
+    def _on_editor_close_requested(self, editor_id: str) -> None:
+        self.editor_close_requested.emit(self._area.area_id, editor_id)
+        if self._detach_handler is not None:
+            self._detach_handler(self._area.area_id, editor_id)
 
     # ----- Content build / teardown ---------------------------------
-    def _build_empty_placeholder(self) -> QWidget:
-        label = QLabel(f"{self._area.title} (empty)")
-        label.setObjectName(f"area_widget.{self._area.area_id}.placeholder")
-        label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        label.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        return label
-
     def _clear_layout(self) -> None:
-        stack = self._content_widgets.pop("__editor_stack__", None)
-        if isinstance(stack, EditorStack):
+        for stack in self.findChildren(EditorStack):
             try:
-                stack.dispose()
+                stack.detach_contents()
             except Exception:
-                _logger.exception("EditorStack.dispose() failed in AreaWidget")
-        for editor in self._area.editors():
-            content = self._content_widgets.pop(editor.editor_id, None)
-            if content is None:
-                continue
-            try:
-                content.setParent(None)
-            except RuntimeError:
-                _logger.exception(
-                    "content_widget for %r was already deleted; skipping detach",
-                    editor.editor_id,
-                )
+                _logger.exception("EditorStack.detach_contents() failed in AreaWidget")
+        self._content_widgets.clear()
         while self._root_layout.count():
             item = self._root_layout.takeAt(0)
             widget = item.widget() if item is not None else None
@@ -234,17 +183,3 @@ class AreaWidget(QWidget):
         self.setAutoFillBackground(True)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setStyleSheet(f"QWidget#{self.objectName()} {{ background-color: {color}; }}")
-
-    @staticmethod
-    def _make_close_handler(
-        detach_handler: Callable[[str, str], None] | None,
-        area_id: str,
-    ) -> Callable[[str], None] | None:
-        """Adapt detach_handler(area_id, editor_id) to close_handler(editor_id)."""
-        if detach_handler is None:
-            return None
-
-        def _handler(editor_id: str) -> None:
-            detach_handler(area_id, editor_id)
-
-        return _handler
