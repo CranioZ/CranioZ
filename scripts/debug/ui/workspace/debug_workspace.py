@@ -2,21 +2,15 @@
 
 This script is a development tool. It is NOT part of production.
 
-It builds a Workspace with:
-- A real EditorRegistry populated with TomographyEditor and PlaceholderEditor.
-- A ToolRegistry with LogTool and ToggleTool.
-- A real ThemeService (dark, in-memory settings) with the QSS applied.
-- A UnicodeIconProvider bound to the same ThemeService.
-- A fake, coherent ProjectContext (ADR-0006 requires one).
-- A synthetic Volume (sphere shell, ~2000 HU) injected in the
-  DomainObjectStore and in the SceneQuery, so the four Views have
-  something to render (2D MPR slices + 3D volume).
-- A ModuleUISpec with a single Central Area hosting a STACK of
-  TomographyEditor and PlaceholderEditor.
-
 Run with:
 
     .venv\\Scripts\\python.exe scripts\\debug\\ui\\workspace\\debug_workspace.py
+
+The script exercises:
+- The real TomographyEditor in a STACK with PlaceholderEditor.
+- The Tab Bar expand/minimize action (Delivery 3).
+- The Tab Bar add action (currently restores the removed Editor).
+- The Tab Bar close action (detaches the active Editor).
 
 Close the window to exit.
 """
@@ -26,12 +20,15 @@ from __future__ import annotations
 import sys
 from datetime import UTC, datetime
 
-# ---------------------------------------------------------------------
-# VTK / OpenGL configuration (must run before the first QApplication)
-# ---------------------------------------------------------------------
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QSurfaceFormat
-from PySide6.QtWidgets import QApplication, QMainWindow, QSplitter, QWidget
+from PySide6.QtWidgets import (
+    QApplication,
+    QMainWindow,
+    QPushButton,
+    QSplitter,
+    QWidget,
+)
 
 QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
 _fmt = QSurfaceFormat()
@@ -41,9 +38,6 @@ _fmt.setVersion(3, 2)
 _fmt.setProfile(QSurfaceFormat.OpenGLContextProfile.CoreProfile)
 QSurfaceFormat.setDefaultFormat(_fmt)
 
-# ---------------------------------------------------------------------
-# CranioZ imports
-# ---------------------------------------------------------------------
 import numpy as np
 
 from cranioz.application.project.context import ProjectContext
@@ -59,6 +53,7 @@ from cranioz.domain.project.project_id import ProjectId
 from cranioz.domain.project.project_metadata import ProjectMetadata
 from cranioz.domain.project.project_status import ProjectStatus
 from cranioz.domain.scene.domain_object_store import DomainObjectStore
+from cranioz.editors.builtin.tomography.editor import TomographyEditor
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
 from cranioz.editors.core.editor.placeholder_editor import (
     PLACEHOLDER_EDITOR_ID,
@@ -67,19 +62,22 @@ from cranioz.editors.core.editor.placeholder_editor import (
 from cranioz.infrastructure.settings.in_memory_settings_service import (
     InMemorySettingsService,
 )
-from cranioz.editors.builtin.tomography.editor import TomographyEditor
 from cranioz.ui.icons.provider import IconProvider
+from cranioz.ui.icons.svg import SvgIconProvider
 from cranioz.ui.icons.unicode import UnicodeIconProvider
 from cranioz.ui.theme.service import ThemeService
 from cranioz.ui.theme.tokens import ThemeMode
 from cranioz.ui.tools.builtin.log_tool import LogTool
 from cranioz.ui.tools.builtin.toggle_tool import ToggleTool
 from cranioz.ui.tools.registry.tool_registry import ToolRegistry
+from cranioz.ui.workspace.areas.area_layout_renderer import AreaLayoutRenderer
+from cranioz.ui.workspace.areas.area_widget import AreaWidget
 from cranioz.ui.workspace.areas.editor_layout_spec import (
     EditorLayoutSpec,
     EditorStackOrientation,
     SplitDirection,
 )
+from cranioz.ui.workspace.areas.editor_stack import EditorStack, EditorStackSwitcher
 from cranioz.ui.workspace.areas.placement import Placement
 from cranioz.ui.workspace.specs.area_spec import AreaSpec
 from cranioz.ui.workspace.specs.module_ui_spec import ModuleUISpec
@@ -89,7 +87,6 @@ from cranioz.ui.workspace.workspace import Workspace
 
 
 def build_project_context() -> ProjectContext:
-    """Build a fake, coherent ProjectContext for the debug Workspace."""
     pid = ProjectId("p-debug")
     now = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
     return ProjectContext(
@@ -115,11 +112,7 @@ def build_project_context() -> ProjectContext:
     )
 
 
-# ----- Synthetic volume ---------------------------------------------
-
-
 def build_synthetic_volume() -> Volume:
-    """Build a small volume with a shell so the 3D View has something to show."""
     nz, ny, nx = 64, 64, 64
     grid = np.indices((nz, ny, nx))
     cz, cy, cx = nz / 2, ny / 2, nx / 2
@@ -128,7 +121,6 @@ def build_synthetic_volume() -> Volume:
     data[distance_sq < 30**2] = 500
     data[distance_sq < 25**2] = 1500
     data[distance_sq < 10**2] = -1000
-
     geometry = VolumeGeometry.identity(
         dimensions=(nx, ny, nz),
         spacing=(1.0, 1.0, 1.0),
@@ -146,18 +138,11 @@ def build_synthetic_volume() -> Volume:
     )
 
 
-# ----- Editor registry ----------------------------------------------
-
-
 def build_editor_registry() -> EditorRegistry:
-    """Register the real TomographyEditor and the PlaceholderEditor."""
     registry = EditorRegistry()
     registry.register("editor.tomography", TomographyEditor)
     registry.register(PLACEHOLDER_EDITOR_ID, PlaceholderEditor)
     return registry
-
-
-# ----- Tool registry ------------------------------------------------
 
 
 def build_tool_registry() -> ToolRegistry:
@@ -167,11 +152,7 @@ def build_tool_registry() -> ToolRegistry:
     return registry
 
 
-# ----- ModuleUISpec -------------------------------------------------
-
-
 def build_spec() -> ModuleUISpec:
-    """Build a ModuleUISpec with a Central Area hosting a STACK of Editors."""
     return ModuleUISpec(
         areas=(
             AreaSpec(
@@ -191,74 +172,120 @@ def build_spec() -> ModuleUISpec:
     )
 
 
-# ----- Visual diagnostics -------------------------------------------
+# ----- Diagnostics --------------------------------------------------
+
+
+def _find_area_widget(workspace: Workspace, area_id: str) -> AreaWidget | None:
+    for area in workspace.areas():
+        if area.area_id == area_id:
+            return workspace._layout_renderer.cached_area_widget(area_id)  # noqa: SLF001
+    return None
+
+
+def _find_stack(widget: AreaWidget) -> EditorStack | None:
+    return widget.findChild(EditorStack)
+
+
+def _dump_expand_state(workspace: Workspace, label: str) -> None:
+    print(f"\n=== {label} ===")
+    for area in workspace.areas():
+        w = _find_area_widget(workspace, area.area_id)
+        if w is None:
+            print(f"  [{area.area_id}] no AreaWidget")
+            continue
+        print(f"  [{area.area_id}]")
+        print(f"    editor_layout_spec = {area.editor_layout_spec}")
+        print(f"    active_editor_id   = {area.active_editor_id!r}")
+        print(f"    maximized_editor_id= {area.maximized_editor_id!r}")
+        print(f"    editors            = {[e.editor_id for e in area.editors()]}")
+
+        stack = _find_stack(w)
+        if stack is None:
+            print("    stack = None")
+            continue
+        switcher = stack.findChild(EditorStackSwitcher)
+        if switcher is None:
+            print("    switcher = None")
+            continue
+        print(f"    stack tabs         = {list(switcher._buttons.keys())}")
+        print(f"    switcher expanded  = {switcher._expanded_ids}")
+        for eid, btn in switcher._buttons.items():
+            print(f"      tab[{eid}] checked={btn.isChecked()}")
+        for eid, expand_btn in switcher._expand_buttons.items():
+            print(
+                f"      expand[{eid}] visible={expand_btn.isVisible()} "
+                f"tooltip={expand_btn.toolTip()!r}"
+            )
+
+
+def _probe_expand_flow(workspace: Workspace) -> None:
+    """Click the active tab's expand button programmatically and dump state."""
+    for area in workspace.areas():
+        w = _find_area_widget(workspace, area.area_id)
+        if w is None:
+            continue
+        stack = _find_stack(w)
+        if stack is None:
+            continue
+        switcher = stack.findChild(EditorStackSwitcher)
+        if switcher is None:
+            continue
+
+        active_id = stack._active_editor_id
+        print(f"\n>>> Probing expand for {area.area_id}, active_id={active_id!r}")
+        if active_id is None:
+            print("    no active editor")
+            continue
+
+        expand_btn = switcher._expand_buttons.get(active_id)
+        if expand_btn is None:
+            print("    no expand button for active editor")
+            continue
+
+        print(f"    clicking expand button: {expand_btn.objectName()}")
+        expand_btn.click()
+
+        QTimer.singleShot(
+            50,
+            lambda w=workspace: _dump_expand_state(w, "After expand click"),
+        )
 
 
 def _dump_visual_state(workspace: Workspace) -> None:
-    """Print the geometry of the AreaWidget, its QSplitters, and its Views."""
     print("\n=== Visual state dump ===")
-    areas = workspace.areas()
-    if not areas:
-        print("  no areas")
-        return
-
-    for area in areas:
-        widget = workspace._layout_renderer.cached_area_widget(area.area_id)  # noqa: SLF001
+    for area in workspace.areas():
+        widget = _find_area_widget(workspace, area.area_id)
         if widget is None:
-            print(f"  [{area.area_id}] no AreaWidget")
             continue
         print(f"  [{area.area_id}] geometry={widget.geometry()}")
-
-        splitters = widget.findChildren(QSplitter)
-        print(f"  [{area.area_id}] splitters={len(splitters)}")
-        for i, sp in enumerate(splitters):
-            print(
-                f"    splitter[{i}] "
-                f"orientation={sp.orientation().name} "
-                f"sizes={sp.sizes()}"
-            )
+        for sp in widget.findChildren(QSplitter):
+            print(f"    splitter orientation={sp.orientation().name} sizes={sp.sizes()}")
             for j in range(sp.count()):
-                child = sp.widget(j)
-                if child is not None:
+                c = sp.widget(j)
+                if c is not None:
                     print(
-                        f"      child[{j}] "
-                        f"objectName={child.objectName()!r} "
-                        f"geometry={child.geometry()}"
+                        f"      child[{j}] objectName={c.objectName()!r} "
+                        f"geometry={c.geometry()}"
                     )
 
-        view_containers = [
-            w for w in widget.findChildren(QWidget)
-            if w.objectName().startswith("view_container.")
-        ]
-        print(f"  [{area.area_id}] view_containers={len(view_containers)}")
-        for vc in view_containers:
-            print(f"    {vc.objectName()} geometry={vc.geometry()}")
-
-        interactors = widget.findChildren(QWidget, "viewport_3d.view.view.3d")
-        for interactor in interactors:
-            print(f"    viewport_3d.view.view.3d geometry={interactor.geometry()}")
+        stack = _find_stack(widget)
+        if stack is not None:
+            switcher = stack.findChild(EditorStackSwitcher)
+            if switcher is not None:
+                print(f"    switcher geometry={switcher.geometry()}")
+                print(f"    switcher tabs={list(switcher._buttons.keys())}")
 
         for editor in area.editors():
             volume_flag = getattr(editor, "_volume_applied", None)
             if volume_flag is not None:
                 print(f"    editor[{editor.editor_id}] _volume_applied={volume_flag}")
 
-    manager = workspace.overlay_manager()
-    print(f"  overlays registered: {len(manager.overlays())}")
-    for ov in manager.overlays():
-        w = ov.widget()
-        print(
-            f"    overlay[{ov.overlay_id}] "
-            f"visible={ov.is_visible()} "
-            f"geometry={w.geometry() if w is not None else None}"
-        )
     print("=== End visual state dump ===\n")
 
 
 def _force_splitter_sizes(workspace: Workspace) -> None:
-    """Give every QSplitter equal sizes now that the window is shown."""
     for area in workspace.areas():
-        widget = workspace._layout_renderer.cached_area_widget(area.area_id)  # noqa: SLF001
+        widget = _find_area_widget(workspace, area.area_id)
         if widget is None:
             continue
         for sp in widget.findChildren(QSplitter):
@@ -269,7 +296,6 @@ def _force_splitter_sizes(workspace: Workspace) -> None:
 
 
 def _force_reposition_overlays(workspace: Workspace) -> None:
-    """Reposition overlays once the AreaWidgets have real geometry."""
     workspace._reposition_overlays()  # noqa: SLF001
 
 
@@ -292,7 +318,7 @@ def main() -> int:
     scene_query = InMemorySceneQuery()
     volume = build_synthetic_volume()
     domain_object_store.add(volume.volume_id, volume)
-    scene_query._add(volume.volume_id, volume)
+    scene_query._add(volume.volume_id, volume)  # noqa: SLF001
 
     workspace = Workspace(
         editor_registry=build_editor_registry(),
@@ -307,7 +333,7 @@ def main() -> int:
     workspace.load_spec(build_spec())
 
     window = QMainWindow()
-    window.setWindowTitle("CranioZ — EditorStack Debug (Sprint H)")
+    window.setWindowTitle("CranioZ — Delivery 3 Expand Probe")
     window.setCentralWidget(workspace)
     window.resize(1280, 800)
     window.show()
@@ -316,8 +342,9 @@ def main() -> int:
         QTimer.singleShot(delay_ms, lambda: _force_splitter_sizes(workspace))
         QTimer.singleShot(delay_ms, lambda: _force_reposition_overlays(workspace))
 
-    QTimer.singleShot(300, lambda: _dump_visual_state(workspace))
-    QTimer.singleShot(800, lambda: _dump_visual_state(workspace))
+    QTimer.singleShot(500, lambda: _dump_expand_state(workspace, "Initial state"))
+    QTimer.singleShot(800, lambda: _probe_expand_flow(workspace))
+    QTimer.singleShot(1200, lambda: _dump_visual_state(workspace))
 
     return app.exec()
 

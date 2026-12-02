@@ -9,7 +9,7 @@ that no Toolbar widget appears at the Area level.
 from __future__ import annotations
 
 import pytest
-from PySide6.QtWidgets import QSplitter, QWidget
+from PySide6.QtWidgets import QPushButton, QSplitter, QWidget
 from pytestqt.qtbot import QtBot
 from tests.fixtures.editors.test_editor import DummyEditor
 
@@ -200,3 +200,92 @@ def test_editor_stack_has_no_duplicate_close_header(
         )
         is not None
     )
+
+
+# ----- Delivery 3: maximized Editor and expand handler -------------
+
+
+def test_render_with_maximized_editor_renders_single_stack(
+    qtbot: QtBot,
+    renderer: AreaLayoutRenderer,
+) -> None:
+    """With maximized_editor_id set, render() produces an EditorStack with one tab."""
+    area = _area()
+    area.add_editor(DummyEditor(editor_id="editor.a"))
+    area.add_editor(DummyEditor(editor_id="editor.b"))
+    area.set_maximized_editor("editor.b")
+    content_widgets: dict[str, QWidget] = {}
+
+    widget = renderer.render(area, content_widgets)
+    qtbot.addWidget(widget)
+
+    assert isinstance(widget, EditorStack)
+    assert tuple(widget._switcher._buttons) == ("editor.b",)
+
+
+def test_render_without_maximized_renders_all_tabs(
+    qtbot: QtBot,
+    renderer: AreaLayoutRenderer,
+) -> None:
+    area = _area()
+    area.add_editor(DummyEditor(editor_id="editor.a"))
+    area.add_editor(DummyEditor(editor_id="editor.b"))
+    area.set_editor_layout_spec(
+        EditorLayoutSpec.stack(
+            children=(
+                EditorLayoutSpec.leaf("editor.a"),
+                EditorLayoutSpec.leaf("editor.b"),
+            ),
+            direction=SplitDirection.HORIZONTAL,
+            orientation=EditorStackOrientation.BOTTOM,
+        )
+    )
+    area.set_maximized_editor(None)
+    content_widgets: dict[str, QWidget] = {}
+
+    widget = renderer.render(area, content_widgets)
+    qtbot.addWidget(widget)
+
+    assert isinstance(widget, EditorStack)
+    assert len(widget._switcher._buttons) == 2
+
+
+def test_expand_handler_is_called_when_switcher_toggles(
+    qtbot: QtBot,
+    renderer: AreaLayoutRenderer,
+) -> None:
+    received: list[tuple[str, str | None]] = []
+    renderer.set_expand_handler(lambda aid, eid: received.append((aid, eid)))
+
+    area = _area()
+    area.add_editor(DummyEditor(editor_id="editor.a"))
+    content_widgets: dict[str, QWidget] = {}
+
+    widget = renderer.render(area, content_widgets)
+    qtbot.addWidget(widget)
+
+    expand = widget.findChild(QPushButton, "editor_stack.tab.editor.a.expand")
+    assert expand is not None
+    expand.click()
+
+    assert received == [(area.area_id, "editor.a")]
+    assert area.maximized_editor_id == "editor.a"
+
+
+def test_render_clears_stale_maximized_state(
+    qtbot: QtBot,
+    renderer: AreaLayoutRenderer,
+) -> None:
+    """If maximized_editor_id references a removed Editor, render() clears it."""
+    area = _area()
+    area.add_editor(DummyEditor(editor_id="editor.a"))
+    area.set_maximized_editor("editor.a")
+    area.remove_editor("editor.a")
+    area.add_editor(DummyEditor(editor_id="editor.b"))
+    content_widgets: dict[str, QWidget] = {}
+
+    widget = renderer.render(area, content_widgets)
+    qtbot.addWidget(widget)
+
+    assert isinstance(widget, EditorStack)
+    assert area.maximized_editor_id is None

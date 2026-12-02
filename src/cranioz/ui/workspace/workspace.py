@@ -380,12 +380,24 @@ class Workspace(QWidget):
 
                 return handler
 
+            def make_expand_handler(
+                w: AreaWidget,
+            ) -> Callable[[str, str | None], None]:
+                def handler(_aid: str, _eid: str | None) -> None:
+                    # The AreaLayoutRenderer already updated
+                    # Area.maximized_editor_id before calling this handler.
+                    # The widget just needs to re-render the new state.
+                    w.refresh()
+
+                return handler
+
             widget.set_attach_handler(
                 make_attach_handler(aid, controller, widget),
             )
             widget.set_detach_handler(
                 make_detach_handler(aid, controller, widget),
             )
+            widget.set_expand_handler(make_expand_handler(widget))
 
     def _on_attach_requested(
         self,

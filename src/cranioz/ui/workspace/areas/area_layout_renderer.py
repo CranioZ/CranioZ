@@ -37,10 +37,12 @@ class AreaLayoutRenderer:
         icon_provider: IconProvider | None = None,
         close_handler: Callable[[str], None] | None = None,
         add_handler: Callable[[], None] | None = None,
+        expand_handler: Callable[[str, str | None], None] | None = None,
     ) -> None:
         self._icon_provider = icon_provider
         self._close_handler = close_handler
         self._add_handler = add_handler
+        self._expand_handler = expand_handler
 
     # ----- Public API -----------------------------------------------
 
@@ -52,6 +54,25 @@ class AreaLayoutRenderer:
         editors = area.editors()
         if not editors:
             raise ValueError("AreaLayoutRenderer.render() requires a non-empty Area.")
+
+        # Phase 4B (Delivery 3): when an Editor is maximized, render
+        # only that Editor in an EditorStack. The Tab Bar remains
+        # visible (with the minimize/close actions) so the user can
+        # restore the full layout without a different discovery path.
+        maximized_id = area.maximized_editor_id
+        if maximized_id is not None:
+            maximized = area.get_editor(maximized_id)
+            if maximized is not None:
+                return self._build_editor_stack((maximized,), area, content_widgets)
+            # Defensive: the model should have cleared the maximized
+            # state when the Editor was removed.
+            _logger.warning(
+                "Area %r has maximized_editor_id=%r but the Editor is not hosted; "
+                "clearing the state.",
+                area.area_id,
+                maximized_id,
+            )
+            area.set_maximized_editor(None)
 
         layout_spec: EditorLayoutSpec | None = getattr(area, "editor_layout_spec", None)
         if layout_spec is not None:
@@ -225,12 +246,49 @@ class AreaLayoutRenderer:
         )
         stack.close_requested.connect(self._on_close_requested)
         stack.add_requested.connect(self._on_add_requested)
+        # Phase 4B (Delivery 3): keep the Area model in sync with the
+        # active tab and the expand toggle.
+        stack.active_editor_changed.connect(
+            lambda eid, a=area: self._on_active_editor_changed(a, eid)
+        )
+        stack.expand_toggled.connect(lambda eid, a=area: self._on_expand_toggled(a, eid))
+
+        # Sync the switcher's expand icon with the Area model, so a
+        # maximized Editor shows "minimize" on first materialization.
+        if active_editor_id is not None and area.maximized_editor_id == active_editor_id:
+            stack.set_expanded(active_editor_id, True)
 
         content_widgets["__editor_stack__"] = stack
         if active_editor_id is not None:
             active_editor = editors[editor_ids.index(active_editor_id)]
             content_widgets[active_editor_id] = active_editor.content_widget()
         return stack
+
+    def _on_active_editor_changed(self, area: Area, editor_id: str) -> None:
+        if area.active_editor_id == editor_id:
+            return
+        try:
+            area.set_active_editor(editor_id)
+        except Exception:
+            _logger.exception(
+                "Area.set_active_editor(%r) failed for area %r",
+                editor_id,
+                area.area_id,
+            )
+
+    def _on_expand_toggled(self, area: Area, editor_id: str) -> None:
+        new_maximized: str | None = None if area.maximized_editor_id == editor_id else editor_id
+        try:
+            area.set_maximized_editor(new_maximized)
+        except Exception:
+            _logger.exception(
+                "Area.set_maximized_editor(%r) failed for area %r",
+                new_maximized,
+                area.area_id,
+            )
+            return
+        if self._expand_handler is not None:
+            self._expand_handler(area.area_id, new_maximized)
 
     def _on_add_requested(self, _area_id: str) -> None:
         if self._add_handler is not None:
@@ -242,3 +300,6 @@ class AreaLayoutRenderer:
 
     def set_add_handler(self, handler: Callable[[], None] | None) -> None:
         self._add_handler = handler
+
+    def set_expand_handler(self, handler: Callable[[str, str | None], None] | None) -> None:
+        self._expand_handler = handler

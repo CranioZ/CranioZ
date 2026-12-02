@@ -50,11 +50,11 @@ class EditorStackSwitcher(QWidget):
     close_requested = Signal(str)
 
     def __init__(
-        self,
-        orientation: EditorStackOrientation,
-        icon_provider: IconProvider | None,
-        *,
-        parent: QWidget | None = None,
+            self,
+            orientation: EditorStackOrientation,
+            icon_provider: IconProvider | None,
+            *,
+            parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self._orientation = orientation
@@ -95,26 +95,19 @@ class EditorStackSwitcher(QWidget):
         controls_layout.setContentsMargins(0, 0, 0, 0)
         controls_layout.setSpacing(2)
 
-        self._add_button = self._make_action_button(
-            icon_name="plus",
-            object_name="editor_stack.add",
-            tooltip=tr("workspace.editor_tab.add", "Add editor"),
-            parent=self._controls_widget,
-        )
-        self._add_button.clicked.connect(self.add_requested)
-        controls_layout.addWidget(self._add_button)
-
+        # Split controls first, then Add. Final order (left to right):
+        # [Split Horizontal] [Split Vertical] [+].
         for icon_name, object_name, tooltip in (
-            (
-                "split_horizontal",
-                "editor_stack.split.horizontal",
-                tr("workspace.editor_tab.split.horizontal", "Split horizontal"),
-            ),
-            (
-                "split_vertical",
-                "editor_stack.split.vertical",
-                tr("workspace.editor_tab.split.vertical", "Split vertical"),
-            ),
+                (
+                        "split_horizontal",
+                        "editor_stack.split.horizontal",
+                        tr("workspace.editor_tab.split.horizontal", "Split horizontal"),
+                ),
+                (
+                        "split_vertical",
+                        "editor_stack.split.vertical",
+                        tr("workspace.editor_tab.split.vertical", "Split vertical"),
+                ),
         ):
             button = self._make_action_button(
                 icon_name=icon_name,
@@ -123,6 +116,15 @@ class EditorStackSwitcher(QWidget):
                 parent=self._controls_widget,
             )
             controls_layout.addWidget(button)
+
+        self._add_button = self._make_action_button(
+            icon_name="plus",
+            object_name="editor_stack.add",
+            tooltip=tr("workspace.editor_tab.add", "Add editor"),
+            parent=self._controls_widget,
+        )
+        self._add_button.clicked.connect(self.add_requested)
+        controls_layout.addWidget(self._add_button)
 
         self._layout.addWidget(self._tabs_widget, 1)
         self._layout.addWidget(self._controls_widget)

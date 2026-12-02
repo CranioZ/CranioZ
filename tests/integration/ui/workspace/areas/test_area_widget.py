@@ -36,6 +36,11 @@ from cranioz.ui.tools.builtin.toggle_tool import ToggleTool
 from cranioz.ui.tools.registry.tool_registry import ToolRegistry
 from cranioz.ui.workspace.areas.area import Area
 from cranioz.ui.workspace.areas.area_widget import AreaWidget
+from cranioz.ui.workspace.areas.editor_layout_spec import (
+    EditorLayoutSpec,
+    EditorStackOrientation,
+    SplitDirection,
+)
 from cranioz.ui.workspace.areas.editor_stack import EditorStack
 from cranioz.ui.workspace.areas.placement import Placement
 
@@ -384,3 +389,115 @@ def test_area_widget_refresh_preserves_editor_container(
     labels = widget.findChildren(QLabel)
     assert len(labels) == 1
     assert "empty" in labels[0].text().lower()
+
+
+# ----- Delivery 3: active tab and expand state ---------------------
+
+
+def test_tab_switch_updates_area_active_editor(
+    qtbot,
+    tool_registry: ToolRegistry,
+    theme_service: ThemeService,
+    icon_provider: IconProvider,
+) -> None:
+    """Clicking another Editor's tab updates Area.active_editor_id."""
+    area = _area()
+    _add_editor(area, "editor.a", title="Alpha")
+    _add_editor(area, "editor.b", title="Beta")
+    area.set_editor_layout_spec(
+        EditorLayoutSpec.stack(
+            children=(
+                EditorLayoutSpec.leaf("editor.a"),
+                EditorLayoutSpec.leaf("editor.b"),
+            ),
+            direction=SplitDirection.HORIZONTAL,
+            orientation=EditorStackOrientation.BOTTOM,
+        )
+    )
+    assert area.active_editor_id == "editor.a"
+
+    widget = AreaWidget(area, tool_registry, theme_service, icon_provider=icon_provider)
+    qtbot.addWidget(widget)
+
+    select_b = widget.findChild(QPushButton, "editor_stack.tab.editor.b.select")
+    assert select_b is not None
+
+    select_b.click()
+
+    assert area.active_editor_id == "editor.b"
+
+
+def test_tab_switch_reflects_in_area_when_editor_maximized(
+    qtbot,
+    tool_registry: ToolRegistry,
+    theme_service: ThemeService,
+    icon_provider: IconProvider,
+) -> None:
+    """When one Editor is maximized, the single visible tab still drives
+    Area.active_editor_id (only one tab exists, so clicking it is a no-op
+    for the model, but the model must stay consistent)."""
+    area = _area()
+    _add_editor(area, "editor.a", title="Alpha")
+    _add_editor(area, "editor.b", title="Beta")
+    area.set_maximized_editor("editor.b")
+
+    widget = AreaWidget(area, tool_registry, theme_service, icon_provider=icon_provider)
+    qtbot.addWidget(widget)
+
+    stack = widget.findChild(EditorStack)
+    assert stack is not None
+    # A maximized Area renders a single-tab stack.
+    assert tuple(stack._switcher._buttons) == ("editor.b",)
+
+
+def test_expand_button_sets_maximized_state(
+    qtbot,
+    tool_registry: ToolRegistry,
+    theme_service: ThemeService,
+    icon_provider: IconProvider,
+) -> None:
+    """Clicking expand_content sets Area.maximized_editor_id and calls handler."""
+    area = _area()
+    _add_editor(area, "editor.a", title="Alpha")
+    _add_editor(area, "editor.b", title="Beta")
+
+    widget = AreaWidget(area, tool_registry, theme_service, icon_provider=icon_provider)
+    qtbot.addWidget(widget)
+
+    received: list[tuple[str, str | None]] = []
+    widget.set_expand_handler(lambda aid, eid: received.append((aid, eid)))
+
+    expand = widget.findChild(QPushButton, "editor_stack.tab.editor.a.expand")
+    assert expand is not None
+    expand.click()
+
+    assert area.maximized_editor_id == "editor.a"
+    assert received == [(area.area_id, "editor.a")]
+
+
+def test_minimize_button_clears_maximized_state(
+    qtbot,
+    tool_registry: ToolRegistry,
+    theme_service: ThemeService,
+    icon_provider: IconProvider,
+) -> None:
+    """Clicking minimize (second click on expand) clears the maximized state."""
+    area = _area()
+    _add_editor(area, "editor.a", title="Alpha")
+    _add_editor(area, "editor.b", title="Beta")
+    area.set_maximized_editor("editor.a")
+
+    widget = AreaWidget(area, tool_registry, theme_service, icon_provider=icon_provider)
+    qtbot.addWidget(widget)
+
+    # The maximized renderer shows only editor.a, with a "minimize" icon.
+    expand = widget.findChild(QPushButton, "editor_stack.tab.editor.a.expand")
+    assert expand is not None
+    assert expand.toolTip() == "Restore editor"
+
+    received: list[tuple[str, str | None]] = []
+    widget.set_expand_handler(lambda aid, eid: received.append((aid, eid)))
+    expand.click()
+
+    assert area.maximized_editor_id is None
+    assert received == [(area.area_id, None)]

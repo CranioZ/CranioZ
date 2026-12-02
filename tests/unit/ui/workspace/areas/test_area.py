@@ -183,3 +183,57 @@ def test_repr_contains_key_fields() -> None:
     assert "area.central" in text
     assert "central" in text
     assert "editor.a" in text
+
+
+# ----- Maximized Editor  -------------------------------
+
+
+def test_new_area_has_no_maximized_editor() -> None:
+    area = _area()
+    assert area.maximized_editor_id is None
+
+
+def test_set_maximized_editor() -> None:
+    area = _area()
+    a = DummyEditor(editor_id="editor.a")
+    b = DummyEditor(editor_id="editor.b")
+    area.add_editor(a)
+    area.add_editor(b)
+    area.set_maximized_editor("editor.b")
+    assert area.maximized_editor_id == "editor.b"
+
+
+def test_set_maximized_editor_none_clears() -> None:
+    area = _area()
+    area.add_editor(DummyEditor(editor_id="editor.a"))
+    area.set_maximized_editor("editor.a")
+    area.set_maximized_editor(None)
+    assert area.maximized_editor_id is None
+
+
+def test_set_maximized_editor_unknown_raises() -> None:
+    area = _area()
+    with pytest.raises(AreaError, match="not hosted"):
+        area.set_maximized_editor("editor.unknown")
+
+
+def test_removing_maximized_editor_clears_state() -> None:
+    area = _area()
+    a = DummyEditor(editor_id="editor.a")
+    b = DummyEditor(editor_id="editor.b")
+    area.add_editor(a)
+    area.add_editor(b)
+    area.set_maximized_editor("editor.b")
+    area.remove_editor("editor.b")
+    assert area.maximized_editor_id is None
+
+
+def test_removing_active_but_not_maximized_keeps_maximized() -> None:
+    area = _area()
+    a = DummyEditor(editor_id="editor.a")
+    b = DummyEditor(editor_id="editor.b")
+    area.add_editor(a)
+    area.add_editor(b)
+    area.set_maximized_editor("editor.b")
+    area.remove_editor("editor.a")
+    assert area.maximized_editor_id == "editor.b"
