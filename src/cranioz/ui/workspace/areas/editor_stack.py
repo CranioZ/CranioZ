@@ -48,6 +48,7 @@ class EditorStackSwitcher(QWidget):
     add_requested = Signal()
     expand_toggled = Signal(str)
     close_requested = Signal(str)
+    split_requested = Signal(str)
 
     def __init__(
         self,
@@ -65,6 +66,7 @@ class EditorStackSwitcher(QWidget):
         self._tabs: dict[str, QWidget] = {}
         self._expand_buttons: dict[str, QPushButton] = {}
         self._close_buttons: dict[str, QPushButton] = {}
+        self._split_buttons: dict[str, QPushButton] = {}
         self._expanded_ids: set[str] = set()
 
         self._layout: QHBoxLayout | QVBoxLayout
@@ -115,6 +117,11 @@ class EditorStackSwitcher(QWidget):
                 tooltip=tooltip,
                 parent=self._controls_widget,
             )
+            direction = icon_name.removeprefix("split_")
+            button.clicked.connect(
+                lambda _checked=False, value=direction: self.split_requested.emit(value)
+            )
+            self._split_buttons[icon_name] = button
             controls_layout.addWidget(button)
 
         self._add_button = self._make_action_button(
@@ -222,6 +229,10 @@ class EditorStackSwitcher(QWidget):
     def set_add_enabled(self, enabled: bool) -> None:
         self._add_button.setEnabled(enabled)
 
+    def set_split_enabled(self, enabled: bool) -> None:
+        for button in self._split_buttons.values():
+            button.setEnabled(enabled)
+
     def set_expanded(self, editor_id: str, expanded: bool) -> None:
         if expanded:
             self._expanded_ids.add(editor_id)
@@ -278,6 +289,7 @@ class EditorStack(QWidget):
     add_requested = Signal(str)
     expand_toggled = Signal(str)
     close_requested = Signal(str)
+    split_requested = Signal(str, str, str)
 
     def __init__(
         self,
@@ -316,7 +328,9 @@ class EditorStack(QWidget):
         self._switcher.add_requested.connect(lambda: self.add_requested.emit(self._area_id))
         self._switcher.expand_toggled.connect(self._toggle_expanded)
         self._switcher.close_requested.connect(self.close_requested)
+        self._switcher.split_requested.connect(self._on_split_requested)
         self._switcher.set_add_enabled(add_enabled)
+        self._switcher.set_split_enabled(bool(editors))
 
         self._build(editors)
         if editors:
@@ -450,6 +464,11 @@ class EditorStack(QWidget):
         expanded = not self._switcher.is_expanded(editor_id)
         self._switcher.set_expanded(editor_id, expanded)
         self.expand_toggled.emit(editor_id)
+
+    def _on_split_requested(self, direction: str) -> None:
+        if self._active_editor_id is None:
+            return
+        self.split_requested.emit(self._area_id, self._active_editor_id, direction)
 
     def detach_contents(self) -> None:
         """Release materialized content before rebuilding the stack.

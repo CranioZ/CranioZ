@@ -174,6 +174,34 @@ def test_tab_bar_exposes_only_add_and_split_actions(qtbot, editors):
     assert stack.findChild(QPushButton, "editor_stack.layout.grid") is None
 
 
+@pytest.mark.parametrize(
+    ("button_name", "direction"),
+    [
+        ("editor_stack.split.horizontal", "horizontal"),
+        ("editor_stack.split.vertical", "vertical"),
+    ],
+)
+def test_split_buttons_emit_active_editor_and_direction(
+    qtbot,
+    editors,
+    button_name,
+    direction,
+):
+    stack = EditorStack(
+        editors,
+        EditorStackOrientation.BOTTOM,
+        area_id="area.central",
+    )
+    qtbot.addWidget(stack)
+    split_button = stack.findChild(QPushButton, button_name)
+    assert split_button is not None
+
+    with qtbot.waitSignal(stack.split_requested, timeout=500) as signal:
+        split_button.click()
+
+    assert signal.args == ["area.central", "editor.a", direction]
+
+
 def test_tab_bar_floats_inside_the_editor_stack(qtbot, editors):
     stack = EditorStack(editors, EditorStackOrientation.BOTTOM)
     qtbot.addWidget(stack)

@@ -19,6 +19,7 @@ from cranioz.ui.theme.service import ThemeService
 from cranioz.ui.tools.registry.tool_registry import ToolRegistry
 from cranioz.ui.workspace.areas.area import Area
 from cranioz.ui.workspace.areas.area_layout_renderer import AreaLayoutRenderer
+from cranioz.ui.workspace.areas.editor_layout_spec import SplitDirection
 from cranioz.ui.workspace.areas.editor_stack import EditorStack
 from cranioz.ui.workspace.areas.placement import Placement
 
@@ -31,6 +32,7 @@ class AreaWidget(QWidget):
     active_editor_changed = Signal(str, str)
     editor_close_requested = Signal(str, str)
     editor_add_requested = Signal(str)
+    editor_split_requested = Signal(str, str, str)
 
     def __init__(
         self,
@@ -43,6 +45,7 @@ class AreaWidget(QWidget):
         attach_handler: Callable[[str], None] | None = None,
         detach_handler: Callable[[str, str], None] | None = None,
         expand_handler: Callable[[str, str | None], None] | None = None,
+        split_handler: Callable[[str, str, SplitDirection], None] | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -53,6 +56,7 @@ class AreaWidget(QWidget):
         self._attach_handler = attach_handler
         self._detach_handler = detach_handler
         self._expand_handler = expand_handler
+        self._split_handler = split_handler
         self._attach_enabled = True
 
         self._area_layout_renderer = AreaLayoutRenderer(
@@ -60,6 +64,7 @@ class AreaWidget(QWidget):
             close_handler=self._on_editor_close_requested,
             add_handler=(self._on_editor_add_requested if attach_handler is not None else None),
             expand_handler=self._on_editor_expand_toggled,
+            split_handler=self._on_editor_split_requested,
         )
 
         self.setObjectName(f"area_widget.{area.area_id}")
@@ -154,9 +159,26 @@ class AreaWidget(QWidget):
         self._expand_handler = handler
         self._area_layout_renderer.set_expand_handler(self._on_editor_expand_toggled)
 
+    def set_split_handler(
+        self,
+        handler: Callable[[str, str, SplitDirection], None] | None,
+    ) -> None:
+        self._split_handler = handler
+        self._area_layout_renderer.set_split_handler(self._on_editor_split_requested)
+
     def _on_editor_expand_toggled(self, area_id: str, editor_id: str | None) -> None:
         if self._expand_handler is not None:
             self._expand_handler(area_id, editor_id)
+
+    def _on_editor_split_requested(
+        self,
+        area_id: str,
+        editor_id: str,
+        direction: SplitDirection,
+    ) -> None:
+        self.editor_split_requested.emit(area_id, editor_id, direction.value)
+        if self._split_handler is not None:
+            self._split_handler(area_id, editor_id, direction)
 
     # ----- Content build / teardown ---------------------------------
     def _clear_layout(self) -> None:

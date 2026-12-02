@@ -39,11 +39,13 @@ class AreaLayoutRenderer:
         close_handler: Callable[[str], None] | None = None,
         add_handler: Callable[[], None] | None = None,
         expand_handler: Callable[[str, str | None], None] | None = None,
+        split_handler: Callable[[str, str, SplitDirection], None] | None = None,
     ) -> None:
         self._icon_provider = icon_provider
         self._close_handler = close_handler
         self._add_handler = add_handler
         self._expand_handler = expand_handler
+        self._split_handler = split_handler
 
     # ----- Public API -----------------------------------------------
 
@@ -248,6 +250,13 @@ class AreaLayoutRenderer:
         )
         stack.close_requested.connect(self._on_close_requested)
         stack.add_requested.connect(self._on_add_requested)
+        stack.split_requested.connect(
+            lambda _area_id, eid, direction, a=area: self._on_split_requested(
+                a,
+                eid,
+                direction,
+            )
+        )
         # Phase 4B (Delivery 3): keep the Area model in sync with the
         # active tab and the expand toggle.
         stack.active_editor_changed.connect(
@@ -296,6 +305,16 @@ class AreaLayoutRenderer:
         if self._add_handler is not None:
             self._add_handler()
 
+    def _on_split_requested(self, area: Area, editor_id: str, direction: str) -> None:
+        if self._split_handler is None:
+            return
+        split_direction = (
+            SplitDirection.HORIZONTAL
+            if direction == SplitDirection.HORIZONTAL.value
+            else SplitDirection.VERTICAL
+        )
+        self._split_handler(area.area_id, editor_id, split_direction)
+
     def _on_close_requested(self, editor_id: str) -> None:
         if self._close_handler is not None:
             self._close_handler(editor_id)
@@ -305,3 +324,9 @@ class AreaLayoutRenderer:
 
     def set_expand_handler(self, handler: Callable[[str, str | None], None] | None) -> None:
         self._expand_handler = handler
+
+    def set_split_handler(
+        self,
+        handler: Callable[[str, str, SplitDirection], None] | None,
+    ) -> None:
+        self._split_handler = handler

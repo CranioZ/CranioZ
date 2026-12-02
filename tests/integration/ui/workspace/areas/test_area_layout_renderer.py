@@ -288,6 +288,27 @@ def test_expand_handler_is_called_when_switcher_toggles(
     assert area.maximized_editor_id == "editor.a"
 
 
+def test_split_handler_receives_direction_and_active_editor(
+    qtbot: QtBot,
+    renderer: AreaLayoutRenderer,
+) -> None:
+    received: list[tuple[str, str, SplitDirection]] = []
+    renderer.set_split_handler(
+        lambda area_id, editor_id, direction: received.append((area_id, editor_id, direction))
+    )
+    area = _area()
+    area.add_editor(DummyEditor(editor_id="editor.a"))
+    content_widgets: dict[str, QWidget] = {}
+
+    widget = renderer.render(area, content_widgets)
+    qtbot.addWidget(widget)
+    split = widget.findChild(QPushButton, "editor_stack.split.horizontal")
+    assert split is not None
+    split.click()
+
+    assert received == [(area.area_id, "editor.a", SplitDirection.HORIZONTAL)]
+
+
 def test_render_clears_stale_maximized_state(
     qtbot: QtBot,
     renderer: AreaLayoutRenderer,

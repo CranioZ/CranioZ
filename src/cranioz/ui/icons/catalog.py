@@ -44,8 +44,8 @@ SVG_ICON_ASSETS: Final[dict[str, str]] = {
     "close": "workspace/areas/close.svg",
     "expand_content": "workspace/areas/expand_content.svg",
     "minimize": "workspace/areas/collapse_content.svg",
-    "split_horizontal": "workspace/areas/horizontal_view.svg",
-    "split_vertical": "workspace/areas/view_column.svg",
+    "split_horizontal": "workspace/areas/view_column.svg",
+    "split_vertical": "workspace/areas/horizontal_view.svg",
     # Professional module.
     "professional_profile": ("modules/professional/professional/professional.svg"),
     "document_templates": "modules/professional/documents/docs.svg",

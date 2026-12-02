@@ -49,3 +49,8 @@ def test_catalog_has_expected_count() -> None:
 
 def test_svg_catalog_names_have_unicode_fallbacks() -> None:
     assert set(SVG_ICON_ASSETS).issubset(_DEFAULT_GLYPHS)
+
+
+def test_split_icon_assets_match_the_split_direction() -> None:
+    assert SVG_ICON_ASSETS["split_horizontal"] == ("workspace/areas/view_column.svg")
+    assert SVG_ICON_ASSETS["split_vertical"] == ("workspace/areas/horizontal_view.svg")

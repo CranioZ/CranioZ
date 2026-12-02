@@ -75,6 +75,8 @@ from PySide6.QtGui import QResizeEvent, QShowEvent
 from PySide6.QtWidgets import QSizePolicy, QSplitter, QVBoxLayout, QWidget
 
 from cranioz.application.project.context import ProjectContext
+from cranioz.editors.core.editor.base_editor import Editor
+from cranioz.editors.core.editor.editor_context import EditorContext
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
 from cranioz.ui.icons.provider import IconProvider
 from cranioz.ui.theme.service import ThemeService
@@ -83,6 +85,7 @@ from cranioz.ui.workspace.areas.area import Area
 from cranioz.ui.workspace.areas.area_editor_controller import AreaEditorController
 from cranioz.ui.workspace.areas.area_manager import AreaManager
 from cranioz.ui.workspace.areas.area_widget import AreaWidget
+from cranioz.ui.workspace.areas.editor_layout_spec import SplitDirection
 from cranioz.ui.workspace.areas.editor_stack import EditorStack
 from cranioz.ui.workspace.areas.placement import Placement
 from cranioz.ui.workspace.layout.layout_builder import BuildResult, LayoutBuilder
@@ -402,6 +405,15 @@ class Workspace(QWidget):
 
                 return handler
 
+            def make_split_handler(
+                area: Area,
+                w: AreaWidget,
+            ) -> Callable[[str, str, SplitDirection], None]:
+                def handler(_area_id: str, editor_id: str, direction: SplitDirection) -> None:
+                    self._split_area_editor(area, w, editor_id, direction)
+
+                return handler
+
             widget.set_attach_handler(
                 make_attach_handler(area, controller, widget),
             )
@@ -409,6 +421,7 @@ class Workspace(QWidget):
                 make_detach_handler(area, controller, widget),
             )
             widget.set_expand_handler(make_expand_handler(area, widget))
+            widget.set_split_handler(make_split_handler(area, widget))
 
     def _on_attach_requested(
         self,
@@ -635,6 +648,80 @@ class Workspace(QWidget):
             self._root_widget.show()
         self._schedule_layout_update()
         self._reposition_overlays()
+
+    def _split_area_editor(
+        self,
+        area: Area,
+        widget: AreaWidget,
+        editor_id: str,
+        direction: SplitDirection,
+    ) -> None:
+        build_result = self._build_result
+        if build_result is None:
+            return
+        controller = build_result.area_editor_controller
+        source = area.get_editor(editor_id)
+        if controller is None or source is None:
+            return
+
+        duplicate: Editor | None = None
+        try:
+            duplicate = self._duplicate_editor(source, build_result)
+            controller.split_with_duplicate(area.area_id, editor_id, duplicate, direction)
+        except Exception:
+            if duplicate is not None:
+                duplicate.dispose()
+            _logger.exception(
+                "Failed to split editor %r in area %r",
+                editor_id,
+                area.area_id,
+            )
+            return
+        self._sync_area_editor_layout(area, widget)
+
+    def _duplicate_editor(self, source: Editor, build_result: BuildResult) -> Editor:
+        """Create an independent instance of the source Editor type."""
+        type_id = source.editor_id
+        if not self._editor_registry.contains(type_id):
+            type_id = next(
+                identifier
+                for identifier in self._editor_registry.identifiers()
+                if self._editor_registry.resolve(identifier) is type(source)
+            )
+
+        used_ids = {editor.editor_id for area in build_result.areas for editor in area.editors()}
+        suffix = 2
+        duplicate_id = f"{type_id}.{suffix}"
+        while duplicate_id in used_ids:
+            suffix += 1
+            duplicate_id = f"{type_id}.{suffix}"
+
+        duplicate = self._editor_registry.create(
+            type_id,
+            editor_id=duplicate_id,
+            title=source.title,
+        )
+        try:
+            duplicate.initialize(
+                EditorContext(
+                    editor_id=duplicate_id,
+                    command_dispatcher=self._command_dispatcher,
+                    task_manager=self._task_manager,
+                    event_subscription=self._event_subscription,
+                    tool_registry=self._tool_registry,
+                    domain_object_store=self._domain_object_store,
+                    scene_query=self._scene_query,
+                    translation_service=self._translation_service,
+                    theme_service=self._theme_service,
+                    icon_provider=self._icon_provider,
+                    extras=dict(self._editor_context_extras),
+                    telemetry=self._telemetry,
+                )
+            )
+        except Exception:
+            duplicate.dispose()
+            raise
+        return duplicate
 
     def _show_maximized_editor(self, area_widget: AreaWidget) -> None:
         """Reparent the active Area's stack to a Workspace-level surface."""

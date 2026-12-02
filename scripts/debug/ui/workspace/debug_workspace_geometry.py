@@ -267,6 +267,26 @@ def main() -> int:  # noqa: PLR0915
     def step_initial() -> None:
         _dump_state("ESTADO INICIAL (dois editores lado a lado)", ws)
         ws.grab().save(str(output_dir / "cranioz_expand_before.png"))
+        QTimer.singleShot(200, step_split_horizontal)
+
+    def step_split_horizontal() -> None:
+        area = next(area for area in ws.areas() if area.placement is Placement.CENTRAL)
+        area_widget = ws._layout_renderer.cached_area_widget(area.area_id)
+        if area_widget is None:
+            app.quit()
+            return
+        split_btn = area_widget.findChild(QPushButton, "editor_stack.split.horizontal")
+        if split_btn is None:
+            print("Horizontal split button not found.")
+            app.quit()
+            return
+        print("\n>>> Simulating click on Split Horizontal ...")
+        split_btn.click()
+        QTimer.singleShot(300, step_after_split)
+
+    def step_after_split() -> None:
+        _dump_state("APÓS SPLIT HORIZONTAL (editor duplicado)", ws)
+        ws.grab().save(str(output_dir / "cranioz_split_horizontal.png"))
         QTimer.singleShot(200, step_expand)
 
     def step_expand() -> None:

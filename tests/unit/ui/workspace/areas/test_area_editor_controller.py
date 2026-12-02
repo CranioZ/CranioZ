@@ -196,6 +196,71 @@ def test_detach_collapses_split_to_leaf(
     assert spec.editor_id == "editor.a"
 
 
+def test_split_with_duplicate_creates_two_panes(
+    manager: AreaManager,
+    controller: AreaEditorController,
+) -> None:
+    area = _area()
+    manager.register(area)
+    controller.attach(DummyEditor(editor_id="editor.a"), "area.central")
+
+    controller.split_with_duplicate(
+        "area.central",
+        "editor.a",
+        DummyEditor(editor_id="editor.a.2"),
+        SplitDirection.VERTICAL,
+    )
+
+    spec = area.editor_layout_spec
+    assert spec is not None
+    assert spec.type is LayoutType.SPLIT
+    assert spec.direction is SplitDirection.VERTICAL
+    assert spec.stacked is False
+    assert tuple(child.editor_id for child in spec.children) == (
+        "editor.a",
+        "editor.a.2",
+    )
+    assert tuple(editor.editor_id for editor in area.editors()) == (
+        "editor.a",
+        "editor.a.2",
+    )
+
+
+def test_split_with_duplicate_preserves_existing_stack(
+    manager: AreaManager,
+    controller: AreaEditorController,
+) -> None:
+    area = _area()
+    manager.register(area)
+    a = DummyEditor(editor_id="editor.a")
+    b = DummyEditor(editor_id="editor.b")
+    area.add_editor(a)
+    area.add_editor(b)
+    area.set_editor_layout_spec(
+        EditorLayoutSpec.stack(
+            children=(
+                EditorLayoutSpec.leaf("editor.a"),
+                EditorLayoutSpec.leaf("editor.b"),
+            )
+        )
+    )
+
+    controller.split_with_duplicate(
+        "area.central",
+        "editor.a",
+        DummyEditor(editor_id="editor.a.2"),
+        SplitDirection.HORIZONTAL,
+    )
+
+    spec = area.editor_layout_spec
+    assert spec is not None
+    assert spec.type is LayoutType.SPLIT
+    assert spec.direction is SplitDirection.HORIZONTAL
+    assert spec.stacked is False
+    assert spec.children[0].stacked is True
+    assert spec.children[1] == EditorLayoutSpec.leaf("editor.a.2")
+
+
 def test_attach_preserves_stack_direction_and_orientation(
     manager: AreaManager, controller: AreaEditorController
 ) -> None:

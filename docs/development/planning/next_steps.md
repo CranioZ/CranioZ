@@ -91,13 +91,14 @@ refinements. See §2.7 and §10.4.
 | Phase 4B slice — Editor Tab Bar Delivery 3 (functional contract) | Complete 2026-12-02 |
 | Phase 4B slice — Editor Tab Bar Delivery 3 visual correction | Complete 2026-12-02 |
 | Phase 4B slice — Workspace layout and Top Bar refinements | Complete 2026-12-02 |
+| Phase 4B slice — Editor duplicate split | Complete 2026-12-02 |
 
 ### 2.2 Current Validation Baseline
 
 Last recorded baseline after the Editor Tab Bar Workspace refinements,
 2026-12-02:
 
-- 2115 passed.
+- 2123 passed.
 - 0 failed.
 - 0 errors.
 - 2 skipped.
@@ -106,12 +107,18 @@ Last recorded baseline after the Editor Tab Bar Workspace refinements,
 - `ruff format --check` clean (674 files).
 - `mypy src` clean (333 source files).
 
-- 2026-12-02, after Editor Tab Bar Workspace refinements:
-  2115 passed, 2 skipped, 674 files formatted, 333 source files
+- 2026-12-02, after split-icon correction:
+  2123 passed, 2 skipped, 674 files formatted, 333 source files
   type-checked.
 
 The previous baselines, in order:
 
+- 2026-12-02, after Editor duplicate split:
+  2122 passed, 2 skipped, 674 files formatted, 333 source files
+  type-checked.
+- 2026-12-02, after Editor Tab Bar Workspace refinements:
+  2115 passed, 2 skipped, 674 files formatted, 333 source files
+  type-checked.
 - 2026-12-02, after Editor Tab Bar Delivery 3 visual correction:
   2111 passed, 2 skipped, 674 files formatted, 333 source files
   type-checked.
@@ -328,8 +335,10 @@ remains empty; no synthetic Editor instance is inserted. A removed Editor
 is retained by the controller, so `+` can restore that instance from the
 empty shell. Selecting other Editors from the catalog still depends on
 the list dialog from Delivery 4.
-Split Horizontal and Split Vertical remain local controls until the
-Area-split increment connects them.
+Split Horizontal and Split Vertical now duplicate the active Editor
+into a new independent instance inside the same Area. Each operation
+creates a unique instance ID, initializes a fresh EditorContext, and
+preserves any existing Stack as one side of the new split.
 
 Delivery 3 completed the functional contract on 2026-12-02.
 `Area.maximized_editor_id` stores the maximized state in the model
@@ -354,9 +363,8 @@ toggles the MainWindow between maximized and normal.
 The confirmed model permits the same Editor type to be opened in
 multiple Area regions. Each opening is an independent Editor instance
 with its own Views, Active View, presentation state, and lifecycle;
-instances do not know about one another. After an Area split, both Tab
-Bars will expose the same Editor catalog with independent selection.
-Area split remains outside this slice in `editor_tab_bar_slice.md`.
+instances do not know about one another. Duplicate splits create two
+independent panes with separate presentation state and Tab Bars.
 
 **Visual correction complete (2026-12-02).** The isolated Stack covers
 the whole Workspace while preserving the Editor's internal grid of
@@ -366,8 +374,8 @@ Stack for a 1000×700 Workspace, resize tracking, close cleanup, and
 the original two-Area composition after restoration. Details are in
 `editor_tab_bar_slice.md` §8.
 
-Validation after the Workspace refinements is recorded in §2.2
-(2115 passed, 2 skipped).
+Validation after the duplicate-split implementation is recorded in
+§2.2 (2123 passed, 2 skipped).
 
 Before Delivery 4, resolve the category mapping for the Editor List
 Dialog (§4.2 of `editor_tab_bar_slice.md`) and connect
@@ -385,8 +393,7 @@ to an empty tuple.
 4. Connect the Central Tab Bar `+` action to the dialog and attach only
    the Editor confirmed by the user.
 5. Add dialog, attach, cancellation, empty-catalog, and i18n tests.
-6. Run full validation, record the new baseline, close Delivery 4, and
-   then start the separate Area-split increment.
+6. Run full validation, record the new baseline, and close Delivery 4.
 
 ## 3. Immediate Priorities
 
@@ -410,9 +417,10 @@ Professional capabilities are future backlog work. They do not block
 Phase 4B.
 
 The active parallel Workspace slice is the Editor Tab Bar plan.
-Deliveries 1, 2, and 3 are complete, including the visual correction.
-Delivery 4 is next after resolving the Editor category mapping. It must
-not expand into Flow mutation, Area split, or general module management.
+Deliveries 1, 2, and 3, the Workspace refinements, and duplicate Area
+splits are complete. Delivery 4 is next after resolving the Editor
+category mapping. It must not expand into Flow mutation or general
+module management.
 
 ## 4. Sprint L — Closed Professional Module Scope
 
@@ -644,7 +652,7 @@ It does not implement workflow execution. `WorkflowEngine` and Flow execution be
 | Crash recovery | Planned | Phase 8 |
 | Configurable autosave interval via UI | Planned | Phase 8 |
 | Delivery 3 visual correction — maximized Editor covers the Workspace | Complete 2026-12-02 | §2.7, §10.4, `editor_tab_bar_slice.md` §8 |
-| Area split (horizontal/vertical) wiring for the Tab Bar controls | Planned | Subsequent Phase 4B increment |
+| Area split (horizontal/vertical) duplicate wiring | Complete 2026-12-02 | `editor_tab_bar_slice.md` §8.8 |
 | `EditorListDialog` and real catalog for `available_editors()` | Planned | Delivery 4 |
 
 ### 7.1 Logs Monitor
@@ -896,11 +904,12 @@ and clearing/reloading the Workspace also release the surface.
 
 The Editor's internal grid of Views remains intact. The 2×2 grid now
 uses stretch factors instead of fixed splitter sizes. Verification is
-recorded in editor_tab_bar_slice.md §8; the new baseline is 2115
+recorded in editor_tab_bar_slice.md §8; the new baseline is 2123
 passed and 2 skipped. Delivery 4 is no longer blocked by this item.
 The follow-up refinements also hide Tab Bars in LEFT, RIGHT, and BOTTOM,
 apply the Workspace width/height ratios, and support Top Bar double-click
-maximize/restore.
+maximize/restore. Split Horizontal/Vertical duplicate the active Editor
+in an independent pane.
 
 10.5 Deferred Work Explicitly Outside This Scope
 Do not implement as part of Scene autosave:

@@ -121,8 +121,8 @@ _DEFAULT_GLYPHS: Final[dict[str, str]] = {
     "plus": "＋",  # noqa: RUF001 - fullwidth plus matches other add actions
     "expand_content": "⛶",
     "minimize": "▁",
-    "split_horizontal": "☰",
-    "split_vertical": "▥",
+    "split_horizontal": "▥",
+    "split_vertical": "☰",
     "eye-open": "👁",
     "eye-closed": "⊘",
     "clear": "✕",
