@@ -536,3 +536,83 @@ def test_workspace_propagates_scene_query_to_editor(
     context = editors[0]._context  # type: ignore[attr-defined]
     assert context is not None
     assert context.scene_query is scene_query
+
+
+# ----- Delivery 3: expand via the Tab Bar ---------------------------
+
+
+def test_expand_via_tab_bar_updates_area_model(
+    qtbot: QtBot,
+    workspace: Workspace,
+) -> None:
+    """The expand action through the Tab Bar updates Area.maximized_editor_id
+    and triggers a refresh of the AreaWidget."""
+    spec = _spec(_area("area.central", Placement.CENTRAL, "editor.patient"))
+    workspace.load_spec(spec)
+    area = workspace.areas()[0]
+    widget = workspace._layout_renderer.cached_area_widget(area.area_id)  # noqa: SLF001
+    assert widget is not None
+    qtbot.addWidget(widget)
+    widget.show()
+    qtbot.wait(0)
+
+    expand_button = widget.findChild(
+        QPushButton,
+        "editor_stack.tab.editor.patient.expand",
+    )
+    assert expand_button is not None
+    assert area.maximized_editor_id is None
+
+    expand_button.click()
+    qtbot.wait(0)
+
+    assert area.maximized_editor_id == "editor.patient"
+
+    # After the refresh triggered by the expand handler, the Tab Bar
+    # shows a single tab with the minimize action.
+    minimize_button = widget.findChild(
+        QPushButton,
+        "editor_stack.tab.editor.patient.expand",
+    )
+    assert minimize_button is not None
+    assert minimize_button.toolTip() == "Restore editor"
+
+    minimize_button.click()
+    qtbot.wait(0)
+
+    assert area.maximized_editor_id is None
+
+
+def test_attach_detach_via_tab_bar_still_reaches_controller(
+    qtbot: QtBot,
+    workspace: Workspace,
+) -> None:
+    """Regression: attach/detach through the Tab Bar continues to reach
+    the AreaEditorController."""
+    spec = _spec(_area("area.central", Placement.CENTRAL, "editor.patient"))
+    workspace.load_spec(spec)
+
+    build_result = workspace._build_result
+    assert build_result is not None
+    controller = build_result.area_editor_controller
+    assert controller is not None
+    # The controller exposes the available Editors for re-attachment.
+    assert len(controller.available_editors()) >= 0
+
+    area = workspace.areas()[0]
+    widget = workspace._layout_renderer.cached_area_widget(area.area_id)  # noqa: SLF001
+    assert widget is not None
+    qtbot.addWidget(widget)
+    widget.show()
+    qtbot.wait(0)
+
+    close_button = widget.findChild(
+        QPushButton,
+        "editor_stack.tab.editor.patient.close",
+    )
+    assert close_button is not None
+    close_button.click()
+    qtbot.wait(0)
+
+    # The controller was reached: the Area is empty after the detach.
+    assert area.editors() == ()

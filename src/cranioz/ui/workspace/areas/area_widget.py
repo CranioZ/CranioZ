@@ -42,6 +42,7 @@ class AreaWidget(QWidget):
         debug_colors: bool = False,
         attach_handler: Callable[[str], None] | None = None,
         detach_handler: Callable[[str, str], None] | None = None,
+        expand_handler: Callable[[str, str | None], None] | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -51,12 +52,14 @@ class AreaWidget(QWidget):
         self._content_widgets: dict[str, QWidget] = {}
         self._attach_handler = attach_handler
         self._detach_handler = detach_handler
+        self._expand_handler = expand_handler
         self._attach_enabled = True
 
         self._area_layout_renderer = AreaLayoutRenderer(
             icon_provider=icon_provider,
             close_handler=self._on_editor_close_requested,
             add_handler=(self._on_editor_add_requested if attach_handler is not None else None),
+            expand_handler=self._on_editor_expand_toggled,
         )
 
         self.setObjectName(f"area_widget.{area.area_id}")
@@ -137,6 +140,18 @@ class AreaWidget(QWidget):
         self.editor_close_requested.emit(self._area.area_id, editor_id)
         if self._detach_handler is not None:
             self._detach_handler(self._area.area_id, editor_id)
+
+    def set_expand_handler(
+        self,
+        handler: Callable[[str, str | None], None] | None,
+    ) -> None:
+        """Set or update the expand handler after construction."""
+        self._expand_handler = handler
+        self._area_layout_renderer.set_expand_handler(self._on_editor_expand_toggled)
+
+    def _on_editor_expand_toggled(self, area_id: str, editor_id: str | None) -> None:
+        if self._expand_handler is not None:
+            self._expand_handler(area_id, editor_id)
 
     # ----- Content build / teardown ---------------------------------
     def _clear_layout(self) -> None:

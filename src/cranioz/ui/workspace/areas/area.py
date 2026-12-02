@@ -27,6 +27,11 @@ Sprint H: The Area carries the EditorLayoutSpec that describes how
 its Editors are organized (SINGLE, SPLIT, or STACK). This spec is
 injected by the Workspace after the LayoutBuilder creates the Area.
 
+Phase 4B (Delivery 3): The Area tracks which Editor (if any) is
+maximized in the Tab Bar. Maximization is presentation state and
+lives in the model so it is queryable by the controller and
+persistable in a later phase without touching the widget.
+
 This is a pure UI container. It has no Qt dependency at this level;
 the widget materialization is the LayoutRenderer's job.
 """
@@ -66,6 +71,8 @@ class Area:
         self._placement = placement
         self._editors: list[Editor] = []
         self._active_editor_id: str | None = None
+        # Phase 4B (Delivery 3): maximized Editor in the Tab Bar.
+        self._maximized_editor_id: str | None = None
         self._visible = True
         # Sprint H: The Editor Layout Tree spec (optional).
         self._editor_layout_spec: EditorLayoutSpec | None = None
@@ -117,6 +124,8 @@ class Area:
         Returns the removed Editor, or None if not found.
         If the removed Editor was active, the next hosted Editor
         becomes active. If no Editors remain, the active id is cleared.
+        If the removed Editor was maximized, the maximized state is
+        cleared (a removed Editor cannot remain maximized).
         Removing the last Editor does NOT remove the Area. An empty
         Area is a valid state, especially for the CENTRAL Area.
         """
@@ -125,6 +134,8 @@ class Area:
                 removed = self._editors.pop(index)
                 if self._active_editor_id == editor_id:
                     self._active_editor_id = self._editors[0].editor_id if self._editors else None
+                if self._maximized_editor_id == editor_id:
+                    self._maximized_editor_id = None
                 return removed
         return None
 
@@ -172,6 +183,24 @@ class Area:
             raise AreaError(f"editor_id is not hosted by this Area: {editor_id}")
         self._active_editor_id = editor_id
 
+    # ----- Maximized Editor (Phase 4B, Delivery 3) -------------------
+
+    @property
+    def maximized_editor_id(self) -> str | None:
+        """Return the Editor currently maximized in the Tab Bar, if any."""
+        return self._maximized_editor_id
+
+    def set_maximized_editor(self, editor_id: str | None) -> None:
+        """Set or clear the maximized Editor.
+
+        ``None`` clears the maximized state (all Editors are shown).
+        A non-None ``editor_id`` must be hosted by this Area; otherwise
+        AreaError is raised.
+        """
+        if editor_id is not None and not self.contains(editor_id):
+            raise AreaError(f"editor_id is not hosted by this Area: {editor_id}")
+        self._maximized_editor_id = editor_id
+
     # ----- Sprint H: Editor Layout Spec ------------------------------
 
     @property
@@ -195,5 +224,6 @@ class Area:
             f"placement={self._placement.value!r}, "
             f"visible={self._visible}, "
             f"editors={len(self._editors)}, "
-            f"active={self._active_editor_id!r})"
+            f"active={self._active_editor_id!r}, "
+            f"maximized={self._maximized_editor_id!r})"
         )

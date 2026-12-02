@@ -2,9 +2,9 @@
 
 **Document type:** Development action plan and handoff
 **Status:** Active
-**Current phase:** Phase 4B — Editor Tab Bar slice (Delivery 3 next)
+**Current phase:** Phase 4B — Editor Tab Bar slice (Delivery 3 functional; visual correction pending before Delivery 4)
 **Last closed phase:** Phase 4A — Imaging Core & Rendering Validation (closed 2026-11-30)
-**Last updated:** 2026-12-01
+**Last updated:** 2026-12-02
 
 ---
 
@@ -24,6 +24,7 @@ This document defines the immediate development priorities, execution sequence, 
 | `professional.md` | Professional profile domain and persistence |
 | `monitor_logs.md` | Logs Monitor specification |
 | ADRs | Accepted architectural decisions and constraints |
+| `editor_tab_bar_slice.md` | Current Phase 4B slice plan and diagnosis (Delivery 3 visual correction in §8) |
 
 The widget catalog must be consulted before creating or modifying reusable system widgets. Widget classification follows ADR-0003.
 
@@ -36,7 +37,9 @@ The Editor Architecture Refactoring (ADR-0015) and Sprints I, J, and K are compl
 Phase 3 closed on 2026-11-27. Sprint L delivered the Professional profile and navigation workflow. The developer determined that the remaining Professional screens neither block nor unlock any phase, so Telas 3–7 and the remaining Professional capabilities are deferred.
 
 **Phase 4A closed on 2026-11-30.** Phase 4B is active; the Editor Tab
-Bar slice has completed Deliveries 1 and 2.
+Bar slice has completed Deliveries 1, 2, and the functional contract of
+Delivery 3. A pending visual correction to Delivery 3 remains open and
+must be resolved before starting Delivery 4. See §2.7 and §10.
 
 ### 2.1 Completed Deliverables
 
@@ -85,13 +88,15 @@ Bar slice has completed Deliveries 1 and 2.
 | Phase 4B slice — Editor attach/detach in existing Areas | Complete 2026-11-30 |
 | Phase 4B slice — Editor Tab Bar Delivery 1 | Complete 2026-12-01 |
 | Phase 4B slice — Editor Tab Bar Delivery 2 | Complete 2026-12-01 |
+| Phase 4B slice — Editor Tab Bar Delivery 3 (functional contract) | Complete 2026-12-02 |
+| Phase 4B slice — Editor Tab Bar Delivery 3 visual correction | Pending — see §2.7 and §10 |
 
 ### 2.2 Current Validation Baseline
 
-Last recorded baseline after Editor Tab Bar Delivery 2 (Phase 4B
-parallel Workspace work), 2026-12-01:
+Last recorded baseline after Editor Tab Bar Delivery 3 (functional
+contract), 2026-12-02:
 
-- 2086 passed.
+- 2102 passed.
 - 0 failed.
 - 0 errors.
 - 2 skipped.
@@ -100,11 +105,14 @@ parallel Workspace work), 2026-12-01:
 - `ruff format --check` clean (674 files).
 - `mypy src` clean (333 source files).
 
-- 2026-12-01, after Editor Tab Bar Delivery 2: 2086 passed, 2 skipped,
-  674 files formatted, 333 source files type-checked.
+- 2026-12-02, after Editor Tab Bar Delivery 3 (functional contract):
+  2102 passed, 2 skipped, 674 files formatted, 333 source files
+  type-checked.
 
 The previous baselines, in order:
 
+- 2026-12-01, after Editor Tab Bar Delivery 2: 2086 passed, 2 skipped,
+  674 files formatted, 333 source files type-checked.
 - 2026-12-01, initial Delivery 2 implementation before visual review:
   2082 passed, 2 skipped.
 - 2026-12-01, after Editor Tab Bar Delivery 1: 2071 passed, 2 skipped.
@@ -288,20 +296,22 @@ injects `attach_handler`/`detach_handler`;
 disposal belongs to `Workspace.clear()`. This slice does not implement
 Flow mutation, `WorkflowEngine`, `PanelRegistry`, or layout persistence.
 
-### 2.7 Phase 4B slice — Editor Tab Bar Deliveries 1 and 2
+### 2.7 Phase 4B slice — Editor Tab Bar Deliveries 1, 2, and 3
 
-Completed on 2026-12-01. `AreaEditorController` now reconciles a LEAF
-with two or more Editors into a bottom-oriented HORIZONTAL STACK
-instead of a SPLIT. `EditorStack` now accepts a single Editor and
-emits `add_requested`, `expand_toggled`, and `close_requested`.
+Deliveries 1 and 2 completed on 2026-12-01. `AreaEditorController` now
+reconciles a LEAF with two or more Editors into a bottom-oriented
+HORIZONTAL STACK instead of a SPLIT. `EditorStack` now accepts a single
+Editor and emits `add_requested`, `expand_toggled`, and
+`close_requested`.
 
 Delivery 2 materializes the Tab Bar for every Editor leaf, including a
 single-Editor Stack. The active tab exposes expand/minimize and close
 actions; inactive tabs do not. The Tab Bar floats over the lower edge
-of the Editor content. Only add, Split Horizontal, and Split Vertical
-appear to the right of the tabs; Grid View was removed. The floating
-`+` overlay and the duplicate per-Editor close header were removed.
-Existing add/detach callbacks remain reachable through the Tab Bar.
+of the Editor content. The controls to the right of the tabs are, in
+left-to-right order, Split Horizontal, Split Vertical, and Add. Grid
+View was removed. The floating `+` overlay and the duplicate per-Editor
+close header were removed. Existing add/detach callbacks remain
+reachable through the Tab Bar.
 
 When the last Editor is removed, the Area retains an empty Editor Stack
 shell with its placeholder page and all Tab Bar controls. The Area model
@@ -312,6 +322,16 @@ the list dialog from Delivery 4.
 Split Horizontal and Split Vertical remain local controls until the
 Area-split increment connects them.
 
+Delivery 3 completed the functional contract on 2026-12-02.
+`Area.maximized_editor_id` stores the maximized state in the model
+(Option B, §4.3 resolved). `AreaLayoutRenderer` connects
+`stack.active_editor_changed` → `Area.set_active_editor(...)` and
+`stack.expand_toggled` → `Area.set_maximized_editor(...)`, and forwards
+the latter to an injected `expand_handler` that `Workspace` uses to
+trigger `AreaWidget.refresh()`. When an Editor is maximized,
+`AreaLayoutRenderer.render()` produces a single-tab `EditorStack`, and
+the Tab Bar remains visible (minimize + close + `+` + splits).
+
 The confirmed model permits the same Editor type to be opened in
 multiple Area regions. Each opening is an independent Editor instance
 with its own Views, Active View, presentation state, and lifecycle;
@@ -319,13 +339,26 @@ instances do not know about one another. After an Area split, both Tab
 Bars will expose the same Editor catalog with independent selection.
 Area split remains outside this slice in `editor_tab_bar_slice.md`.
 
-Deliveries 1 and 2 validation are recorded in §2.2. Delivery 3 is next
-and must synchronize the visible active tab with `Area.active_editor_id`
-and wire expand state once the ownership question is resolved.
+Deliveries 1 and 2 validation are recorded in §2.2. Delivery 3's
+functional contract validation is recorded in §2.2 (2102 passed,
+2 skipped).
 
-Before Delivery 3, resolve whether maximized Editor state belongs to
-`Area` or to widget presentation state. Before Delivery 4, resolve the
-category mapping for the Editor List Dialog and connect
+**Pending visual correction to Delivery 3 (2026-12-02).** Visual
+review of Delivery 3 found that a maximized Editor does not expand to
+fill the Area. The functional flow is correct — the signal reaches the
+model, the model updates, and the Area re-renders with a single tab —
+but the Editor content keeps its intrinsic size and leaves empty
+space above the floating Tab Bar. The corrected behavior should fill
+the entire Area while preserving the Editor's internal grid of Views
+(ADR-0013 §2.3). The diagnosis, hypothesis, proposed correction in
+`EditorStack`, and verification plan are recorded in
+`editor_tab_bar_slice.md` §8. This correction must land before
+Delivery 4 (the Editor List Dialog). It does not change the functional
+contract of Delivery 3 and should add tests without weakening existing
+ones.
+
+Before Delivery 4, resolve the category mapping for the Editor List
+Dialog (§4.2 of `editor_tab_bar_slice.md`) and connect
 `available_editors()` to a real catalog source; it currently defaults
 to an empty tuple.
 
@@ -335,13 +368,6 @@ The DICOM visualization bug is considered resolved and must not be reopened
 as an active task. Phase 4A closed on 2026-11-30.
 
 1. [Completed 2026-11-30] Phase 4A — Imaging Core & Rendering Validation.
-   - Phantom and geometry/intensity tests.
-   - Axial, coronal, and sagittal MPR migration to `vtkImageReslice`.
-   - Plane-specific `QImage` display orientation.
-   - Scene persistence, revision tracking, and Scene-level autosave.
-   - `RenderingAdapter` role materialized in `SceneBridge`.
-   - `vtkImageReslice` benchmark on the 400×400×248 clinical-scale volume.
-   - Rendering acceptance criteria §4A.4 items 1–9.
 2. Phase 4B — Import & Visualization UI.
    - Unified Import Dialog and category-specific importers.
    - Resource preview and management.
@@ -357,10 +383,11 @@ Professional Telas 3–7, L.0.2 Deliveries C/D, and the remaining
 Professional capabilities are future backlog work. They do not block
 Phase 4B.
 
-The active parallel Workspace slice is the Editor Tab Bar plan. Deliveries
-1 and 2 are complete; Delivery 3 must connect tab selection and expand
-state to the Area model. It must not expand into Flow mutation, Area split,
-or general module management.
+The active parallel Workspace slice is the Editor Tab Bar plan.
+Deliveries 1, 2, and the functional contract of Delivery 3 are complete.
+The pending visual correction to Delivery 3 (§2.7 and §10.4) must be
+resolved before starting Delivery 4. It must not expand into Flow
+mutation, Area split, or general module management.
 
 ## 4. Sprint L — Closed Professional Module Scope
 
@@ -591,6 +618,9 @@ It does not implement workflow execution. `WorkflowEngine` and Flow execution be
 | Backup rotation | Planned | Phase 8 |
 | Crash recovery | Planned | Phase 8 |
 | Configurable autosave interval via UI | Planned | Phase 8 |
+| Delivery 3 visual correction — maximized Editor must fill the Area | Pending | §2.7, §10.4, `editor_tab_bar_slice.md` §8 |
+| Area split (horizontal/vertical) wiring for the Tab Bar controls | Planned | Subsequent Phase 4B increment |
+| `EditorListDialog` and real catalog for `available_editors()` | Planned | Delivery 4 |
 
 ### 7.1 Logs Monitor
 
@@ -668,7 +698,7 @@ Do not reduce test coverage merely to obtain a passing suite.
 
 Record the execution date and actual results after each completed delivery.
 
-10. Next Handoff
+Next Handoff
 10.1 Completed — MPR migrations and orientation (2026-11-29; corrected 2026-11-30)
 [Completed 2026-11-29] Axial plane migrated to vtkImageReslice.
 Contract: arr == np.flipud(volume.data[k].T), shape (nx, ny),
@@ -774,21 +804,21 @@ No lock, no TaskManager, no additional concurrency abstractions. The GUI thread 
 scene_from_dict baseline: a Scene loaded from disk is, by definition, already persisted. scene_from_dict calls Scene.mark_clean() before returning, so the loaded Scene starts at revision == 0 and does not trigger autosave immediately after opening a clean project.
 
 10.3.3 Scene.revision table (approved, implemented 2026-11-30)
-Método	Comportamento	Incrementa revision?
-add_object	Inclusão bem-sucedida	Sim
-add_object	Objeto duplicado (exception)	Não
-remove_object	Remoção bem-sucedida	Sim
-remove_object	Objeto inexistente (exception)	Não
-set_parent	Pai diferente do atual	Sim
-set_parent	Mesmo pai	Não
-clear_parent	Remove pai existente	Sim
-clear_parent	Objeto já é root	Não
-set_transform	Transform diferente	Sim
-set_transform	Transform idêntico	Não
-add_relationship	Inclusão bem-sucedida	Sim
-remove_relationship	Relação removida	Sim
-remove_relationship	Relação inexistente	Não
-mark_clean	Sempre	Reseta para 0 (não incrementa)
+Método Comportamento Incrementa revision?
+add_object Inclusão bem-sucedida Sim
+add_object Objeto duplicado (exception) Não
+remove_object Remoção bem-sucedida Sim
+remove_object Objeto inexistente (exception) Não
+set_parent Pai diferente do atual Sim
+set_parent Mesmo pai Não
+clear_parent Remove pai existente Sim
+clear_parent Objeto já é root Não
+set_transform Transform diferente Sim
+set_transform Transform idêntico Não
+add_relationship Inclusão bem-sucedida Sim
+remove_relationship Relação removida Sim
+remove_relationship Relação inexistente Não
+mark_clean Sempre Reseta para 0 (não incrementa)
 10.3.4 Delivered files
 Created:
 
@@ -809,7 +839,7 @@ revision semantics.
 src/cranioz/ui/main_window.py — 5 s autosave timer, dirty tracking,
 final save, and project-switch ordering.
 
-src/cranioz/__main__.py — production wiring uses one
+src/cranioz/main.py — production wiring uses one
 FilesystemSceneProvider for both ports.
 
 Scene, provider, and MainWindow tests were extended.
@@ -832,7 +862,35 @@ None. Phase 4A closed on 2026-11-30.
 The oblique-direction phantom remains deferred to Phase 7
 (next_steps.md §10.2 item 2) and is not a Phase 4A acceptance item.
 
-10.4 Deferred Work Explicitly Outside This Scope
+10.4 Phase 4B Editor Tab Bar — pending visual correction
+[Pending 2026-12-02] The functional contract of Delivery 3 is
+complete (model, signals, handlers, single-tab render), but a
+maximized Editor does not expand to fill the Area. The Editor
+content keeps its intrinsic size and leaves empty space above the
+floating Tab Bar.
+
+The diagnosis, hypothesis, proposed correction in EditorStack,
+and verification plan are recorded in
+editor_tab_bar_slice.md §8. The correction must:
+
+Keep the maximized Editor's internal grid of Views intact
+(ADR-0013 §2.3). The maximize action belongs to the Area, not to
+the Editor's internal View layout.
+
+Stretch the EditorStack's internal QStackedWidget and the
+Editor content to fill the Area, without modifying
+AreaWidget.refresh or Workspace._wire_area_editors (the
+functional contract is correct).
+
+Preserve the existing baseline (2102 passed, 2 skipped) and add
+tests that cover the maximized layout without weakening current
+tests.
+
+Record the new baseline in §2.2 and close the pending item in
+§2.7 after the correction is validated. Delivery 4
+(EditorListDialog) must not start until this correction lands.
+
+10.5 Deferred Work Explicitly Outside This Scope
 Do not implement as part of Scene autosave:
 
 Explicit Save button for Scene (UI, i18n, icon, visual dirty state).
@@ -849,7 +907,7 @@ Configurable autosave interval via UI.
 
 Multiple Scenes per Project.
 
-10.5 Pendências registradas para A-Parte-1
+10.6 Pendências registradas para A-Parte-1
 These are not part of the autosave scope and must not be addressed here:
 
 add_relationship allows duplicate relationships; scene.md §14 says "Duplicate relationships should not be silently created." The current behavior is kept; alignment is deferred to A-Parte-1.
@@ -878,5 +936,7 @@ ADR-0016 — ProjectIndex synchronization.
 ADR-0018 — Professional module SQLite persistence.
 
 monitor_logs.md — deferred Logs Monitor specification.
+
+docs/development/planning/editor_tab_bar_slice.md — current Phase 4B slice, including §8 (pending visual correction to Delivery 3).
 
 Authority: implementation_plan.md defines phase scope and completion criteria. ADRs define accepted architectural constraints. widget_catalog.md defines reusable widget contracts. This document defines immediate execution priorities and handoff.
