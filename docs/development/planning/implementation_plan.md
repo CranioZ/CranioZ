@@ -3,7 +3,7 @@
 **Document type:** Roadmap and execution plan
 **Status:** Living document
 **Scope:** Phased implementation of the CranioZ platform, from foundation to release
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-02
 
 ---
 
@@ -57,8 +57,8 @@ The roadmap contains eleven phases. Phase 4 is divided into two milestones to is
 | 1 | Contracts, Core Domain & i18n | Complete | Domain contracts, repositories, localization |
 | 2 | Workspace Engine & Icons | Complete | Workspace, themes, icon infrastructure |
 | 3 | Project, Home Page & Professional Module | Complete | Project lifecycle, Professional module foundation |
-| 4A | Imaging Core & Rendering Validation | In progress | DICOM-to-Scene pipeline, Scene persistence, validated MPR/3D |
-| 4B | Import & Visualization UI | Planned | Import Dialog, layouts, tools, presets |
+| 4A | Imaging Core & Rendering Validation | Complete | DICOM-to-Scene pipeline, Scene persistence, validated MPR/3D |
+| 4B | Import & Visualization UI | In progress | Workspace/Editor interactions, Import Dialog, layouts, tools, presets |
 | 5 | Clinical Flows & Panel Registry | Planned | WorkflowEngine, panels, layout persistence |
 | 6 | Clinical Pipeline | Planned | Segmentation, cephalometry, osteotomy, guides |
 | 7 | Scientific Validation | Planned | Geometric, clinical, usability validation |
@@ -80,7 +80,12 @@ The appearance architecture is documented in `../../architecture/appearance`.
 
 Phases 0, 1, 2, and 3 are closed. The Editor Architecture Refactoring (ADR-0015) is complete.
 
-Phase 4A is closed. Phase 4B is the next planned milestone. The remaining Professional screens are deferred and do not block any phase.
+Phase 4A is closed. Phase 4B is active. The Workspace/Editor slice has
+completed Editor attach/detach, the Editor Tab Bar, workspace focus and
+sizing refinements, duplicate splits, and their regression coverage.
+The Editor List Dialog and the broader Phase 4B visualization scope
+remain pending. The remaining Professional screens are deferred and do
+not block any phase.
 
 ### 5.1 Completed Work
 
@@ -105,6 +110,10 @@ Phase 4A is closed. Phase 4B is the next planned milestone. The remaining Profes
 | Phase 4A.2 (autosave) | 4A | `ScenePersistence` Protocol, `FilesystemSceneProvider.save`, `MainWindow` autosave, bootstrap wiring | Complete 2026-11-30 |
 | Phase 4A.3 | 4A | `RenderingAdapter` role materialized in `SceneBridge`; dirty synchronization tests | Complete 2026-11-30 |
 | Phase 4A.4 | 4A | Rendering acceptance, benchmark, clinical visual validation, and Phase 4A closure | Complete 2026-11-30 |
+| Editor attach/detach | 4B | AreaEditorController, Tab Bar attach/detach callbacks, empty EditorStack shell | Complete 2026-11-30 |
+| Editor Tab Bar | 4B | Tab Bar actions, active-tab synchronization, workspace-level maximized Editor, sizing and Top Bar refinements | Complete 2026-12-02 |
+| Editor duplicate split | 4B | Horizontal/vertical split duplicates the active Editor with an independent instance and context | Complete 2026-12-02 |
+| Editor List Dialog | 4B | Real available-Editor catalog, categorized dialog, and `+` integration | Next |
 
 ### 5.2 Sprint L — Professional Module
 
@@ -503,6 +512,15 @@ the Windows acceptance suite are complete.
 
 **Goal:** Expand the validated imaging core into the complete import and visualization interface.
 
+**Current state (2026-12-02):** In progress. The Workspace/Editor
+interaction slice is complete: Editors can attach, detach, stack,
+duplicate through horizontal/vertical splits, maximize over the
+Workspace, restore, and synchronize their active state with the Area
+model. Non-central Tab Bars are temporarily hidden. The next increment
+is the Editor List Dialog; the import, resource-management, dynamic
+viewer-layout, tool, and clinical-visualization deliverables below
+remain pending.
+
 #### 4B.1 Unified Import Dialog
 
 - `ImportManager` with categories:
@@ -537,6 +555,10 @@ Implement `ViewerLayoutManager` supporting:
 - Active and inactive view states.
 - Viewer maximization and restoration.
 
+Editor-level maximization/restoration and Area split duplication are
+already complete. `ViewerLayoutManager`, configurable layouts, and
+view-specific maximum-size rules remain pending.
+
 #### 4B.4 Visualization Tools
 
 **2D tools:**
@@ -569,9 +591,15 @@ Implement `ViewerLayoutManager` supporting:
 - Remove debug bounding geometry.
 - Validate VTK resource lifecycle.
 
-**Tests:** Import Dialog integration, resource management, ViewerLayoutManager, tool behavior, LUT selection, presets, UI rendering, and performance.
+**Tests:** Workspace/Editor attach, detach, tab synchronization,
+maximization, sizing, duplicate split, and lifecycle behavior are
+covered. Import Dialog, resource management, ViewerLayoutManager, tool
+behavior, LUT selection, preset, UI rendering, and performance tests
+remain pending with their deliverables.
 
-**Status:** Planned.
+**Status:** In progress. The Workspace/Editor slice is complete; the
+Editor List Dialog is next, followed by import/resource management,
+dynamic viewer layouts, tools, and clinical visualization.
 
 ### Phase 5 — Clinical Flows & Panel Widget Registry
 
@@ -950,22 +978,29 @@ to that path must rerun the Phase 4A acceptance checks.
 
 ### 9.6 Validation Baseline
 
-The last recorded full validation baseline, rerun on 2026-11-30 after the
-standard-DICOM MPR orientation correction, is:
+The last recorded full validation baseline, rerun on 2026-12-02 after
+the split-icon correction, is:
 
-- 2049 passed.
+- 2123 passed.
 - 0 failed.
 - 0 errors.
 - 2 skipped.
 - `ruff check` clean.
-- `ruff format --check` clean (670 files).
-- `mypy src` clean (332 source files).
+- `ruff format --check` clean (674 files).
+- `mypy src` clean (333 source files).
 
 The baseline covers the complete `pytest -q` suite, including the three
 benchmark tests. Benchmark timings are recorded separately in §9.6.1.
 
 Previous baselines, in order:
 
+- 2026-12-02, after the Editor duplicate split: 2122 passed,
+  2 skipped.
+- 2026-12-02, after Editor Tab Bar Workspace refinements: 2115 passed,
+  2 skipped.
+- 2026-12-02, after Editor Tab Bar Delivery 3: 2102 passed, 2 skipped.
+- 2026-11-30, after standard-DICOM MPR orientation correction:
+  2049 passed, 2 skipped.
 - 2026-11-30, after Scene autosave: 2032 passed, 2 skipped, 0 failed;
   `ruff` and formatting clean (664 files); `mypy src` clean
   (332 source files).
