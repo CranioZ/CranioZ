@@ -35,7 +35,8 @@ The Editor Architecture Refactoring (ADR-0015) and Sprints I, J, and K are compl
 
 Phase 3 closed on 2026-11-27. Sprint L delivered the Professional profile and navigation workflow. The developer determined that the remaining Professional screens neither block nor unlock any phase, so Telas 3–7 and the remaining Professional capabilities are deferred.
 
-**Phase 4A closed on 2026-11-30.** Phase 4B is the next planned milestone.
+**Phase 4A closed on 2026-11-30.** Phase 4B is active; the Editor Tab
+Bar slice has completed Delivery 1.
 
 ### 2.1 Completed Deliverables
 
@@ -297,6 +298,17 @@ instances do not know about one another. After an Area split, both Tab
 Bars will expose the same Editor catalog with independent selection.
 Area split and the visible Tab Bar remain future deliveries in
 `editor_tab_bar_slice.md`.
+
+Delivery 1 validation is recorded in §2.2. Delivery 2 is next and must
+register the existing SVG assets, render the Tab Bar for both single-
+and multi-Editor Stacks, and remove the floating `+` plus the duplicate
+per-Editor close header.
+
+Before Delivery 3, resolve whether maximized Editor state belongs to
+`Area` or to widget presentation state. Before Delivery 4, resolve the
+category mapping for the Editor List Dialog and connect
+`available_editors()` to a real catalog source; it currently defaults
+to an empty tuple.
 
 ## 3. Immediate Priorities
 
