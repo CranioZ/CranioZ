@@ -72,7 +72,7 @@ from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QResizeEvent, QShowEvent
-from PySide6.QtWidgets import QSplitter, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QSizePolicy, QSplitter, QVBoxLayout, QWidget
 
 from cranioz.application.project.context import ProjectContext
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
@@ -83,6 +83,7 @@ from cranioz.ui.workspace.areas.area import Area
 from cranioz.ui.workspace.areas.area_editor_controller import AreaEditorController
 from cranioz.ui.workspace.areas.area_manager import AreaManager
 from cranioz.ui.workspace.areas.area_widget import AreaWidget
+from cranioz.ui.workspace.areas.editor_stack import EditorStack
 from cranioz.ui.workspace.areas.placement import Placement
 from cranioz.ui.workspace.layout.layout_builder import BuildResult, LayoutBuilder
 from cranioz.ui.workspace.layout.layout_renderer import LayoutRenderer
@@ -173,6 +174,7 @@ class Workspace(QWidget):
         self._layout_state = WorkspaceLayoutState()
         self._build_result: BuildResult | None = None
         self._root_widget: QWidget | None = None
+        self._maximized_stack: EditorStack | None = None
 
         self._layout_update_timer = QTimer(self)
         self._layout_update_timer.setSingleShot(True)
@@ -186,6 +188,13 @@ class Workspace(QWidget):
 
         self._overlay_manager.register(self._top_overlay)
         self._top_overlay.widget().setParent(self)
+
+        self._maximized_editor_overlay = QWidget(self)
+        self._maximized_editor_overlay.setObjectName("workspace.maximized_editor_overlay")
+        self._maximized_editor_layout = QVBoxLayout(self._maximized_editor_overlay)
+        self._maximized_editor_layout.setContentsMargins(0, 0, 0, 0)
+        self._maximized_editor_layout.setSpacing(0)
+        self._maximized_editor_overlay.hide()
 
         if debug_colors:
             self.setStyleSheet("QWidget#workspace { background-color: #ffffff; }")
@@ -239,6 +248,8 @@ class Workspace(QWidget):
 
     def clear(self) -> None:
         """Tear down the current composition."""
+        self._dismiss_maximized_editor()
+
         if self._build_result is not None:
             for area in self._build_result.areas:
                 for editor in area.editors():
@@ -330,6 +341,8 @@ class Workspace(QWidget):
     def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
         super().resizeEvent(event)
         self._schedule_layout_update()
+        if self._maximized_stack is not None:
+            self._position_maximized_editor()
 
     def showEvent(self, event: QShowEvent) -> None:  # noqa: N802
         super().showEvent(event)
@@ -347,28 +360,26 @@ class Workspace(QWidget):
             if widget is None:
                 continue
 
-            aid = area.area_id
-
             def make_attach_handler(
-                aid: str,
+                area: Area,
                 ctrl: AreaEditorController,
                 w: AreaWidget,
             ) -> Callable[[str], None]:
                 def handler(_area_id: str) -> None:
                     available = ctrl.available_editors()
                     if available:
-                        ctrl.attach(available[0], aid)
-                        w.refresh()
+                        ctrl.attach(available[0], area.area_id)
+                        self._sync_area_editor_layout(area, w)
 
                 return handler
 
             def make_detach_handler(
-                aid: str,
+                area: Area,
                 ctrl: AreaEditorController,
                 w: AreaWidget,
             ) -> Callable[[str, str], None]:
                 def handler(_aid: str, eid: str) -> None:
-                    removed = ctrl.detach(eid, aid)
+                    removed = ctrl.detach(eid, area.area_id)
                     if removed is not None:
                         available = tuple(
                             editor
@@ -376,28 +387,28 @@ class Workspace(QWidget):
                             if editor.editor_id != removed.editor_id
                         )
                         ctrl.set_available((removed, *available))
-                        w.refresh()
+                        self._sync_area_editor_layout(area, w)
 
                 return handler
 
             def make_expand_handler(
+                area: Area,
                 w: AreaWidget,
             ) -> Callable[[str, str | None], None]:
                 def handler(_aid: str, _eid: str | None) -> None:
                     # The AreaLayoutRenderer already updated
                     # Area.maximized_editor_id before calling this handler.
-                    # The widget just needs to re-render the new state.
-                    w.refresh()
+                    self._sync_area_editor_layout(area, w)
 
                 return handler
 
             widget.set_attach_handler(
-                make_attach_handler(aid, controller, widget),
+                make_attach_handler(area, controller, widget),
             )
             widget.set_detach_handler(
-                make_detach_handler(aid, controller, widget),
+                make_detach_handler(area, controller, widget),
             )
-            widget.set_expand_handler(make_expand_handler(widget))
+            widget.set_expand_handler(make_expand_handler(area, widget))
 
     def _on_attach_requested(
         self,
@@ -409,7 +420,7 @@ class Workspace(QWidget):
         available = controller.available_editors()
         if available:
             controller.attach(available[0], area_id)
-            widget.refresh()
+            self._sync_area_editor_layout(widget.area(), widget)
 
     def _on_detach_requested(
         self,
@@ -427,13 +438,16 @@ class Workspace(QWidget):
                 if editor.editor_id != removed.editor_id
             )
             controller.set_available((removed, *available))
-            widget.refresh()
+            self._sync_area_editor_layout(widget.area(), widget)
 
     def _schedule_layout_update(self) -> None:
         self._layout_update_timer.start()
 
     def _apply_default_splitter_sizes(self) -> None:
         if self._is_applying_sizes:
+            return
+        if self._maximized_stack is not None:
+            self._position_maximized_editor()
             return
         if self._build_result is None or self._root_widget is None:
             return
@@ -471,9 +485,9 @@ class Workspace(QWidget):
         visible_flags: list[bool] = []
         for i in range(count):
             child = splitter.widget(i)
-            area = getattr(child, "area", lambda: None)() if child is not None else None
-            placements.append(area.placement.value if area else "")
-            visible_flags.append(area.visible if area else False)
+            placement, visible = self._splitter_child_placement(child)
+            placements.append(placement)
+            visible_flags.append(visible)
         left_px = 0
         right_px = 0
         central_indices: list[int] = []
@@ -504,6 +518,15 @@ class Workspace(QWidget):
                 sizes[i] = per_central
             sizes[central_indices[-1]] += available_for_central - per_central * len(central_indices)
         return sizes
+
+    @staticmethod
+    def _splitter_child_placement(child: QWidget | None) -> tuple[str, bool]:
+        if isinstance(child, QSplitter):
+            # The central subtree may contain the Bottom Area, so the
+            # direct child is a splitter rather than an AreaWidget.
+            return Placement.CENTRAL.value, True
+        area = getattr(child, "area", lambda: None)() if child is not None else None
+        return (area.placement.value if area else "", area.visible if area else False)
 
     def _compute_vertical_sizes(self, splitter: QSplitter, total_h: int) -> list[int] | None:
         count = splitter.count()
@@ -558,6 +581,9 @@ class Workspace(QWidget):
     def _reposition_overlays(self) -> None:
         if self._build_result is None or self._root_widget is None:
             return
+        if self._maximized_stack is not None:
+            self._position_maximized_editor()
+            return
         bounds_by_placement = self._layout_renderer.compute_region_bounds(self)
         if not bounds_by_placement:
             return
@@ -597,3 +623,65 @@ class Workspace(QWidget):
                 )
             )
         return tuple(regions)
+
+    def _sync_area_editor_layout(self, area: Area, widget: AreaWidget) -> None:
+        """Refresh an Area, isolating its Editor when the model requires it."""
+        self._dismiss_maximized_editor(reveal_root=False)
+        widget.refresh()
+        if area.maximized_editor_id is not None:
+            self._show_maximized_editor(widget)
+            return
+        if self._root_widget is not None:
+            self._root_widget.show()
+        self._schedule_layout_update()
+        self._reposition_overlays()
+
+    def _show_maximized_editor(self, area_widget: AreaWidget) -> None:
+        """Reparent the active Area's stack to a Workspace-level surface."""
+        stack = area_widget.findChild(EditorStack)
+        if stack is None:
+            _logger.error(
+                "Maximized Area %r has no EditorStack to isolate.",
+                area_widget.area_id,
+            )
+            return
+
+        stack.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        stack.setMinimumSize(0, 0)
+        self._maximized_editor_layout.addWidget(stack)
+        self._maximized_stack = stack
+
+        if self._root_widget is not None:
+            self._root_widget.hide()
+        self._top_overlay.widget().hide()
+        self._maximized_editor_overlay.show()
+        self._position_maximized_editor()
+        stack.show()
+        stack.setFocus()
+        self._reposition_overlays()
+
+    def _dismiss_maximized_editor(self, *, reveal_root: bool = True) -> None:
+        """Release the isolated stack and reveal the normal composition."""
+        stack = self._maximized_stack
+        if stack is None:
+            return
+
+        self._maximized_stack = None
+        stack.detach_contents()
+        self._maximized_editor_layout.removeWidget(stack)
+        stack.setParent(None)
+        stack.deleteLater()
+        self._maximized_editor_overlay.hide()
+
+        if self._top_overlay.is_visible():
+            self._top_overlay.widget().show()
+        if reveal_root and self._root_widget is not None:
+            self._root_widget.show()
+
+    def _position_maximized_editor(self) -> None:
+        """Keep the isolated Editor exactly over the Workspace."""
+        if self._maximized_stack is None:
+            return
+        self._maximized_editor_overlay.setGeometry(self.rect())
+        self._maximized_editor_overlay.raise_()
+        self._maximized_stack.raise_()

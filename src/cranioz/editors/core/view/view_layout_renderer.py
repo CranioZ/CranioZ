@@ -444,7 +444,7 @@ class ViewLayoutRenderer:
 
             outer_splitter.addWidget(top_splitter)
             outer_splitter.addWidget(bottom_splitter)
-            outer_layout.addWidget(outer_splitter)
+            outer_layout.addWidget(outer_splitter, 1)
 
             self._sync_splitters(top_splitter, bottom_splitter)
             self._grid_widgets[key] = container
@@ -473,10 +473,8 @@ class ViewLayoutRenderer:
         bottom_splitter.addWidget(self._render_leaf(bottom_right, views_by_id))
 
         for splitter in (outer_splitter, top_splitter, bottom_splitter):
-            n = splitter.count()
-            if n >= 2:
-                base = 1000 // n
-                splitter.setSizes([base] * n)
+            for index in range(splitter.count()):
+                splitter.setStretchFactor(index, 1)
 
         return container
 

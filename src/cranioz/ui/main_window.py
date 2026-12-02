@@ -131,6 +131,25 @@ class WindowDragFilter(QObject):
         return super().eventFilter(obj, event)
 
 
+class WindowMaximizeDoubleClickFilter(QObject):
+    """Toggle window maximization on a non-button Top Bar double-click."""
+
+    def __init__(
+        self,
+        toggle: Callable[[], None],
+        parent: QObject | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self._toggle = toggle
+
+    def eventFilter(self, obj: QObject, event: QEvent) -> bool:  # noqa: N802
+        if event.type() == QEvent.Type.MouseButtonDblClick and not isinstance(obj, QPushButton):
+            self._toggle()
+            event.accept()
+            return True
+        return super().eventFilter(obj, event)
+
+
 class MainWindow(QMainWindow):
     """Application shell: hosts HomePage and Workspace."""
 
@@ -198,6 +217,10 @@ class MainWindow(QMainWindow):
         self.setMouseTracking(True)
 
         self._drag_filter = WindowDragFilter(self)
+        self._top_bar_double_click_filter = WindowMaximizeDoubleClickFilter(
+            self._toggle_window_maximized,
+            self,
+        )
 
         self._ensure_builtin_tools()
         self._editor_registry.register(PLACEHOLDER_EDITOR_ID, PLACEHOLDER_EDITOR_CLASS)
@@ -517,6 +540,7 @@ class MainWindow(QMainWindow):
         workspace.top_overlay().set_right_content(extras_segment)
 
         workspace.top_overlay().widget().installEventFilter(self._drag_filter)
+        self._install_top_bar_double_click_filter(workspace)
 
         if self._debug_mesh:
             modules_segment.set_modules(
@@ -609,6 +633,20 @@ class MainWindow(QMainWindow):
         else:
             self.showMaximized()
         self._update_window_control_state()
+
+    def _toggle_window_maximized(self) -> None:
+        """Toggle only maximized/restored for the Top Bar double-click."""
+        if self.isFullScreen() or self.isMaximized():
+            self.showNormal()
+        else:
+            self.showMaximized()
+        self._update_window_control_state()
+
+    def _install_top_bar_double_click_filter(self, workspace: Workspace) -> None:
+        """Install the maximize gesture on the Workspace Top Bar tree."""
+        top_widget = workspace.top_overlay().widget()
+        for widget in (top_widget, *top_widget.findChildren(QWidget)):
+            widget.installEventFilter(self._top_bar_double_click_filter)
 
     def _update_window_control_state(self) -> None:
         if self.isFullScreen():

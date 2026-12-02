@@ -49,6 +49,22 @@ def test_single_editor_materializes_an_editor_stack(
     assert widget.findChild(QSplitter) is None
 
 
+def test_non_central_area_hides_editor_tab_bar(
+    qtbot: QtBot,
+    renderer: AreaLayoutRenderer,
+) -> None:
+    area = Area(area_id="area.left", title="Left", placement=Placement.LEFT)
+    area.add_editor(DummyEditor(editor_id="editor.a"))
+    content_widgets: dict[str, QWidget] = {}
+
+    widget = renderer.render(area, content_widgets)
+    qtbot.addWidget(widget)
+
+    assert isinstance(widget, EditorStack)
+    assert widget._switcher.isHidden()
+    assert widget._stack.currentWidget() is not None
+
+
 def test_single_editor_content_is_present(
     qtbot: QtBot,
     renderer: AreaLayoutRenderer,

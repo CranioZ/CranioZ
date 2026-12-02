@@ -22,6 +22,7 @@ from cranioz.ui.workspace.areas.editor_layout_spec import (
     SplitDirection,
 )
 from cranioz.ui.workspace.areas.editor_stack import EditorStack
+from cranioz.ui.workspace.areas.placement import Placement
 
 if TYPE_CHECKING:
     from cranioz.ui.icons.provider import IconProvider
@@ -241,6 +242,7 @@ class AreaLayoutRenderer:
             active_editor_id=active_editor_id,
             area_id=area.area_id,
             add_enabled=self._add_handler is not None,
+            show_switcher=area.placement is Placement.CENTRAL,
             icon_provider=self._icon_provider,
             empty_text=f"{area.title} (empty)",
         )

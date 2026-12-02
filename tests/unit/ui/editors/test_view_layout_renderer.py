@@ -365,3 +365,40 @@ def test_render_2x2_outer_splitter_expands(
     assert outer_splitter is not None
     assert outer_splitter.sizePolicy().horizontalPolicy() == QSizePolicy.Policy.Expanding
     assert outer_splitter.sizePolicy().verticalPolicy() == QSizePolicy.Policy.Expanding
+
+
+def test_render_2x2_splitters_share_available_space(
+    qtbot: QtBot,
+    renderer: ViewLayoutRenderer,
+    views: dict[str, View],
+) -> None:
+    """Every grid splitter must distribute its full available space."""
+    spec = ViewLayoutSpec.split(
+        SplitDirection.VERTICAL,
+        (
+            ViewLayoutSpec.split(
+                SplitDirection.HORIZONTAL,
+                (ViewLayoutSpec.leaf("view.a"), ViewLayoutSpec.leaf("view.b")),
+            ),
+            ViewLayoutSpec.split(
+                SplitDirection.HORIZONTAL,
+                (ViewLayoutSpec.leaf("view.c"), ViewLayoutSpec.leaf("view.d")),
+            ),
+        ),
+    )
+    root = renderer.render(spec, views)
+    qtbot.addWidget(root)
+    root.resize(800, 600)
+    root.show()
+    qtbot.wait(0)
+
+    splitters = root.findChildren(QSplitter)
+    assert len(splitters) == 3
+    for splitter in splitters:
+        assert splitter.count() == 2
+        total = (
+            splitter.width()
+            if splitter.orientation() == Qt.Orientation.Horizontal
+            else splitter.height()
+        )
+        assert sum(splitter.sizes()) >= total - splitter.handleWidth()

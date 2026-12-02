@@ -50,6 +50,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 import pytest
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QPushButton, QWidget
 from pytestqt.qtbot import QtBot
 from tests.conftest import make_icon_provider, make_theme_service
@@ -286,6 +287,47 @@ def test_load_spec_four_areas(workspace: Workspace) -> None:
         "area.left",
         "area.right",
     ]
+
+
+def test_center_width_remains_dominant_with_bottom_area_visible(
+    qtbot: QtBot,
+    workspace: Workspace,
+) -> None:
+    spec = _spec(
+        _area("area.left", Placement.LEFT, "editor.object_list"),
+        _area("area.central", Placement.CENTRAL, "editor.viewport_3d"),
+        _area("area.right", Placement.RIGHT, "editor.properties"),
+        _area("area.bottom", Placement.BOTTOM, "editor.console"),
+    )
+    workspace.resize(1200, 800)
+    workspace.load_spec(spec)
+    workspace.set_area_visible(Placement.LEFT, True)
+    workspace.set_area_visible(Placement.RIGHT, True)
+    workspace.set_area_visible(Placement.BOTTOM, True)
+    workspace.show()
+    qtbot.waitExposed(workspace)
+    qtbot.wait(100)
+
+    horizontal = next(
+        splitter
+        for splitter in workspace._layout_renderer._split_widgets.values()  # noqa: SLF001
+        if splitter.orientation() == Qt.Orientation.Horizontal and splitter.count() == 3
+    )
+    sizes = horizontal.sizes()
+    total = sum(sizes)
+    assert total > 0
+    central_widget = workspace._layout_renderer.cached_area_widget("area.central")  # noqa: SLF001
+    left_widget = workspace._layout_renderer.cached_area_widget("area.left")  # noqa: SLF001
+    right_widget = workspace._layout_renderer.cached_area_widget("area.right")  # noqa: SLF001
+    bottom_widget = workspace._layout_renderer.cached_area_widget("area.bottom")  # noqa: SLF001
+    assert central_widget is not None
+    assert left_widget is not None
+    assert right_widget is not None
+    assert bottom_widget is not None
+    assert central_widget.width() / total > 0.5
+    assert central_widget.width() > left_widget.width()
+    assert central_widget.width() > right_widget.width()
+    assert bottom_widget.height() < workspace.height() * 0.3
 
 
 def test_load_spec_populates_area_manager(workspace: Workspace) -> None:
@@ -568,9 +610,11 @@ def test_expand_via_tab_bar_updates_area_model(
 
     assert area.maximized_editor_id == "editor.patient"
 
-    # After the refresh triggered by the expand handler, the Tab Bar
-    # shows a single tab with the minimize action.
-    minimize_button = widget.findChild(
+    # The refreshed stack is isolated over the Workspace and shows the
+    # minimize action for its single tab.
+    standalone = workspace._maximized_stack  # noqa: SLF001
+    assert standalone is not None
+    minimize_button = standalone.findChild(
         QPushButton,
         "editor_stack.tab.editor.patient.expand",
     )
@@ -581,6 +625,113 @@ def test_expand_via_tab_bar_updates_area_model(
     qtbot.wait(0)
 
     assert area.maximized_editor_id is None
+
+
+def test_maximized_editor_covers_workspace_and_restores_layout(
+    qtbot: QtBot,
+    workspace: Workspace,
+) -> None:
+    spec = _spec(
+        _area("area.left", Placement.LEFT, "editor.object_list"),
+        _area("area.central", Placement.CENTRAL, "editor.viewport_3d"),
+        _area("area.right", Placement.RIGHT, "editor.properties"),
+    )
+    workspace.resize(1200, 800)
+    workspace.load_spec(spec)
+    workspace.set_area_visible(Placement.LEFT, True)
+    workspace.set_area_visible(Placement.RIGHT, True)
+    workspace.show()
+    qtbot.waitExposed(workspace)
+
+    area = next(area for area in workspace.areas() if area.area_id == "area.central")
+    area_widget = workspace._layout_renderer.cached_area_widget(area.area_id)  # noqa: SLF001
+    root_widget = workspace._root_widget  # noqa: SLF001
+    top_overlay_widget = workspace.top_overlay().widget()
+    assert area_widget is not None
+    assert root_widget is not None
+    assert top_overlay_widget.isVisible()
+
+    expand_button = area_widget.findChild(
+        QPushButton,
+        "editor_stack.tab.editor.viewport_3d.expand",
+    )
+    assert expand_button is not None
+    expand_button.click()
+    qtbot.wait(0)
+
+    standalone = workspace._maximized_stack  # noqa: SLF001
+    overlay = workspace._maximized_editor_overlay  # noqa: SLF001
+    assert standalone is not None
+    assert standalone.parentWidget() is overlay
+    assert overlay.isVisible()
+    assert overlay.geometry() == workspace.rect()
+    assert standalone.size() == overlay.size()
+    assert root_widget.isHidden()
+    assert top_overlay_widget.isHidden()
+    assert area.maximized_editor_id == "editor.viewport_3d"
+
+    workspace.resize(900, 600)
+    qtbot.wait(0)
+    assert overlay.geometry() == workspace.rect()
+    assert standalone.size() == overlay.size()
+
+    minimize_button = standalone.findChild(
+        QPushButton,
+        "editor_stack.tab.editor.viewport_3d.expand",
+    )
+    assert minimize_button is not None
+    assert minimize_button.toolTip() == "Restore editor"
+    minimize_button.click()
+    qtbot.wait(0)
+
+    assert area.maximized_editor_id is None
+    assert workspace._maximized_stack is None  # noqa: SLF001
+    assert overlay.isHidden()
+    assert root_widget.isVisible()
+    assert top_overlay_widget.isVisible()
+    assert area_widget.findChild(EditorStack) is not None
+    assert workspace.layout_state().is_visible(Placement.LEFT)
+    assert workspace.layout_state().is_visible(Placement.RIGHT)
+
+
+def test_closing_maximized_editor_restores_workspace(
+    qtbot: QtBot,
+    workspace: Workspace,
+) -> None:
+    spec = _spec(_area("area.central", Placement.CENTRAL, "editor.patient"))
+    workspace.resize(900, 600)
+    workspace.load_spec(spec)
+    workspace.show()
+    qtbot.waitExposed(workspace)
+
+    area = workspace.areas()[0]
+    widget = workspace._layout_renderer.cached_area_widget(area.area_id)  # noqa: SLF001
+    assert widget is not None
+    expand_button = widget.findChild(
+        QPushButton,
+        "editor_stack.tab.editor.patient.expand",
+    )
+    assert expand_button is not None
+    expand_button.click()
+    qtbot.wait(0)
+
+    standalone = workspace._maximized_stack  # noqa: SLF001
+    assert standalone is not None
+    close_button = standalone.findChild(
+        QPushButton,
+        "editor_stack.tab.editor.patient.close",
+    )
+    assert close_button is not None
+    close_button.click()
+    qtbot.wait(0)
+
+    assert area.editors() == ()
+    assert area.maximized_editor_id is None
+    assert workspace._maximized_stack is None  # noqa: SLF001
+    assert workspace._maximized_editor_overlay.isHidden()  # noqa: SLF001
+    assert workspace._root_widget is not None  # noqa: SLF001
+    assert workspace._root_widget.isVisible()  # noqa: SLF001
+    assert widget.findChild(EditorStack) is not None
 
 
 def test_attach_detach_via_tab_bar_still_reaches_controller(
