@@ -185,6 +185,45 @@ class AreaEditorController:
         self._sync_spec(target)
         return editor
 
+    def split_with_duplicate(
+        self,
+        area_id: str,
+        source_editor_id: str,
+        duplicate: Editor,
+        direction: SplitDirection,
+    ) -> tuple[Editor, ...]:
+        """Add an independent duplicate and split its source pane."""
+        area = self._area_manager.require(area_id)
+        source = area.get_editor(source_editor_id)
+        if source is None:
+            raise AreaEditorControllerError(
+                f"editor_id is not hosted by area {area_id!r}: {source_editor_id!r}"
+            )
+        if area.contains(duplicate.editor_id):
+            raise AreaEditorControllerError(
+                f"editor_id already hosted by area {area_id!r}: {duplicate.editor_id!r}"
+            )
+
+        current = area.editor_layout_spec or EditorLayoutSpec.leaf(source_editor_id)
+        split_spec = self._split_spec_at_editor(
+            current,
+            source_editor_id,
+            duplicate.editor_id,
+            direction,
+        )
+        if split_spec is current:
+            raise AreaEditorControllerError(
+                f"source editor is not present in area layout: {source_editor_id!r}"
+            )
+
+        area.add_editor(duplicate)
+        try:
+            area.set_editor_layout_spec(split_spec)
+        except Exception:
+            area.remove_editor(duplicate.editor_id)
+            raise
+        return area.editors()
+
     # ----- Internals ------------------------------------------------
 
     def _find_hosting_area(self, editor_id: str, *, exclude: str | None = None) -> Area | None:
@@ -272,4 +311,53 @@ class AreaEditorController:
         return EditorLayoutSpec.split(
             direction=spec.direction or SplitDirection.HORIZONTAL,
             children=children,
+        )
+
+    def _split_spec_at_editor(
+        self,
+        node: EditorLayoutSpec,
+        source_editor_id: str,
+        duplicate_editor_id: str,
+        direction: SplitDirection,
+    ) -> EditorLayoutSpec:
+        """Duplicate the pane containing the source editor."""
+        if node.type is LayoutType.LEAF:
+            if node.editor_id != source_editor_id:
+                return node
+            return EditorLayoutSpec.split(
+                direction,
+                (node, EditorLayoutSpec.leaf(duplicate_editor_id)),
+            )
+
+        if node.stacked and self._contains_editor(node, source_editor_id):
+            return EditorLayoutSpec.split(
+                direction,
+                (node, EditorLayoutSpec.leaf(duplicate_editor_id)),
+            )
+
+        children: list[EditorLayoutSpec] = []
+        changed = False
+        for child in node.children:
+            split_child = self._split_spec_at_editor(
+                child,
+                source_editor_id,
+                duplicate_editor_id,
+                direction,
+            )
+            children.append(split_child)
+            changed = changed or split_child is not child
+
+        if not changed:
+            return node
+        return EditorLayoutSpec.split(
+            node.direction or SplitDirection.HORIZONTAL,
+            tuple(children),
+        )
+
+    @staticmethod
+    def _contains_editor(node: EditorLayoutSpec, editor_id: str) -> bool:
+        if node.type is LayoutType.LEAF:
+            return node.editor_id == editor_id
+        return any(
+            AreaEditorController._contains_editor(child, editor_id) for child in node.children
         )

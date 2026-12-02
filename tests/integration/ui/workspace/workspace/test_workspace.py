@@ -51,7 +51,7 @@ from datetime import UTC, datetime
 
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QPushButton, QWidget
+from PySide6.QtWidgets import QPushButton, QSplitter, QWidget
 from pytestqt.qtbot import QtBot
 from tests.conftest import make_icon_provider, make_theme_service
 from tests.fixtures.editors.test_editor import DummyEditor
@@ -70,7 +70,7 @@ from cranioz.ui.theme.tokens import ThemeMode
 from cranioz.ui.tools.builtin.log_tool import LogTool
 from cranioz.ui.tools.builtin.toggle_tool import ToggleTool
 from cranioz.ui.tools.registry.tool_registry import ToolRegistry
-from cranioz.ui.workspace.areas.editor_stack import EditorStack
+from cranioz.ui.workspace.areas.editor_stack import EditorStack, EditorStackSwitcher
 from cranioz.ui.workspace.areas.placement import Placement
 from cranioz.ui.workspace.specs.area_spec import AreaSpec
 from cranioz.ui.workspace.specs.editor_layout_spec import EditorLayoutSpec
@@ -732,6 +732,45 @@ def test_closing_maximized_editor_restores_workspace(
     assert workspace._root_widget is not None  # noqa: SLF001
     assert workspace._root_widget.isVisible()  # noqa: SLF001
     assert widget.findChild(EditorStack) is not None
+
+
+@pytest.mark.parametrize(
+    ("button_name", "orientation"),
+    [
+        ("editor_stack.split.horizontal", Qt.Orientation.Horizontal),
+        ("editor_stack.split.vertical", Qt.Orientation.Vertical),
+    ],
+)
+def test_split_button_duplicates_active_editor(
+    qtbot: QtBot,
+    workspace: Workspace,
+    button_name: str,
+    orientation: Qt.Orientation,
+) -> None:
+    spec = _spec(_area("area.central", Placement.CENTRAL, "editor.patient"))
+    workspace.resize(900, 600)
+    workspace.load_spec(spec)
+    workspace.show()
+    qtbot.waitExposed(workspace)
+
+    area = workspace.areas()[0]
+    widget = workspace._layout_renderer.cached_area_widget(area.area_id)  # noqa: SLF001
+    assert widget is not None
+    split_button = widget.findChild(QPushButton, button_name)
+    assert split_button is not None
+    split_button.click()
+    qtbot.wait(0)
+
+    assert tuple(editor.editor_id for editor in area.editors()) == (
+        "editor.patient",
+        "editor.patient.2",
+    )
+    stacks = widget.findChildren(EditorStack)
+    assert len(stacks) == 2
+    assert all(stack.findChild(EditorStackSwitcher) is not None for stack in stacks)
+    split = widget.findChild(QSplitter)
+    assert split is not None
+    assert split.orientation() == orientation
 
 
 def test_attach_detach_via_tab_bar_still_reaches_controller(

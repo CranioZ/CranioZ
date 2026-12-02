@@ -105,10 +105,8 @@ The following gaps were confirmed by reading the current source files
   the placeholder page and the Tab Bar controls remain available.
   This is a UI state, not an additional `PlaceholderEditor` instance
   in the Area model.
-- Splitting the Area (horizontal or vertical) creates a **second
-  Stack**, with its own Tab Bar. This is Phase 4B work and is not
-  part of this slice; this slice only enables the single-Stack
-  behavior and the Tab Bar.
+- Splitting the Area (horizontal or vertical) duplicates the active
+  Editor into a second independent Stack with its own Tab Bar.
 - Each Editor may host multiple **Views** (Axial/Coronal/Sagittal/3D
   in a grid). The grid is internal to the Editor (ADR-0013 §2.3).
   This slice does not touch Views.
@@ -126,10 +124,9 @@ The following gaps were confirmed by reading the current source files
   an independent Editor instance with its own `editor_id`, Views,
   Active View, Toolbars, presentation state, and lifecycle. The
   instances do not know about one another.
-- The horizontal and vertical split controls are local Tab Bar
-  actions. Their functional Area-split wiring remains future work.
-- Area split remains a later Workspace operation and is still outside
-  this slice.
+- The horizontal and vertical split controls are local Tab Bar actions.
+  They duplicate the active Editor instance and preserve existing
+  Stacks as part of the resulting split tree.
 
 ---
 
@@ -233,8 +230,8 @@ model boundary. Functional behavior remains explicitly divided:
 
 - Delivery 4 owns the full Editor catalog and the dialog opened by `+`.
   Until then, a removed Editor remains available for reattachment.
-- A later Area-split increment owns the horizontal and vertical split
-  actions and their resulting Stacks.
+- Horizontal and vertical split duplicate the active Editor and create
+  independent Stacks, as implemented in §8.8.
 - The empty Stack is UI-only. The Area does not gain a synthetic
   Editor instance.
 
@@ -391,7 +388,7 @@ that can be moved.
 Last recorded baseline (`next_steps.md` §2.2, 2026-12-02, after the
 Workspace refinements):
 
-- 2115 passed, 2 skipped, 0 failed, 0 errors.
+- 2123 passed, 2 skipped, 0 failed, 0 errors.
 - `ruff check` clean.
 - `ruff format --check` clean (674 files).
 - `mypy src` clean (333 source files).
@@ -415,9 +412,8 @@ maximized Editor.
   management system (`next_steps.md` §7.2).
 - Do not implement Flow mutation, `WorkflowEngine`, `PanelRegistry`,
   or layout persistence. Those remain Phase 5.
-- Do not implement the Area split (horizontal/vertical creating a
-  second Stack). That is subsequent Phase 4B work; this slice only
-  enables the single-Stack Tab Bar.
+- Area split duplicates the active Editor as a new independent
+  instance. Do not silently redistribute or clone tabs between panes.
 - Do not touch the Views (Axial/Coronal/Sagittal/3D grid). Views are
   internal to the Editor (ADR-0013 §2.3).
 - The `EditorListDialog` belongs to `ui/workspace/areas/`, not to
@@ -438,12 +434,14 @@ maximized Editor.
 5. [Resolved 2026-12-02] Resolve §4.3.
 6. [Next] Resolve §4.2 before Delivery 4. Proposed default: Option A.
 7. [Completed 2026-12-02] Execute the visual correction in §8.
-8. Implement Delivery 4: real Editor catalog, grouped dialog, attach the
+8. [Completed 2026-12-02] Wire Split Horizontal/Vertical to duplicate
+   the active Editor as an independent instance.
+9. Implement Delivery 4: real Editor catalog, grouped dialog, attach the
    confirmed Editor, and cover cancel/empty/i18n paths.
-9. Run the full validation suite after Delivery 4
+10. Run the full validation suite after Delivery 4
    (`next_steps.md` §9).
-10. Update `next_steps.md` §2.2 with the new baseline, close this slice,
-    and then start the separate Area-split increment.
+11. Update `next_steps.md` §2.2 with the new baseline and close this
+    slice.
 
 ---
 
@@ -611,14 +609,14 @@ equal stretch factors. This benefits every Editor that uses the grid.
 - Visual run: the isolated Stack measured 1000×700 for a 1000×700
   Workspace; the 2×2 grid remained intact; Minimize restored the
   original two-Area composition.
-- Full validation: 2115 passed, 2 skipped, `ruff check` clean,
+- Full validation: 2123 passed, 2 skipped, `ruff check` clean,
   `ruff format --check` clean (674 files), and `mypy src` clean (333
   source files).
 
 ### 8.7 Scope boundary
 
 - Changing the Editor's internal View layout (ADR-0013 §2.3).
-- Area split, EditorListDialog, Flow mutation, and layout persistence.
+- EditorListDialog, Flow mutation, and layout persistence.
 - The `setSizes([500, 500])` → `setStretchFactor(index, 1)` replacement
   was included in this correction because it was the residual grid-size
   root cause and is now complete.
@@ -638,3 +636,10 @@ equal stretch factors. This benefits every Editor that uses the grid.
 - The visual harness with LEFT, CENTER, RIGHT, and BOTTOM visible
   measured widths 200 / 534 / 250 in a 1000 px Workspace and a 140 px
   BOTTOM Area. Only CENTER displayed its Tab Bar.
+- Split Horizontal/Vertical create a new independent Editor instance
+  with a unique `.2`, `.3`, ... instance ID and a fresh
+  `EditorContext`. A leaf becomes a two-pane split; an existing Stack
+  remains intact on one side and the duplicate occupies the other.
+- The split icons were corrected: `split_horizontal` now uses the
+  side-by-side columns asset and `split_vertical` uses the stacked rows
+  asset. Unicode fallbacks follow the same mapping.
