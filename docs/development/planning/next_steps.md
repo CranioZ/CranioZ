@@ -2,7 +2,7 @@
 
 **Document type:** Development action plan and handoff
 **Status:** Active
-**Current phase:** Phase 4B — Editor Tab Bar slice (Delivery 3 complete; Delivery 4 next)
+**Current phase:** Phase 4B — Workspace/Editor slice (Delivery 3 and split refinements complete; Delivery 4 next)
 **Last closed phase:** Phase 4A — Imaging Core & Rendering Validation (closed 2026-11-30)
 **Last updated:** 2026-12-02
 
@@ -39,7 +39,7 @@ Phase 3 closed on 2026-11-27. Sprint L delivered the Professional profile and na
 **Phase 4A closed on 2026-11-30.** Phase 4B is active. The Editor Tab
 Bar slice has completed Deliveries 1, 2, and 3, including the
 workspace-level maximized-Editor correction and the follow-up Workspace
-refinements. See §2.7 and §10.4.
+refinements and duplicate splits. See §2.7 and §10.4.
 
 ### 2.1 Completed Deliverables
 
@@ -95,8 +95,7 @@ refinements. See §2.7 and §10.4.
 
 ### 2.2 Current Validation Baseline
 
-Last recorded baseline after the Editor Tab Bar Workspace refinements,
-2026-12-02:
+Last recorded baseline after the split-icon correction, 2026-12-02:
 
 - 2123 passed.
 - 0 failed.
