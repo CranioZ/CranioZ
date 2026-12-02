@@ -56,6 +56,7 @@ from cranioz.ui.tools.builtin.toggle_tool import ToggleTool
 from cranioz.ui.tools.registry.tool_registry import ToolRegistry
 from cranioz.ui.workspace.areas.placement import Placement
 from cranioz.ui.workspace.structure import HomeSegment
+from cranioz.ui.workspace.structure.modules_segment import ModulesSegment
 
 _ACTOR = "test"
 
@@ -428,6 +429,44 @@ def test_window_control_cycles_through_display_states(
     window._on_window_maximize_requested()  # noqa: SLF001
 
     assert calls == ["maximized", "fullscreen", "normal"]
+
+
+def test_double_click_workspace_top_bar_toggles_window_maximized(
+    window: MainWindow,
+    seeded_manager: ProjectManager,
+    qtbot: QtBot,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    state = {"maximized": False}
+    calls: list[str] = []
+    monkeypatch.setattr(MainWindow, "isMaximized", lambda _self: state["maximized"])
+    monkeypatch.setattr(MainWindow, "isFullScreen", lambda _self: False)
+
+    def show_maximized(_self: MainWindow) -> None:
+        state["maximized"] = True
+        calls.append("maximized")
+
+    def show_normal(_self: MainWindow) -> None:
+        state["maximized"] = False
+        calls.append("normal")
+
+    monkeypatch.setattr(
+        MainWindow,
+        "showMaximized",
+        show_maximized,
+    )
+    monkeypatch.setattr(MainWindow, "showNormal", show_normal)
+
+    window.home().project_open_requested.emit(ProjectId("p-001"), "orthognathic")
+    workspace = window.current_workspace()
+    assert workspace is not None
+    modules = workspace.top_overlay().center_segment().findChild(ModulesSegment)
+    assert modules is not None
+
+    qtbot.mouseDClick(modules, Qt.MouseButton.LeftButton)
+    qtbot.mouseDClick(modules, Qt.MouseButton.LeftButton)
+
+    assert calls == ["maximized", "normal"]
 
 
 def test_window_control_icon_and_tooltip_follow_display_state(

@@ -1,7 +1,8 @@
 # Editor Tab Bar Slice — Diagnosis and Plan
 
 **Document type:** Development plan and handoff
-**Status:** In progress — Delivery 2 complete; Delivery 3 complete with a pending visual correction (2026-12-02)
+**Status:** Delivery 3 complete, including Workspace refinements;
+Delivery 4 pending.
 **Created:** 2026-12-01
 **Scope:** Phase 4B parallel Workspace slice
 **Predecessor:** Phase 4B slice — Editor attach/detach (closed 2026-11-30, `next_steps.md` §2.6)
@@ -26,12 +27,16 @@ and split actions, and the floating `+` and duplicate close header
 were removed. Synchronizing the active tab and expand state with the Area
 model remains for Delivery 3.
 
-Delivery 3 was completed on 2026-12-02 (model, signals, and handlers),
-but visual verification revealed that a maximized Editor does not
-expand to fill the Area. Section §8 records the diagnosis, the
-hypothesis, and the instructions for the future correction. The
-functional contract of Delivery 3 is correct; the visual gap is a
-layout issue inside `EditorStack`.
+Delivery 3 was completed on 2026-12-02 (model, signals, and handlers).
+Visual verification then established that the prototype requires the
+maximized Editor to cover the whole Workspace, hiding the other Areas.
+The final implementation isolates the active `EditorStack` in a
+Workspace-level surface. Section §8 records the diagnosis, the adopted
+solution, and the verification evidence.
+
+Follow-up refinements completed the same day: Tab Bars are temporarily
+hidden in LEFT, RIGHT, and BOTTOM; Area sizing honors the Workspace
+ratios; and the Top Bar supports double-click maximize/restore.
 
 This document must not redefine phase scope. `implementation_plan.md`
 remains authoritative; `next_steps.md` remains the priority index.
@@ -67,7 +72,8 @@ The following gaps were confirmed by reading the current source files
 - Delivery 3 synchronizes `active_editor_changed` with
   `Area.set_active_editor`, connects `expand_toggled` with
   `Area.set_maximized_editor`, and forwards the expand action to the
-  `Workspace`, which calls `AreaWidget.refresh()`.
+  `Workspace`, which refreshes the Area and either shows the isolated
+  Editor surface or restores the normal composition.
 
 ### 2.2 Diagnosis and delivery status
 
@@ -82,7 +88,7 @@ The following gaps were confirmed by reading the current source files
 | 7 | Tab selection does not update `Area.active_editor_id`. | `area_layout_renderer.py::_materialize_stack` | Resolved in Delivery 3 |
 | 8 | `+` attaches `available[0]`; the Editor List Dialog does not exist. | `workspace.py::_wire_area_editors`, `_on_attach_requested` | Delivery 4 |
 | 9 | The switcher has no expand/minimize or close icons. | `editor_stack.py::EditorStackSwitcher` | Resolved in Delivery 2 |
-| 10 | A maximized Editor does not fill the Area; the content keeps its intrinsic size and the Area shows empty space above the Tab Bar. | `editor_stack.py::EditorStack._build`, `EditorStack._set_active` | **Pending visual correction — see §8** |
+| 10 | A maximized Editor did not fill the Workspace; the other Areas remained visible. | `workspace.py`, `editor_stack.py`, `view_layout_renderer.py` | Resolved 2026-12-02 — see §8 |
 
 ### 2.3 Behavior expected by the prototype
 
@@ -106,10 +112,11 @@ The following gaps were confirmed by reading the current source files
 - Each Editor may host multiple **Views** (Axial/Coronal/Sagittal/3D
   in a grid). The grid is internal to the Editor (ADR-0013 §2.3).
   This slice does not touch Views.
-- A maximized Editor occupies the **entire Area**, preserving its
-  internal grid of Views. The maximize action belongs to the Area;
-  it must not modify the Editor's internal View layout. The Tab Bar
-  remains visible, showing a single tab with `minimize` and `close`.
+- A maximized Editor occupies the **entire Workspace**, hiding the
+  other Areas and the Workspace Top Bar while preserving its internal
+  grid of Views. The maximize state belongs to the Area; the Workspace
+  isolates and restores the active Stack. Only the selected Editor and
+  its Tab Bar remain visible, with `minimize` and `close`.
 
 ### 2.4 Confirmed behavior — 2026-12-01
 
@@ -233,8 +240,7 @@ model boundary. Functional behavior remains explicitly divided:
 
 ### Delivery 3 — Wire `EditorStack` ↔ `Area` ↔ `AreaEditorController`
 
-**Status:** Functional contract complete 2026-12-02. Visual correction
-pending — see §8.
+**Status:** Complete 2026-12-02, including the visual correction.
 
 **Goal:** the UI and the model stay in sync, and the attach/detach
 handlers remain reached through the Tab Bar.
@@ -276,18 +282,18 @@ handlers remain reached through the Tab Bar.
 **Validation:** 2102 passed, 2 skipped, 0 failed. `ruff check`,
 `ruff format --check` (674 files), and `mypy src` (333 files) are clean.
 
-**Implementation record:** the functional flow is complete — the
-signal reaches the model, the model updates, the handler is invoked,
-and the Area re-renders. A debug probe confirmed that
-`Area.maximized_editor_id` becomes `'editor.tomography'`, the
-`EditorStack` reduces to one tab, and the tooltip becomes
-`'Restore editor'`. However, the maximized Editor's content does not
-fill the Area; the content keeps its intrinsic height and leaves
-empty space above the floating Tab Bar. The root cause and the
-proposed correction are recorded in §8. This visual correction does
-not change the functional contract of Delivery 3.
+**Implementation record:** the functional flow is complete. The
+signal reaches the model, the Area refreshes to a single-tab Stack,
+and the Workspace reparents that Stack to an isolated surface covering
+the entire Workspace. Minimize and close release the isolated Stack,
+refresh the Area, and restore the normal splitter composition.
+Verification with the TomographyEditor confirmed a 1000×700 isolated
+Stack, a preserved 2×2 View grid, and restoration to the original
+two-Area layout.
 
 ### Delivery 4 — `EditorListDialog` (Slide 63)
+
+**Status:** Next.
 
 **Goal:** the `+` opens a dialog to choose an Editor from
 `controller.available_editors()`.
@@ -355,9 +361,9 @@ appears (consistent with ADR-0003 §2.6, "no premature creation").
 The "maximized" state of an Editor is model state of `Area`
 (`Area.maximized_editor_id`). It is queryable by the controller and
 persistable in Phase 5 (ADR-0010) without touching the widget. The
-`AreaLayoutRenderer` reads it during `render()`. The
-`AreaWidget`/`Workspace` only trigger the refresh; they do not own
-the state.
+`AreaLayoutRenderer` reads it during `render()`. The `Workspace`
+coordinates the presentation surface by isolating and restoring the
+rendered `EditorStack`; it does not duplicate the maximized state.
 
 ### 4.4 Expand/collapse as Tool or as local action
 
@@ -382,10 +388,10 @@ that can be moved.
 
 ## 5. Validation Baseline
 
-Last recorded baseline (`next_steps.md` §2.2, 2026-12-02, after
-Delivery 3):
+Last recorded baseline (`next_steps.md` §2.2, 2026-12-02, after the
+Workspace refinements):
 
-- 2102 passed, 2 skipped, 0 failed, 0 errors.
+- 2115 passed, 2 skipped, 0 failed, 0 errors.
 - `ruff check` clean.
 - `ruff format --check` clean (674 files).
 - `mypy src` clean (333 source files).
@@ -394,9 +400,9 @@ Each delivery must keep this baseline and record the new baseline in
 `next_steps.md` §2.2 after completion, following the procedure in
 `next_steps.md` §9.
 
-The pending visual correction in §8 must preserve this baseline. It
-should add tests that cover the maximized layout, without removing or
-weakening existing tests.
+The visual correction preserved this baseline and added tests for
+Workspace coverage, resize behavior, restoration, and closing the
+maximized Editor.
 
 ---
 
@@ -430,91 +436,205 @@ weakening existing tests.
 3. [Completed 2026-12-01] Execute Delivery 2.
 4. [Completed 2026-12-02] Execute Delivery 3 (functional contract).
 5. [Resolved 2026-12-02] Resolve §4.3.
-6. Resolve §4.2 before Delivery 4.
-7. Execute the pending visual correction in §8 before starting
-   Delivery 4.
-8. Run the full validation suite after each delivery
+6. [Next] Resolve §4.2 before Delivery 4. Proposed default: Option A.
+7. [Completed 2026-12-02] Execute the visual correction in §8.
+8. Implement Delivery 4: real Editor catalog, grouped dialog, attach the
+   confirmed Editor, and cover cancel/empty/i18n paths.
+9. Run the full validation suite after Delivery 4
    (`next_steps.md` §9).
-9. Update `next_steps.md` §2.2 with the new baseline and add a line
-   under §2.7 referencing this slice's completion.
+10. Update `next_steps.md` §2.2 with the new baseline, close this slice,
+    and then start the separate Area-split increment.
 
 ---
 
-## 8. Pending visual correction — maximized Editor does not fill the Area
+## 8. Visual correction — maximized Editor covers the Workspace
 
-**Status:** Open. Recorded on 2026-12-02 after visual review of
-Delivery 3. Required before Delivery 4.
+**Status:** Resolved 2026-12-02. Delivery 4 is no longer blocked by
+this item.
 
-**Symptom.** After clicking `expand_content` on the active tab:
+**Original symptom.** After clicking `expand_content` on the active tab:
 
-- The model is correct: `Area.maximized_editor_id` is set,
-  `AreaLayoutRenderer.render` produces a single-tab `EditorStack`,
-  and the active tab's tooltip becomes `'Restore editor'`.
-- The `EditorStack` is placed correctly: the switcher floats at the
-  bottom of the Area (`y` near `Area.height() - switcher_height`).
-- The Editor content does **not** expand to fill the Area. The
-  editor's internal grid remains at its intrinsic height; empty
-  space appears above the floating Tab Bar.
-- The `TomographyEditor` grid splits evenly into a top and bottom
-  viewport, but the total height is the content's preferred height,
-  not the Area's height.
+    The model is correct: Area.maximized_editor_id is set, AreaLayoutRenderer.render produces a single-tab EditorStack, and the active tab's tooltip becomes 'Restore editor'.
 
-**Diagnosis (from the debug probe).** The probe printed:
+    The EditorStack is placed correctly at the Area level (the debug probe prints EditorStack.size == AreaWidget.size, e.g. 992×642).
 
-- `AreaWidget.geometry = (0, 0, 1280, 749)`.
-- `EditorStackSwitcher.geometry = (514, 695, 252, 46)` — the
-  switcher is anchored at the bottom of the Area, which confirms the
-  `EditorStack` itself occupies the full Area.
-- The `TomographyEditor`'s internal vertical splitter has
-  `sizes=[371, 370]`, meaning the content is laid out with a total
-  height of ~741 but is only visible where the editor places it.
-- `view_layout_grid_<id>_top.geometry = (0, 0, 1280, 371)` and
-  `_bottom.geometry = (0, 379, 1280, 370)` — the editor's grid
-  occupies the top ~741 pixels of the `_stack` but the `_stack` is
-  taller, so the extra space is empty.
+    The Editor content does not expand to fill the Workspace. The editor's internal 2×2 grid keeps its intrinsic height (~370 px), leaving empty space above the floating Tab Bar. The Area's content.size equals the Area's size in the log, but the QSplitter inside ViewLayoutRenderer does not stretch its children.
 
-Conclusion: the `_stack` (a `QStackedWidget`) inside `EditorStack`
-does not stretch its content. The `EditorStack` places `_stack` in a
-`QVBoxLayout` without an explicit stretch factor, and the content
-widget (the Editor's `content_widget()`) is added to the `_stack`
-without an expanding size policy. The `_stack` therefore receives
-the content's `sizeHint`, and the content receives its own preferred
-size, leaving the remaining Area height empty.
+Confirmed scope (2026-12-02). The desired behavior, per the UI prototype (Slide 63 and the reference screenshots), is not "the maximized Editor fills its Area". It is "the maximized Editor fills the whole Workspace", hiding area.left, area.right, and area.bottom while it is maximized. When the user clicks Minimize, the normal multi-Area layout must be restored.
 
-**Hypothesis (ordered).**
+At diagnosis time, the implementation only handled the Area level. The
+Workspace did not react to the maximization state, so the other Areas
+remained visible and the splitter kept its original proportions.
+### 8.1 Solutions evaluated before adoption
 
-1. `EditorStack._build`: `outer.addWidget(self._stack)` has no
-   stretch factor. A `QVBoxLayout` treats a child with default
-   stretch as fixed relative to its `sizeHint`. The `_stack` should
-   be added with `stretch=1`.
-2. `EditorStack._set_active`: the content widget
-   (`active_editor.content_widget()`) is inserted into `_stack`
-   without `QSizePolicy.Expanding` / `QSizePolicy.Expanding` and
-   without `setMinimumSize(0, 0)`. The `QStackedWidget` respects the
-   child's size policy, so a content widget with `Preferred` policy
-   keeps its intrinsic size.
-3. `TomographyEditor` itself may impose a `minimumSize` or
-   `sizeHint` on its content. If steps 1 and 2 are not sufficient,
-   the Editor's own view layout may need an expanding size policy.
-4. `AreaWidget.refresh` calls `_clear_layout` and rebuilds the
-   `EditorStack`. The `_root_layout` (`QVBoxLayout` in `AreaWidget`)
-   adds the `EditorStack` as the only child, so the `EditorStack`
-   already receives the full Area. The issue is inside the
-   `EditorStack`, not in `AreaWidget`.
+The corrections below were applied and validated by the automated suite (2108 passed, 2 skipped) but are not sufficient for the visual behavior.
+Change	File	Result
+outer.addWidget(self._stack, 1) + _stack.setSizePolicy(Expanding, Expanding) + setMinimumSize(0, 0)	editor_stack.py _build	✅ The _stack receives the full Area height (confirmed by DEBUG_LAYOUT ... _stack=992×642).
+content.setSizePolicy(Expanding, Expanding) + content.setMinimumSize(0, 0) before insertWidget	editor_stack.py _set_active	✅ The content widget receives the full _stack height (confirmed by DEBUG_LAYOUT ... content=992×642).
+outer_layout.addWidget(outer_splitter, 1)	view_layout_renderer.py _render_2x2_grid	✅ In the isolated debug script (scripts/debug/ui/workspace/debug_workspace_geometry.py), the outer splitter fills 1000×700.
+_apply_maximized_editor_layout with _force_full_size_for_area	workspace.py	❌ The QSplitter does not collapse the lateral Areas because the AreaWidget's wrapper (not the AreaWidget itself) is the direct child of the splitter; the wrapper keeps its minimumSize.
+setStretchFactor(index, 1) instead of setSizes([500, 500])	view_layout_renderer.py _render_2x2_grid	⚠️ Not yet re-validated visually in the running app; the isolated debug script shows the splitter fills the container, but the app's TomographyEditor is behind an EditorStack and the layout is re-applied on every refresh().
+### 8.2 Evidence from the original debug log
 
-**Proposed correction (minimum, targeted).**
+DEBUG_LAYOUT and DEBUG_EXPAND logs added temporarily to AreaWidget.refresh() and AreaLayoutRenderer._on_expand_toggled show:
+text
 
-Apply to `src/cranioz/ui/workspace/areas/editor_stack.py`:
+DEBUG_EXPAND: area='area.central' editor='editor.tomography' -> new_maximized='editor.tomography'
+DEBUG_LAYOUT [area.central]: refresh | maximized='editor.tomography' | widget.size=992×642 | content.size=640×480
+DEBUG_LAYOUT [area.central]: post-layout | stack=992×642 | _stack=992×642 | content=992×642
+DEBUG_LAYOUT [area.left]:   refresh | maximized=None | widget.size=640×480 | content.size=640×480
+DEBUG_LAYOUT [area.right]:  refresh | maximized=None | widget.size=640×480 | content.size=640×480
+DEBUG_LAYOUT [area.bottom]: refresh | maximized=None | widget.size=640×480 | content.size=640×480
 
-1. In `EditorStack._build`:
+Interpretation:
 
-   ```python
-   outer = QVBoxLayout(self)
-   outer.setContentsMargins(0, 0, 0, 0)
-   outer.setSpacing(0)
-   outer.addWidget(self._stack, 1)
+    The Area.maximized_editor_id flow is correct: the signal reaches the model, the model updates, and the EditorStack reduces to one tab.
 
-   self._stack.setSizePolicy(
-       QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
-   )
-   self._stack.setMinimumSize(0, 0)
+    The AreaWidget, the _stack, and the content widget all report 992×642, matching the Area's actual size. The Area-level layout is correct.
+
+    area.left, area.right, and area.bottom still refresh with their normal sizes. They are not being hidden by the maximization. This confirms that the maximization state is not coordinated at the Workspace level.
+
+### 8.3 Original root causes
+
+Two independent issues compound the visual gap:
+
+    The maximized Editor does not coordinate with the Workspace. The state lives in Area.maximized_editor_id, but the Workspace does not react to it. The other Areas stay visible and the top-level QSplitter keeps the original proportions. The prototype requires the maximized Editor to occupy the whole Workspace.
+
+    The TomographyEditor's internal 2×2 grid does not stretch. ViewLayoutRenderer._render_2x2_grid calls splitter.setSizes([500, 500]) on a splitter whose children have no setStretchFactor. The QSplitter respects the children's sizeHint and the grid collapses to its intrinsic height (~370 px), leaving empty space above the Tab Bar. The isolated debug script confirms the fix (addWidget(..., 1)) works at the EditorStack level, but the app's grid is inside the EditorStack's content widget and is re-applied on every refresh(). The setSizes([500, 500]) is the strongest suspect for the residual gap.
+
+### 8.4 Evaluated solutions
+
+Two viable approaches were identified. Solution A is the developer's preferred direction (see the recommendation in §8.5); Solution B is the fallback.
+Solution A — Standalone Editor (reparent the EditorStack)
+
+When a maximized_editor_id is set in any Area, the Workspace:
+
+    Removes the EditorStack from the AreaWidget (stack.setParent(None)).
+
+    Inserts it directly under the Workspace's root layout (self._layout.addWidget(stack)).
+
+    Sets its geometry to self.rect() so it covers the entire Workspace.
+
+    Raises the TopOverlay above it (self._top_overlay.widget().raise_()).
+
+    Hides the original AreaWidget so the QSplitter collapses it.
+
+On Minimize, the reverse is performed: the EditorStack is re-parented back to its original AreaWidget, the Workspace layout is restored, and _apply_default_splitter_sizes recalculates the splitter sizes.
+
+Advantages:
+
+    Bypasses the QSplitter math entirely. Reparenting is an atomic Qt operation.
+
+    Guarantees 100% coverage of the Workspace by construction (setGeometry(self.rect())).
+
+    Matches the prototype's mental model (the maximized Editor behaves as a standalone surface).
+
+    Does not require changes to _apply_default_splitter_sizes or the splitter's minimumSize handling.
+
+Risks / open questions:
+
+    The TopOverlay is a child of the Workspace. After reparenting, the overlay must be re-raised so the Top Bar stays visible. If the overlay is reparented accidentally, the Top Bar disappears.
+
+    The AreaWidget's _root_layout must be left consistent: after the EditorStack is removed, the AreaWidget renders an empty Area. On restore, the EditorStack must be re-inserted into the original AreaWidget (not into a new one — the widget identity must be preserved).
+
+    The Workspace.clear() and Workspace.load_spec() teardown paths must handle a standalone EditorStack (dispose it if it is still reparented).
+
+    A signal must be introduced so the Workspace reacts to Area.maximized_editor_id changes. The current expand_handler is wired per-Area; it should call a single Workspace method that centralizes the logic.
+
+Sketch:
+python
+
+# In Workspace.__init__:
+self._standalone_stack: EditorStack | None = None
+self._standalone_origin: tuple[AreaWidget, QWidget] | None = None
+
+# In the expand_handler wired by _wire_area_editors:
+def handler(_aid: str, _eid: str | None) -> None:
+    w.refresh()
+    self._apply_maximized_editor_layout()
+
+Solution B — Splitter collapse (keep the Editor inside the AreaWidget)
+
+The Workspace walks the QSplitter ancestors of the AreaWidget and, for each splitter that contains it:
+
+    Sets setChildrenCollapsible(True).
+
+    Zeroes the siblings' minimumSize (and restores them on Minimize).
+
+    Calls setSizes([1_000_000 if i == target_index else 0]) on the splitter.
+
+Advantages:
+
+    No reparenting; the widget tree is unchanged.
+
+    Easier to revert if the behavior proves wrong.
+
+    Reuses the existing _apply_default_splitter_sizes for restoration.
+
+Risks:
+
+    The QSplitter respects minimumSize of its direct children. The direct child of the splitter is a RegionWidget (wrapper), not the AreaWidget; zeroing the AreaWidget's minimum does not help. The wrapper's minimum must be found (via parentWidget() walking) and zeroed.
+
+    The splitter's setChildrenCollapsible(False) in LayoutRenderer prevents collapsing the child to zero, even with setSizes([0]). This must be toggled to True before the call and restored afterwards.
+
+    The isolated debug script does not reproduce this path because it uses a single Area. The behavior must be validated against a multi-Area ModuleUISpec (e.g., the PROFESSIONAL_UI_SPEC).
+
+### 8.5 Adopted solution
+
+Solution A was adopted. It matches the developer's mental model, is
+simpler to reason about (one reparenting operation instead of two
+splitter manipulations), and guarantees full-Workspace coverage
+without fighting `QSplitter` semantics. The implementation reparents
+the refreshed single-Editor `EditorStack` into a persistent
+Workspace-level surface, hides the normal root composition and the
+TopOverlay, and leaves only the selected Editor visible. Minimize,
+close, `clear()`, and `load_spec()` release the isolated Stack and
+restore the normal composition.
+
+The TomographyEditor's internal 2×2 grid was corrected independently
+in `ViewLayoutRenderer._render_2x2_grid`, replacing fixed sizes with
+equal stretch factors. This benefits every Editor that uses the grid.
+
+### 8.6 Implemented verification
+
+- The multi-Area debug harness uses a TomographyEditor Stack in the
+  Central Area and a second Area. It captures before, expanded, and
+  restored geometry/screenshots in the system temporary directory.
+- `test_maximized_editor_covers_workspace_and_restores_layout` verifies
+  that the isolated Stack matches the Workspace geometry, follows a
+  resize, hides the normal root and Top Bar, and restores the previous
+  Area visibility and Top Bar on Minimize.
+- `test_closing_maximized_editor_restores_workspace` verifies detach
+  cleanup without leaving the isolated surface active.
+- `test_render_2x2_splitters_share_available_space` verifies that the
+  internal grid consumes its available dimensions.
+- Visual run: the isolated Stack measured 1000×700 for a 1000×700
+  Workspace; the 2×2 grid remained intact; Minimize restored the
+  original two-Area composition.
+- Full validation: 2115 passed, 2 skipped, `ruff check` clean,
+  `ruff format --check` clean (674 files), and `mypy src` clean (333
+  source files).
+
+### 8.7 Scope boundary
+
+- Changing the Editor's internal View layout (ADR-0013 §2.3).
+- Area split, EditorListDialog, Flow mutation, and layout persistence.
+- The `setSizes([500, 500])` → `setStretchFactor(index, 1)` replacement
+  was included in this correction because it was the residual grid-size
+  root cause and is now complete.
+
+### 8.8 Workspace refinements — 2026-12-02
+
+- The Tab Bar remains enabled in the Central Area. LEFT, RIGHT, and
+  BOTTOM hide the switcher temporarily; `EditorStack` keeps the
+  capability for later use in those Areas.
+- `AreaWidget.minimumSizeHint()` now returns `QSize(0, 0)`. This lets
+  the Workspace apply its documented 20% / 25% / 20% ratios instead of
+  forcing every Area to the Editors' 404×404 intrinsic minimum. The
+  Central Area now receives the remaining width.
+- Double-clicking a non-button region of the Workspace Top Bar toggles
+  the MainWindow between maximized and normal states. Double-clicks on
+  action buttons are ignored.
+- The visual harness with LEFT, CENTER, RIGHT, and BOTTOM visible
+  measured widths 200 / 534 / 250 in a 1000 px Workspace and a 140 px
+  BOTTOM Area. Only CENTER displayed its Tab Bar.

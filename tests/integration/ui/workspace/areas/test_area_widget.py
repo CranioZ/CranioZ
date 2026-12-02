@@ -23,7 +23,14 @@ QApplication is therefore required.
 from __future__ import annotations
 
 import pytest
-from PySide6.QtWidgets import QLabel, QPushButton, QSplitter, QTabWidget
+from PySide6.QtCore import QSize
+from PySide6.QtWidgets import (
+    QLabel,
+    QPushButton,
+    QSizePolicy,
+    QSplitter,
+    QTabWidget,
+)
 from tests.conftest import make_icon_provider, make_theme_service
 from tests.fixtures.editors.test_editor import DummyEditor
 
@@ -501,3 +508,84 @@ def test_minimize_button_clears_maximized_state(
 
     assert area.maximized_editor_id is None
     assert received == [(area.area_id, None)]
+
+
+# ----- Delivery 3 visual correction: maximized Editor fills the Area
+
+
+def test_single_editor_stack_stretches_to_area_height(
+    qtbot,
+    tool_registry: ToolRegistry,
+    theme_service: ThemeService,
+    icon_provider: IconProvider,
+) -> None:
+    """The EditorStack's internal QStackedWidget fills the AreaWidget height.
+
+    Regression for the Delivery 3 visual gap: the Editor content kept
+    its intrinsic size and left empty space above the floating Tab Bar.
+    The correction adds stretch=1 and Expanding size policy to the
+    QStackedWidget inside EditorStack._build().
+    """
+    area = _area()
+    _add_editor(area, "editor.a", title="Alpha")
+
+    widget = AreaWidget(area, tool_registry, theme_service, icon_provider=icon_provider)
+    qtbot.addWidget(widget)
+    widget.resize(1000, 800)
+    widget.show()
+    qtbot.waitExposed(widget)
+    qtbot.wait(0)
+
+    stack = widget.findChild(EditorStack)
+    assert stack is not None
+    assert stack._stack.sizePolicy().verticalPolicy() == QSizePolicy.Policy.Expanding
+    assert stack._stack.sizePolicy().horizontalPolicy() == QSizePolicy.Policy.Expanding
+    assert stack._stack.minimumSize() == QSize(0, 0)
+    # The QStackedWidget receives the full height of the EditorStack.
+    assert stack._stack.geometry().height() == stack.height()
+
+
+def test_expand_fills_area_height(
+    qtbot,
+    tool_registry: ToolRegistry,
+    theme_service: ThemeService,
+    icon_provider: IconProvider,
+) -> None:
+    """After expand, the editor content grows beyond its sizeHint when
+    the Area is taller than the content's preferred height.
+
+    This is the user-visible regression from Delivery 3: expanding an
+    Editor must fill the Area, not leave a gap above the Tab Bar.
+    """
+    area = _area()
+    editor = _add_editor(area, "editor.a", title="Alpha")
+
+    widget = AreaWidget(area, tool_registry, theme_service, icon_provider=icon_provider)
+    qtbot.addWidget(widget)
+    widget.resize(1000, 800)
+    widget.show()
+    qtbot.waitExposed(widget)
+    qtbot.wait(0)
+
+    received: list[tuple[str, str | None]] = []
+    widget.set_expand_handler(lambda aid, eid: received.append((aid, eid)))
+
+    expand = widget.findChild(QPushButton, "editor_stack.tab.editor.a.expand")
+    assert expand is not None
+    expand.click()
+    qtbot.wait(0)
+
+    assert received == [(area.area_id, "editor.a")]
+    assert area.maximized_editor_id == "editor.a"
+
+    content = editor.content_widget()
+    stack = widget.findChild(EditorStack)
+    assert stack is not None
+    assert stack.isAncestorOf(content)
+
+    # The content must fill the stack's height (minus the floating Tab
+    # Bar overlay). A QLabel's sizeHint is small, so without the
+    # correction the content would stay at its sizeHint and leave empty
+    # space above the Tab Bar.
+    assert content.height() >= stack.height() - stack._switcher.height()
+    assert content.height() > content.sizeHint().height()

@@ -1,5 +1,6 @@
 import pytest
-from PySide6.QtWidgets import QLabel, QPushButton, QTabWidget
+from PySide6.QtCore import QSize
+from PySide6.QtWidgets import QLabel, QPushButton, QSizePolicy, QTabWidget
 
 from cranioz.editors.core.editor.base_editor import Editor
 from cranioz.ui.workspace.areas.editor_stack import (
@@ -188,3 +189,61 @@ def test_tab_bar_floats_inside_the_editor_stack(qtbot, editors):
     assert switcher.geometry().right() < stack.width()
     assert switcher.geometry().bottom() < stack.height()
     assert switcher.y() < stack._stack.geometry().bottom()
+
+
+def test_switcher_can_be_hidden_without_hiding_editor_content(qtbot, editors):
+    stack = EditorStack(
+        editors,
+        EditorStackOrientation.BOTTOM,
+        show_switcher=False,
+    )
+    qtbot.addWidget(stack)
+    stack.resize(640, 420)
+    stack.show()
+    qtbot.wait(0)
+
+    switcher = stack.findChild(EditorStackSwitcher)
+    assert switcher is not None
+    assert switcher.isHidden()
+    assert stack._stack.geometry() == stack.rect()
+
+
+def test_stack_widget_has_expanding_size_policy(qtbot, editors):
+    stack = EditorStack(editors, EditorStackOrientation.BOTTOM)
+    qtbot.addWidget(stack)
+    policy = stack._stack.sizePolicy()
+    assert policy.horizontalPolicy() == QSizePolicy.Policy.Expanding
+    assert policy.verticalPolicy() == QSizePolicy.Policy.Expanding
+    assert stack._stack.minimumSize() == QSize(0, 0)
+
+
+def test_stack_widget_is_added_with_stretch(qtbot, editors):
+    stack = EditorStack(editors, EditorStackOrientation.BOTTOM)
+    qtbot.addWidget(stack)
+    layout = stack.layout()
+    assert layout is not None
+    assert layout.stretch(0) == 1
+
+
+def test_active_content_has_expanding_size_policy(qtbot, editors):
+    stack = EditorStack(editors, EditorStackOrientation.BOTTOM)
+    qtbot.addWidget(stack)
+    content = stack._stack.currentWidget()
+    assert content is not None
+    policy = content.sizePolicy()
+    assert policy.horizontalPolicy() == QSizePolicy.Policy.Expanding
+    assert policy.verticalPolicy() == QSizePolicy.Policy.Expanding
+    assert content.minimumSize() == QSize(0, 0)
+
+
+def test_single_editor_stack_stretches_content_to_full_height(qtbot):
+    editor = FakeEditor("editor.a")
+    stack = EditorStack((editor,), EditorStackOrientation.BOTTOM)
+    qtbot.addWidget(stack)
+    stack.resize(800, 600)
+    stack.show()
+    qtbot.wait(0)
+    assert stack._stack.geometry().height() == stack.height()
+    content = stack._stack.currentWidget()
+    assert content is not None
+    assert content.height() >= stack.height() - stack._switcher.height()

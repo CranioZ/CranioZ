@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import (
     QLabel,
@@ -89,6 +89,10 @@ class AreaWidget(QWidget):
     def area(self) -> Area:
         return self._area
 
+    def minimumSizeHint(self) -> QSize:  # noqa: N802
+        """Allow the Area to follow the Workspace splitter ratios."""
+        return QSize(0, 0)
+
     def set_attach_handler(self, handler: Callable[[str], None] | None) -> None:
         """Set or update the attach handler after construction."""
         self._attach_handler = handler
@@ -119,6 +123,7 @@ class AreaWidget(QWidget):
             else self._area_layout_renderer.render(self._area, self._content_widgets)
         )
         self._root_layout.addWidget(content)
+
         for stack in self.findChildren(EditorStack):
             stack.set_add_enabled(self._attach_enabled and self._attach_handler is not None)
         QTimer.singleShot(0, self._force_vtk_render)

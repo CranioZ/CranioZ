@@ -2,7 +2,7 @@
 
 **Document type:** Development action plan and handoff
 **Status:** Active
-**Current phase:** Phase 4B — Editor Tab Bar slice (Delivery 3 functional; visual correction pending before Delivery 4)
+**Current phase:** Phase 4B — Editor Tab Bar slice (Delivery 3 complete; Delivery 4 next)
 **Last closed phase:** Phase 4A — Imaging Core & Rendering Validation (closed 2026-11-30)
 **Last updated:** 2026-12-02
 
@@ -24,7 +24,7 @@ This document defines the immediate development priorities, execution sequence, 
 | `professional.md` | Professional profile domain and persistence |
 | `monitor_logs.md` | Logs Monitor specification |
 | ADRs | Accepted architectural decisions and constraints |
-| `editor_tab_bar_slice.md` | Current Phase 4B slice plan and diagnosis (Delivery 3 visual correction in §8) |
+| `editor_tab_bar_slice.md` | Current Phase 4B slice plan and implementation record |
 
 The widget catalog must be consulted before creating or modifying reusable system widgets. Widget classification follows ADR-0003.
 
@@ -36,10 +36,10 @@ The Editor Architecture Refactoring (ADR-0015) and Sprints I, J, and K are compl
 
 Phase 3 closed on 2026-11-27. Sprint L delivered the Professional profile and navigation workflow. The developer determined that the remaining Professional screens neither block nor unlock any phase, so Telas 3–7 and the remaining Professional capabilities are deferred.
 
-**Phase 4A closed on 2026-11-30.** Phase 4B is active; the Editor Tab
-Bar slice has completed Deliveries 1, 2, and the functional contract of
-Delivery 3. A pending visual correction to Delivery 3 remains open and
-must be resolved before starting Delivery 4. See §2.7 and §10.
+**Phase 4A closed on 2026-11-30.** Phase 4B is active. The Editor Tab
+Bar slice has completed Deliveries 1, 2, and 3, including the
+workspace-level maximized-Editor correction and the follow-up Workspace
+refinements. See §2.7 and §10.4.
 
 ### 2.1 Completed Deliverables
 
@@ -89,14 +89,15 @@ must be resolved before starting Delivery 4. See §2.7 and §10.
 | Phase 4B slice — Editor Tab Bar Delivery 1 | Complete 2026-12-01 |
 | Phase 4B slice — Editor Tab Bar Delivery 2 | Complete 2026-12-01 |
 | Phase 4B slice — Editor Tab Bar Delivery 3 (functional contract) | Complete 2026-12-02 |
-| Phase 4B slice — Editor Tab Bar Delivery 3 visual correction | Pending — see §2.7 and §10 |
+| Phase 4B slice — Editor Tab Bar Delivery 3 visual correction | Complete 2026-12-02 |
+| Phase 4B slice — Workspace layout and Top Bar refinements | Complete 2026-12-02 |
 
 ### 2.2 Current Validation Baseline
 
-Last recorded baseline after Editor Tab Bar Delivery 3 (functional
-contract), 2026-12-02:
+Last recorded baseline after the Editor Tab Bar Workspace refinements,
+2026-12-02:
 
-- 2102 passed.
+- 2115 passed.
 - 0 failed.
 - 0 errors.
 - 2 skipped.
@@ -105,12 +106,18 @@ contract), 2026-12-02:
 - `ruff format --check` clean (674 files).
 - `mypy src` clean (333 source files).
 
-- 2026-12-02, after Editor Tab Bar Delivery 3 (functional contract):
-  2102 passed, 2 skipped, 674 files formatted, 333 source files
+- 2026-12-02, after Editor Tab Bar Workspace refinements:
+  2115 passed, 2 skipped, 674 files formatted, 333 source files
   type-checked.
 
 The previous baselines, in order:
 
+- 2026-12-02, after Editor Tab Bar Delivery 3 visual correction:
+  2111 passed, 2 skipped, 674 files formatted, 333 source files
+  type-checked.
+- 2026-12-02, after Editor Tab Bar Delivery 3 (functional contract):
+  2102 passed, 2 skipped, 674 files formatted, 333 source files
+  type-checked.
 - 2026-12-01, after Editor Tab Bar Delivery 2: 2086 passed, 2 skipped,
   674 files formatted, 333 source files type-checked.
 - 2026-12-01, initial Delivery 2 implementation before visual review:
@@ -304,14 +311,16 @@ HORIZONTAL STACK instead of a SPLIT. `EditorStack` now accepts a single
 Editor and emits `add_requested`, `expand_toggled`, and
 `close_requested`.
 
-Delivery 2 materializes the Tab Bar for every Editor leaf, including a
-single-Editor Stack. The active tab exposes expand/minimize and close
-actions; inactive tabs do not. The Tab Bar floats over the lower edge
-of the Editor content. The controls to the right of the tabs are, in
-left-to-right order, Split Horizontal, Split Vertical, and Add. Grid
-View was removed. The floating `+` overlay and the duplicate per-Editor
-close header were removed. Existing add/detach callbacks remain
-reachable through the Tab Bar.
+Delivery 2 materializes the EditorStack and its Tab Bar capability for
+every Editor leaf. The Tab Bar is currently visible only in the Central
+Area; LEFT, RIGHT, and BOTTOM hide the switcher temporarily while
+retaining the capability for later use. The active tab exposes
+expand/minimize and close actions; inactive tabs do not. The Tab Bar
+floats over the lower edge of the Editor content. The controls to the
+right of the tabs are, in left-to-right order, Split Horizontal, Split
+Vertical, and Add. Grid View was removed. The floating `+` overlay and
+the duplicate per-Editor close header were removed. Existing
+add/detach callbacks remain reachable through the Tab Bar.
 
 When the last Editor is removed, the Area retains an empty Editor Stack
 shell with its placeholder page and all Tab Bar controls. The Area model
@@ -328,9 +337,19 @@ Delivery 3 completed the functional contract on 2026-12-02.
 `stack.active_editor_changed` → `Area.set_active_editor(...)` and
 `stack.expand_toggled` → `Area.set_maximized_editor(...)`, and forwards
 the latter to an injected `expand_handler` that `Workspace` uses to
-trigger `AreaWidget.refresh()`. When an Editor is maximized,
-`AreaLayoutRenderer.render()` produces a single-tab `EditorStack`, and
-the Tab Bar remains visible (minimize + close + `+` + splits).
+refresh the Area and isolate its rendered Stack. When an Editor is
+maximized, `AreaLayoutRenderer.render()` produces a single-tab
+`EditorStack`; the Workspace reparents it to a surface covering the
+entire Workspace, hides the normal composition and Workspace Top Bar,
+and keeps only the selected Editor and its Tab Bar visible (minimize +
+close + `+` + splits). Minimize, close, `clear()`, and `load_spec()`
+restore the normal composition.
+
+The Area width/height lock was also corrected on 2026-12-02.
+`AreaWidget.minimumSizeHint()` now allows the Workspace splitter ratios
+to prevail instead of preserving the Editors' intrinsic 404×404
+minimum. Double-clicking a non-button region of the Workspace Top Bar
+toggles the MainWindow between maximized and normal.
 
 The confirmed model permits the same Editor type to be opened in
 multiple Area regions. Each opening is an independent Editor instance
@@ -339,28 +358,35 @@ instances do not know about one another. After an Area split, both Tab
 Bars will expose the same Editor catalog with independent selection.
 Area split remains outside this slice in `editor_tab_bar_slice.md`.
 
-Deliveries 1 and 2 validation are recorded in §2.2. Delivery 3's
-functional contract validation is recorded in §2.2 (2102 passed,
-2 skipped).
+**Visual correction complete (2026-12-02).** The isolated Stack covers
+the whole Workspace while preserving the Editor's internal grid of
+Views (ADR-0013 §2.3). The normal multi-Area layout is restored on
+Minimize. Verification with the TomographyEditor confirmed a 1000×700
+Stack for a 1000×700 Workspace, resize tracking, close cleanup, and
+the original two-Area composition after restoration. Details are in
+`editor_tab_bar_slice.md` §8.
 
-**Pending visual correction to Delivery 3 (2026-12-02).** Visual
-review of Delivery 3 found that a maximized Editor does not expand to
-fill the Area. The functional flow is correct — the signal reaches the
-model, the model updates, and the Area re-renders with a single tab —
-but the Editor content keeps its intrinsic size and leaves empty
-space above the floating Tab Bar. The corrected behavior should fill
-the entire Area while preserving the Editor's internal grid of Views
-(ADR-0013 §2.3). The diagnosis, hypothesis, proposed correction in
-`EditorStack`, and verification plan are recorded in
-`editor_tab_bar_slice.md` §8. This correction must land before
-Delivery 4 (the Editor List Dialog). It does not change the functional
-contract of Delivery 3 and should add tests without weakening existing
-ones.
+Validation after the Workspace refinements is recorded in §2.2
+(2115 passed, 2 skipped).
 
 Before Delivery 4, resolve the category mapping for the Editor List
 Dialog (§4.2 of `editor_tab_bar_slice.md`) and connect
 `available_editors()` to a real catalog source; it currently defaults
 to an empty tuple.
+
+**Next sequence — Delivery 4:**
+
+1. Resolve §4.2 with Option A by default: keep the Editor ABC unchanged
+   and use a local `editor_id -> category` map in the Workspace dialog.
+2. Populate `AreaEditorController.available_editors()` from the real
+   Editor catalog, excluding instances already hosted where required.
+3. Implement `EditorListDialog` in `ui/workspace/areas/`, grouped by
+   category, with localized Cancel and Add actions.
+4. Connect the Central Tab Bar `+` action to the dialog and attach only
+   the Editor confirmed by the user.
+5. Add dialog, attach, cancellation, empty-catalog, and i18n tests.
+6. Run full validation, record the new baseline, close Delivery 4, and
+   then start the separate Area-split increment.
 
 ## 3. Immediate Priorities
 
@@ -384,10 +410,9 @@ Professional capabilities are future backlog work. They do not block
 Phase 4B.
 
 The active parallel Workspace slice is the Editor Tab Bar plan.
-Deliveries 1, 2, and the functional contract of Delivery 3 are complete.
-The pending visual correction to Delivery 3 (§2.7 and §10.4) must be
-resolved before starting Delivery 4. It must not expand into Flow
-mutation, Area split, or general module management.
+Deliveries 1, 2, and 3 are complete, including the visual correction.
+Delivery 4 is next after resolving the Editor category mapping. It must
+not expand into Flow mutation, Area split, or general module management.
 
 ## 4. Sprint L — Closed Professional Module Scope
 
@@ -618,7 +643,7 @@ It does not implement workflow execution. `WorkflowEngine` and Flow execution be
 | Backup rotation | Planned | Phase 8 |
 | Crash recovery | Planned | Phase 8 |
 | Configurable autosave interval via UI | Planned | Phase 8 |
-| Delivery 3 visual correction — maximized Editor must fill the Area | Pending | §2.7, §10.4, `editor_tab_bar_slice.md` §8 |
+| Delivery 3 visual correction — maximized Editor covers the Workspace | Complete 2026-12-02 | §2.7, §10.4, `editor_tab_bar_slice.md` §8 |
 | Area split (horizontal/vertical) wiring for the Tab Bar controls | Planned | Subsequent Phase 4B increment |
 | `EditorListDialog` and real catalog for `available_editors()` | Planned | Delivery 4 |
 
@@ -862,33 +887,20 @@ None. Phase 4A closed on 2026-11-30.
 The oblique-direction phantom remains deferred to Phase 7
 (next_steps.md §10.2 item 2) and is not a Phase 4A acceptance item.
 
-10.4 Phase 4B Editor Tab Bar — pending visual correction
-[Pending 2026-12-02] The functional contract of Delivery 3 is
-complete (model, signals, handlers, single-tab render), but a
-maximized Editor does not expand to fill the Area. The Editor
-content keeps its intrinsic size and leaves empty space above the
-floating Tab Bar.
+10.4 Phase 4B Editor Tab Bar — visual correction complete
+[Completed 2026-12-02] Delivery 3 now covers the whole Workspace when
+an Editor is maximized. The Workspace reparents the refreshed
+single-Editor Stack to an isolated surface, hides the normal
+composition, and restores it on Minimize. Closing the isolated Editor
+and clearing/reloading the Workspace also release the surface.
 
-The diagnosis, hypothesis, proposed correction in EditorStack,
-and verification plan are recorded in
-editor_tab_bar_slice.md §8. The correction must:
-
-Keep the maximized Editor's internal grid of Views intact
-(ADR-0013 §2.3). The maximize action belongs to the Area, not to
-the Editor's internal View layout.
-
-Stretch the EditorStack's internal QStackedWidget and the
-Editor content to fill the Area, without modifying
-AreaWidget.refresh or Workspace._wire_area_editors (the
-functional contract is correct).
-
-Preserve the existing baseline (2102 passed, 2 skipped) and add
-tests that cover the maximized layout without weakening current
-tests.
-
-Record the new baseline in §2.2 and close the pending item in
-§2.7 after the correction is validated. Delivery 4
-(EditorListDialog) must not start until this correction lands.
+The Editor's internal grid of Views remains intact. The 2×2 grid now
+uses stretch factors instead of fixed splitter sizes. Verification is
+recorded in editor_tab_bar_slice.md §8; the new baseline is 2115
+passed and 2 skipped. Delivery 4 is no longer blocked by this item.
+The follow-up refinements also hide Tab Bars in LEFT, RIGHT, and BOTTOM,
+apply the Workspace width/height ratios, and support Top Bar double-click
+maximize/restore.
 
 10.5 Deferred Work Explicitly Outside This Scope
 Do not implement as part of Scene autosave:
@@ -937,6 +949,6 @@ ADR-0018 — Professional module SQLite persistence.
 
 monitor_logs.md — deferred Logs Monitor specification.
 
-docs/development/planning/editor_tab_bar_slice.md — current Phase 4B slice, including §8 (pending visual correction to Delivery 3).
+docs/development/planning/editor_tab_bar_slice.md — current Phase 4B slice, including §8 (completed visual correction to Delivery 3).
 
 Authority: implementation_plan.md defines phase scope and completion criteria. ADRs define accepted architectural constraints. widget_catalog.md defines reusable widget contracts. This document defines immediate execution priorities and handoff.

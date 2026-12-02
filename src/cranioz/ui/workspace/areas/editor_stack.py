@@ -50,11 +50,11 @@ class EditorStackSwitcher(QWidget):
     close_requested = Signal(str)
 
     def __init__(
-            self,
-            orientation: EditorStackOrientation,
-            icon_provider: IconProvider | None,
-            *,
-            parent: QWidget | None = None,
+        self,
+        orientation: EditorStackOrientation,
+        icon_provider: IconProvider | None,
+        *,
+        parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self._orientation = orientation
@@ -98,16 +98,16 @@ class EditorStackSwitcher(QWidget):
         # Split controls first, then Add. Final order (left to right):
         # [Split Horizontal] [Split Vertical] [+].
         for icon_name, object_name, tooltip in (
-                (
-                        "split_horizontal",
-                        "editor_stack.split.horizontal",
-                        tr("workspace.editor_tab.split.horizontal", "Split horizontal"),
-                ),
-                (
-                        "split_vertical",
-                        "editor_stack.split.vertical",
-                        tr("workspace.editor_tab.split.vertical", "Split vertical"),
-                ),
+            (
+                "split_horizontal",
+                "editor_stack.split.horizontal",
+                tr("workspace.editor_tab.split.horizontal", "Split horizontal"),
+            ),
+            (
+                "split_vertical",
+                "editor_stack.split.vertical",
+                tr("workspace.editor_tab.split.vertical", "Split vertical"),
+            ),
         ):
             button = self._make_action_button(
                 icon_name=icon_name,
@@ -287,6 +287,7 @@ class EditorStack(QWidget):
         *,
         area_id: str = "",
         add_enabled: bool = True,
+        show_switcher: bool = True,
         icon_provider: IconProvider | None = None,
         empty_text: str = "",
         parent: QWidget | None = None,
@@ -298,6 +299,7 @@ class EditorStack(QWidget):
         self._area_id = area_id
         self._empty_text = empty_text
         self._overlay_margin = 8
+        self._show_switcher = show_switcher
         # CORREÇÃO: Inicializa como None para que _set_active não pule a
         # primeira ativação devido à verificação de "já é o ativo".
         self._active_editor_id: str | None = None
@@ -310,6 +312,7 @@ class EditorStack(QWidget):
             icon_provider,
             parent=self,
         )
+        self._switcher.setVisible(show_switcher)
         self._switcher.add_requested.connect(lambda: self.add_requested.emit(self._area_id))
         self._switcher.expand_toggled.connect(self._toggle_expanded)
         self._switcher.close_requested.connect(self.close_requested)
@@ -340,7 +343,9 @@ class EditorStack(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
-        outer.addWidget(self._stack)
+        outer.addWidget(self._stack, 1)
+        self._stack.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self._stack.setMinimumSize(0, 0)
 
     def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
         super().resizeEvent(event)
@@ -351,6 +356,8 @@ class EditorStack(QWidget):
         self._position_switcher()
 
     def _position_switcher(self) -> None:
+        if not self._show_switcher:
+            return
         self._switcher.ensurePolished()
         hint = self._switcher.sizeHint()
         minimum_hint = self._switcher.minimumSizeHint()
@@ -419,6 +426,8 @@ class EditorStack(QWidget):
             if page is not None:
                 self._stack.removeWidget(page)
                 page.deleteLater()
+            content.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+            content.setMinimumSize(0, 0)
             self._stack.insertWidget(index, content)
             self._materialized.add(editor_id)
 
