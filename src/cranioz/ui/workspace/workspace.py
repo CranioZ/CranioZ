@@ -67,6 +67,7 @@ Block 5.5 fix (layout architecture):
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import Qt, QTimer
@@ -79,12 +80,11 @@ from cranioz.ui.icons.provider import IconProvider
 from cranioz.ui.theme.service import ThemeService
 from cranioz.ui.tools.registry.tool_registry import ToolRegistry
 from cranioz.ui.workspace.areas.area import Area
+from cranioz.ui.workspace.areas.area_editor_controller import AreaEditorController
 from cranioz.ui.workspace.areas.area_manager import AreaManager
+from cranioz.ui.workspace.areas.area_widget import AreaWidget
 from cranioz.ui.workspace.areas.placement import Placement
-from cranioz.ui.workspace.layout.layout_builder import (
-    BuildResult,
-    LayoutBuilder,
-)
+from cranioz.ui.workspace.layout.layout_builder import BuildResult, LayoutBuilder
 from cranioz.ui.workspace.layout.layout_renderer import LayoutRenderer
 from cranioz.ui.workspace.layout.layout_state import WorkspaceLayoutState
 from cranioz.ui.workspace.overlays.overlay_manager import OverlayManager
@@ -99,7 +99,7 @@ if TYPE_CHECKING:
     from cranioz.application.tasks.base import TaskManager
     from cranioz.application.telemetry.base import TelemetrySink
     from cranioz.domain.scene.domain_object_store import DomainObjectStore
-    from cranioz.editors.views.viewport_3d.view import Viewport3DView
+    from cranioz.editors.views.viewport_3d.view import Viewport3DView  # Moved here to fix PLC0415
     from cranioz.infrastructure.i18n.translation_service import TranslationService
 
 _logger = logging.getLogger(__name__)
@@ -112,21 +112,14 @@ class WorkspaceError(RuntimeError):
 class Workspace(QWidget):
     """The Workspace facade."""
 
-    #: Block 5.5: default percentages applied on the first render.
-    #: Persistence of user-dragged sizes is Phase 4.5 (ADR-0010).
     _LEFT_RATIO: float = 0.20
     _RIGHT_RATIO: float = 0.25
     _BOTTOM_RATIO: float = 0.20
-
-    #: Debounce window for layout recalculation. 50 ms is enough
-    #: for Qt to settle a continuous resize and short enough that
-    #: the user does not perceive the delay.
     _LAYOUT_DEBOUNCE_MS: int = 50
 
     def __init__(
         self,
         *,
-        # --- Application & Domain Services ---
         project_context: ProjectContext,
         command_dispatcher: CommandDispatcher | None = None,
         scene_query: SceneQuery | None = None,
@@ -134,27 +127,23 @@ class Workspace(QWidget):
         event_subscription: EventSubscription | None = None,
         task_manager: TaskManager | None = None,
         telemetry: TelemetrySink | None = None,
-        # --- User Interface & Registries ---
         editor_registry: EditorRegistry,
         tool_registry: ToolRegistry,
         theme_service: ThemeService,
         icon_provider: IconProvider,
         translation_service: TranslationService | None = None,
         editor_context_extras: dict[str, Any] | None = None,
-        # --- Configuration, Flags & Parent ---
         debug_colors: bool = False,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self.setObjectName("workspace")
-
         if project_context is None:
             raise WorkspaceError(
                 "Workspace requires a ProjectContext; it exists only "
                 "within an opened project (ADR-0006)."
             )
 
-        # --- Application & Domain Services Assignment ---
         self._project_context = project_context
         self._command_dispatcher = command_dispatcher
         self._scene_query = scene_query
@@ -163,18 +152,14 @@ class Workspace(QWidget):
         self._task_manager = task_manager
         self._telemetry = telemetry
 
-        # --- User Interface & Registries Assignment ---
         self._editor_registry = editor_registry
         self._tool_registry = tool_registry
         self._theme_service = theme_service
         self._icon_provider = icon_provider
         self._translation_service = translation_service
         self._editor_context_extras = dict(editor_context_extras or {})
-
-        # --- Configuration & Flags Assignment ---
         self._debug_colors = debug_colors
 
-        # --- Layout & Component Initialization ---
         self._layout_builder = LayoutBuilder(editor_registry)
         self._layout_renderer = LayoutRenderer(
             tool_registry,
@@ -185,21 +170,14 @@ class Workspace(QWidget):
         )
         self._overlay_manager = OverlayManager()
         self._top_overlay = TopOverlay(parent=self)
-
-        # Runtime visibility of the toggleable Areas. Not persisted;
-        # see the module docstring.
         self._layout_state = WorkspaceLayoutState()
-
         self._build_result: BuildResult | None = None
         self._root_widget: QWidget | None = None
 
-        # Block 5.5: single debounce timer for layout updates.
         self._layout_update_timer = QTimer(self)
         self._layout_update_timer.setSingleShot(True)
         self._layout_update_timer.setInterval(self._LAYOUT_DEBOUNCE_MS)
         self._layout_update_timer.timeout.connect(self._apply_default_splitter_sizes)
-
-        # Block 5.5: reentrancy guard.
         self._is_applying_sizes: bool = False
 
         self._root_layout = QVBoxLayout(self)
@@ -216,7 +194,6 @@ class Workspace(QWidget):
             )
 
     # ----- Public API -----------------------------------------------
-
     @property
     def project_context(self) -> ProjectContext:
         return self._project_context
@@ -228,15 +205,7 @@ class Workspace(QWidget):
         return self._telemetry
 
     def load_spec(self, spec: ModuleUISpec) -> None:
-        """Materialize a ModuleUISpec atomically.
-
-        The new composition is built first (validates the spec). If
-        the build succeeds, the old composition is torn down and the
-        new one is rendered and installed. If the build fails, the
-        old composition remains intact.
-        """
-        # 1. Build the new composition (validates the spec).
-        # O LayoutBuilder agora injeta o EditorLayoutSpec na Area.
+        """Materialize a ModuleUISpec atomically."""
         new_result = self._layout_builder.build(
             spec,
             context_extras=self._editor_context_extras,
@@ -254,28 +223,22 @@ class Workspace(QWidget):
             },
         )
 
-        # 2. Clear the old composition.
         if self._build_result is not None:
             self.clear()
 
-        # 3. Render the new composition.
         new_root = self._layout_renderer.render(new_result.tree)
 
-        # 4. Install.
         self._build_result = new_result
         self._root_widget = new_root
         self._root_layout.addWidget(new_root)
 
-        # 5. Hide Left, Right and Bottom.
+        # Phase 4B: Wire attach/detach handlers to AreaWidgets
+        self._wire_area_editors(new_result)
+
         self._hide_lateral_areas_by_default()
 
     def clear(self) -> None:
-        """Tear down the current composition.
-
-        Disposes every Editor, detaches the rendered widget tree,
-        clears the renderer cache, and drops the build result.
-        """
-        # 1. Dispose every Editor.
+        """Tear down the current composition."""
         if self._build_result is not None:
             for area in self._build_result.areas:
                 for editor in area.editors():
@@ -284,17 +247,13 @@ class Workspace(QWidget):
                     except Exception:
                         _logger.exception("Editor.dispose() failed for %r", editor.editor_id)
 
-        # 2. Detach and delete the rendered widget tree.
         if self._root_widget is not None:
             self._root_layout.removeWidget(self._root_widget)
             self._root_widget.setParent(None)
             self._root_widget.deleteLater()
             self._root_widget = None
 
-        # 3. Clear the renderer cache.
         self._layout_renderer.clear_cache()
-
-        # 4. Drop the build result.
         self._build_result = None
 
     def areas(self) -> tuple[Area, ...]:
@@ -314,7 +273,7 @@ class Workspace(QWidget):
         return self._top_overlay
 
     def find_viewport_3d(self) -> Viewport3DView | None:
-        """Return the first ``Viewport3DView`` hosted by an Editor."""
+        """Return the first Viewport3DView hosted by an Editor."""
         if self._build_result is None:
             return None
 
@@ -328,16 +287,13 @@ class Workspace(QWidget):
         return None
 
     # ----- Area visibility ------------------------------------------
-
     def layout_state(self) -> WorkspaceLayoutState:
         return self._layout_state
 
     def set_area_visible(self, placement: Placement, visible: bool) -> None:
         self._layout_state.set_visible(placement, visible)
-
         if self._build_result is None:
             return
-
         for area in self._build_result.areas:
             if area.placement is not placement:
                 continue
@@ -348,7 +304,6 @@ class Workspace(QWidget):
             widget = self._layout_renderer.cached_area_widget(area.area_id)
             if widget is not None:
                 widget.setVisible(visible)
-
         self._apply_default_splitter_sizes()
         self._reposition_overlays()
 
@@ -372,7 +327,6 @@ class Workspace(QWidget):
         return self._build_result is not None
 
     # ----- Qt events ------------------------------------------------
-
     def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
         super().resizeEvent(event)
         self._schedule_layout_update()
@@ -382,6 +336,74 @@ class Workspace(QWidget):
         self._schedule_layout_update()
 
     # ----- Internals ------------------------------------------------
+    def _wire_area_editors(self, result: BuildResult) -> None:
+        """Connect AreaWidget signals to AreaEditorController."""
+        controller = result.area_editor_controller
+        if controller is None:
+            return
+
+        for area in result.areas:
+            widget = self._layout_renderer.cached_area_widget(area.area_id)
+            if widget is None:
+                continue
+
+            aid = area.area_id
+
+            def make_attach_handler(
+                aid: str,
+                ctrl: AreaEditorController,
+                w: AreaWidget,
+            ) -> Callable[[str], None]:
+                def handler(_area_id: str) -> None:
+                    available = ctrl.available_editors()
+                    if available:
+                        ctrl.attach(available[0], aid)
+                        w.refresh()
+
+                return handler
+
+            def make_detach_handler(
+                aid: str,
+                ctrl: AreaEditorController,
+                w: AreaWidget,
+            ) -> Callable[[str, str], None]:
+                def handler(_aid: str, eid: str) -> None:
+                    removed = ctrl.detach(eid, aid)
+                    if removed is not None:
+                        w.refresh()
+
+                return handler
+
+            widget.set_attach_handler(
+                make_attach_handler(aid, controller, widget),
+            )
+            widget.set_detach_handler(
+                make_detach_handler(aid, controller, widget),
+            )
+
+    def _on_attach_requested(
+        self,
+        area_id: str,
+        controller: AreaEditorController,
+        widget: AreaWidget,
+    ) -> None:
+        """Handle attach request from plus button."""
+        available = controller.available_editors()
+        if available:
+            controller.attach(available[0], area_id)
+            widget.refresh()
+
+    def _on_detach_requested(
+        self,
+        area_id: str,
+        editor_id: str,
+        controller: AreaEditorController,
+        widget: AreaWidget,
+    ) -> None:
+        """Handle detach request from close button."""
+        removed = controller.detach(editor_id, area_id)
+        if removed is not None:
+            widget.refresh()
 
     def _schedule_layout_update(self) -> None:
         self._layout_update_timer.start()
@@ -391,17 +413,14 @@ class Workspace(QWidget):
             return
         if self._build_result is None or self._root_widget is None:
             return
-
         self._is_applying_sizes = True
         try:
             total_w = self._root_widget.width()
             total_h = self._root_widget.height()
             min_central = self._top_overlay.minimum_width()
-
             if total_w < min_central or total_h <= 0:
                 self._layout_update_timer.start()
                 return
-
             for splitter in self._layout_renderer._split_widgets.values():
                 if splitter.orientation() == Qt.Orientation.Horizontal:
                     sizes = self._compute_horizontal_sizes(splitter, total_w, min_central)
@@ -415,7 +434,6 @@ class Workspace(QWidget):
                         splitter.updateGeometry()
         finally:
             self._is_applying_sizes = False
-
         QTimer.singleShot(0, self._reposition_overlays)
 
     def _compute_horizontal_sizes(
@@ -424,9 +442,7 @@ class Workspace(QWidget):
         count = splitter.count()
         if count == 0:
             return None
-
         base_w = splitter.width() if splitter.width() > 0 else total_w
-
         placements: list[str] = []
         visible_flags: list[bool] = []
         for i in range(count):
@@ -434,7 +450,6 @@ class Workspace(QWidget):
             area = getattr(child, "area", lambda: None)() if child is not None else None
             placements.append(area.placement.value if area else "")
             visible_flags.append(area.visible if area else False)
-
         left_px = 0
         right_px = 0
         central_indices: list[int] = []
@@ -445,10 +460,8 @@ class Workspace(QWidget):
                 right_px = int(base_w * self._RIGHT_RATIO) if v else 0
             elif p == "central":
                 central_indices.append(i)
-
         handle_px = splitter.handleWidth() * max(0, count - 1)
         available_for_central = base_w - left_px - right_px - handle_px
-
         if available_for_central < min_central and (left_px + right_px) > 0:
             deficit = min_central - available_for_central
             total_lateral = left_px + right_px
@@ -456,7 +469,6 @@ class Workspace(QWidget):
             left_px = int(left_px * scale)
             right_px = int(right_px * scale)
             available_for_central = base_w - left_px - right_px - handle_px
-
         sizes = [0] * count
         if "left" in placements:
             sizes[placements.index("left")] = left_px
@@ -467,16 +479,13 @@ class Workspace(QWidget):
             for i in central_indices:
                 sizes[i] = per_central
             sizes[central_indices[-1]] += available_for_central - per_central * len(central_indices)
-
         return sizes
 
     def _compute_vertical_sizes(self, splitter: QSplitter, total_h: int) -> list[int] | None:
         count = splitter.count()
         if count == 0:
             return None
-
         base_h = splitter.height() if splitter.height() > 0 else total_h
-
         placements: list[str] = []
         visible_flags: list[bool] = []
         for i in range(count):
@@ -488,19 +497,16 @@ class Workspace(QWidget):
                 area = getattr(child, "area", lambda: None)() if child is not None else None
                 placements.append(area.placement.value if area else "")
                 visible_flags.append(area.visible if area else False)
-
         bottom_px = 0
         for _i, (p, v) in enumerate(zip(placements, visible_flags, strict=False)):
             if p == "bottom" and v:
                 bottom_px = int(base_h * self._BOTTOM_RATIO)
-
         handle_px = splitter.handleWidth() * max(0, count - 1)
         top_px = base_h - bottom_px - handle_px
         sizes = [0] * count
         if "bottom" in placements:
             sizes[placements.index("bottom")] = bottom_px
         sizes[0] = max(top_px, 0)
-
         _logger.info(
             "DEBUG: Vertical splitter (count=%d, base_h=%d). "
             "placements=%s, visible=%s -> setSizes(%s)",
@@ -515,7 +521,6 @@ class Workspace(QWidget):
     def _hide_lateral_areas_by_default(self) -> None:
         if self._build_result is None:
             return
-
         for area in self._build_result.areas:
             if area.placement is Placement.CENTRAL:
                 continue
@@ -524,17 +529,14 @@ class Workspace(QWidget):
             widget = self._layout_renderer.cached_area_widget(area.area_id)
             if widget is not None:
                 widget.setVisible(False)
-
         self._schedule_layout_update()
 
     def _reposition_overlays(self) -> None:
         if self._build_result is None or self._root_widget is None:
             return
-
         bounds_by_placement = self._layout_renderer.compute_region_bounds(self)
         if not bounds_by_placement:
             return
-
         valid_bounds: dict[Placement, Bounds] = {
             placement: bounds
             for placement, bounds in bounds_by_placement.items()
@@ -542,13 +544,10 @@ class Workspace(QWidget):
         }
         if not valid_bounds:
             return
-
         regions = self._regions_from_bounds(valid_bounds)
         if not regions:
             return
-
         self._overlay_manager.reposition_all(regions)
-
         top_overlay = self._top_overlay
         if top_overlay.is_visible() and not top_overlay.widget().geometry().isEmpty():
             top_overlay.widget().raise_()

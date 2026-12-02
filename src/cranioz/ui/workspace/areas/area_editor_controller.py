@@ -205,9 +205,9 @@ class AreaEditorController:
 
         Rules (workspace.md §5.5, §6.5):
         - Empty Area: the spec is cleared.
-        - No existing spec: a flat SINGLE/SPLIT spec is produced.
-        - Existing SINGLE with two Editors: converted to a HORIZONTAL
-          SPLIT with the two leaves.
+        - No existing spec: a flat LEAF/STACK spec is produced.
+        - Existing LEAF with two Editors: converted to a HORIZONTAL
+          STACK with the two leaves.
         - Existing SPLIT/STACK: the leaf is appended or removed; the
           direction and orientation are preserved.
         - When a SPLIT or STACK collapses to a single leaf, the node
@@ -229,9 +229,10 @@ class AreaEditorController:
     def _flat_spec(self, editors: tuple[Editor, ...]) -> EditorLayoutSpec:
         if len(editors) == 1:
             return EditorLayoutSpec.leaf(editors[0].editor_id)
-        return EditorLayoutSpec.split(
-            SplitDirection.HORIZONTAL,
-            tuple(EditorLayoutSpec.leaf(e.editor_id) for e in editors),
+        return EditorLayoutSpec.stack(
+            children=tuple(EditorLayoutSpec.leaf(e.editor_id) for e in editors),
+            direction=SplitDirection.HORIZONTAL,
+            orientation=EditorStackOrientation.BOTTOM,
         )
 
     def _reconcile(
@@ -242,9 +243,10 @@ class AreaEditorController:
         if spec.type is LayoutType.LEAF:
             if len(editor_ids) == 1:
                 return EditorLayoutSpec.leaf(editor_ids[0])
-            return EditorLayoutSpec.split(
-                SplitDirection.HORIZONTAL,
-                tuple(EditorLayoutSpec.leaf(eid) for eid in editor_ids),
+            return EditorLayoutSpec.stack(
+                children=tuple(EditorLayoutSpec.leaf(eid) for eid in editor_ids),
+                direction=SplitDirection.HORIZONTAL,
+                orientation=EditorStackOrientation.BOTTOM,
             )
 
         # SPLIT: rebuild the leaves in the requested order, preserving
