@@ -26,8 +26,9 @@ only proves the signal was emitted; it does not prove the wiring.
 from __future__ import annotations
 
 import pytest
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QMessageBox, QStackedWidget
+from PySide6.QtCore import QEvent, QPointF, Qt
+from PySide6.QtGui import QMouseEvent
+from PySide6.QtWidgets import QApplication, QLabel, QMessageBox, QStackedWidget
 from pytestqt.qtbot import QtBot
 from tests.conftest import make_icon_provider, make_theme_service
 
@@ -648,6 +649,46 @@ def test_main_window_drag_filter_is_installed(window: MainWindow) -> None:
     # filters directly in PySide6, but we can send a synthetic move and
     # confirm no exception is raised.
     top_bar.setAttribute(Qt.WidgetAttribute.WA_MouseTracking, True)
+
+
+@pytest.mark.parametrize("target", ("top_bar", "logo"))
+def test_project_management_top_bar_drag_moves_window(
+    window: MainWindow,
+    monkeypatch: pytest.MonkeyPatch,
+    target: str,
+) -> None:
+    """The project management page Top Bar must drag the frameless window."""
+    window.home().manage_projects_requested.emit()
+    top_bar = window.project_management().top_bar()
+    surface = top_bar.findChild(QLabel, "home_page.top_bar.logo") if target == "logo" else top_bar
+    assert surface is not None
+    moves = []
+    monkeypatch.setattr(window, "move", moves.append)
+
+    QApplication.sendEvent(
+        surface,
+        QMouseEvent(
+            QEvent.Type.MouseButtonPress,
+            QPointF(8, 8),
+            QPointF(108, 108),
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        ),
+    )
+    QApplication.sendEvent(
+        surface,
+        QMouseEvent(
+            QEvent.Type.MouseMove,
+            QPointF(18, 18),
+            QPointF(128, 128),
+            Qt.MouseButton.NoButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        ),
+    )
+
+    assert moves
 
 
 def test_main_window_central_container_has_margins(window: MainWindow) -> None:

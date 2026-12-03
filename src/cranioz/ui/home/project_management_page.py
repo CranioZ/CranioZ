@@ -225,7 +225,7 @@ class ProjectManagementPage(QWidget):
     def _build_footer(self) -> QHBoxLayout:
         self._back_button = QPushButton()
         self._back_button.setObjectName("home_page_project_management_back")
-        self._back_button.setIcon(self._icon_provider.icon("start", size=28))
+        self._back_button.setIcon(self._icon_provider.icon("home", size=28))
         self._back_button.setIconSize(QSize(28, 28))
         back_label = tr("homepage.project_management.back", "Back")
         self._back_button.setToolTip(back_label)
