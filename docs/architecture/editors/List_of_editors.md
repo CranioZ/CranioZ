@@ -1,8 +1,18 @@
 ### Area Central
 ├── PatientEditor
-├── TomographicEditor
+├── MPREditor
 ├── CPRViewerEditor
-├── SegmentationEditor3D
+├── AirwaysEditor
+├── TMJEditor
+├── Editor_2DEditor
+├── Editor_3DEditor
+├── RhinoplastyEditor
+├── DicomizerEditor
+├── OrthodonticsEditor
+├── OcclusionEditor
+├── PhotogrammetryEditor
+├── Mandibular_reconstructionEditor
+├── SegmentationEditor
 ├── ObjectAlignmentEditor
 ├── OsteotomyEditor
 └── GuideBuilderEditor
@@ -21,8 +31,10 @@
 ├── ObjectListEditor
 ├── MaskListEditor
 ├── LandmarkListEditor
+├── VolumesListEditor
+├── MeasurementsListEditor
 └── PresetListEditor
-
+ 
 ### Area Bottom
 ├── ConsoleEditor
 ├── HistoryEditor
