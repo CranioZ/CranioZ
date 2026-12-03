@@ -3,7 +3,7 @@
 **Document type:** Roadmap and execution plan
 **Status:** Living document
 **Scope:** Phased implementation of the CranioZ platform, from foundation to release
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-03
 
 ---
 
@@ -107,7 +107,7 @@ not block any phase.
 | Phase 4A.1 | 4A | Imaging Reference Phantom v1; axial, coronal, and sagittal MPR migrated to `vtkImageReslice` with strict orientation tests | Complete 2026-11-29 |
 | Phase 4A.1 | 4A | Standard-DICOM physical output orientation for all three MPR planes | Complete 2026-11-30 |
 | Phase 4A.2 (read/write) | 4A | `ProjectPathResolver.scene_file`, `scene_persistence.py`, `FilesystemSceneProvider` (read), `Scene.revision`, `Scene.mark_clean()` | Complete 2026-11-30 |
-| Phase 4A.2 (autosave) | 4A | `ScenePersistence` Protocol, `FilesystemSceneProvider.save`, `MainWindow` autosave, bootstrap wiring | Complete 2026-11-30 |
+| Phase 4A.2 (autosave) | 4A | `ScenePersistence` Protocol, `FilesystemSceneProvider.save`, `MainWindow` autosave and close flush without confirmation, bootstrap wiring | Complete 2026-12-03 |
 | Phase 4A.3 | 4A | `RenderingAdapter` role materialized in `SceneBridge`; dirty synchronization tests | Complete 2026-11-30 |
 | Phase 4A.4 | 4A | Rendering acceptance, benchmark, clinical visual validation, and Phase 4A closure | Complete 2026-11-30 |
 | Editor attach/detach | 4B | AreaEditorController, Tab Bar attach/detach callbacks, empty EditorStack shell | Complete 2026-11-30 |
@@ -375,8 +375,17 @@ Phase 4A.1 is complete:
 - `ScenePersistence` Protocol (`set_project`, `save(scene)`, `clear`).
 - `FilesystemSceneProvider.save(scene: Scene)`.
 - `MainWindow` autosave timer (5 s), dirty tracking via `Scene.revision`,
-  final save on close, and safe project switching.
+  final save on close without confirmation, and safe project switching.
 - Bootstrap wiring in `__main__.py`.
+
+**Close behavior — corrected 2026-12-03:** `MainWindow.closeEvent` delegates
+to `_close_active_project()`, which stops the autosave timer and flushes the
+Scene through `_save_scene_if_dirty("project close")` before closing the
+project context. The previous unconditional unsaved-changes confirmation was
+removed. A clean Scene causes no write; a dirty Scene is saved; a failed final
+save is logged and the close still proceeds, matching the policy approved in
+`next_steps.md` §10.3.2. Regression tests exercise `window.close()` directly
+and verify both the final write and the absence of a confirmation dialog.
 
 Scene-level autosave is implemented in Phase 4A as a *subset* of the
 Phase 8 project-wide autosave. It persists `scene.json` only while the
@@ -489,6 +498,7 @@ Deliverables:
 - `ScenePersistence` Protocol — Complete 2026-11-30.
 - `FilesystemSceneProvider.save(scene)` — Complete 2026-11-30.
 - `MainWindow` autosave (5 s timer) — Complete 2026-11-30.
+- `MainWindow` close flush without confirmation — Complete 2026-12-03.
 - Bootstrap wiring in `__main__.py` — Complete 2026-11-30.
 
 Architectural constraints:
@@ -977,6 +987,15 @@ reference dataset and acceptance criteria on 2026-11-30. Future changes
 to that path must rerun the Phase 4A acceptance checks.
 
 ### 9.6 Validation Baseline
+
+Focused validation for the 2026-12-03 close-flush correction:
+
+- 45 targeted `MainWindow` and Scene persistence tests passed.
+- 208 integration UI tests passed; 2 were skipped.
+- `ruff check` and `ruff format --check` passed for the changed source and
+  test files.
+
+This focused validation does not replace a new full-suite baseline.
 
 The last recorded full validation baseline, rerun on 2026-12-02 after
 the split-icon correction, is:

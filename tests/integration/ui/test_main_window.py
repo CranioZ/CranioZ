@@ -544,12 +544,12 @@ def test_open_after_close_creates_a_new_workspace(
 # ----- closeEvent (Block 5.6) ---------------------------------------
 
 
-def test_close_event_confirms_when_project_open(
+def test_close_event_closes_project_without_prompt(
     window: MainWindow,
     seeded_manager: ProjectManager,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """closeEvent asks for confirmation when a project is open."""
+    """closeEvent closes an open project without asking for confirmation."""
     window.home().refresh()
     window.home().project_open_requested.emit(ProjectId("p-001"), "orthognathic")
     assert window.current_project_id() == ProjectId("p-001")
@@ -558,36 +558,12 @@ def test_close_event_confirms_when_project_open(
     monkeypatch.setattr(
         QMessageBox,
         "question",
-        staticmethod(
-            lambda *args, **kwargs: asked.append(args[1]) or QMessageBox.StandardButton.No
-        ),
+        staticmethod(lambda *args, **kwargs: asked.append(args[1])),
     )
 
     window.close()
 
-    assert len(asked) == 1
-    # Project still open because the user said No.
-    assert window.current_project_id() == ProjectId("p-001")
-
-
-def test_close_event_tears_down_project_on_confirm(
-    window: MainWindow,
-    seeded_manager: ProjectManager,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """closeEvent tears down the project when the user confirms."""
-    window.home().refresh()
-    window.home().project_open_requested.emit(ProjectId("p-001"), "orthognathic")
-    assert window.current_project_id() == ProjectId("p-001")
-
-    monkeypatch.setattr(
-        QMessageBox,
-        "question",
-        staticmethod(lambda *args, **kwargs: QMessageBox.StandardButton.Yes),
-    )
-
-    window.close()
-
+    assert asked == []
     assert window.current_project_id() is None
     assert window.current_workspace() is None
 

@@ -38,6 +38,15 @@ def test_start_button_has_emphasized_size(start_button: StartButton) -> None:
     assert start_button.iconSize().height() == StartButton.ICON_SIZE
 
 
+def test_start_button_uses_ready_icon_when_enabled(start_button: StartButton) -> None:
+    disabled_icon = start_button.icon().pixmap(StartButton.ICON_SIZE).toImage()
+
+    start_button.set_ready(True)
+    ready_icon = start_button.icon().pixmap(StartButton.ICON_SIZE).toImage()
+
+    assert ready_icon != disabled_icon
+
+
 def test_bottom_bar_has_minimum_height(qtbot: QtBot, start_button: StartButton) -> None:
     bar = HomeBottomBar(start_button)
     qtbot.addWidget(bar)
