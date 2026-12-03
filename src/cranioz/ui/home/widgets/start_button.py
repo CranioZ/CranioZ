@@ -1,9 +1,8 @@
-"""StartButton — the "start planning" floating action button.
+"""StartButton — the icon-only "start planning" action.
 
-The button is a fixed-size circle, positioned by the parent HomePage
-in the bottom-right corner. It is disabled (grey) until the user has
-selected both a project and a flow. When both are selected, it becomes
-green and enabled.
+The button is positioned by the parent HomePage in the bottom-right
+corner. Its chrome is transparent, so only the SVG icon is visible. It
+is disabled until the user has selected both a project and a flow.
 
 The button does not know about project_id or flow_id. It only emits
 `start_requested()` when clicked. The HomePage owns the state and
@@ -13,9 +12,9 @@ Styling is owned by the global QSS emitted by ``ThemeCompiler``. The
 button only toggles its ``state`` property (``enabled`` / ``disabled``)
 and repolishes itself; it never calls ``setStyleSheet``.
 
-The icon is resolved via ``IconProvider``. The state color is handled
-by the QSS rule keyed on the ``state`` property; the icon itself uses
-``IconState.DEFAULT`` because the QSS provides the visual state.
+The icon is resolved via ``IconProvider``. Its state changes from
+``IconState.DISABLED`` to ``IconState.READY`` when both the project
+and flow are selected, using the theme's success color when ready.
 
 The objectName uses underscores, not dots. Qt Style Sheets treat "."
 as a class separator; a QSS selector ``#home_page.start_button``
@@ -31,13 +30,14 @@ from PySide6.QtWidgets import QPushButton, QWidget
 
 from cranioz.infrastructure.i18n import tr
 from cranioz.ui.icons.provider import IconProvider
+from cranioz.ui.icons.state import IconState
 
 
 class StartButton(QPushButton):
-    """Floating circular button for starting a planning session."""
+    """Transparent icon button for starting a planning session."""
 
-    FIXED_SIZE: int = 45
-    ICON_SIZE: int = 45
+    FIXED_SIZE: int = 55
+    ICON_SIZE: int = 55
 
     start_requested = Signal()
 
@@ -47,14 +47,15 @@ class StartButton(QPushButton):
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
+        self._icon_provider = icon_provider
         self.setObjectName("home_page_start_button")
         self.setFixedSize(self.FIXED_SIZE, self.FIXED_SIZE)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setAccessibleName(tr("homepage.start_button.label", "Start"))
-        self.setEnabled(False)
-        self.setIcon(icon_provider.icon("start", size=self.ICON_SIZE))
         self.setIconSize(QSize(self.ICON_SIZE, self.ICON_SIZE))
         self.setProperty("state", "disabled")
+        self.setEnabled(False)
+        self._set_state_icon(ready=False)
         self._repolish()
         self.clicked.connect(self.start_requested)
 
@@ -62,11 +63,17 @@ class StartButton(QPushButton):
         """Enable (green) or disable (grey) the button."""
         self.setEnabled(ready)
         self.setProperty("state", "enabled" if ready else "disabled")
+        self._set_state_icon(ready)
         self._repolish()
 
     def is_ready(self) -> bool:
         """Return True if the button is currently enabled."""
         return self.isEnabled()
+
+    def _set_state_icon(self, ready: bool) -> None:
+        """Use the icon provider's ready or disabled semantic color."""
+        state = IconState.READY if ready else IconState.DISABLED
+        self.setIcon(self._icon_provider.icon("start", size=self.ICON_SIZE, state=state))
 
     def _repolish(self) -> None:
         """Re-evaluate the stylesheet after a dynamic property changed."""

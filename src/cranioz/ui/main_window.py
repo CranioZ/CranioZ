@@ -751,22 +751,7 @@ class MainWindow(QMainWindow):
         return True
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
-        if self._current_project_id is not None:
-            reply = QMessageBox.question(
-                self,
-                self._tr("workspace.dialog.confirm_close_title", "Close main_window?"),
-                self._tr(
-                    "workspace.dialog.confirm_close_body",
-                    "There is an open project. Any unsaved changes will be lost. "
-                    "Do you want to close the main_window?",
-                ),
-                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-                QMessageBox.StandardButton.No,
-            )
-            if reply != QMessageBox.StandardButton.Yes:
-                event.ignore()
-                return
-            self._close_active_project()
+        self._close_active_project()
         event.accept()
 
     def _on_top_bar_content_changed(self) -> None:

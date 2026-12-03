@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from PySide6.QtWidgets import QMessageBox
 from pytestqt.qtbot import QtBot
 from tests.conftest import make_icon_provider, make_theme_service
 
@@ -237,7 +238,11 @@ def test_project_switch_does_not_mix_state(qtbot: QtBot, tmp_path: Path) -> None
     assert read_scene_file(_scene_path(tmp_path, _P2), project_id=_P2).list_objects() == ("o-p2",)
 
 
-def test_close_saves_last_revision(qtbot: QtBot, tmp_path: Path) -> None:
+def test_close_event_saves_last_revision_without_prompt(
+    qtbot: QtBot,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     window, provider = _build_window(qtbot, tmp_path, with_persistence=True)
     assert provider is not None
     _open(window, _P1)
@@ -245,9 +250,17 @@ def test_close_saves_last_revision(qtbot: QtBot, tmp_path: Path) -> None:
     window._autosave_timer.stop()  # noqa: SLF001
     provider.get_scene().add_object("o-final")
 
-    window._close_active_project()  # noqa: SLF001
+    asked: list[str] = []
+    monkeypatch.setattr(
+        QMessageBox,
+        "question",
+        staticmethod(lambda *args, **kwargs: asked.append(args[1])),
+    )
+
+    window.close()
 
     persisted = read_scene_file(_scene_path(tmp_path, _P1), project_id=_P1)
+    assert asked == []
     assert persisted.list_objects() == ("o-final",)
     assert window.current_project_id() is None
     assert provider.current_project_id is None

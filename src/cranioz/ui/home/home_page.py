@@ -148,7 +148,7 @@ class HomePage(QWidget):
         self._start_button = StartButton(self._icon_provider)
         self._bottom_bar = HomeBottomBar(self._start_button, self)
 
-        # ----- Right column: proportional heights 8 / 42 / 42 / 8 ----
+        # ----- Right column: proportional heights 10 / 40 / 40 / 10 ----
         # No QSplitter: the prototype shows fixed panels, not a
         # draggable divider. If per-user proportions are ever needed,
         # that is a separate piece (LayoutState persistence).
@@ -156,10 +156,10 @@ class HomePage(QWidget):
         right_layout = QVBoxLayout(right_column)
         right_layout.setContentsMargins(0, 0, 0, 0)
         right_layout.setSpacing(0)
-        right_layout.addWidget(self._top_bar, stretch=8)
-        right_layout.addWidget(self._project_table, stretch=42)
-        right_layout.addWidget(self._flow_list, stretch=42)
-        right_layout.addWidget(self._bottom_bar, stretch=8)
+        right_layout.addWidget(self._top_bar, stretch=9)
+        right_layout.addWidget(self._project_table, stretch=41)
+        right_layout.addWidget(self._flow_list, stretch=41)
+        right_layout.addWidget(self._bottom_bar, stretch=9)
 
         # ----- Whole page: sidebar (left) | right column -------------
         # The sidebar uses QSizePolicy.Expanding vertically (see its

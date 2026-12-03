@@ -46,6 +46,7 @@ def test_icon_color_changes_with_theme(
     ("state", "expected_token"),
     [
         (IconState.DEFAULT, "text_primary"),
+        (IconState.READY, "feedback_success"),
         (IconState.HOVER, "interactive_hover"),
         (IconState.PRESSED, "interactive_pressed"),
         (IconState.SELECTED, "interactive_default"),

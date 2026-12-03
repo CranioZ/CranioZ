@@ -63,6 +63,7 @@ The composition root now installs `SvgIconProvider` with a required Unicode fall
 ```python
 class IconState(StrEnum):
     DEFAULT = "default"
+    READY = "ready"
     HOVER = "hover"
     PRESSED = "pressed"
     SELECTED = "selected"
@@ -339,6 +340,7 @@ Widgets may request `IconState.HOVER`, `PRESSED`, `SELECTED`, or `DISABLED`.
 | State | Color token |
 |---|---|
 | DEFAULT | `color.text.primary` |
+| READY | `color.feedback.success` |
 | HOVER | `color.interactive.hover` |
 | PRESSED | `color.interactive.pressed` |
 | SELECTED | `color.interactive.default` |

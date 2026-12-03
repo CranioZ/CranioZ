@@ -13,6 +13,7 @@ class IconState(StrEnum):
     """Visual state of an icon."""
 
     DEFAULT = "default"
+    READY = "ready"
     HOVER = "hover"
     PRESSED = "pressed"
     SELECTED = "selected"
@@ -21,6 +22,7 @@ class IconState(StrEnum):
 
 _STATE_COLOR_TOKENS: Final[dict[IconState, str]] = {
     IconState.DEFAULT: "text_primary",
+    IconState.READY: "feedback_success",
     IconState.HOVER: "interactive_hover",
     IconState.PRESSED: "interactive_pressed",
     IconState.SELECTED: "interactive_default",

@@ -202,9 +202,6 @@ def _build_qss(tokens: ThemeTokens) -> str:
     b = tokens.borders
     s = tokens.spacing
 
-    # StartButton is an 80x80 circle; the radius is half the size.
-    start_button_radius = 40
-
     # Block 5.5: Area backgrounds and rounded corners. The Central
     # Area is the lightest (background_elevated); lateral and bottom
     # Areas are darker (background_panel). The splitter handle is
@@ -516,30 +513,18 @@ QPushButton#workspace\\.top_bar\\.extras_segment\\.close:pressed {{
     background-color: {c.feedback_error};
 }}
 
-/* ----- StartButton (floating circular action) ------------------- */
+/* ----- StartButton (icon-only action) ---------------------------- */
 QPushButton#home_page_start_button {{
-    background-color: {c.feedback_success};
-    color: {c.text_inverse};
-    border: 2px solid {c.interactive_hover};
-    border-radius: {start_button_radius}px;
-    font-size: 22px;
-    font-weight: {t.weight_semibold};
+    background: transparent;
+    border: none;
     padding: 0;
 }}
 
-QPushButton#home_page_start_button:hover {{
-    background-color: {c.feedback_success};
-    border-color: {c.interactive_default};
-}}
-
-QPushButton#home_page_start_button:pressed {{
-    background-color: {c.interactive_pressed};
-}}
-
+QPushButton#home_page_start_button:hover,
+QPushButton#home_page_start_button:pressed,
 QPushButton#home_page_start_button:disabled {{
-    background-color: {c.text_disabled};
-    color: {c.background_application};
-    border: 2px solid {c.border_default};
+    background: transparent;
+    border: none;
 }}
 
 /* ----- Inputs ---------------------------------------------------- */
