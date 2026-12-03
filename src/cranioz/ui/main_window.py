@@ -256,9 +256,8 @@ class MainWindow(QMainWindow):
         # para que os eventos de mouse cheguem na MainWindow
         self._central_container.setMouseTracking(True)
 
-        self._home._top_bar_widget().installEventFilter(self._drag_filter)
-        if hasattr(self._home._top_bar_widget(), "_title"):
-            self._home._top_bar_widget()._title.installEventFilter(self._drag_filter)
+        self._install_top_bar_drag_filter(self._home._top_bar_widget())
+        self._install_top_bar_drag_filter(self._project_management.top_bar())
 
         self._connect_home_signals()
         self._connect_project_management_signals()
@@ -647,6 +646,13 @@ class MainWindow(QMainWindow):
         top_widget = workspace.top_overlay().widget()
         for widget in (top_widget, *top_widget.findChildren(QWidget)):
             widget.installEventFilter(self._top_bar_double_click_filter)
+
+    def _install_top_bar_drag_filter(self, top_bar: QWidget) -> None:
+        """Install the window drag gesture on a Home-style top bar."""
+        top_bar.installEventFilter(self._drag_filter)
+        title = getattr(top_bar, "_title", None)
+        if isinstance(title, QWidget):
+            title.installEventFilter(self._drag_filter)
 
     def _update_window_control_state(self) -> None:
         if self.isFullScreen():
