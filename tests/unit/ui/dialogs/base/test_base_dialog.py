@@ -1,0 +1,214 @@
+"""Tests for the shared dialog shell."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from PySide6.QtCore import QEvent, Qt
+from PySide6.QtGui import QIcon, QPixmap
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QDialog, QLabel, QLineEdit, QPushButton
+
+from cranioz.ui.dialogs.base import BaseDialog
+
+
+@dataclass(frozen=True)
+class _DialogRequest:
+    value: str
+
+
+class _TestDialog(BaseDialog[_DialogRequest]):
+    def __init__(self, *, value: str = "selected") -> None:
+        super().__init__("Test dialog")
+        self._value = value
+        self.retranslate_calls = 0
+        self.set_content(QLabel("Content"))
+        self.add_cancel_action()
+        self.set_primary_action("Add")
+
+    def _build_request(self) -> _DialogRequest | None:
+        if not self._value:
+            return None
+        return _DialogRequest(self._value)
+
+    def retranslate_ui(self) -> None:
+        super().retranslate_ui()
+        self.retranslate_calls += 1
+
+
+def test_shell_defaults(qtbot) -> None:
+    dialog = _TestDialog()
+    qtbot.addWidget(dialog)
+
+    assert dialog.windowTitle() == "Test dialog"
+    assert dialog.accessibleName() == "Test dialog"
+    assert dialog.windowModality() is Qt.WindowModality.WindowModal
+    assert dialog.styleSheet() == ""
+    assert dialog.content_widget() is not None
+    assert dialog.cancel_button is not None
+    assert dialog.primary_button is not None
+    assert dialog.request() is None
+
+
+def test_window_icon_can_be_set_and_cleared(qtbot) -> None:
+    pixmap = QPixmap(16, 16)
+    pixmap.fill(Qt.GlobalColor.red)
+    icon = QIcon(pixmap)
+    dialog = BaseDialog[object]("With icon", window_icon=icon)
+    qtbot.addWidget(dialog)
+
+    assert dialog.windowIcon().isNull() is False
+
+    dialog.set_window_icon(None)
+
+    assert dialog.windowIcon().isNull() is True
+
+
+def test_cancel_rejects_without_request(qtbot) -> None:
+    dialog = _TestDialog()
+    qtbot.addWidget(dialog)
+    dialog.show()
+
+    cancel = dialog.cancel_button
+    assert cancel is not None
+    QTest.mouseClick(cancel, Qt.MouseButton.LeftButton)
+
+    assert dialog.result() == QDialog.DialogCode.Rejected
+    assert dialog.request() is None
+
+
+def test_primary_accepts_with_immutable_request(qtbot) -> None:
+    dialog = _TestDialog()
+    qtbot.addWidget(dialog)
+    dialog.show()
+
+    primary = dialog.primary_button
+    assert primary is not None
+    QTest.mouseClick(primary, Qt.MouseButton.LeftButton)
+
+    assert dialog.result() == QDialog.DialogCode.Accepted
+    assert dialog.request() == _DialogRequest("selected")
+
+
+def test_missing_request_prevents_acceptance(qtbot) -> None:
+    dialog = _TestDialog(value="")
+    qtbot.addWidget(dialog)
+    dialog.show()
+
+    primary = dialog.primary_button
+    assert primary is not None
+    QTest.mouseClick(primary, Qt.MouseButton.LeftButton)
+
+    assert dialog.result() == QDialog.DialogCode.Rejected
+    assert dialog.request() is None
+
+
+def test_direct_accept_is_rejected_without_request(qtbot) -> None:
+    dialog = _TestDialog()
+    qtbot.addWidget(dialog)
+    dialog.show()
+
+    dialog.accept()
+
+    assert dialog.result() == QDialog.DialogCode.Rejected
+    assert dialog.request() is None
+
+
+def test_disabled_primary_reports_reason(qtbot) -> None:
+    dialog = _TestDialog()
+    qtbot.addWidget(dialog)
+
+    dialog.set_primary_action_enabled(False, "Select an item")
+
+    primary = dialog.primary_button
+    assert primary is not None
+    validation = dialog.findChild(QLabel, "cranioz.dialog.validation")
+    assert validation is not None
+    assert primary.isEnabled() is False
+    assert primary.accessibleDescription() == "Select an item"
+    assert validation.text() == "Select an item"
+    assert validation.isHidden() is False
+
+    dialog.set_primary_action_enabled(True)
+    assert validation.isHidden() is True
+    assert primary.accessibleDescription() == ""
+
+
+def test_enter_in_text_field_does_not_accept(qtbot) -> None:
+    dialog = _TestDialog()
+    qtbot.addWidget(dialog)
+    editor = QLineEdit()
+    dialog.set_content(editor)
+    dialog.show()
+    editor.setFocus()
+
+    accepted: list[bool] = []
+    dialog.accepted.connect(lambda: accepted.append(True))
+    QTest.keyClick(editor, Qt.Key.Key_Return)
+
+    assert accepted == []
+    assert dialog.request() is None
+
+
+def test_enter_on_primary_action_accepts(qtbot) -> None:
+    dialog = _TestDialog()
+    qtbot.addWidget(dialog)
+    dialog.show()
+
+    primary = dialog.primary_button
+    assert primary is not None
+    primary.setFocus()
+    QTest.keyClick(primary, Qt.Key.Key_Return)
+
+    assert dialog.result() == QDialog.DialogCode.Accepted
+    assert dialog.request() == _DialogRequest("selected")
+
+
+def test_escape_cancels_only_when_cancellable(qtbot) -> None:
+    dialog = _TestDialog()
+    qtbot.addWidget(dialog)
+    dialog.show()
+
+    rejected: list[bool] = []
+    dialog.rejected.connect(lambda: rejected.append(True))
+    dialog.set_cancellable(False)
+    QTest.keyClick(dialog, Qt.Key.Key_Escape)
+    assert rejected == []
+
+    dialog.set_cancellable(True)
+    QTest.keyClick(dialog, Qt.Key.Key_Escape)
+    assert rejected == [True]
+
+
+def test_language_change_retranslates_existing_instance(qtbot) -> None:
+    dialog = _TestDialog()
+    qtbot.addWidget(dialog)
+
+    change_event = QEvent(QEvent.Type.LanguageChange)
+    dialog.changeEvent(change_event)
+
+    assert dialog.retranslate_calls == 1
+
+
+def test_non_modal_dialog_is_deleted_on_close(qtbot) -> None:
+    dialog = BaseDialog[object](
+        "Non-modal",
+        window_modality=Qt.WindowModality.NonModal,
+    )
+    qtbot.addWidget(dialog)
+
+    assert dialog.windowModality() is Qt.WindowModality.NonModal
+    assert dialog.testAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+
+
+def test_actions_have_no_automatic_default_buttons(qtbot) -> None:
+    dialog = _TestDialog()
+    qtbot.addWidget(dialog)
+
+    primary = dialog.primary_button
+    cancel = dialog.cancel_button
+    assert isinstance(primary, QPushButton)
+    assert isinstance(cancel, QPushButton)
+    assert primary.autoDefault() is False
+    assert primary.isDefault() is False
+    assert cancel.autoDefault() is False

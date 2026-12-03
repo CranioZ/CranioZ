@@ -6,6 +6,9 @@
 **Last closed phase:** Phase 4A — Imaging Core & Rendering Validation (closed 2026-11-30)
 **Last updated:** 2026-12-02
 
+**Current dialog slice:** `BaseDialog` and the dialog package structure are
+complete; `ItemSelectionDialog` and `AddEditorDialog` are next.
+
 ---
 
 ## 1. Purpose and Planning Hierarchy
@@ -25,6 +28,7 @@ This document defines the immediate development priorities, execution sequence, 
 | `monitor_logs.md` | Logs Monitor specification |
 | ADRs | Accepted architectural decisions and constraints |
 | `editor_tab_bar_slice.md` | Current Phase 4B slice plan and implementation record |
+| `dialogs.md` | Dialog architecture, package ownership, contracts, and implementation order |
 
 The widget catalog must be consulted before creating or modifying reusable system widgets. Widget classification follows ADR-0003.
 
@@ -92,10 +96,12 @@ refinements and duplicate splits. See §2.7 and §10.4.
 | Phase 4B slice — Editor Tab Bar Delivery 3 visual correction | Complete 2026-12-02 |
 | Phase 4B slice — Workspace layout and Top Bar refinements | Complete 2026-12-02 |
 | Phase 4B slice — Editor duplicate split | Complete 2026-12-02 |
+| Dialog architecture contract (`dialogs.md`) | Complete 2026-12-02 |
+| Dialog package skeleton and `BaseDialog` | Complete 2026-12-02 |
 
 ### 2.2 Current Validation Baseline
 
-Last recorded baseline after the split-icon correction, 2026-12-02:
+Last full-suite baseline before the dialog foundation, 2026-12-02:
 
 - 2123 passed.
 - 0 failed.
@@ -105,6 +111,17 @@ Last recorded baseline after the split-icon correction, 2026-12-02:
 - `ruff check` clean.
 - `ruff format --check` clean (674 files).
 - `mypy src` clean (333 source files).
+
+Dialog foundation focused validation, 2026-12-02:
+
+- 18 passed, combining `BaseDialog` tests and architecture dependency tests.
+- `ruff check` and `ruff format --check` clean for the new dialog source and
+  tests.
+- `mypy src/cranioz/ui/dialogs` clean.
+- `git diff --check` clean for the dialog documentation and source.
+
+A new full-suite baseline must be recorded after the first concrete dialog is
+integrated into the Workspace.
 
 - 2026-12-02, after split-icon correction:
   2123 passed, 2 skipped, 674 files formatted, 333 source files
@@ -332,8 +349,8 @@ When the last Editor is removed, the Area retains an empty Editor Stack
 shell with its placeholder page and all Tab Bar controls. The Area model
 remains empty; no synthetic Editor instance is inserted. A removed Editor
 is retained by the controller, so `+` can restore that instance from the
-empty shell. Selecting other Editors from the catalog still depends on
-the list dialog from Delivery 4.
+empty shell. Selecting other Editors from the catalog still depends on the
+planned `AddEditorDialog` built on the new dialog foundation.
 Split Horizontal and Split Vertical now duplicate the active Editor
 into a new independent instance inside the same Area. Each operation
 creates a unique instance ID, initializes a fresh EditorContext, and
@@ -381,6 +398,8 @@ Dialog (§4.2 of `editor_tab_bar_slice.md`) and connect
 `available_editors()` to a real catalog source; it currently defaults
 to an empty tuple.
 
+**Historical plan (superseded by §2.8):**
+
 **Next sequence — Delivery 4:**
 
 1. Resolve §4.2 with Option A by default: keep the Editor ABC unchanged
@@ -393,6 +412,45 @@ to an empty tuple.
    the Editor confirmed by the user.
 5. Add dialog, attach, cancellation, empty-catalog, and i18n tests.
 6. Run full validation, record the new baseline, and close Delivery 4.
+
+### 2.8 Dialog foundation and next sequence
+
+The editor-list instructions above are superseded by the dialog architecture
+in `dialogs.md`. The Editor ABC remains unchanged; category metadata and Area
+compatibility remain outside the Editor implementation.
+
+The following foundation is complete:
+
+- `src/cranioz/ui/dialogs/` with `base`, `system`, `workspace`, and `modules`
+  packages;
+- `BaseDialog` with immutable request handling, WindowModal default,
+  cancellation rules, keyboard behavior, accessibility feedback, runtime
+  translation, native window icon support, and no local stylesheet;
+- focused tests and the architecture ownership contract documented in
+  `dialogs.md`.
+
+`ItemSelectionDialog`, `AddEditorDialog`, `AddModuleDialog`, and
+`ImportObjectsDialog` are not implemented yet.
+
+**Next sequence:**
+
+1. Implement `ItemSelectionDialog` in `ui/dialogs/base/`, limited to stable
+   identifiers, title/description, enabled state, tags, search, and single or
+   multiple selection.
+2. Populate `AreaEditorController.available_editors()` from the real Editor
+   catalog, excluding instances already hosted where required.
+3. Implement `AddEditorDialog` in
+   `src/cranioz/ui/dialogs/workspace/add_editor_dialog.py`, parameterized by
+   `area_id`, `Placement`, and compatible Editor descriptors.
+4. Keep category mapping in the Workspace/AddEditor layer and filter
+   compatibility before presenting candidates to the dialog.
+5. Connect the Central Tab Bar `+` action to `AddEditorDialog` and attach only
+   the Editor confirmed by the user. The same dialog must remain ready for
+   Left, Right, and Bottom when their add actions are enabled.
+6. Add tests for selection, Area filtering, category grouping, acceptance,
+   cancellation, stale selection, empty catalog, keyboard behavior, and i18n.
+7. Run the complete validation suite, record the new baseline, and close this
+   dialog delivery.
 
 ## 3. Immediate Priorities
 
@@ -417,9 +475,9 @@ Phase 4B.
 
 The active parallel Workspace slice is the Editor Tab Bar plan.
 Deliveries 1, 2, and 3, the Workspace refinements, and duplicate Area
-splits are complete. Delivery 4 is next after resolving the Editor
-category mapping. It must not expand into Flow mutation or general
-module management.
+splits are complete. The dialog foundation is complete. `ItemSelectionDialog`
+and `AddEditorDialog` are the next concrete steps. This work must not expand
+into Flow mutation or general module management.
 
 ## 4. Sprint L — Closed Professional Module Scope
 
@@ -652,7 +710,9 @@ It does not implement workflow execution. `WorkflowEngine` and Flow execution be
 | Configurable autosave interval via UI | Planned | Phase 8 |
 | Delivery 3 visual correction — maximized Editor covers the Workspace | Complete 2026-12-02 | §2.7, §10.4, `editor_tab_bar_slice.md` §8 |
 | Area split (horizontal/vertical) duplicate wiring | Complete 2026-12-02 | `editor_tab_bar_slice.md` §8.8 |
-| `EditorListDialog` and real catalog for `available_editors()` | Planned | Delivery 4 |
+| Dialog package and `BaseDialog` foundation | Complete 2026-12-02 | Â§2.8, `dialogs.md` |
+| `ItemSelectionDialog` | Planned next | Â§2.8 |
+| `AddEditorDialog` and real catalog for `available_editors()` | Planned | Â§2.8 |
 
 ### 7.1 Logs Monitor
 
@@ -694,6 +754,10 @@ The following constraints apply to all upcoming work:
 - Follow accepted ADRs and package dependency boundaries.
 - Consult `widget_catalog.md` before creating or modifying reusable system widgets.
 - Generic reusable widgets belong in `src/cranioz/ui/widgets/`.
+- Dialog windows belong in `src/cranioz/ui/dialogs/`, not `ui/widgets/`.
+- Dialogs present immutable requests; controllers validate and apply them.
+- Area compatibility is filtered before an Editor-selection dialog is
+  populated.
 - Editor-specific overlays belong in `src/cranioz/ui/editors/overlays/`.
 - Icon-based actions belong in `src/cranioz/ui/tools/builtin/`.
 - Editor-specific compositions remain inside their Editor unless broader reuse is demonstrated.
