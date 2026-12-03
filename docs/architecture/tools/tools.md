@@ -1,509 +1,1241 @@
-# Tools
+# CranioZ Tool System
+## Architectural Specification
+
+**Status:** Architectural Specification  
+**Scope:** Tool System, Toolbar Presentation, and Editor Tool Regions
+
+---
+
+# Part I — Tool System
+
 ## 1. Overview
-A Tool represents an action or interaction mode made available to the user by a CranioZ module. Tools are one of the main interfaces between the user and the application's executable functionality, and may be presented in toolbars, menus, panels, contextual menus, or Editors without their definition depending on a specific Workspace location.
 
-A Tool does not represent the module itself and should not contain clinical, geometric, or infrastructure logic. Its responsibility is to define what it represents, how it is identified, in which contexts it is available, and how interaction is initiated. Execution is delegated to the application layer through Commands and Application Services.
+The Tool System defines how user-facing operations and interactions are represented, registered, discovered, activated, and executed within CranioZ.
 
-    User → Tool → Command → Command Executor → Application Service → Domain
-Not every Tool results directly in a single Command. Interactive Tools may produce a sequence of operations or generate a Command only when interaction completes.
+A Tool is an interaction interface between the user and the application. It exposes an operation or interaction mode without owning the underlying clinical, geometric, or business logic.
 
-## 2. Objectives
-The Tool system should provide a uniform interface for actions and interaction modes, allow modules and plugins to expose functionality, separate interaction and presentation from application logic, support multiple presentation forms for the same Tool, facilitate discovery and registration, support contextual availability, provide metadata for UI construction, allow activation by humans or automation, keep Tools independent of Workspace location, allow reuse by menus, shortcuts, workflows, scripts, and MCP, and enable extensibility through plugins.
+The Tool System must support:
 
-A Tool should be sufficiently declarative for the application to determine what it is, when it can be used, and how it should be presented, without its implementation needing to know Workspace-specific details.
+- Discrete actions.
+- Continuous interactive operations.
+- Context-dependent availability.
+- Reusable operations across different interface components.
+- Tools provided by Core, Modules, and Plugins.
+- Integration with Commands, Services, Workflows, Scripts, and MCP.
+- Independent interaction lifecycle management.
+
+The central principle is:
+
+> A Tool defines what the user can do. It does not define where the Tool is presented or how the underlying operation is implemented.
+
+## 2. Architectural Principles
+
+The Tool System follows these principles:
+
+1. A Tool is an interaction interface, not a domain object.
+2. A Tool is not a Command.
+3. A Tool does not structurally belong to an Area, Editor, or Toolbar.
+4. A Tool must have a stable identity.
+5. A Tool must be discoverable through the Tool Registry.
+6. A Tool must be reusable across compatible interaction mechanisms.
+7. A Tool may depend on contextual requirements.
+8. Interactive Tools must have an independent lifecycle.
+9. Temporary interaction state must be separated from the Tool definition.
+10. Validation must not depend exclusively on the UI.
+11. Modules and Plugins may provide Tools.
+12. Tools must not depend on Workspace organization.
+13. Commands must remain independent of Tools.
+14. Tool execution must be compatible with automation mechanisms.
 
 ## 3. Tool, Command, and Service
-A Tool represents an action or interaction mode made available to the user. It answers: what does it represent, how is it identified, how does it appear, in which contexts is it available, how is interaction initiated, what type of interaction does it support.
 
-A Command represents an operation executable by the application. It answers: what operation will be executed, what are its parameters, how can it be undone, how does it participate in history, what changes does it produce, what events are generated.
+These concepts have distinct responsibilities.
 
-A Service implements application operations or rules that should not belong to the Tool. Algorithms and specific rules remain in their appropriate layers.
+### Tool
 
-    Tool      → may create/execute → Command
-    Command   → does not necessarily depend on a Tool
-    Service   → coordinates application logic
-A Command may be triggered by a Tool, shortcut, menu, macro, workflow, automation, MCP, script, or internal operation. A Tool may represent a complex interaction resulting in one or more Commands. The preferred flow is:
+Represents the user interaction or action interface.
 
+Examples:
 
-    Tool → Command → CommandExecutor → CommandStack → Application Service → Domain
+- Select.
+- Move.
+- Rotate.
+- Measure.
+- Add Landmark.
+- Create Osteotomy.
+- Place Implant.
 
-The CommandExecutor handles execution, history, and Undo/Redo. The Tool should not implement these responsibilities. CommandStack remains independent of the Tool.
+### Command
+
+Represents an application operation or state change.
+
+Examples:
+
+- AddLandmarkCommand.
+- CreateOsteotomyCommand.
+- MoveObjectCommand.
+- CreateImplantCommand.
+
+Commands must be independent of the UI and may be triggered by Tools, Workflows, Scripts, or MCP.
+
+### Service
+
+Provides specialized application functionality that may be used by Commands or other application components.
+
+The relationship is:
+
+'''text
+User
+  |
+  v
+Tool
+  |
+  v
+Command
+  |
+  v
+Application Service
+  |
+  v
+Domain
+  |
+  v
+Application State
+'''
+
+A Tool must not implement complex clinical, geometric, or persistence logic.
+
+## 4. Tool Contracts
+
+The Tool contract must remain small and stable.
+
+Conceptually:
+
+'''python
+class Tool(Protocol):
+    identifier: str
+    label: str
+    description: str
+    icon: str
+    category: str
+
+    def is_available(self, context: ToolContext) -> bool: ...
+
+    def is_enabled(self, context: ToolContext) -> bool: ...
+'''
+
+The contract may evolve as implementation requirements become clearer.
+
+The framework must avoid unnecessary inheritance and excessive contract complexity.
+
+### 4.1 ActionTool
+
+An ActionTool represents a discrete action.
+
+'''python
+class ActionTool(Tool, Protocol):
+    def execute(self, context: ToolContext) -> ToolResult: ...
+'''
+
+Examples:
+
+- Save.
+- Undo.
+- Add Landmark.
+- Create Plate.
+- Calculate Cephalometry.
+- Reset View.
+
+### 4.2 InteractiveTool
+
+An InteractiveTool represents a continuous interaction mode.
+
+'''python
+class InteractiveTool(Tool, Protocol):
+    def activate(self, context: ToolContext) -> None: ...
+
+    def deactivate(self, context: ToolContext) -> None: ...
+
+    def handle_event(
+        self,
+        event: ToolEvent,
+        context: ToolContext,
+    ) -> None: ...
+'''
+
+Examples:
+
+- Select.
+- Move.
+- Rotate.
+- Measure.
+- Place Landmark.
+- Define Osteotomy Plane.
+- Paint Segmentation.
+- Sculpt.
+- Place Implant.
+
+### 4.3 Toggle and Stateful Behaviors
+
+Toggle and Stateful describe behavioral characteristics rather than mandatory independent Tool classes.
+
+A Toggle Tool may be modeled as an ActionTool that changes a state.
+
+A Stateful Tool may be modeled as an InteractiveTool whose session maintains additional state.
+
+The architecture should not create a separate class for every possible combination.
+
+## 5. Tool Identity
+
+Every Tool must have a unique and stable identifier.
+
+Examples:
+
+'''text
+orthognathic.cephalometry.add_landmark
+osteotomy.create_lefort_i
+implant.place_implant
+visualization.reset_view
+'''
+
+The identifier must:
+
+- Remain stable across versions whenever possible.
+- Be independent of the user-facing label.
+- Be independent of interface position.
+- Be independent of the Toolbar in which it appears.
+- Be usable by menus, workflows, scripts, plugins, and automation.
+
+Changing a Tool's label must not change its identity.
+
+## 6. Tool Metadata and Presentation
+
+A Tool defines its identity and functional characteristics.
+
+The UI determines how and where it is presented.
+
+Tool metadata may include:
+
+- Identifier.
+- Label.
+- Description.
+- Icon.
+- Semantic category.
+- Interaction modality.
+- Context requirements.
+- Parameter specification.
+
+Presentation configuration may include:
+
+- Toolbar region.
+- Display order.
+- Visual grouping.
+- Tool Flyout association.
+- Visibility conditions.
+- Keyboard shortcuts.
+- Menu placement.
+- Tooltip configuration.
+- Accessibility metadata.
+
+Presentation metadata must not become part of the Tool's operational logic.
+
+### 6.1 Tooltip and Description Presentation
+
+The `description` field is the canonical human-readable explanation of a Tool. It must remain independent of any specific presentation mechanism.
+
+Tooltips are the default mechanism for exposing the `description` in compact presentation contexts such as Toolbars, Tool Flyouts, and menus.
+
+Tooltip behavior must respect the following rules:
+
+- A Tooltip presents the Tool's `label` and `description`.
+- A Tooltip may include the associated keyboard shortcut when one is defined.
+- A Tooltip may indicate the Tool's current availability and enablement state.
+- A Tooltip must not be the sole mechanism for communicating why a Tool is disabled; the reason must also be available through an accessible channel.
+- Tooltips are a presentation concern and must not be defined inside the Tool's operational logic.
+
+Presentation contexts that do not display Tools visually (such as a collapsed Toolbar) must not display Tooltips. The collapsed Toolbar remains an empty surface, as defined in Part III.
+
+The exact visual styling, delay, and positioning of Tooltips are UI configuration concerns and must not affect Tool identity or execution.
+
+### 6.2 Accessibility
+
+Tool presentation must provide an accessible equivalent of the Tooltip information for users who cannot rely on hover-based disclosure.
+
+Accessibility metadata may include:
+
+- Accessible name.
+- Accessible description.
+- Keyboard focus indication.
+- Screen-reader announcement of state changes.
+
+Accessibility metadata is presentation configuration and must not alter the Tool contract.
+
+### 6.3 Presentation Region as a Hint
+
+The Toolbar region in which a Tool is intended to appear is a presentation hint, not a structural property of the Tool.
+
+The same Tool may be presented in different regions or contexts when its contextual requirements are satisfied and the UI configuration permits it.
+
+Region assignment must not create duplicated Tool definitions or independent execution mechanisms.
+
+## 7. Tool and Editor
+
+An Editor provides a specialized interaction and presentation environment.
+
+A Tool provides an action or interaction mode that can be used within a compatible Editor.
+
+Examples:
+
+'''text
+3D Editor
+├── Select
+├── Move
+├── Rotate
+├── Measure
+└── Landmark
+
+Cephalometric Editor
+├── Add Landmark
+├── Move Landmark
+├── Remove Landmark
+├── Measure Angle
+└── Measure Distance
+'''
+
+The relationship is:
+
+'''text
+Editor → hosts / uses → Tools
+'''
+
+Not:
+
+'''text
+Tool → structurally belongs to → Editor
+'''
+
+An Editor may declare which Tools it requires or supports.
+
+The same Tool may be presented in different Editors whenever its contextual requirements are satisfied.
+
+An Editor may also contain internal Views. Those Views may have their own contextual Tool presentation regions when required by the Editor's functionality.
+
+## 8. Execution Context
+
+Tools may depend on the current application state.
+
+For example, an osteotomy Tool may require:
+
+- An active patient.
+- A valid anatomical model.
+- A compatible Editor.
+- A valid selection.
+- An active module.
+- Required application capabilities.
+
+ToolContext provides the execution context required by the Tool.
+
+It should not become a monolithic global context.
+
+Contexts may be separated according to functional responsibility.
+
+Conceptually:
+
+'''python
+class ToolContext(Protocol):
+    @property
+    def scene(self) -> SceneContext: ...
+
+    @property
+    def selection(self) -> SelectionContext: ...
+
+    @property
+    def editor(self) -> EditorContext | None: ...
+
+    @property
+    def permissions(self) -> PermissionContext: ...
+'''
+
+The `SceneContext` exposed to Tools is a read-only view of the Scene, consistent with the Scene specification. Tools must not mutate Scene state directly. Mutations occur through Commands.
+
+The `SelectionContext` is an Application/UI concern and must not be modeled as Scene state.
+
+Sub-contexts should be resolved explicitly and immutably for the duration of a Tool interaction session. A Tool must not rely on implicit global lookups.
+
+## 9. Availability, Enablement, and State
+
+Availability and enablement are distinct.
+
+**Available:** the Tool is relevant to the current context and may be presented.
+
+**Enabled:** the Tool can be activated or executed immediately.
 
 Example:
 
-    Tool:                Create Le Fort I Osteotomy
-    Command:             CreateOsteotomyCommand
-    Application Service: OsteotomyService
-    Domain:              Osteotomy, Bone, Geometry
+'''text
+Create Le Fort I Osteotomy
 
-## 4. Tool as a Contract
-Tool should be treated as a contract. Using Protocol (structural typing) rather than ABC reduces coupling and allows plugins to implement Tools without inheriting from a framework base class.
+Available: Yes
+Enabled:   No
+'''
 
-The base contract should remain small and stable, describing identity, metadata, presentation, and contextual availability. Execution is not mandatory in the base contract, since different Tool modalities exist.
+The Tool may be available because the required module and patient are present, but disabled because no valid maxilla has been selected.
 
-    python
-    class Tool(Protocol):
-        identifier: str
-        label: str
-        description: str
-        icon: str | None
-        category: str | None
-    
-        def is_available(self, context: ToolContext) -> bool:
-            ...
+The framework should resolve these states.
 
-is_enabled does not belong exclusively to subclasses. The UI needs to present Tools of different modalities and determine whether each can be triggered. If the operation depended on inspecting the concrete modality to discover is_enabled, complexity would shift into UI components. Instead, the framework should resolve availability and enablement through a dedicated component (e.g., ToolStateResolver), using declared requirements and context. The UI must not rely on improvised type checks.
+The UI must not rely on improvised type checks or duplicated contextual logic.
 
-### 4.1 Action Tool
-An ActionTool represents a discrete action. It normally results in the execution of a Command or application operation.
+The following states are conceptually distinct:
 
-    python
-    class ActionTool(Tool, Protocol):
-        def execute(self, context: ToolContext) -> ToolResult:
-        ...
-Examples: Save, Undo, Add Landmark, Create Plate, Calculate Cephalometry.
+| State | Meaning |
+|---|---|
+| Registered | Tool is registered in the system |
+| Available | Tool is relevant to the current context |
+| Enabled | Tool can currently be activated |
+| Active | Tool is executing an interaction session |
+| Completed | Interaction has ended |
 
-### 4.2 Interactive Tool
-An InteractiveTool represents a continuous interaction mode. The definitive interface should remain small.
+An ActionTool does not normally require a persistent Active state.
 
-    python
-    class InteractiveTool(Tool, Protocol):
-        def activate(self, context: ToolContext) -> None:
-            ...
-    
-        def deactivate(self, context: ToolContext) -> None:
-            ...
-    
-        def handle_event(self, event: ToolEvent, context: ToolContext) -> None:
-        ...
-Examples: Select, Move, Rotate, Measure, Place Landmark, Define Osteotomy Plane, Paint Segmentation, Sculpt.
+An InteractiveTool may remain active until completed, cancelled, or interrupted.
 
-## 5. Identity
-Each Tool must have a unique and stable identifier.
+Availability and enablement evaluation may be frequent in dynamic contexts. Implementations should consider caching and invalidation strategies based on contextual signals rather than recomputing state on every query. Such strategies are implementation concerns and must not alter the Tool contract.
 
+## 10. Tool Execution and Result
 
-    orthognathic.cephalometry.add_landmark
-    osteotomy.create_lefort_i
-The identifier should be unique within the system, remain stable across versions whenever possible, not depend on user-facing text, not depend on interface position, and be usable by menus, plugins, workflows, and automations. The label is intended for presentation only.
+A Tool acts as an interaction layer.
 
-    yaml
-    identifier: orthognathic.cephalometry.add_landmark
-    label: Add Landmark
-Changing the user-facing text should not change the Tool's identity.
+It must not concentrate clinical, geometric, or infrastructure logic.
 
-## 6. Presentation and Metadata
-A Tool should not determine where it is displayed. Positioning belongs to the UI layer and to the Workspace/Layout system.
+ToolResult represents the result of the Tool interaction, not necessarily the final result of the underlying Command.
 
-    Tool                        → defines the action or interaction
-    Workspace / Layout / Editor → defines where the Tool is presented
+Conceptually:
 
-The Tool declares identity metadata: identifier, name, description, icon, semantic category, context requirements, and interaction modality. The UI configuration determines toolbar, menu position, display order, visual grouping, keyboard shortcut, and region-specific visibility.
+'''python
+class ToolResult:
+    interaction_status: Literal[
+        "completed",
+        "cancelled",
+        "interrupted",
+    ]
 
-category is a semantic metadata of the Tool. group deserves caution: if it does not have a consistent meaning for discovery or semantic grouping, it risks becoming merely a UI hint disguised as metadata. It should be kept only when there is a clear discovery or grouping use case, and treated as presentation metadata otherwise.
+    command_result: CommandResult | None
+    message: str | None
+'''
 
-## 7. Tool and Editor
-An Editor provides a specialized interaction space. A Tool provides an action or interaction mode usable in that space.
+A Tool may complete its interaction while an asynchronous Command continues executing.
 
-    3D Editor
-    ├── Select, Move, Rotate, Measure, Landmark
-    
-    Cephalometric Editor
-    ├── Add Landmark, Move Landmark, Remove Landmark, Measure Angle, Measure Distance
-8. 
-The Editor should not reimplement the logic of each Tool, and a Tool should not assume exclusive use by a particular Editor unless its definition explicitly requires a specific context.
+The ToolResult and CommandResult must remain distinct concepts.
 
+The `CommandResult` contract is defined by the Command specification. The Tool must not define its own parallel result model for command outcomes.
 
-    Editor → hosts / uses → Tool
-and not:
-
-    Tool → structurally belongs to → Editor
-
-## 8. Execution Context
-Tools often depend on the current state of the system. An osteotomy Tool may be available only when a patient is loaded, a valid mandible or maxilla exists, the model is in a compatible state, the module is available, a valid selection exists, and the current Editor supports the interaction.
-
-ToolContext should represent the execution context provided by the framework, while services and specific interfaces provide access to the necessary operations. It should not become an excessively broad global context; each new need should not encourage additional dependencies in a monolithic context. Contexts may be segregated so that a Tool accesses only what it needs.
-
-
-    class ToolContext(Protocol):
-        @property
-        def scene(self) -> SceneContext: ...
-        @property
-        def selection(self) -> SelectionContext: ...
-        @property
-        def editor(self) -> EditorContext | None: ...
-        @property
-        def permissions(self) -> PermissionContext: ...
-
-A measurement tool may need selection and the active Editor, but not necessarily the Patient object or administrative permissions. The context may inform permissions, but effective authorization must be verified by the layer responsible for executing the operation.
-
-### 8.1 Availability and Enablement
-Available: the Tool makes sense in the current context and may be presented. Enabled: the Tool is available and can be activated immediately.
-
-    Create Le Fort I Osteotomy
-
-    Available: yes
-    Enabled:   no
-
-The Tool may be available because the osteotomy module is active and a patient exists, but remain disabled because no valid maxilla has been selected. The UI uses is_available(context) to decide whether to present the Tool and is_enabled(context) to decide whether it can be activated. This distinction prevents contextual logic from being embedded in UI components.
-
-9. Tool State
-The existence, availability, and activation of a Tool are different states. They are related properties, not necessarily successive phases of a universal state machine.
-
-Concept	                Meaning
-Registered	            The Tool was registered in the system.
-Available	            The Tool can be used in the current context and presented.
-Enabled	                The Tool can be triggered at that moment.
-Active              	The Tool is executing an interaction session, when applicable.
-Completed	            The interaction ended.
-
-An ActionTool does not normally need a persistent Active state. An InteractiveTool may remain active until the user completes, cancels, or interrupts the interaction. Contextual state should be determined by the framework and the current context, not maintained as arbitrary state inside UI components. Tool state and session state are distinct: a Tool may be Available and Enabled with no active session, and the session has its own cycle (Idle → Interacting → Completed).
-
-## 10. Execution and Result
-Tool execution should not concentrate clinical, geometric, or infrastructure logic. The Tool acts as an interaction layer.
-
-### 10.1 ToolResult
-ToolResult and the result of a Command are distinct concepts. ToolResult is the result of the interaction or triggering of the Tool; the operational result belongs to the Command or service called.
-
-An interactive Tool may complete successfully even when the operation requested by the user is cancelled before producing a persistent change. Likewise, a Tool may start an asynchronous Command and end its interaction before processing finishes.
-
-    class ToolResult:
-        interaction_status: Literal["completed", "cancelled", "interrupted"]
-        command_result: CommandResult | None
-        message: str | None
-Keeping the results separate prevents ToolResult from becoming a generic container for all data produced by the system.
-
-### 10.2 Threading and Asynchrony
-Interactive Tools typically run on the UI thread, since they process input events and update previews. However, not every Command must be asynchronous. A simple command, such as changing a landmark property, may run synchronously. Segmentation, volume registration, complex geometric operations, and long calculations should be dispatched asynchronously when appropriate.
+### 10.1 Threading and Asynchrony
 
 Recommended policy:
 
-* Tool interaction: managed in the thread context required by the UI.
-* Lightweight Commands: may run synchronously.
-* Long operations: executed asynchronously by an appropriate mechanism.
-* Shared state changes: coordinated by explicit concurrency and consistency rules.
-* Preview and visual updates: synchronized with the UI thread.
-* Cancellation: handled explicitly by the operation and the session lifecycle.
+- Interactive Tool input is managed in the UI thread.
+- Lightweight Commands may execute synchronously.
+- Long-running operations should be dispatched asynchronously when appropriate.
+- Preview updates must be synchronized with the UI thread.
+- Cancellation must be handled explicitly.
+- Commands declare their execution mode.
+- CommandExecutor determines how Commands are dispatched.
 
-The Command — not the Tool — should declare its execution mode, so the CommandExecutor decides how to dispatch and the Tool remains unaware of threading.
+The Tool should not be responsible for deciding the execution thread of a Command.
 
+### 10.2 Command Feedback and Notifications
 
-    class Command(Protocol):
-        execution_mode: Literal["sync", "async"] = "sync"
+Command outcomes may require user-facing feedback beyond the ToolResult itself.
 
-## 11. Interactive Tools
-Some Tools represent continuous interaction with the user: Select, Move, Rotate, Draw, Measure, Place Landmark, Define Osteotomy Plane, Paint Segmentation, Sculpt, Place Implant. In these cases, the Tool has its own lifecycle.
+The architecture distinguishes:
 
+- **Interaction feedback:** reported by the Tool through `ToolResult`, covering the interaction lifecycle.
+- **Command feedback:** reported by the Command mechanism through structured application errors, confirmation requirements, and command results.
+- **Asynchronous feedback:** reported when a Command completes after the Tool interaction has already ended.
 
-    Idle → Activated → Interacting → Completed → Deactivated
+The UI layer is responsible for presenting this feedback. The Tool is not responsible for designing notification surfaces.
+
+Notification formatting, severity levels, aggregation of multiple validation errors, and channel selection are defined by the Application notification specification and must not be embedded in individual Tools.
+
+Tools may include a `message` in the ToolResult to communicate interaction-level information. This message must not be used as a substitute for structured Command errors.
+
+## 11. Interactive Tool Lifecycle
+
+Interactive Tools have their own lifecycle.
+
+Conceptually:
+
+'''text
+Idle
+  |
+  v
+Activated
+  |
+  v
+Interacting
+  |
+  +------> Completed
+  |
+  +------> Cancelled
+  |
+  +------> Interrupted
+  |
+  v
+Deactivated
+'''
+
+### 11.1 ToolSession
+
+The Tool definition must be separated from an individual interaction session.
+
+'''text
+Tool        → Tool definition
+ToolSession → State of a specific interaction
+'''
+
+A ToolSession may contain:
+
+- Tool reference.
+- Current interaction state.
+- Execution context.
+- Start timestamp.
+- Finish timestamp.
+- Temporary interaction data.
+
+Temporary interaction data may include preview geometry or provisional spatial state. Such data must not be committed to the Scene or the DomainObjectStore unless explicitly confirmed through a Command.
+
+### 11.2 ToolManager
+
+ToolManager manages interactive Tool activation and deactivation.
+
+Conceptually:
+
+'''python
+class ToolManager:
+    def activate(
+        self,
+        identifier: str,
+        context: ToolContext,
+    ) -> None: ...
+
+    def deactivate(self) -> None: ...
+
+    def active_tool(self) -> Tool | None: ...
+'''
+
+The implementation must define:
+
+- Whether only one InteractiveTool may be active per Editor.
+- How the previous Tool is deactivated.
+- How Editor switching affects active sessions.
+- How module changes affect active sessions.
+- How cancellation and interruption are propagated.
+
+Tool activation state must remain independent of Toolbar expansion state.
+
+## 12. Tool Categories and Groups
+
+Tools may be classified semantically.
+
+Initial categories may include:
+
+- Selection.
+- Navigation.
+- Measurement.
+- Annotation.
+- Modeling.
+- Planning.
+- Segmentation.
+- Analysis.
+- Visualization.
+- Documentation.
+
+A category describes the general nature of a Tool.
+
+A group may organize related Tools for presentation or discovery.
+
 Example:
 
-    Define Osteotomy Plane
-            ↓
-    Tool activated
-            ↓
-    User selects points
-            ↓
-    Plane preview
-            ↓
-    User confirms
-            ↓
-    CreateOsteotomyCommand
-            ↓
-    Command executed
-            ↓
-    Tool deactivated
-The Tool may function as an interaction state machine, while persistent changes remain the responsibility of the application/domain layer.
+'''text
+Category: Measurement
+Group: Cephalometry
+Tool: Measure Angle
+'''
 
-### 11.1 Tool Session
-It is useful to distinguish the Tool definition from a specific interaction session.
+Grouping must not change Tool identity.
 
+A Tool may also have a presentation-specific group without requiring a new Tool contract.
 
-    Tool        → tool definition
-    ToolSession → state of a specific interaction
+## 13. Tool Parameters
 
-    class ToolSession:
-        tool: Tool
-        state: ToolState
-        context: ToolContext
-        started_at: datetime
-        finished_at: datetime | None
-This prevents the base Tool contract from being polluted with temporary interaction state. A session may exist only while the Tool is active.
-
-### 11.2 Activation and Deactivation
-Activation of interactive Tools should be managed by a dedicated component, such as ToolManager.
-
-    python
-    class ToolManager:
-        def activate(self, identifier: str, context: ToolContext) -> None: ...
-        def deactivate(self) -> None: ...
-        def active_tool(self) -> Tool | None: ...
-
-ToolManager may ensure that only one interactive Tool is active per Editor, the previous Tool is correctly deactivated, changing Editors ends the appropriate session, changing modules is handled correctly, activation and deactivation events are propagated, an ActionTool may be executed even while an InteractiveTool is active in the same Editor (provided there is no conflict), and switching Editors with an active session suspends or terminates the session according to a defined policy. Different Editors may have different active Tools, similarly to the editor model used by Blender.
-
-12. Tool Modalities
-Tools may be classified according to behavior. This classification is primarily behavioral and should not create an excessively complex class hierarchy.
-
-Modality                        Description          	                                    Contract
-Action Tool	                    Executes a discrete action.	                                ActionTool
-Interactive Tool	            Remains active while the user interacts with the scene.	    InteractiveTool
-Toggle Tool	                    Switches between two states.	                            ActionTool (flips state)
-Stateful Tool	                Maintains a more complex interaction state.	                InteractiveTool (with state)
-
-Examples: Save, Undo, Add Landmark, Create Plate, Calculate Cephalometry (Action); Select, Move, Measure, Place Landmark, Draw Osteotomy (Interactive); Snap, Grid, Visibility, Orthographic/Perspective (Toggle); Segmentation Brush, Sculpt, Registration, Osteotomy Planning (Stateful).
-
-A ToggleTool may be modeled as an ActionTool whose execution flips a state and returns the new state in ToolResult. A StatefulTool may be modeled as an InteractiveTool whose session carries additional state. A dedicated contract should only be introduced if the existing ones prove insufficient. ActionTool and InteractiveTool define interaction modalities; Toggle and Stateful describe behaviors or characteristics, not classes. Creating a class for each combination would increase complexity without improving the contract.
-
-## 13. Tool Groups and Categories
-Tools may be grouped semantically for presentation and discovery.
-
-
-    Cephalometry
-    ├── Add Landmark, Move Landmark, Delete Landmark, Measure Distance, Measure Angle
-    
-    Osteotomy
-    ├── Create Osteotomy, Edit Osteotomy, Move Segment, Rotate Segment, Confirm Osteotomy
-    Grouping does not change the identity of the Tool.
-
-Category is a broader semantic classification. Group is a contextual grouping of Tools for presentation.
-
-    Category: Measurement
-    Group:    Cephalometry
-    Tool:     Measure Angle
-Category defines the type of Tool; Group defines how it may be grouped in the UI. This prevents category from becoming a generic field responsible for different functions.
-
-Initial categories may include: Selection, Navigation, Measurement, Annotation, Modeling, Planning, Segmentation, Analysis, Visualization, Documentation. Categories should not be excessively rigid; the framework may provide common categories, while modules and plugins may introduce specific ones when necessary.
-
-## 14. Tool Parameters
 Some Tools require parameters.
 
+Example:
 
-    Create Plate
-    
-    thickness     = 1.5 mm
-    hole_diameter = 2.0 mm
-    locking       = true
-The Tool should not necessarily store these values as permanent state. When appropriate, it may request the parameters from the user and produce a parameterized Command.
+'''text
+Create Plate
 
-    Create Plate Tool → Plate Configuration → CreatePlateCommand(thickness=1.5, hole_diameter=2.0, locking=True) → CommandExecutor
-Recommended distinction:
+thickness     = 1.5 mm
+hole_diameter = 2.0 mm
+locking       = true
+'''
 
-The Tool defines or requests which parameters are required for the interaction.
+The responsibilities are:
 
-The UI collects the concrete values.
+'''text
+Tool
+  |
+  v
+Parameter Specification
+  |
+  v
+UI collects values
+  |
+  v
+Concrete Parameters
+  |
+  v
+Command
+  |
+  v
+Domain Validation
+'''
 
-The Command receives the concrete values required to execute the operation.
+The Tool defines or requests the parameters required for the interaction.
+
+The UI collects concrete values.
+
+The Command receives the values required for execution.
 
 The Domain validates model-specific rules.
 
-    Tool → Parameter Specification → UI → Concrete Parameters → Command → Domain
-This keeps the definition of the operation separate from the presentation of its parameters.
+## 14. Tool Registry and Discovery
 
-15. Tool Registry and Discovery
-CranioZ should provide a Tool registration mechanism.
+CranioZ must provide a Tool registration and discovery mechanism.
 
+Conceptually:
 
-    ToolRegistry
-    ├── register(tool)
-    ├── unregister(identifier)
-    ├── get(identifier)
-    ├── find(...)
-    └── list(...)
-The Registry allows modules to register Tools, plugins to add Tools, the UI to discover available Tools, menus and toolbars to be built dynamically, automation systems to find Tools, and Tools to be queried by identifier.
+'''python
+class ToolRegistry:
+    def register(self, tool: Tool) -> None: ...
 
+    def unregister(self, identifier: str) -> None: ...
 
-    Module → register Tools → ToolRegistry → UI / Tool Manager / Automation
-A Registry is a component, not a contract. Contracts describe interfaces or expected behavior; a Registry maintains records, resolves identifiers, and applies uniqueness rules. It should live in the layer responsible for managing Tools (e.g., a Tools subsystem), not inside contracts/. The definitive location depends on who owns the lifecycle, discovery, and registration of Tools: the module framework or a specific application subsystem. That responsibility should be defined before fixing the file path.
+    def get(self, identifier: str) -> Tool | None: ...
 
-### 15.1 Identity Conflicts
-The Registry must define clear rules for identifier uniqueness, conflicts between modules and plugins, priority, replacement, and deactivation. If two plugins attempt to register rhinoplasty.add_landmark, the Registry must have a deterministic policy. The preferred policy is to reject duplicate identifiers, unless an explicit override mechanism has been defined.
+    def find(self, ...) -> list[Tool]: ...
 
-### 15.2 Manifest and Implementation Resolution
-When a Tool is declared in a plugin manifest, the framework must resolve the manifest entry to an implementation. An explicit entry point is recommended.
+    def list(self) -> list[Tool]: ...
+'''
 
-    yaml
-    tools:
-      - id: rhinoplasty.add_landmark
-        label: Add Landmark
-        category: annotation
-        entry_point: rhinoplasty.tools.add_landmark:AddLandmarkTool
+The Registry allows:
 
-The Registry resolves entry_point via the plugin loader. Declarative metadata alone is not a complete Tool definition; the implementation is authoritative. Information that depends on code or context should not be duplicated in the manifest.
+- Modules to register Tools.
+- Plugins to provide Tools.
+- Editors to resolve compatible Tools.
+- Toolbars to discover and present Tools.
+- Automation systems to discover available operations.
 
-### 15.3 Tool Discovery
-Declaring a Tool and deciding where it is presented are distinct responsibilities.
+The Registry is a management component, not a Tool contract.
 
+Duplicate identifiers must be rejected unless an explicit override mechanism is defined.
 
-    Module              → declares functionalities and Tools
-    Tool Registry/Manager → registers, discovers, resolves, manages Tools
-    UI / Editor / Toolbar → chooses which Tools to present and where
+When an override mechanism is defined, it must specify:
 
-A Tool may exist in the Registry without being currently visible. It may be used by a contextual menu, shortcut, workflow, or another interface without requiring its definition to change. The Editor declares which modalities/contexts it accepts, and the Registry filters compatible Tools. This is more flexible than having the Tool declare "I belong to Editor X".
+- The scope of the override.
+- The precedence rules between competing registrations.
+- Whether the override is explicit, logged, and reversible.
 
-## 16. Tools Provided by Modules and Plugins
-Each module may provide the Tools required to expose its functionality.
+## 15. Tools Provided by Modules and Plugins
 
-    Cephalometry Module
-    Tools: Add Landmark, Move Landmark, Delete Landmark, Measure Distance, Measure Angle
+Modules may provide Tools required to expose their functionality.
 
-A module may contain:
+Example:
 
+'''text
+Cephalometry Module
+├── Add Landmark
+├── Move Landmark
+├── Delete Landmark
+├── Measure Distance
+└── Measure Angle
+'''
 
-    Module
-    ├── Commands
-    ├── Tools
-    ├── Services
-    └── Capabilities
-However, the module should not directly own the Workspace's Areas or Editors. The relationship with the UI occurs through the appropriate UI, Layout, or Module Specification contracts.
+Plugins may register Tools using the same contracts.
 
-Plugins may register Tools in the same way as internal modules.
+A Tool may be registered without being visible in the current interface.
 
+Its presentation depends on context and UI configuration.
 
-    Plugin → ToolRegistry → Custom Tool
+The Tool System must not require a Tool to belong structurally to a Module, Editor, or Toolbar.
 
-This allows third parties to add functionality without modifying the CranioZ Core. Examples:
+## 16. Tool and Capability
 
+A Capability describes a capability offered by a Module or application component.
 
-    AI Segmentation Plugin
-    └── Automatic Segmentation Tool
-    
-    Rhinoplasty Plugin
-    ├── Nasal Landmark Tool
-    ├── Nasal Osteotomy Tool
-    └── Soft Tissue Simulation Tool
-Plugin Tools should use the same contracts as native Tools whenever possible. A plugin manifest may declare metadata and entry points (see §15.2).
+A Tool represents a way for the user to access functionality through an action or interaction.
 
-## 17. Tool and Capability
-A Capability describes a capability offered by a module or component. A Tool represents a way to use a capability through an action or interaction.
+Example:
 
+'''text
+Capability: cephalometric_analysis
 
-    Capability: cephalometric_analysis
-    
-    Tools:
-    ├── Add Landmark
-    ├── Measure Angle
-    └── Calculate Analysis
-A Capability answers: "Does the system have this capability?" A Tool answers: "What action or interaction can the user use to access it?"
+Tools:
+├── Add Landmark
+├── Measure Angle
+└── Calculate Analysis
+'''
 
-A Capability may exist without a corresponding Tool. A generic interaction Tool such as Select may not represent a specific clinical Capability.
+A Capability may exist without a corresponding Tool.
 
-## 18. Tool and MCP
-A CranioZ Tool and an MCP Tool are not the same abstraction. A CranioZ Tool represents an application action or interaction; an MCP Tool represents an operation exposed to an external agent through the MCP protocol. Both may use the same application layer.
+A generic Tool such as Select does not necessarily represent a specific clinical Capability.
 
-    UI Tool                         MCP Tool
-      │                                │
-      ▼                                ▼
-    Command                         Command
-      │                                │
-      ▼                                ▼
-    Application Service             Application Service
-      │                                │
-      ▼                                ▼
-    Domain                          Domain
+## 17. Tool and MCP
 
-MCP does not need to control the UI directly. An agent could request create_osteotomy(...), and the application would execute the same fundamental operation used by the graphical interface, passing through the same validations. An adapter-based architecture avoids duplication and allows the UI and automation to share application logic.
+A CranioZ Tool and an MCP Tool are different abstractions.
 
-## 19. Security and Validation
-Tools should not be considered a sufficient security or validation boundary. Important operations should also be validated in the application and domain layers.
+A CranioZ Tool represents an application action or interaction.
 
-    UI Tool → Command → Application Validation → Domain Validation → Operation
+An MCP Tool represents an operation exposed to an external agent through the MCP protocol.
 
-This is necessary because Commands may be triggered by mechanisms other than the UI. The system should consider, when applicable: input validation, permissions, authorization, auditing, operational limits, and confirmation of destructive operations. ToolContext may inform permissions, but effective authorization remains in the application and domain layers. This becomes especially important when Commands may be triggered by automation, scripts, or MCP.
+Both may use the same application layer.
 
-## 20. Examples
-### 20.1 Landmark Tool
+'''text
+UI Tool                    MCP Tool
+   |                          |
+   v                          v
+Command                    Command
+   |                          |
+   v                          v
+Application Service       Application Service
+   |                          |
+   v                          v
+Domain                     Domain
+'''
 
-    Tool:      Add Landmark
-    
-    Context:
-    ├── active patient
-    ├── active 3D editor
-    └── valid anatomical model
-    
-    Interaction:
-    └── user clicks on model
-    
-    Result:
-    └── AddLandmarkCommand
+MCP does not need to control the UI directly.
 
-    Add Landmark Tool
-            │ user interaction
-            ▼
-    Landmark Position
-            ▼
-    AddLandmarkCommand
-            ▼
-    Application Service
-            ▼
-    Cephalometric Landmark
-            ▼
-    Scene / Project
-The Tool does not need to know the persistence details of the Landmark.
+The same application operations and validations should be reusable by graphical interaction and automation.
 
-### 20.2 Osteotomy Tool
+## 18. Security and Validation
 
-    Define Osteotomy Tool
-            ▼
-    User selects anatomical region
-            ▼
-    Interactive preview
-            ▼
-    User confirms
-            ▼
-    CreateOsteotomyCommand
-            ▼
-    Application Service
-            ▼
-    Osteotomy Domain Object
-            ▼
-    Scene Update
-The same operation may later be triggered by a Toolbar, Menu, Shortcut, Workflow, Script, or MCP. The osteotomy logic does not need to be duplicated for each activation mechanism.
+Tools are not the final security or validation boundary.
 
-## 21. Code Organization
-Contract definitions should remain in the framework's module infrastructure.
+Important operations must be validated in the application and domain layers.
 
+'''text
+UI Tool
+   |
+   v
+Command
+   |
+   v
+Application Validation
+   |
+   v
+Domain Validation
+   |
+   v
+Operation
+'''
 
-    src/cranioz/modules/
-    ├── base/
-    │   ├── module.py
-    │   ├── module_state.py
-    │   └── lifecycle.py
-    │
-    ├── contracts/
-    │   ├── command.py
-    │   ├── tool.py
-    │   ├── tool_context.py
-    │   ├── tool_result.py
-    │   └── tool_session.py
-    │
-    └── specs/
-        └── module_spec.py
-The Tool contract should remain small and stable. Specific implementations should remain in the modules that use them.
+The system should consider:
 
+- Input validation.
+- Permissions.
+- Authorization.
+- Auditing.
+- Operational limits.
+- Confirmation of destructive operations.
 
-    src/cranioz/modules/
-    └── cephalometry/
-        ├── tools/
-        │   ├── add_landmark.py
-        │   ├── move_landmark.py
-        │   └── measure_angle.py
-        ├── commands/
-        └── services/
-The Registry is not a contract and should live in the layer responsible for managing Tools, outside contracts/.
+This is particularly important for operations triggered through Scripts, Workflows, or MCP.
 
-## 22. Architectural Principles
-* A Tool is an interaction interface. It is not the domain and should not contain complex clinical or geometric logic.
-* A Tool is not a Command. A Tool may create or execute a Command, but the Command remains independent of the UI.
-* A Tool does not structurally belong to an Area. It may be presented in any compatible Area or Editor.
-* A Tool should be contextual. Its availability may depend on the current project, selection, Editor, or module state.
-* A Tool should have a stable identity. Its identifier is independent of its label and interface position.
-* A Tool should be discoverable. Tools are registered and queried by the framework.
-* A Tool should be reusable. The same operation is triggerable by different mechanisms.
-* An interactive Tool should have its own lifecycle. Temporary interaction state is separated from the Tool's permanent definition.
-* Validation should not depend on the UI. Important operations are validated in the application and domain layers.
-* Plugins may provide Tools. The mechanism works for internal modules and external extensions.
-* Tools should not know the Workspace organization. The Tool defines the interaction; the Workspace determines where it is presented.
-* Commands should remain independent of Tools. The same operation is usable by the UI, workflows, scripts, and automation.
-* Tools should be automation-compatible. The architecture allows the same operations to be used by workflows, scripts, and MCP.
-* Threading must be explicit. Tool interaction runs on the UI thread; Commands declare their execution mode; the CommandExecutor decides how to dispatch.
+## 19. Examples
 
-The UI must not inspect concrete modalities. Availability and enablement are resolved by the framework.
+### 19.1 Landmark Tool
+
+'''text
+Add Landmark Tool
+        |
+        v
+User selects position
+        |
+        v
+Landmark Position
+        |
+        v
+AddLandmarkCommand
+        |
+        v
+Application Service
+        |
+        v
+Cephalometric Landmark
+        |
+        v
+Scene / Project
+'''
+
+The Tool does not need to know persistence details.
+
+### 19.2 Osteotomy Tool
+
+'''text
+Define Osteotomy Tool
+        |
+        v
+User selects anatomical region
+        |
+        v
+Interactive Preview
+        |
+        v
+User confirms
+        |
+        v
+CreateOsteotomyCommand
+        |
+        v
+Application Service
+        |
+        v
+Osteotomy Domain Object
+        |
+        v
+Scene Update
+'''
+
+The same operation may be triggered by a Toolbar, Menu, Shortcut, Workflow, Script, or MCP.
+
+---
+
+# Part II — Toolbar Presentation System
+
+## 20. Overview
+
+A Toolbar is a UI presentation component responsible for organizing and displaying Tools in a contextual interaction environment.
+
+A Toolbar does not implement the operations represented by its Tools.
+
+It is a presentation space that makes Tools accessible to the user.
+
+The Toolbar:
+
+- Presents Tools.
+- Organizes Tools into visual groups.
+- Defines their visual order.
+- Provides a consistent interaction surface.
+- Supports contextual visibility.
+- Supports compact and expanded presentation states.
+- Supports Tool Flyouts.
+- Provides Tooltip and accessibility presentation for its Tools.
+
+The Toolbar does not own Tool identity, execution logic, clinical rules, or application state.
+
+> A Toolbar is a presentation container for Tools, not an independent operational system.
+
+## 21. Toolbar and Editor
+
+Toolbars are associated with the functional context of an Editor.
+
+An Editor may provide Toolbar presentation regions for its own interaction environment.
+
+An Editor may also contain internal Views. When appropriate, those Views may expose contextual Tool presentation regions.
+
+Example:
+
+'''text
+3D Editor
+├── Toolbar Left
+├── Content
+│   ├── Viewport
+│   └── Internal Views
+└── Toolbar Right
+'''
+
+The Toolbar configuration is contextual to the Editor or View in which it is presented.
+
+The Editor determines which Tools are relevant to its functionality.
+
+The Toolbar determines how those Tools are presented.
+
+A Tool does not structurally belong to the Editor or Toolbar.
+
+## 22. Functional Toolbar Regions
+
+The CranioZ interface defines two visually distinct Toolbar regions.
+
+### 22.1 Left Toolbar — Tools
+
+The left Toolbar presents Tools primarily responsible for direct interaction and operation.
+
+Examples include:
+
+- Selection.
+- Navigation.
+- Object manipulation.
+- Measurement.
+- Annotation.
+- Modeling.
+- Planning operations.
+- Other contextual interaction Tools.
+
+Visual specification:
+
+- White translucent background.
+- Gray border.
+- Tools displayed inside the expanded Toolbar.
+- Empty visual container when collapsed.
+
+### 22.2 Right Toolbar — Controls and Visibility
+
+The right Toolbar presents Tools whose functional role is to control or configure the current Editor, View, or displayed content.
+
+Examples may include:
+
+- Visibility controls.
+- Show / Hide operations.
+- Display configuration.
+- View settings.
+- Interaction constraints.
+- Contextual presentation controls.
+
+These are still regular CranioZ Tools.
+
+The distinction is functional and presentational. It does not create a separate ControlTool contract, Registry, or execution system.
+
+Visual specification:
+
+- Dark translucent background.
+- Gray border.
+- Tools displayed inside the expanded Toolbar.
+- Empty visual container when collapsed.
+
+### 22.3 Shared Tool System
+
+Both regions use the same Tool System.
+
+'''text
+                    Tool Registry
+                         |
+             +-----------+-----------+
+             |                       |
+             v                       v
+       Left Toolbar             Right Toolbar
+       Interaction Tools        Control Tools
+             |                       |
+             +-----------+-----------+
+                         |
+                         v
+                    User Interface
+'''
+
+The distinction between the regions must not create duplicated Tool definitions or independent execution mechanisms.
+
+A Tool's functional role determines its intended presentation region as a hint. The assignment is part of presentation configuration, consistent with Section 6.3.
+
+---
+
+# Part III — Toolbar Visual Behavior
+
+## 23. Toolbar Presentation States
+
+A Toolbar is a single component with two visual presentation states:
+
+- COLLAPSED
+- EXPANDED
+
+These states describe the Toolbar's visual presentation only.
+
+They do not describe whether a Tool is registered, enabled, selected, or active.
+
+### 23.1 Collapsed State
+
+In the collapsed state, the Toolbar is represented exclusively by an empty rectangular surface.
+
+Visual requirements:
+
+- White translucent background for the left Toolbar.
+- Dark translucent background for the right Toolbar.
+- Gray border.
+- No Tools.
+- No icons.
+- No buttons.
+- No indicators.
+- No internal visual content.
+- No Tooltips.
+
+Dimensions:
+
+| Property | Value |
+|---|---:|
+| Height | 4 cm |
+| Width | 0.2 cm |
+
+The collapsed Toolbar must not display a Tool icon or another control as an expansion indicator.
+
+### 23.2 Expanded State
+
+In the expanded state, the same rectangular Toolbar displays its Tools.
+
+Visual requirements:
+
+- Same background color family as its collapsed state.
+- Gray border.
+- Tools displayed inside the container.
+- Consistent visual organization.
+- Contextual Tool presentation.
+- Tooltips available for each presented Tool.
+
+Dimensions:
+
+| Property | Value |
+|---|---:|
+| Height | 4 cm |
+| Width | 1.57 cm |
+
+### 23.3 State Comparison
+
+| Property | Collapsed | Expanded |
+|---|---|---|
+| Component | Same Toolbar | Same Toolbar |
+| Background | Region-specific | Region-specific |
+| Border | Gray | Gray |
+| Tools | None | Visible |
+| Icons | None | Visible when defined by Tools |
+| Tooltips | None | Available |
+| Dimensions | 4 × 0.2 cm | 4 × 1.57 cm |
+
+The dimensions represent the visual prototype specification and should be translated into the appropriate implementation units during UI development. Implementation must account for display scaling and DPI so that the Toolbar remains usable across screen configurations.
+
+## 24. Toolbar Expansion and Contraction
+
+The Toolbar supports automatic expansion and contraction.
+
+Defined behavior:
+
+1. The Toolbar initially presents its collapsed state.
+2. When the mouse approaches the Toolbar, it expands.
+3. When the user clicks outside the Toolbar, it contracts.
+4. Expansion and contraction do not activate or deactivate any Tool.
+
+The Toolbar presentation state and Tool activation state are independent.
+
+Example:
+
+'''text
+Toolbar State: COLLAPSED
+Active Tool: Select
+
+        Mouse approaches
+               |
+               v
+
+Toolbar State: EXPANDED
+Active Tool: Select
+
+        User selects Move
+               |
+               v
+
+Toolbar State: EXPANDED
+Active Tool: Move
+
+        User clicks outside
+               |
+               v
+
+Toolbar State: COLLAPSED
+Active Tool: Move
+'''
+
+The example illustrates that Toolbar contraction must not, by itself, deactivate the active InteractiveTool.
+
+The exact behavior for other pointer transitions and focus conditions should be defined during interaction prototyping rather than assumed here.
+
+---
+
+# Part IV — Tool Flyout
+
+## 25. Tool Flyout
+
+A Tool Flyout is a contextual expansion mechanism that presents additional Tool options associated with a parent presentation item.
+
+It allows a compact Toolbar to expose related operations without displaying every available Tool simultaneously.
+
+Example:
+
+'''text
+Add 3D Object
+       |
+       v
+   Tool Flyout
+       |
+       +── Add Cube
+       |
+       +── Add Cylinder
+       |
+       +── Add Sphere
+'''
+
+Each option represents an independent Tool with its own identity and implementation.
+
+The Flyout groups Tools for presentation purposes only.
+
+It does not create a new Tool hierarchy or merge the identities of the presented Tools.
+
+### 25.1 Responsibilities
+
+The Tool Flyout:
+
+- Presents related Tools.
+- Organizes alternative operations.
+- Provides contextual access to additional Tools.
+- Provides Tooltip and accessibility presentation for its options.
+- Maintains the separation between presentation and execution.
+
+The Flyout does not:
+
+- Implement the operations.
+- Own the underlying Commands.
+- Replace the Tool Registry.
+- Create a separate Tool contract.
+- Require the options to share the same implementation.
+
+### 25.2 Parent and Child Relationship
+
+The relationship between a parent presentation item and its Flyout options is presentational.
+
+The options remain independent Tools.
+
+The same Tools may be exposed through other compatible presentation mechanisms.
+
+### 25.3 Interaction Semantics
+
+Selecting an option invokes the corresponding Tool.
+
+The presentation behavior of the Flyout after selection is a UI configuration concern. The following semantics must be preserved:
+
+- The Flyout must not remain in a state that implies the parent item itself was executed when only an option was selected.
+- The Flyout must not activate or deactivate Tools by virtue of being opened or closed.
+- Nested Flyouts, if supported, must preserve the independence of each Tool identity.
+
+Accessibility requirements from Section 6.2 apply to all Flyout options.
+
+### 25.4 Example
+
+'''text
+Toolbar
+└── Add 3D Object
+    └── Tool Flyout
+        ├── Cube
+        ├── Cylinder
+        └── Sphere
+'''
+
+Selecting an option invokes the corresponding Tool.
+
+The Flyout is not responsible for the geometric creation operation.
+
+---
+
+# Part V — Architectural Constraints
+
+## 26. Separation of Responsibilities
+
+The architecture must preserve the following responsibilities:
+
+| Component | Responsibility |
+|---|---|
+| Tool | Defines an action or interaction |
+| Command | Represents an application operation or state change |
+| Service | Executes specialized application functionality |
+| Domain | Defines clinical and fundamental application rules |
+| ToolRegistry | Registers and discovers Tools |
+| ToolManager | Manages interactive Tool sessions |
+| Editor | Provides a functional interaction environment |
+| Toolbar | Presents and organizes Tools |
+| Tool Flyout | Presents additional related Tools |
+| UI Configuration | Defines visual placement and presentation |
+
+## 27. Explicit Architectural Constraints
+
+The implementation must not:
+
+1. Create a separate ControlTool contract.
+2. Create a separate Registry for control-oriented Tools.
+3. Make Tools structurally belong to Editors or Toolbars.
+4. Put clinical or geometric logic inside Toolbars.
+5. Make Toolbar expansion activate or deactivate Tools.
+6. Make Tool activation depend on Toolbar visibility.
+7. Duplicate Tool definitions for different presentation regions.
+8. Make Tool Flyouts responsible for executing operations.
+9. Duplicate application state inside Toolbar components.
+10. Couple Tool identity to its visual label or position.
+11. Embed Tooltip content in the Tool's operational logic.
+12. Treat Tooltip presentation as a substitute for structured Command feedback.
+
+## 28. Conceptual Architecture
+
+'''text
+                         CranioZ Application
+                                  |
+                                  v
+                            Tool System
+                                  |
+                 +----------------+----------------+
+                 |                |                |
+                 v                v                v
+             ToolRegistry     ToolManager       ToolContext
+                 |                |                |
+                 +----------------+----------------+
+                                  |
+                                  v
+                              Editors
+                                  |
+                   +--------------+--------------+
+                   |                             |
+                   v                             v
+             Left Toolbar                  Right Toolbar
+             Interaction Tools             Control Tools
+                   |                             |
+                   +--------------+--------------+
+                                  |
+                                  v
+                              Tool Flyout
+                                  |
+                                  v
+                             User Interaction
+                                  |
+                                  v
+                               Commands
+                                  |
+                                  v
+                         Application Services
+                                  |
+                                  v
+                                Domain
+'''
+
+This architecture maintains a single Tool System while allowing different presentation regions and contextual interaction patterns.
+
+## 29. Final Definition
+
+The CranioZ Tool System provides a unified mechanism for defining, registering, discovering, activating, and executing user-facing operations and interactions.
+
+The Toolbar is a presentation component associated with an Editor's functional context. It organizes and exposes Tools without owning their operational logic.
+
+The interface provides two visually distinct Toolbar regions:
+
+- The left Toolbar presents interaction and operational Tools using a white translucent background with gray borders.
+- The right Toolbar presents control, configuration, and visibility Tools using a dark translucent background with gray borders.
+
+Both regions use the same Tool System.
+
+Each Toolbar supports collapsed and expanded visual states. The collapsed state contains only its empty rectangular surface. The expanded state displays its Tools and provides Tooltip and accessibility presentation.
+
+Tool Flyouts provide contextual access to additional independent Tools without introducing a separate execution mechanism.
+
+The fundamental architectural principle is:
+
+> One Tool System, multiple presentation contexts, and a strict separation between interaction, presentation, execution, and domain logic.

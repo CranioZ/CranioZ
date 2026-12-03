@@ -1,0 +1,32 @@
+{
+    "root_dir": "C:/CranioZ",
+    "output_file": "C:/CranioZ/tools/code/cranioZ_code.txt",
+    "selected_dirs": [
+        "docs\\architecture\\dialogs",
+        "docs\\architecture\\editors",
+        "docs\\architecture\\editors\\curved_mpr",
+        "docs\\architecture\\editors\\mpr",
+        "docs\\architecture\\widgets",
+        "docs\\development\\standards",
+        "src\\cranioz\\ui\\dialogs",
+        "src\\cranioz\\ui\\dialogs\\base",
+        "src\\cranioz\\ui\\dialogs\\modules",
+        "src\\cranioz\\ui\\dialogs\\modules\\segmentation",
+        "src\\cranioz\\ui\\dialogs\\modules\\tomograpy",
+        "src\\cranioz\\ui\\dialogs\\system",
+        "src\\cranioz\\ui\\dialogs\\workspace",
+        "src\\cranioz\\ui\\editors",
+        "src\\cranioz\\ui\\editors\\builtin",
+        "src\\cranioz\\ui\\editors\\overlays",
+        "src\\cranioz\\ui\\editors\\overlays\\gizmos",
+        "src\\cranioz\\ui\\editors\\overlays\\rulers",
+        "src\\cranioz\\ui\\editors\\tomography",
+        "src\\cranioz\\ui\\workspace\\areas",
+        "tests\\unit\\ui\\workspace\\areas"
+    ],
+    "extensions": [
+        ".py",
+        ".ui",
+        ".md"
+    ]
+}
