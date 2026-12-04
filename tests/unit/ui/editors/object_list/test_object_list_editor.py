@@ -212,6 +212,32 @@ def test_header_has_import_and_only_one_more_action(qtbot) -> None:
 
 
 @pytest.mark.qt
+def test_header_centers_tree_actions_between_import_and_more(qtbot) -> None:
+    widget = ObjectListWidget(
+        scene_query=InMemorySceneQuery(),
+        domain_object_store=DomainObjectStore(),
+    )
+    qtbot.addWidget(widget)
+    widget.resize(480, 320)
+    widget.show()
+    qtbot.waitExposed(widget)
+
+    focus_button = widget.findChild(QToolButton, "object_list.focus")
+    collapse_button = widget.findChild(QToolButton, "object_list.collapse_all")
+    assert focus_button is not None
+    assert collapse_button is not None
+
+    import_center = widget.import_button().geometry().center()
+    center_actions_center = (
+        focus_button.geometry().left() + collapse_button.geometry().right()
+    ) / 2
+    more_center = widget.more_button().geometry().center()
+
+    assert import_center.x() < center_actions_center < more_center.x()
+    assert abs(center_actions_center - widget.width() / 2) <= 2
+
+
+@pytest.mark.qt
 def test_tree_actions_expand_collapse_and_focus(qtbot) -> None:
     scene_query = InMemorySceneQuery()
     store = DomainObjectStore()

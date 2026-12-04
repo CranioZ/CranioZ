@@ -147,6 +147,10 @@ class ObjectListWidget(QWidget):
         self._import_button.setObjectName("object_list.import")
         header.addWidget(self._import_button)
         header.addStretch(1)
+
+        center_actions = QHBoxLayout()
+        center_actions.setContentsMargins(0, 0, 0, 0)
+        center_actions.setSpacing(6)
         focus_button = self._make_tool_button(
             "object_list_focus",
             "object_list.action.focus",
@@ -154,7 +158,7 @@ class ObjectListWidget(QWidget):
             self.focus_selected,
         )
         focus_button.setObjectName("object_list.focus")
-        header.addWidget(focus_button)
+        center_actions.addWidget(focus_button)
         expand_button = self._make_tool_button(
             "object_list_expand_all",
             "object_list.action.expand_all",
@@ -162,7 +166,7 @@ class ObjectListWidget(QWidget):
             self.expand_all,
         )
         expand_button.setObjectName("object_list.expand_all")
-        header.addWidget(expand_button)
+        center_actions.addWidget(expand_button)
         collapse_button = self._make_tool_button(
             "object_list_collapse_all",
             "object_list.action.collapse_all",
@@ -170,7 +174,10 @@ class ObjectListWidget(QWidget):
             self.collapse_all,
         )
         collapse_button.setObjectName("object_list.collapse_all")
-        header.addWidget(collapse_button)
+        center_actions.addWidget(collapse_button)
+        header.addLayout(center_actions)
+        header.addStretch(1)
+
         self._more_button = self._build_more_menu()
         header.addWidget(self._more_button)
         return header
