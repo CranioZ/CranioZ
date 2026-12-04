@@ -796,7 +796,7 @@ dependencies on Domain, Editors, Modules, or Workspace contracts.
 | `dialogs` package structure | Existing |
 | `BaseDialog` | Existing |
 | `ItemSelectionDialog` | Existing |
-| `AddEditorDialog` | Planned |
+| `AddEditorDialog` | Existing |
 | `AddModuleDialog` | Planned |
 | Shared progress surface for imports | Planned |
 | `ImportObjectsDialog` | Planned |
@@ -806,8 +806,8 @@ Implementation order:
 
 1. [Complete 2026-12-03] `ItemSelectionDialog` with scope-boundary and
    selection tests.
-2. Implement `AddEditorDialog` with Area compatibility and stale-selection
-   handling.
+2. [Complete 2026-12-03] `AddEditorDialog` with Area compatibility,
+   categorized selection, search, and an inline stale-selection notice.
 3. Implement `AddModuleDialog`.
 4. Implement the shared progress surface and TaskManager integration needed
    by imports.
