@@ -100,6 +100,13 @@ _DEFAULT_GLYPHS: Final[dict[str, str]] = {
     "object_mask": "▩",
     "object_measurement": "📐",
     "object_group": "▤",
+    # Object-list editor actions.
+    "object_list_collapse_all": "⌃",
+    "object_list_expand_all": "⌄",
+    "object_list_focus": "◎",
+    "object_list_import": "⇩",
+    "object_list_more": "⋮",
+    "object_list_search": "⌕",
     # 6.9 System (4)
     "settings": "⚙",
     "help": "?",
