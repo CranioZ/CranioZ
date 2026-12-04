@@ -67,6 +67,7 @@ from cranioz.domain.patient.value_objects.patient_id import PatientId
 from cranioz.domain.project.project_id import ProjectId
 from cranioz.domain.scene.domain_object_store import DomainObjectStore
 from cranioz.editors.builtin.tomography.editor import TomographyEditor
+from cranioz.editors.core.editor.editor_catalog import EditorCatalog
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
 
 # --- Infrastructure & Configuration (Settings, Workspace, Themes, etc.) ---
@@ -418,6 +419,14 @@ def tool_registry() -> ToolRegistry:
 
 
 @pytest.fixture
+def make_editor_catalog() -> Callable[[EditorRegistry], EditorCatalog]:
+    def _factory(registry: EditorRegistry) -> EditorCatalog:
+        return EditorCatalog.empty(registry)
+
+    return _factory
+
+
+@pytest.fixture
 def make_test_editor() -> Callable[..., DummyEditor]:
     def _factory(
         editor_id: str = "editor.test",
@@ -485,7 +494,10 @@ def _close_main_window(window: MainWindow) -> None:
 
 
 @pytest.fixture
-def main_window_with_open_project(qtbot: QtBot) -> Iterator[MainWindow]:
+def main_window_with_open_project(
+    qtbot: QtBot,
+    make_editor_catalog: Callable[[EditorRegistry], EditorCatalog],
+) -> Iterator[MainWindow]:
     """Build a MainWindow with an open project.
 
     The command bus is intentionally left without registered handlers:
@@ -522,6 +534,7 @@ def main_window_with_open_project(qtbot: QtBot) -> Iterator[MainWindow]:
     editor_registry = EditorRegistry()
     editor_registry.register(PLACEHOLDER_EDITOR_ID, PLACEHOLDER_EDITOR_CLASS)
     editor_registry.register("editor.tomography", TomographyEditor)
+    editor_catalog = make_editor_catalog(editor_registry)
 
     tool_registry = ToolRegistry()
     tool_registry.register("tool.log", LogTool)
@@ -543,6 +556,7 @@ def main_window_with_open_project(qtbot: QtBot) -> Iterator[MainWindow]:
         manager=manager,
         actor="test-actor",
         editor_registry=editor_registry,
+        editor_catalog=editor_catalog,
         tool_registry=tool_registry,
         theme_service=theme_service,
         icon_provider=icon_provider,

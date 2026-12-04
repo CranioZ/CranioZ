@@ -53,6 +53,7 @@ import re
 import pytest
 from tests.fixtures.editors.test_editor import DummyEditor
 
+from cranioz.editors.core.editor.editor_catalog import EditorCatalog
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
 from cranioz.infrastructure.i18n.translation_service import IdentityTranslationService
 from cranioz.ui.workspace.areas.area import AreaError
@@ -134,7 +135,7 @@ def registry() -> EditorRegistry:
 @pytest.fixture
 def builder(registry: EditorRegistry) -> LayoutBuilder:
     """A LayoutBuilder backed by the populated registry."""
-    return LayoutBuilder(registry)
+    return LayoutBuilder(registry, EditorCatalog.empty(registry))
 
 
 # ----- Building a single CENTRAL Area -------------------------------
@@ -152,6 +153,33 @@ def test_build_single_central_creates_leaf_tree(builder: LayoutBuilder) -> None:
     assert result.areas[0].area_id == "area.central"
     assert isinstance(result.tree.root, Leaf)
     assert result.tree.root.area.area_id == "area.central"
+
+
+def test_builder_injects_catalog_into_area_editor_controller(
+    builder: LayoutBuilder,
+) -> None:
+    spec = _spec(
+        _area("area.central", Placement.CENTRAL, _leaf("editor.patient")),
+    )
+
+    result = builder.build(spec)
+    controller = result.area_editor_controller
+    assert controller is not None
+
+    assert tuple(
+        descriptor.editor_id for descriptor in controller.candidates_for("area.central")
+    ) == (
+        "editor.viewport_3d",
+        "editor.mpr_axial",
+        "editor.mpr_sagittal",
+        "editor.mpr_coronal",
+        "editor.object_list",
+        "editor.properties",
+        "editor.material",
+        "editor.console",
+        "editor.history",
+        "editor.ai_assistant",
+    )
 
 
 def test_build_single_central_registers_area(builder: LayoutBuilder) -> None:

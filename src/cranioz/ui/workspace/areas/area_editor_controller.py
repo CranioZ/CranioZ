@@ -18,8 +18,9 @@ Contract (workspace.md §4.4, §5.5, §6.5; ADR-0001 §4.1):
   alters structure (workspace.md §5.5).
 
 The controller is UI-only. It depends on AreaManager and, optionally,
-on EditorRegistry (for ``attach_by_id``). It has no dependency on
-Workspace, Scene, Commands, or Modules.
+on EditorRegistry (for ``attach_by_id``) and EditorCatalog (for
+``candidates_for``). It has no dependency on Workspace, Scene,
+Commands, or Modules.
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ import logging
 from typing import Any
 
 from cranioz.editors.core.editor.base_editor import Editor
+from cranioz.editors.core.editor.editor_catalog import EditorCatalog, EditorDescriptor
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
 from cranioz.ui.workspace.areas.area import Area, AreaError
 from cranioz.ui.workspace.areas.area_manager import AreaManager
@@ -52,10 +54,28 @@ class AreaEditorController:
         self,
         area_manager: AreaManager,
         editor_registry: EditorRegistry | None = None,
+        editor_catalog: EditorCatalog | None = None,
     ) -> None:
         self._area_manager = area_manager
         self._editor_registry = editor_registry
+        self._editor_catalog = editor_catalog
         self._available: tuple[Editor, ...] = ()
+
+    # ----- Catalog candidates ---------------------------------------
+
+    def candidates_for(self, area_id: str) -> tuple[EditorDescriptor, ...]:
+        """Return Editor descriptors that can be attached to ``area_id``.
+
+        Returns an empty tuple when no catalog was injected. Raises
+        AreaEditorControllerError when the Area is unknown.
+        """
+        if self._editor_catalog is None:
+            return ()
+
+        area = self._area_manager.get(area_id)
+        if area is None:
+            raise AreaEditorControllerError(f"area_id not registered: {area_id}")
+        return self._editor_catalog.editors_for_area(area)
 
     # ----- Available Editors (for the plus overlay) -----------------
 

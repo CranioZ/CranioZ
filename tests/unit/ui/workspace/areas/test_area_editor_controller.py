@@ -6,6 +6,7 @@ import pytest
 from tests.fixtures.editors.test_editor import DummyEditor
 
 from cranioz.editors.core.editor.base_editor import Editor
+from cranioz.editors.core.editor.editor_catalog import EditorCatalog
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
 from cranioz.ui.workspace.areas.area import Area
 from cranioz.ui.workspace.areas.area_editor_controller import (
@@ -312,6 +313,47 @@ def test_attach_by_id_creates_via_registry(manager: AreaManager) -> None:
     assert isinstance(editor, Editor)
     assert area.contains("editor.a")
     assert editor.editor_id == "editor.a"
+
+
+def test_candidates_for_without_catalog_returns_empty(
+    manager: AreaManager,
+) -> None:
+    controller = AreaEditorController(manager)
+
+    assert controller.candidates_for("area.missing") == ()
+
+
+def test_candidates_for_uses_catalog_and_excludes_hosted_editors(
+    manager: AreaManager,
+) -> None:
+    registry = EditorRegistry()
+    registry.register("editor.a", DummyEditor)
+    registry.register("editor.b", DummyEditor)
+    catalog = EditorCatalog.empty(registry)
+    controller = AreaEditorController(
+        manager,
+        editor_registry=registry,
+        editor_catalog=catalog,
+    )
+    area = _area()
+    manager.register(area)
+    area.add_editor(DummyEditor(editor_id="editor.a"))
+
+    candidates = controller.candidates_for("area.central")
+
+    assert tuple(candidate.editor_id for candidate in candidates) == ("editor.b",)
+
+
+def test_candidates_for_unknown_area_raises(manager: AreaManager) -> None:
+    registry = EditorRegistry()
+    registry.register("editor.a", DummyEditor)
+    controller = AreaEditorController(
+        manager,
+        editor_catalog=EditorCatalog.empty(registry),
+    )
+
+    with pytest.raises(AreaEditorControllerError, match="area_id not registered"):
+        controller.candidates_for("area.missing")
 
 
 def test_available_editors_default_empty(controller: AreaEditorController) -> None:

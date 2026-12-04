@@ -54,6 +54,7 @@ from cranioz.domain.project.project_metadata import ProjectMetadata
 from cranioz.domain.project.project_status import ProjectStatus
 from cranioz.domain.scene.domain_object_store import DomainObjectStore
 from cranioz.editors.builtin.tomography.editor import TomographyEditor
+from cranioz.editors.core.editor.editor_catalog import EditorCatalog
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
 from cranioz.editors.core.editor.placeholder_editor import (
     PLACEHOLDER_EDITOR_ID,
@@ -263,10 +264,7 @@ def _dump_visual_state(workspace: Workspace) -> None:
             for j in range(sp.count()):
                 c = sp.widget(j)
                 if c is not None:
-                    print(
-                        f"      child[{j}] objectName={c.objectName()!r} "
-                        f"geometry={c.geometry()}"
-                    )
+                    print(f"      child[{j}] objectName={c.objectName()!r} geometry={c.geometry()}")
 
         stack = _find_stack(widget)
         if stack is not None:
@@ -320,8 +318,10 @@ def main() -> int:
     domain_object_store.add(volume.volume_id, volume)
     scene_query._add(volume.volume_id, volume)  # noqa: SLF001
 
+    editor_registry = build_editor_registry()
     workspace = Workspace(
-        editor_registry=build_editor_registry(),
+        editor_registry=editor_registry,
+        editor_catalog=EditorCatalog.empty(editor_registry),
         tool_registry=build_tool_registry(),
         theme_service=theme_service,
         icon_provider=icon_provider,

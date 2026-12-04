@@ -20,7 +20,8 @@ from cranioz.domain.project.project import Project
 from cranioz.domain.project.project_id import ProjectId
 from cranioz.domain.project.project_metadata import ProjectMetadata
 from cranioz.domain.project.project_status import ProjectStatus
-from cranioz.ui.editors.editor_registry import EditorRegistry
+from cranioz.editors.core.editor.editor_catalog import EditorCatalog
+from cranioz.editors.core.editor.editor_registry import EditorRegistry
 from cranioz.ui.main_window import MainWindow
 from cranioz.ui.theme.service import ThemeName, ThemeService
 from cranioz.ui.tools.builtin.log_tool import LogTool
@@ -85,6 +86,7 @@ def main() -> int:
         manager=manager,
         actor="debug",
         editor_registry=editor_registry,
+        editor_catalog=EditorCatalog.empty(editor_registry),
         tool_registry=tool_registry,
         theme_service=theme_service,
     )

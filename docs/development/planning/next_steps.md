@@ -1,14 +1,14 @@
 Next Steps
 Document type: Development action plan and handoff
 Status: Active
-Current phase: Phase 4B — Workspace/Editor slice (Delivery 3 complete; Delivery 4 in progress — EditorCatalog and metadata complete)
+Current phase: Phase 4B — Workspace/Editor slice (Delivery 3 complete; Delivery 4 in progress — EditorCatalog wiring complete)
 Last closed phase: Phase 4A — Imaging Core & Rendering Validation (closed 2026-11-30)
 Last updated: 2026-12-03
 
-Current dialog slice: BaseDialog, EditorCatalog, and the default Editor
-metadata are complete. EditorCatalog wiring is the next concrete step,
-followed by ItemSelectionDialog and AddEditorDialog. The dialog architecture
-in dialogs.md is authoritative.
+Current dialog slice: BaseDialog, EditorCatalog, the default Editor
+metadata, and EditorCatalog wiring are complete. ItemSelectionDialog is the
+next concrete step, followed by AddEditorDialog. The dialog architecture in
+dialogs.md is authoritative.
 
 1. Purpose and Planning Hierarchy
 This document defines the immediate development priorities, execution sequence, current status, and handoff information for CranioZ.
@@ -90,6 +90,7 @@ Phase 4B slice — Editor duplicate split	Complete 2026-12-02
 Dialog architecture contract (dialogs.md)	Complete 2026-12-02
 Dialog package skeleton and BaseDialog	Complete 2026-12-02
 Phase 4B slice — Delivery 4 Fase 0 (EditorCatalog and metadata)	Complete 2026-12-03
+Phase 4B slice — Delivery 4 Fase 1 (EditorCatalog wiring)	Complete 2026-12-03
 2.2 Current Validation Baseline
 Last full-suite baseline before the dialog foundation, 2026-12-02:
 
@@ -156,6 +157,22 @@ mypy src/cranioz/editors/core/editor clean.
 The architecture boundary permits only
 cranioz.ui.workspace.areas.placement from editors.core; Area and all other
 Workspace contracts remain forbidden.
+
+Focused Phase 4B Delivery 4 Fase 1 validation, 2026-12-03:
+
+1896 passed in tests/unit and tests/integration/ui/workspace.
+
+210 passed and 2 skipped in tests/integration/ui.
+
+16 passed when combining the architecture dependency tests with the
+EditorCatalog tests.
+
+ruff check and ruff format --check clean for src and tests.
+
+mypy src clean (341 source files).
+
+Production smoke test resolved the default catalog in registry order:
+editor.professional, then editor.tomography.
 
 2026-12-02, after split-icon correction:
 2123 passed, 2 skipped, 674 files formatted, 333 source files
@@ -521,16 +538,16 @@ count_by_placement, has_central, clear.
 
 Placement — CENTRAL, RIGHT, LEFT, BOTTOM.
 
-LayoutBuilder(editor_registry) — constructs the
-AreaEditorController; this is where the catalog is injected.
+LayoutBuilder(editor_registry, editor_catalog) — constructs the
+AreaEditorController and injects the catalog.
 
-Workspace.__init__ — receives editor_registry; must also receive
-editor_catalog as a required parameter, alongside it.
+Workspace.__init__ — receives editor_registry and the required
+editor_catalog; it raises WorkspaceError when the catalog is None.
 
-AreaEditorController(area_manager, editor_registry=None) — gains an
-optional editor_catalog and a candidates_for(area_id) method.
-available_editors() / set_available() are preserved for
-backward compatibility.
+AreaEditorController(area_manager, editor_registry=None,
+editor_catalog=None) — exposes candidates_for(area_id).
+available_editors() / set_available() remain available for backward
+compatibility and for the current attach behavior.
 
 AreaWidget — editor_add_requested = Signal(str); the + reaches the
 attach_handler (a Callable[[str], None]).
@@ -550,8 +567,9 @@ initialize/activate/deactivate/dispose,
 persistent_state/restore_state. It has no icon_name in the
 ABC; EditorStack reads it defensively via getattr.
 
-EditorCatalog does not exist yet in the codebase. It must be created
-as a concrete class now (Option B).
+EditorCatalog is implemented as a concrete class (Option B) in
+cranioz.editors.core.editor.editor_catalog. Default metadata lives in
+cranioz.editors.core.editor.editor_metadata.
 
 The EditorCatalog contract:
 
@@ -612,7 +630,7 @@ EditorCatalog is injected into Workspace as a required parameter,
 alongside editor_registry. Workspace raises WorkspaceError if it is
 None, mirroring the existing project_context guard.
 
-Open decisions that must be recorded before or during Fase 0:
+Decision status:
 
 D1 — Confirmed editor identity and catalog visibility (2026-12-03).
 
@@ -634,8 +652,8 @@ a synthetic Editor instance.
 D2 — Confirmed 2026-12-03: location of default metadata.
 cranioz.editors.core.editor.editor_metadata contains
 EDITOR_CATEGORIES, EDITOR_COMPATIBILITY, EDITOR_TITLES,
-EDITOR_DESCRIPTIONS, and EDITOR_TAGS. The composition root will import and
-pass them to EditorCatalog during Fase 1.
+EDITOR_DESCRIPTIONS, and EDITOR_TAGS. The composition root imports and
+passes them to EditorCatalog.
 
 D3 — AddEditorDialog UI. Proposed: a SearchField plus a
 QListWidget with non-selectable category headers (grouping without
@@ -687,34 +705,26 @@ EditorCatalog.empty(registry) behavior.
 
 Run focused validation (unit tests, ruff, mypy on the new module).
 
-Fase 1 — Wiring of the catalog.
+[Completed 2026-12-03] Fase 1 — Wiring of the catalog.
 
-LayoutBuilder.__init__(editor_registry, editor_catalog) and pass it
-to the AreaEditorController.
+The catalog is constructed once in __main__.py through
+_build_editor_catalog(editor_registry), then passed through MainWindow,
+Workspace, and LayoutBuilder to AreaEditorController.
 
-AreaEditorController.__init__(area_manager, editor_registry=None, editor_catalog=None); add candidates_for(area_id) -> tuple[EditorDescriptor, ...] (delegates to the catalog; returns ()
-when None). Keep available_editors() / set_available() intact.
+LayoutBuilder and Workspace require the catalog. Workspace raises
+WorkspaceError when it is None. AreaEditorController.candidates_for()
+delegates filtering to the catalog, returns () when no catalog is
+present, and raises AreaEditorControllerError for an unknown Area.
 
-Workspace.__init__(..., editor_catalog: EditorCatalog, ...)
-required; raise WorkspaceError when None. Pass it to the
-LayoutBuilder.
+available_editors() / set_available() remain intact, so the current +
+behavior is unchanged until Fase 4.
 
-MainWindow.__init__(..., editor_catalog: EditorCatalog, ...)
-required; store and forward in _create_workspace.
+Tests, fixtures, and debug scripts that construct Workspace or
+MainWindow were updated.
 
-main.py: add _build_editor_catalog(editor_registry) using the
-default metadata module, and pass editor_catalog= to MainWindow(...).
-
-tests/conftest.py: add make_editor_catalog(registry) fixture and
-update main_window_with_open_project.
-
-Update debug scripts under
-scripts/debug/workspace/, scripts/debug/ui/workspace/, and
-scripts/debug/lifecycle/ that construct Workspace(...) or
-MainWindow(...).
-
-Run focused validation
-(pytest tests/unit tests/integration/ui/workspace).
+Focused validation completed with 1896 tests in tests/unit and
+tests/integration/ui/workspace, plus 210 tests and 2 skips in
+tests/integration/ui. Ruff, formatting, and mypy src are clean.
 
 Fase 2 — ItemSelectionDialog (independent).
 
@@ -837,10 +847,10 @@ Phase 4B.
 
 The active parallel Workspace slice is the Editor Tab Bar plan.
 Deliveries 1, 2, and 3, the Workspace refinements, and duplicate Area
-splits are complete. The dialog foundation is complete. The adopted
-next sequence is EditorCatalog (Fase 0–1), then ItemSelectionDialog
-(Fase 2), then AddEditorDialog and the + wiring (Fase 3–4). This
-work must not expand into Flow mutation or general module management.
+splits are complete. The dialog foundation and EditorCatalog wiring are
+complete. The next sequence is ItemSelectionDialog (Fase 2), then
+AddEditorDialog and the + wiring (Fase 3–4). This work must not expand
+into Flow mutation or general module management.
 
 4. Sprint L — Closed Professional Module Scope
 Sprint L is closed for the accepted Phase 3 scope.
@@ -1083,6 +1093,7 @@ Delivery 3 visual correction — maximized Editor covers the Workspace	Complete 
 Area split (horizontal/vertical) duplicate wiring	Complete 2026-12-02	editor_tab_bar_slice.md §8.8
 Dialog package and BaseDialog foundation	Complete 2026-12-02	§2.8, dialogs.md
 EditorCatalog concrete class (Option B adopted)	Complete 2026-12-03 — Fase 0	§2.8
+EditorCatalog wiring through Workspace and MainWindow	Complete 2026-12-03 — Fase 1	§2.8
 editor_tab_bar_slice.md §4.2 supersession (Option A → Option B)	Pending edit	§2.8 D7
 ItemSelectionDialog	Planned — Fase 2	§2.8
 AddEditorDialog and + wiring	Planned — Fase 3–4	§2.8
@@ -1408,10 +1419,10 @@ default metadata maps (D1/D2).
 
 Unit tests per §2.8 Fase 0.
 
-Fase 1 — Wire the catalog.
+[Completed 2026-12-03] Fase 1 — Wire the catalog.
 
 LayoutBuilder, AreaEditorController, Workspace, MainWindow,
-main.py, tests/conftest.py, and the debug scripts listed in §2.8.
+__main__.py, tests/conftest.py, and the debug scripts listed in §2.8.
 
 Focused validation of tests/unit and
 tests/integration/ui/workspace.
@@ -1443,22 +1454,25 @@ New baseline in §2.2.
 Update editor_tab_bar_slice.md §4.2 to record the Option B
 supersession (D7).
 
-Open decisions (see §2.8):
+Decision status (see §2.8):
 
-D1 — Default metadata map (proposed defaults are listed in §2.8).
+D1 — Confirmed: default metadata map and catalog visibility are
+recorded in §2.8.
 
-D2 — Location of the default metadata module (editor_metadata).
+D2 — Confirmed: default metadata lives in editor_metadata.
 
-D3 — AddEditorDialog UI (proposed: SearchField + QListWidget
-with non-selectable category headers).
+D3 — Proposed: AddEditorDialog uses SearchField + QListWidget with
+non-selectable category headers. Confirmation is required before Fase 3.
 
-D4 — EditorDescriptor location
-(cranioz.editors.core.editor.editor_catalog).
+D4 — Confirmed: EditorDescriptor lives in
+cranioz.editors.core.editor.editor_catalog.
 
-D5 — EditorSelectionRequest location
-(cranioz.ui.dialogs.workspace.add_editor_dialog).
+D5 — Proposed: EditorSelectionRequest lives in
+cranioz.ui.dialogs.workspace.add_editor_dialog. Confirmation is required
+before Fase 3.
 
-D6 — Candidate exclusion (proposed: only the target Area).
+D6 — Confirmed: only editors already hosted by the target Area are
+excluded; moves between Areas remain allowed.
 
 D7 — Update editor_tab_bar_slice.md §4.2 to record the Option B
 decision, and reconcile editor_tab_bar_slice.md §6

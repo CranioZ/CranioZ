@@ -22,6 +22,7 @@ from cranioz.domain.project.project_id import ProjectId
 from cranioz.domain.project.project_metadata import ProjectMetadata
 from cranioz.domain.project.project_status import ProjectStatus
 from cranioz.editors.builtin.tomography.editor import TomographyEditor
+from cranioz.editors.core.editor.editor_catalog import EditorCatalog
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
 from cranioz.ui.icons.provider import IconProvider
 from cranioz.ui.theme.service import ThemeService
@@ -208,6 +209,7 @@ def main() -> int:  # noqa: PLR0915
 
     ws = Workspace(
         editor_registry=editor_registry,
+        editor_catalog=EditorCatalog.empty(editor_registry),
         tool_registry=tool_registry,
         theme_service=theme_service,
         icon_provider=icon_provider,

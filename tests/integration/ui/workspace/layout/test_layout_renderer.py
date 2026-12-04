@@ -15,6 +15,7 @@ from PySide6.QtWidgets import QSplitter
 from tests.conftest import make_icon_provider, make_theme_service
 from tests.fixtures.editors.test_editor import DummyEditor
 
+from cranioz.editors.core.editor.editor_catalog import EditorCatalog
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
 from cranioz.ui.theme.service import ThemeService
 from cranioz.ui.tools.builtin.log_tool import LogTool
@@ -73,7 +74,7 @@ def _build_result(*areas: AreaSpec):
     ):
         registry.register(editor_id, DummyEditor)
 
-    builder = LayoutBuilder(registry)
+    builder = LayoutBuilder(registry, EditorCatalog.empty(registry))
     return builder.build(_spec(*areas))
 
 

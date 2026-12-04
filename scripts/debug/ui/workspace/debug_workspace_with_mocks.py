@@ -40,11 +40,12 @@ from cranioz.domain.project.project_id import ProjectId
 from cranioz.domain.project.project_metadata import ProjectMetadata
 from cranioz.domain.project.project_status import ProjectStatus
 from cranioz.domain.scene.domain_object_store import DomainObjectStore
+from cranioz.editors.core.editor.editor_catalog import EditorCatalog
+from cranioz.editors.core.editor.editor_registry import EditorRegistry
+from cranioz.editors.builtin.tomography.editor import TomographyEditor
 from cranioz.infrastructure.settings.in_memory_settings_service import (
     InMemorySettingsService,
 )
-from cranioz.ui.editors.editor_registry import EditorRegistry
-from cranioz.editors.builtin.tomography.editor import TomographyEditor
 from cranioz.ui.icons.unicode import UnicodeIconProvider
 from cranioz.ui.theme.service import ThemeService
 from cranioz.ui.theme.tokens import ThemeMode
@@ -93,6 +94,7 @@ def build_editor_registry() -> EditorRegistry:
     registry.register("editor.mock.objetos", MockObjetosEditor)
     registry.register("editor.mock.posicao", MockPosicaoEditor)
     return registry
+
 
 def build_project_context() -> ProjectContext:
     pid = ProjectId("p-debug")
@@ -171,8 +173,10 @@ def main() -> int:
 
     icon_provider = UnicodeIconProvider(theme_service)
 
+    editor_registry = build_editor_registry()
     workspace = Workspace(
-        editor_registry=build_editor_registry(),
+        editor_registry=editor_registry,
+        editor_catalog=EditorCatalog.empty(editor_registry),
         tool_registry=build_tool_registry(),
         theme_service=theme_service,
         icon_provider=icon_provider,
