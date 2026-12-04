@@ -260,8 +260,8 @@ class ProfessionalEditor(Editor):
         root.setObjectName("professional_editor.content")
         layout = QHBoxLayout(root)
         # The Workspace Top Bar overlays the top of the Central Area.
-        layout.setContentsMargins(16, _TOP_BAR_CLEARANCE_PX, 16, 12)
-        layout.setSpacing(12)
+        layout.setContentsMargins(10, _TOP_BAR_CLEARANCE_PX, 10, 12)
+        layout.setSpacing(6)
 
         self._sidebar = IconSidebar(
             self._context.icon_provider if self._context is not None else None
@@ -313,7 +313,7 @@ class ProfessionalEditor(Editor):
         page.setObjectName("professional_editor.page.professional")
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(12)
+        layout.setSpacing(6)
 
         title = QLabel(self._tr("professional.profile.title", "Professional profile"))
         title.setProperty("role", "title")
@@ -347,7 +347,7 @@ class ProfessionalEditor(Editor):
         page.setObjectName(f"professional_editor.page.{section_key}")
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(12)
+        layout.setSpacing(6)
 
         heading = QLabel(title)
         heading.setProperty("role", "title")
@@ -442,7 +442,7 @@ class ProfessionalEditor(Editor):
         page.setObjectName("professional_editor.form")
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(12)
+        layout.setSpacing(6)
 
         section_list = DragList()
         section_list.setObjectName("professional.profile.sections")
@@ -519,8 +519,8 @@ class ProfessionalEditor(Editor):
         panel.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
 
         layout = QVBoxLayout(panel)
-        layout.setContentsMargins(12, 12, 12, 12)
-        layout.setSpacing(8)
+        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setSpacing(6)
         heading = QLabel(self._tr("professional.profile.preview_title", "Document preview"))
         heading.setProperty("role", "title")
         layout.addWidget(heading)
@@ -566,14 +566,16 @@ class ProfessionalEditor(Editor):
         title: str,
         children: tuple[QWidget, ...],
     ) -> CollapsibleSection:
-        section = CollapsibleSection(title)
+        icon_provider = self._context.icon_provider if self._context is not None else None
+        section = CollapsibleSection(title, icon_provider=icon_provider)
         section.setObjectName(f"professional.profile.section.{section_id}")
 
         body = QWidget()
         body.setObjectName(f"professional.profile.section.{section_id}.body")
         layout = QVBoxLayout(body)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(8)
+        layout.setSpacing(6)
+        layout.setSpacing(6)
         for child in children:
             layout.addWidget(child)
         section.set_body_widget(body)

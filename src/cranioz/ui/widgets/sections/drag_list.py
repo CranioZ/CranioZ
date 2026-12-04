@@ -34,7 +34,7 @@ class DragList(QWidget):
 
         self._layout = QVBoxLayout(self)
         self._layout.setContentsMargins(0, 0, 0, 0)
-        self._layout.setSpacing(8)
+        self._layout.setSpacing(4)
         self._layout.addStretch(1)
         self.setAcceptDrops(True)
         self.setAccessibleName(self.tr("Reorderable section list"))

@@ -27,6 +27,7 @@ class DragHandle(QToolButton):
         self._icons = icon_provider
         self.setCursor(Qt.CursorShape.OpenHandCursor)
         self.setAutoRaise(True)
+        self.setProperty("class", "compact-icon")
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setFixedWidth(18)
         self.setAccessibleName(self.tr("Drag to reorder"))

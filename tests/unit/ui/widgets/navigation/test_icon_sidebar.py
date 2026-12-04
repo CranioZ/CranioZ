@@ -70,6 +70,23 @@ def test_set_active_is_exclusive(qtbot, icon_provider: IconProvider) -> None:
     assert second.isChecked() is True
 
 
+def test_items_are_vertically_centered(qtbot, icon_provider: IconProvider) -> None:
+    sidebar = IconSidebar(icon_provider)
+    qtbot.addWidget(sidebar)
+    sidebar.add_item("agenda", "home", "Agenda")
+    sidebar.add_item("budgets", "settings", "Budgets")
+    sidebar.add_item("documents", "document_templates", "Documents")
+    sidebar.resize(56, 320)
+    sidebar.show()
+    qtbot.wait(10)
+
+    first, _, last = _buttons(sidebar)
+    top_space = first.geometry().top()
+    bottom_space = sidebar.height() - last.geometry().bottom() - 1
+
+    assert abs(top_space - bottom_space) <= 1
+
+
 def test_rejects_empty_and_duplicate_keys(
     qtbot,
     icon_provider: IconProvider,

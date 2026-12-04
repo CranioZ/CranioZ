@@ -39,6 +39,7 @@ from cranioz.infrastructure.settings.keys import (
 )
 from cranioz.ui.theme.tokens import ThemeMode
 from cranioz.ui.widgets.forms import FormField
+from cranioz.ui.widgets.lists import DragHandle
 from cranioz.ui.widgets.navigation import IconSidebar
 from cranioz.ui.widgets.sections import CollapsibleSection
 
@@ -294,6 +295,19 @@ def test_section_expansion_state_is_persisted_and_restored(
 
     assert restored_address is not None
     assert restored_address.expanded is False
+
+
+def test_profile_sections_use_svg_drag_icon(
+    editor: tuple[ProfessionalEditor, ProfessionalService, InMemorySettingsService],
+) -> None:
+    editor_widget, _, _ = editor
+    content = editor_widget.content_widget()
+    handles = content.findChildren(DragHandle)
+
+    assert len(handles) == 4
+    assert all(handle.icon().isNull() is False for handle in handles)
+    assert all(handle.text() == "" for handle in handles)
+    assert all(handle.property("class") == "compact-icon" for handle in handles)
 
 
 def test_blank_full_name_reports_validation_error(

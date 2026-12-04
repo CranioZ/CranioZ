@@ -18,6 +18,17 @@ def test_defaults(qtbot) -> None:
     assert section.expanded is True
     assert section.draggable is False
     assert section.accessibleName() == "Agenda"
+    assert section.property("variant") == "collapsible-section"
+
+
+def test_header_uses_compact_margins(qtbot) -> None:
+    section = CollapsibleSection("Agenda")
+    qtbot.addWidget(section)
+    layout = section.header_widget.layout()
+    margins = layout.contentsMargins()
+
+    assert (margins.left(), margins.top(), margins.right(), margins.bottom()) == (4, 2, 4, 2)
+    assert layout.spacing() == 4
 
 
 def test_toggle_emits_expanded_changed(qtbot) -> None:

@@ -39,8 +39,8 @@ class _SectionHeader(QWidget):
         self._title = QLabel(self)
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(8, 6, 8, 6)
-        layout.setSpacing(8)
+        layout.setContentsMargins(4, 2, 4, 2)
+        layout.setSpacing(4)
         layout.addWidget(self._drag_handle)
         layout.addWidget(self._arrow)
         layout.addWidget(self._title, 1)
@@ -93,6 +93,7 @@ class CollapsibleSection(QFrame):
     ) -> None:
         super().__init__(parent)
         self.setProperty("class", "card")
+        self.setProperty("variant", "collapsible-section")
 
         self._expanded = bool(expanded)
         self._draggable = bool(draggable)
@@ -101,8 +102,8 @@ class CollapsibleSection(QFrame):
 
         self._body_container = QWidget(self)
         self._body_layout = QVBoxLayout(self._body_container)
-        self._body_layout.setContentsMargins(8, 8, 8, 8)
-        self._body_layout.setSpacing(8)
+        self._body_layout.setContentsMargins(4, 4, 4, 4)
+        self._body_layout.setSpacing(4)
         self._body_widget: QWidget | None = None
 
         layout = QVBoxLayout(self)

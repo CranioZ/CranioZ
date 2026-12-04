@@ -54,13 +54,15 @@ SVG_ICON_ASSETS: Final[dict[str, str]] = {
     "object_list_import": "editors/left/objects/import.svg",
     "object_list_more": "editors/left/objects/more_vert.svg",
     "object_list_search": "editors/left/objects/search.svg",
-    # Professional module.
-    "professional_profile": ("modules/professional/professional/professional.svg"),
-    "document_templates": "modules/professional/documents/docs.svg",
-    "budget": "modules/professional/budgets/wallet.svg",
-    "schedule": "modules/professional/schedule/calendar.svg",
-    "procedures": "modules/professional/procedures/procedures.svg",
-    "professional_settings": "modules/professional/settings/settings.svg",
+    # Shared widget affordances.
+    "drag": "buttons/drag.svg",
+    # Professional editor.
+    "professional_profile": "editors/central/professional/professional.svg",
+    "document_templates": "editors/central/professional/docs.svg",
+    "budget": "editors/central/professional/wallet.svg",
+    "schedule": "editors/central/professional/calendar.svg",
+    "procedures": "editors/central/professional/procedures.svg",
+    "professional_settings": "editors/central/professional/settings.svg",
 }
 
 
