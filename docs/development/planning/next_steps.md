@@ -1,13 +1,14 @@
 Next Steps
 Document type: Development action plan and handoff
 Status: Active
-Current phase: Phase 4B — Workspace/Editor slice (Delivery 3 complete; Delivery 4 in progress — EditorCatalog option adopted)
+Current phase: Phase 4B — Workspace/Editor slice (Delivery 3 complete; Delivery 4 in progress — EditorCatalog and metadata complete)
 Last closed phase: Phase 4A — Imaging Core & Rendering Validation (closed 2026-11-30)
 Last updated: 2026-12-03
 
-Current dialog slice: BaseDialog is complete. EditorCatalog is the next
-concrete step, followed by ItemSelectionDialog and AddEditorDialog. The
-dialog architecture in dialogs.md is authoritative.
+Current dialog slice: BaseDialog, EditorCatalog, and the default Editor
+metadata are complete. EditorCatalog wiring is the next concrete step,
+followed by ItemSelectionDialog and AddEditorDialog. The dialog architecture
+in dialogs.md is authoritative.
 
 1. Purpose and Planning Hierarchy
 This document defines the immediate development priorities, execution sequence, current status, and handoff information for CranioZ.
@@ -88,6 +89,7 @@ Phase 4B slice — Workspace layout and Top Bar refinements	Complete 2026-12-02
 Phase 4B slice — Editor duplicate split	Complete 2026-12-02
 Dialog architecture contract (dialogs.md)	Complete 2026-12-02
 Dialog package skeleton and BaseDialog	Complete 2026-12-02
+Phase 4B slice — Delivery 4 Fase 0 (EditorCatalog and metadata)	Complete 2026-12-03
 2.2 Current Validation Baseline
 Last full-suite baseline before the dialog foundation, 2026-12-02:
 
@@ -137,6 +139,23 @@ test outside this change, so no new full-suite baseline is recorded.
 
 A new full-suite baseline must be recorded after the EditorCatalog wiring
 and the first concrete dialog are integrated into the Workspace.
+
+Focused Phase 4B Delivery 4 Fase 0 validation, 2026-12-03:
+
+11 passed in tests/unit/editors/core/editor/test_editor_catalog.py.
+
+16 passed when combined with tests/architecture/test_dependency_boundaries.py.
+
+138 passed in tests/unit/ui/editors and
+tests/unit/ui/workspace/areas/test_area_editor_controller.py.
+
+ruff check and ruff format --check clean for the new source and tests.
+
+mypy src/cranioz/editors/core/editor clean.
+
+The architecture boundary permits only
+cranioz.ui.workspace.areas.placement from editors.core; Area and all other
+Workspace contracts remain forbidden.
 
 2026-12-02, after split-icon correction:
 2123 passed, 2 skipped, 674 files formatted, 333 source files
@@ -612,24 +631,26 @@ CRANIOZ_DEBUG_MESH=1. Placeholder remains available to the current
 default Workspace composition until Areas can be declared empty without
 a synthetic Editor instance.
 
-D2 — Location of default metadata. Proposed:
-cranioz.editors.core.editor.editor_metadata module with
+D2 — Confirmed 2026-12-03: location of default metadata.
+cranioz.editors.core.editor.editor_metadata contains
 EDITOR_CATEGORIES, EDITOR_COMPATIBILITY, EDITOR_TITLES,
-EDITOR_DESCRIPTIONS, EDITOR_TAGS; __main__.py imports and passes to
-EditorCatalog.
+EDITOR_DESCRIPTIONS, and EDITOR_TAGS. The composition root will import and
+pass them to EditorCatalog during Fase 1.
 
 D3 — AddEditorDialog UI. Proposed: a SearchField plus a
 QListWidget with non-selectable category headers (grouping without
 QTreeWidget), so search hides empty headers.
 
-D4 — EditorDescriptor location. Proposed:
+D4 — Confirmed 2026-12-03: EditorDescriptor location.
 cranioz.editors.core.editor.editor_catalog.
 
 D5 — EditorSelectionRequest location. Proposed:
 cranioz.ui.dialogs.workspace.add_editor_dialog.
 
-D6 — Candidate exclusion. Proposed: only exclude editor_ids already
-hosted in the target Area (moves between Areas stay allowed).
+D6 — Confirmed 2026-12-03: only exclude editor_ids already hosted in
+the target Area (moves between Areas stay allowed). Internal Editor
+registrations use an empty compatibility set and are therefore invisible
+to every Area.
 
 D7 — Supersession record. editor_tab_bar_slice.md §4.2 must be
 updated to record that the decision changed from Option A to Option B
@@ -637,15 +658,15 @@ updated to record that the decision changed from Option A to Option B
 
 Next sequence:
 
-Fase 0 — EditorCatalog (new).
+[Completed 2026-12-03] Fase 0 — EditorCatalog.
 
 Create
 src/cranioz/editors/core/editor/editor_catalog.py with
 EditorDescriptor and EditorCatalog per the contract above.
 
 Create
-src/cranioz/editors/core/editor/editor_metadata.py with the default
-metadata maps (D1/D2), subject to developer confirmation.
+src/cranioz/editors/core/editor/editor_metadata.py with the confirmed
+default metadata maps (D1/D2).
 
 Tests in
 tests/unit/editors/core/editor/test_editor_catalog.py:
@@ -1061,7 +1082,7 @@ Configurable autosave interval via UI	Planned	Phase 8
 Delivery 3 visual correction — maximized Editor covers the Workspace	Complete 2026-12-02	§2.7, §10.4, editor_tab_bar_slice.md §8
 Area split (horizontal/vertical) duplicate wiring	Complete 2026-12-02	editor_tab_bar_slice.md §8.8
 Dialog package and BaseDialog foundation	Complete 2026-12-02	§2.8, dialogs.md
-EditorCatalog concrete class (Option B adopted)	Planned next — Fase 0	§2.8
+EditorCatalog concrete class (Option B adopted)	Complete 2026-12-03 — Fase 0	§2.8
 editor_tab_bar_slice.md §4.2 supersession (Option A → Option B)	Pending edit	§2.8 D7
 ItemSelectionDialog	Planned — Fase 2	§2.8
 AddEditorDialog and + wiring	Planned — Fase 3–4	§2.8
@@ -1377,14 +1398,13 @@ The developer adopted Option B on 2026-12-03. The historical plan in
 §2.7 (Option A, local category map inside the dialog) is superseded by
 §2.8. The active handoff is:
 
-Fase 0 — Create EditorCatalog.
+[Completed 2026-12-03] Fase 0 — Create EditorCatalog.
 
 src/cranioz/editors/core/editor/editor_catalog.py with
 EditorDescriptor and EditorCatalog per §2.8.
 
-src/cranioz/editors/core/editor/editor_metadata.py with default
-metadata maps (D1/D2). Confirmation is required on the proposed
-defaults before or during this phase.
+src/cranioz/editors/core/editor/editor_metadata.py with the confirmed
+default metadata maps (D1/D2).
 
 Unit tests per §2.8 Fase 0.
 
