@@ -30,7 +30,6 @@ class SearchField(QWidget):
         self._icons = icon_provider
 
         self._edit = QLineEdit(self)
-        self._edit.setPlaceholderText(placeholder)
         self._edit.setClearButtonEnabled(False)
         self._edit.returnPressed.connect(self._emit_search)
         self._edit.textChanged.connect(self.text_changed)
@@ -52,7 +51,8 @@ class SearchField(QWidget):
         layout.addWidget(self._edit, 1)
         layout.addWidget(self._clear_btn)
 
-        self.setAccessibleName(placeholder or self.tr("Search"))
+        self._placeholder = ""
+        self.set_placeholder_text(placeholder)
 
     def _make_button(self, icon_name: str) -> QToolButton:
         btn = QToolButton(self)
@@ -72,6 +72,15 @@ class SearchField(QWidget):
 
     def set_text(self, value: str) -> None:
         self._edit.setText(value)
+
+    def set_placeholder_text(self, placeholder: str) -> None:
+        """Update the placeholder without recreating the search input."""
+        self._placeholder = placeholder
+        self._edit.setPlaceholderText(placeholder)
+        self.setAccessibleName(placeholder or self.tr("Search"))
+
+    def placeholder_text(self) -> str:
+        return self._placeholder
 
     def clear(self) -> None:
         self._edit.clear()

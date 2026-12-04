@@ -143,6 +143,24 @@ def test_editors_core_does_not_import_theme_compiler() -> None:
         )
 
 
+def test_dialogs_base_does_not_import_domain_or_concrete_consumers() -> None:
+    files = _get_all_py_files(SRC_ROOT / "ui" / "dialogs" / "base")
+    assert files, "dialogs.base contains no Python files to check."
+
+    forbidden = (
+        "cranioz.domain",
+        "cranioz.editors",
+        "cranioz.modules",
+        "cranioz.ui.workspace",
+    )
+    for py_file, imp in _iter_imports(files):
+        for prefix in forbidden:
+            assert not imp.startswith(prefix), (
+                f"{py_file.relative_to(SRC_ROOT)} imports '{imp}'. "
+                f"dialogs.base must not depend on {prefix}."
+            )
+
+
 def test_domain_imports_no_higher_layers() -> None:
     files = _get_all_py_files(SRC_ROOT / "domain")
     forbidden = (

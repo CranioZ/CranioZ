@@ -784,11 +784,18 @@ The base shell is implemented at
 layout, result, keyboard, accessibility, language-change, and modality
 contracts.
 
+The generic selection composition is implemented at
+`src/cranioz/ui/dialogs/base/item_selection_dialog.py`. It returns stable item
+identifiers, supports single and multiple selection, searches title,
+description, and tags, and covers disabled, empty, no-match, and
+retranslation states. The `dialogs.base` architecture guard prevents
+dependencies on Domain, Editors, Modules, or Workspace contracts.
+
 | Component | Status |
 |---|---|
 | `dialogs` package structure | Existing |
 | `BaseDialog` | Existing |
-| `ItemSelectionDialog` | Planned |
+| `ItemSelectionDialog` | Existing |
 | `AddEditorDialog` | Planned |
 | `AddModuleDialog` | Planned |
 | Shared progress surface for imports | Planned |
@@ -797,7 +804,8 @@ contracts.
 
 Implementation order:
 
-1. Complete `ItemSelectionDialog` with scope-boundary and selection tests.
+1. [Complete 2026-12-03] `ItemSelectionDialog` with scope-boundary and
+   selection tests.
 2. Implement `AddEditorDialog` with Area compatibility and stale-selection
    handling.
 3. Implement `AddModuleDialog`.
