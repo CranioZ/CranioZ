@@ -164,7 +164,13 @@ class BaseDialog(QDialog, Generic[TRequest]):
         self.set_primary_action_enabled(enabled)
         return self._primary_button
 
-    def set_primary_action_enabled(self, enabled: bool, reason: str = "") -> None:
+    def set_primary_action_enabled(
+        self,
+        enabled: bool,
+        reason: str = "",
+        *,
+        show_reason: bool = True,
+    ) -> None:
         """Enable the primary action and optionally explain its disabled state."""
         if self._primary_button is None:
             raise RuntimeError("set_primary_action() must be called before enabling")
@@ -173,7 +179,7 @@ class BaseDialog(QDialog, Generic[TRequest]):
         self._primary_button.setAccessibleDescription(reason)
         self._primary_button.setToolTip(reason)
 
-        if enabled or not reason:
+        if enabled or not reason or not show_reason:
             self._validation_label.clear()
             self._validation_label.hide()
             return

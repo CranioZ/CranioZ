@@ -74,3 +74,28 @@ def test_uses_real_icons(qtbot, icon_provider: IconProvider) -> None:
     qtbot.addWidget(w)
     assert w._search_btn.icon().isNull() is False  # noqa: SLF001
     assert w._clear_btn.icon().isNull() is False  # noqa: SLF001
+
+
+def test_search_button_can_be_hidden_for_external_toggle(
+    qtbot,
+    icon_provider: IconProvider,
+) -> None:
+    w = SearchField(icon_provider, show_search_button=False)
+    qtbot.addWidget(w)
+
+    assert w._search_btn.isHidden() is True  # noqa: SLF001
+    assert w.search_requested is not None
+
+
+def test_focus_input_focuses_and_selects_text(qtbot, icon_provider: IconProvider) -> None:
+    w = SearchField(icon_provider)
+    qtbot.addWidget(w)
+    w.show()
+    w.activateWindow()
+    qtbot.waitUntil(w.isActiveWindow, timeout=1000)
+    w.set_text("patient")
+
+    w.focus_input()
+
+    assert w._edit.hasFocus() is True  # noqa: SLF001
+    assert w._edit.selectedText() == "patient"  # noqa: SLF001

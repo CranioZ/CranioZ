@@ -413,6 +413,18 @@ Its public contract supplies:
 - an optional empty-state message;
 - an optional search placeholder.
 
+The visual composition is provided by `SelectionDialogBase`, shared by
+`ItemSelectionDialog` and `AddEditorDialog`:
+
+- a compact two-column card grid;
+- optional category/group metadata on each card;
+- single or multiple card selection with keyboard activation;
+- an initially collapsed search field controlled by the search icon;
+- cancel and one primary action in the shared footer.
+
+When the search field is hidden, its query is cleared so a hidden filter can
+never make items appear unexpectedly absent.
+
 The dialog returns stable item identifiers, never UI widgets or domain
 objects. The caller resolves those identifiers against the appropriate
 catalog or service.
@@ -427,6 +439,7 @@ The generic selection dialog is limited to:
 
 - stable item identifiers;
 - display title and optional description;
+- optional group/category display metadata;
 - enabled or disabled state;
 - optional searchable tags;
 - single or multiple selection;
@@ -435,7 +448,7 @@ The generic selection dialog is limited to:
 Create a dedicated dialog instead of extending `ItemSelectionDialog` when the
 interaction requires:
 
-- hierarchical categories or arbitrary column configuration;
+- hierarchical navigation or arbitrary column configuration;
 - domain-specific metadata presentation;
 - previews or rich rendering;
 - item editing or multi-step forms;
@@ -719,7 +732,7 @@ is possible, for example "Add Editor to Central Area".
 - The primary action is disabled when required input is missing.
 - Escape and Enter follow the documented rule.
 - Enter in a search field does not accept the dialog.
-- Enter in a valid selection list accepts, or remains disabled when no valid
+- Enter on a valid selection card accepts, or remains disabled when no valid
   item is selected.
 - A disabled primary action exposes a visible and accessible explanation when
   the reason is not apparent.
@@ -735,6 +748,9 @@ is possible, for example "Add Editor to Central Area".
 - Single-selection mode returns exactly one identifier.
 - Multiple-selection mode preserves deterministic order.
 - Search filters presentation without changing compatibility rules.
+- Search starts collapsed, the icon reveals and focuses it, and hiding it
+  clears the active query.
+- Card selection is visible and single/multiple behavior is deterministic.
 - Empty state is explicit and informative.
 - Cancellation returns no result.
 - Acceptance returns a non-`None` immutable request.

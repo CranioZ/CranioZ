@@ -1,14 +1,16 @@
 Next Steps
 Document type: Development action plan and handoff
 Status: Active
-Current phase: Phase 4B — Workspace/Editor slice (Delivery 3 complete; Delivery 4 in progress — AddEditorDialog complete)
+Current phase: Phase 4B — Workspace/Editor slice (Delivery 3 complete; Delivery 4 in progress — Fase 4 complete; Fase 5 pending)
 Last closed phase: Phase 4A — Imaging Core & Rendering Validation (closed 2026-11-30)
 Last updated: 2026-12-03
 
 Current dialog slice: BaseDialog, ItemSelectionDialog, AddEditorDialog,
 EditorCatalog, the default Editor metadata, and EditorCatalog wiring are
-complete. Wiring the Area `+` action to AddEditorDialog is the next concrete
-step. The dialog architecture in dialogs.md is authoritative.
+complete. The Area `+` action now opens AddEditorDialog, revalidates stale
+selections, and attaches the selected Editor through AreaEditorController.
+Full validation and baseline recording are the next concrete steps. The dialog
+architecture in dialogs.md is authoritative.
 
 1. Purpose and Planning Hierarchy
 This document defines the immediate development priorities, execution sequence, current status, and handoff information for CranioZ.
@@ -93,6 +95,8 @@ Phase 4B slice — Delivery 4 Fase 0 (EditorCatalog and metadata)	Complete 2026-
 Phase 4B slice — Delivery 4 Fase 1 (EditorCatalog wiring)	Complete 2026-12-03
 Phase 4B slice — Delivery 4 Fase 2 (ItemSelectionDialog)	Complete 2026-12-03
 Phase 4B slice — Delivery 4 Fase 3 (AddEditorDialog)	Complete 2026-12-03
+Phase 4B slice — Delivery 4 Fase 4 (Workspace + wiring)	Complete 2026-12-03
+Phase 4B slice — Shared card-selection dialog and collapsed search	Complete 2026-12-03
 2.2 Current Validation Baseline
 Last full-suite baseline before the dialog foundation, 2026-12-02:
 
@@ -207,6 +211,51 @@ The dialogs.workspace architecture guard verifies that the package does not
 depend on concrete Editors, Modules, or MainWindow.
 
 The English and pt-BR workspace translation catalogs parse successfully.
+
+Focused Phase 4B Delivery 4 Fase 4 validation, 2026-12-03:
+
+37 passed in tests/integration/ui/workspace/areas/
+test_area_widget_add_editor_dialog.py and
+tests/integration/ui/workspace/workspace/test_workspace.py.
+
+316 passed in tests/unit/ui/workspace, tests/unit/ui/dialogs, and the
+architecture dependency tests.
+
+167 passed in tests/integration/ui/workspace and
+tests/integration/ui/test_main_window.py.
+
+ruff check . clean.
+
+ruff format --check clean for the modified and new source and tests.
+
+mypy src clean (343 source files).
+
+The Workspace injects EditorContext into Editors created by
+AreaEditorController.attach_by_id(). Stale selections are rejected,
+reported through a translated message, and the dialog is reopened with
+refreshed candidates and the inline notice.
+
+Selection-dialog visual refinement, 2026-12-03:
+
+89 passed in tests/unit/ui/dialogs,
+tests/unit/ui/widgets/advanced/test_search_field.py,
+tests/integration/ui/workspace/workspace/test_workspace.py, and
+tests/integration/ui/workspace/areas/test_area_widget_add_editor_dialog.py.
+
+397 passed across dialog, widget, theme, Workspace, MainWindow, and
+architecture regression coverage.
+
+ruff check . clean.
+
+ruff format --check clean for the modified and new source and tests.
+
+mypy src clean (344 source files).
+
+SelectionDialogBase is shared by ItemSelectionDialog and AddEditorDialog.
+It provides a compact two-column card grid, card selection, category metadata,
+keyboard activation, and an initially collapsed search field. The search icon
+reveals the field, focuses it, and clears the active query when the field is
+hidden again.
 
 2026-12-02, after split-icon correction:
 2123 passed, 2 skipped, 674 files formatted, 333 source files
@@ -689,9 +738,10 @@ EDITOR_CATEGORIES, EDITOR_COMPATIBILITY, EDITOR_TITLES,
 EDITOR_DESCRIPTIONS, and EDITOR_TAGS. The composition root imports and
 passes them to EditorCatalog.
 
-D3 — AddEditorDialog UI. Confirmed 2026-12-03: a SearchField plus a
-QListWidget with non-selectable category headers (grouping without
-QTreeWidget), so search hides empty headers.
+D3 — AddEditorDialog UI. Superseded 2026-12-03 after visual review:
+SelectionDialogBase renders a compact card grid with the category as card
+metadata. SearchField starts collapsed and is toggled by the search icon.
+The minimal layout hides the context line by default.
 
 D4 — Confirmed 2026-12-03: EditorDescriptor location.
 cranioz.editors.core.editor.editor_catalog.
@@ -786,13 +836,13 @@ or Workspace.
 Delivered in
 src/cranioz/ui/dialogs/workspace/add_editor_dialog.py:
 EditorSelectionRequest, and
-AddEditorDialog(BaseDialog[EditorSelectionRequest]) parameterized by
+AddEditorDialog(SelectionDialogBase[EditorSelectionRequest]) parameterized by
 target_area: Area, items: tuple[EditorDescriptor, ...], title, and
-context text. Group by category with non-selectable headers (D3).
+optional context text. Category metadata is shown on each card (D3).
 
 _build_request() returns EditorSelectionRequest or None;
 retranslate_ui() updates title, context, search placeholder, empty
-text, and primary action.
+text, category labels, search toggle, and primary action.
 
 Tests in
 tests/unit/ui/dialogs/workspace/test_add_editor_dialog.py:
@@ -890,9 +940,9 @@ Phase 4B.
 The active parallel Workspace slice is the Editor Tab Bar plan.
 Deliveries 1, 2, and 3, the Workspace refinements, and duplicate Area
 splits are complete. The dialog foundation, EditorCatalog wiring,
-ItemSelectionDialog, and AddEditorDialog are complete. The next sequence is
-the + wiring (Fase 4). This work must not expand into Flow mutation or
-general module management.
+ItemSelectionDialog, AddEditorDialog, and the + wiring are complete. The
+next sequence is full validation and baseline recording (Fase 5). This work
+must not expand into Flow mutation or general module management.
 
 4. Sprint L — Closed Professional Module Scope
 Sprint L is closed for the accepted Phase 3 scope.
@@ -1139,7 +1189,7 @@ EditorCatalog wiring through Workspace and MainWindow	Complete 2026-12-03 — Fa
 editor_tab_bar_slice.md §4.2 supersession (Option A → Option B)	Pending edit	§2.8 D7
 ItemSelectionDialog	Complete 2026-12-03 — Fase 2	§2.8
 AddEditorDialog	Complete 2026-12-03 — Fase 3	§2.8
-Workspace + wiring to AddEditorDialog	Planned — Fase 4	§2.8
+Workspace + wiring to AddEditorDialog	Complete 2026-12-03 — Fase 4	§2.8
 AddModuleDialog, ImportObjectsDialog, shared import progress surface	Planned	dialogs.md §15
 Reconcile editor_tab_bar_slice.md §6 "EditorListDialog in ui/workspace/areas" with dialogs.md §4.3 ("ui/dialogs/workspace/")	Pending decision	§2.8, dialogs.md
 7.1 Logs Monitor
@@ -1480,7 +1530,7 @@ Independent of EditorCatalog.
 
 src/cranioz/ui/dialogs/workspace/add_editor_dialog.py and tests.
 
-Fase 4 — Wire the + in Workspace._wire_area_editors.
+[Completed 2026-12-03] Fase 4 — Wire the + in Workspace._wire_area_editors.
 
 Use ctrl.candidates_for(area.area_id), AddEditorDialog,
 stale-selection re-validation, and ctrl.attach_by_id(...).
@@ -1488,7 +1538,11 @@ stale-selection re-validation, and ctrl.attach_by_id(...).
 Integration tests under
 tests/integration/ui/workspace/areas/.
 
-Fase 5 — Full validation and baseline.
+Focused validation completed with 37 tests in the Workspace dialog
+integration files, 316 tests across unit Workspace/dialog/architecture
+coverage, and 167 integration tests. Ruff and mypy are clean.
+
+Fase 5 — Full validation and baseline (next).
 
 ruff, mypy, pytest -q.
 
@@ -1504,8 +1558,9 @@ recorded in §2.8.
 
 D2 — Confirmed: default metadata lives in editor_metadata.
 
-D3 — Confirmed: AddEditorDialog uses SearchField + QListWidget with
-non-selectable category headers.
+D3 — Superseded after visual review: AddEditorDialog uses the shared
+SelectionDialogBase card grid. SearchField starts collapsed and the search
+icon toggles it.
 
 D4 — Confirmed: EditorDescriptor lives in
 cranioz.editors.core.editor.editor_catalog.

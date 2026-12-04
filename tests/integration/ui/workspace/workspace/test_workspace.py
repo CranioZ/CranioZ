@@ -51,6 +51,7 @@ from datetime import UTC, datetime
 
 import pytest
 from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QPushButton, QSplitter, QWidget
 from pytestqt.qtbot import QtBot
 from tests.conftest import make_icon_provider, make_theme_service
@@ -66,6 +67,8 @@ from cranioz.domain.project.project_metadata import ProjectMetadata
 from cranioz.domain.project.project_status import ProjectStatus
 from cranioz.editors.core.editor.editor_catalog import EditorCatalog
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
+from cranioz.ui.dialogs.base import SelectionCard
+from cranioz.ui.dialogs.workspace import AddEditorDialog
 from cranioz.ui.theme.service import ThemeService
 from cranioz.ui.theme.tokens import ThemeMode
 from cranioz.ui.tools.builtin.log_tool import LogTool
@@ -252,6 +255,7 @@ def test_load_spec_single_central(workspace: Workspace) -> None:
 def test_empty_area_retains_tab_bar_and_can_restore_removed_editor(
     qtbot: QtBot,
     workspace: Workspace,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     spec = _spec(_area("area.central", Placement.CENTRAL, "editor.patient"))
     workspace.load_spec(spec)
@@ -274,6 +278,19 @@ def test_empty_area_retains_tab_bar_and_can_restore_removed_editor(
     add_button = widget.findChild(QPushButton, "editor_stack.add")
     assert add_button is not None
 
+    def accept_removed_editor(dialog: AddEditorDialog):
+        selected_card = dialog.findChild(
+            SelectionCard,
+            "cranioz.dialog.selection.card.editor.patient",
+        )
+        assert selected_card is not None
+        QTest.mouseClick(selected_card, Qt.MouseButton.LeftButton)
+        primary = dialog.primary_button
+        assert primary is not None
+        primary.click()
+        return dialog.result()
+
+    monkeypatch.setattr(AddEditorDialog, "exec", accept_removed_editor)
     add_button.click()
     qtbot.wait(0)
 
