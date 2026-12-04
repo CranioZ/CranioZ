@@ -72,9 +72,9 @@ def test_theme_name_members() -> None:
 # ----- Canonical values ---------------------------------------------
 
 
-def test_count_tokens_is_47() -> None:
-    """Phase 2 closes at 47 tokens across 7 categories."""
-    assert count_tokens() == 47
+def test_count_tokens_is_48() -> None:
+    """Phase 2 closes at 48 tokens across 7 categories."""
+    assert count_tokens() == 48
 
 
 def test_theme_tokens_cover_all_concrete_names() -> None:
@@ -238,7 +238,13 @@ def test_modal_backdrop_opacity_differs_by_theme() -> None:
 
 def test_toolbar_and_popover_opacity_are_theme_invariant() -> None:
     assert DARK_TOKENS.surfaces.opacity_toolbar == (LIGHT_TOKENS.surfaces.opacity_toolbar)
+    assert DARK_TOKENS.surfaces.opacity_top_bar == (LIGHT_TOKENS.surfaces.opacity_top_bar)
     assert DARK_TOKENS.surfaces.opacity_popover == (LIGHT_TOKENS.surfaces.opacity_popover)
+
+
+def test_top_bar_opacity_is_subtle_but_visible() -> None:
+    assert DARK_TOKENS.surfaces.opacity_top_bar == 0.85
+    assert LIGHT_TOKENS.surfaces.opacity_top_bar == 0.85
 
 
 def test_typography_sizes_match_spec() -> None:

@@ -269,7 +269,7 @@ surface.opacity.popover  # 0.96
 surface.opacity.modal_backdrop  # 0.60 in DARK / 0.40 in LIGHT
 ```
 
-**Total: 47 tokens.**
+**Total: 48 tokens.**
 
 ---
 
@@ -300,6 +300,7 @@ Widgets MUST NOT construct translucent colors independently.
 | Surface | DARK base | LIGHT base | Opacity |
 |---|---|---|---|
 | Floating toolbar | `#252526` | `#FFFFFF` | 0.92 |
+| Top Bar | `#353C46` → `#2A3038` | `#FAFAFA` → `#FFFFFF` | 0.85 |
 | Popover | `#2D2D30` | `#FAFAFA` | 0.96 |
 | Modal backdrop | `#000000` | `#000000` | 0.60 / 0.40 |
 
@@ -452,6 +453,7 @@ Elevation values are represented internally by typed specifications, not by pars
 | Token | DARK | LIGHT |
 |---|---:|---:|
 | `surface.opacity.toolbar` | 0.92 | 0.92 |
+| `surface.opacity.top_bar` | 0.85 | 0.85 |
 | `surface.opacity.popover` | 0.96 | 0.96 |
 | `surface.opacity.modal_backdrop` | 0.60 | 0.40 |
 
@@ -557,6 +559,7 @@ class EffectTokens:
 @dataclass(frozen=True)
 class SurfaceTokens:
     opacity_toolbar: float
+    opacity_top_bar: float
     opacity_popover: float
     opacity_modal_backdrop: float
 
@@ -703,7 +706,7 @@ Theme changes MUST NOT modify domain objects, geometry, image data, or clinical 
 
 The compiler is covered by unit and integration tests that assert:
 
-- All 47 tokens are consumed by the compilation pipeline and represented in the appropriate compiled resource or runtime interface.
+- All 48 tokens are consumed by the compilation pipeline and represented in the appropriate compiled resource or runtime interface.
 - No shared appearance value is introduced through independent widget-level literals.
 - Composing the same tokens twice produces equivalent compiled styles.
 - Composed surface colors use the base color and opacity of the active theme.

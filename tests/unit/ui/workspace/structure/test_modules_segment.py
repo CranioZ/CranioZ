@@ -21,6 +21,11 @@ def segment(qtbot) -> ModulesSegment:
 
 
 @pytest.mark.qt
+def test_is_transparent_content_layer(segment: ModulesSegment) -> None:
+    assert segment.property("class") == "top-overlay-content"
+
+
+@pytest.mark.qt
 def test_starts_empty(segment: ModulesSegment) -> None:
     assert segment.module_ids() == ()
     assert segment.selected_module_id() is None

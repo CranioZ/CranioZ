@@ -14,7 +14,7 @@ Rules enforced by ``validate_tokens``:
 - Dimensions, spacings, radii, border widths >= 0.
 - Elevation specifications well-formed.
 
-The token set is closed for Phase 2 (47 tokens, 7 categories).
+The token set is closed for Phase 2 (48 tokens, 7 categories).
 Adding a token requires a PR that updates the specification and the
 token count in §5 of the specification document.
 
@@ -155,6 +155,7 @@ class EffectTokens:
 @dataclass(frozen=True)
 class SurfaceTokens:
     opacity_toolbar: float
+    opacity_top_bar: float
     opacity_popover: float
     opacity_modal_backdrop: float
 
@@ -172,7 +173,7 @@ class ThemeTokens:
 
 
 # ---------------------------------------------------------------------
-# Canonical values (47 tokens per theme)
+# Canonical values (48 tokens per theme)
 # ---------------------------------------------------------------------
 
 
@@ -259,6 +260,7 @@ DARK_TOKENS: Final[ThemeTokens] = ThemeTokens(
     ),
     surfaces=SurfaceTokens(
         opacity_toolbar=0.92,
+        opacity_top_bar=0.27,
         opacity_popover=0.96,
         opacity_modal_backdrop=0.60,
     ),
@@ -326,6 +328,7 @@ LIGHT_TOKENS: Final[ThemeTokens] = ThemeTokens(
     ),
     surfaces=SurfaceTokens(
         opacity_toolbar=0.92,
+        opacity_top_bar=0.85,
         opacity_popover=0.96,
         opacity_modal_backdrop=0.40,
     ),
@@ -443,7 +446,7 @@ def validate_all_themes() -> None:
 def count_tokens() -> int:
     """Return the total number of tokens across the 7 categories.
 
-    Phase 2 target: 47. Used by the completeness test.
+    Phase 2 target: 48. Used by the completeness test.
     """
     return (
         len(fields(ColorTokens))

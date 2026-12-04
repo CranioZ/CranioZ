@@ -7,7 +7,7 @@ positioned by the OverlayManager over the Central Region.
 Geometric behavior:
 - Anchored to the top of the target Region.
 - Fixed height.
-- Fixed lateral and top margins.
+- Fixed lateral and top margins around the widget.
 - Width spans the Region minus the lateral margins (dynamic).
 - Minimum width = the sum of the three segments' sizeHints (dynamic).
   This prevents the Top Bar from being squeezed below the point where
@@ -27,9 +27,9 @@ Design rules:
   it receives in ``reposition()``. It does not receive a
   pre-computed position.
 - The overlay_id and target_region are class-level constants.
-- The widget is a plain QFrame. Styling (colors, borders, translucency)
-  is NOT applied here. The ThemeService (future) will be responsible
-  for the visual presentation.
+- The widget is a plain QFrame. It declares the reusable
+  ``floating_glass`` surface role; the global theme stylesheet owns
+  the colors, gradient, border, and translucency.
 - The TopOverlay never destroys its widget. It can be hidden and
   shown again; the widget instance remains the same.
 
@@ -78,10 +78,10 @@ class TopOverlay(Overlay):
     DEFAULT_MARGIN_X: int = 8
     DEFAULT_MARGIN_Y: int = 8
 
-    #: Internal margins and spacing of the segment layout (used by
-    #: minimum_width()). Kept as class constants so the calculation
-    #: stays in sync with __init__.
-    _LAYOUT_MARGIN: int = 4
+    #: The content layout has no internal margin so the glass surface
+    #: hugs the controls instead of adding a translucent border area.
+    #: Spacing remains part of minimum_width().
+    _LAYOUT_MARGIN: int = 0
     _LAYOUT_SPACING: int = 4
 
     # ----- Construction ---------------------------------------------
@@ -108,6 +108,9 @@ class TopOverlay(Overlay):
         self._widget = QFrame(parent)
         self._widget.setObjectName("top_overlay")
         self._widget.setFixedHeight(height)
+        self._widget.setProperty("surface", "floating_glass")
+        self._widget.setProperty("role", "top_bar")
+        self._widget.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
 
         # The root layout contains the three segments.
         # The Center segment is centered by inserting stretches
@@ -124,18 +127,21 @@ class TopOverlay(Overlay):
 
         self._left_segment = QWidget()
         self._left_segment.setObjectName("top_overlay.left_segment")
+        self._left_segment.setProperty("class", "top-overlay-content")
         self._left_layout = QHBoxLayout(self._left_segment)
         self._left_layout.setContentsMargins(0, 0, 0, 0)
         self._left_layout.setSpacing(4)
 
         self._center_segment = QWidget()
         self._center_segment.setObjectName("top_overlay.center_segment")
+        self._center_segment.setProperty("class", "top-overlay-content")
         self._center_layout = QHBoxLayout(self._center_segment)
         self._center_layout.setContentsMargins(0, 0, 0, 0)
         self._center_layout.setSpacing(4)
 
         self._right_segment = QWidget()
         self._right_segment.setObjectName("top_overlay.right_segment")
+        self._right_segment.setProperty("class", "top-overlay-content")
         self._right_layout = QHBoxLayout(self._right_segment)
         self._right_layout.setContentsMargins(0, 0, 0, 0)
         self._right_layout.setSpacing(4)

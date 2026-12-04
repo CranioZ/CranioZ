@@ -42,6 +42,7 @@ class ModulesSegment(QWidget):
         super().__init__(parent)
         self._icon_provider = icon_provider
         self.setObjectName("workspace.top_bar.modules_segment")
+        self.setProperty("class", "top-overlay-content")
 
         self._layout = QHBoxLayout(self)
         self._layout.setContentsMargins(0, 0, 0, 0)

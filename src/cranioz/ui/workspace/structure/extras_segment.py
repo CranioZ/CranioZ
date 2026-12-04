@@ -59,6 +59,7 @@ class ExtrasSegment(QWidget):
         super().__init__(parent)
         self._icon_provider = icon_provider
         self.setObjectName("workspace.top_bar.extras_segment")
+        self.setProperty("class", "top-overlay-content")
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
