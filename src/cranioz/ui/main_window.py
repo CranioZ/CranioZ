@@ -362,11 +362,13 @@ class MainWindow(QMainWindow):
             if not self._tool_registry.contains(tool_id):
                 self._tool_registry.register(tool_id, factory)
 
+        from cranioz.editors.builtin.object_list import ObjectListEditor  # noqa: PLC0415
         from cranioz.editors.builtin.professional import ProfessionalEditor  # noqa: PLC0415
         from cranioz.editors.builtin.tomography.editor import TomographyEditor  # noqa: PLC0415
 
         self._editor_registry.register("editor.tomography", TomographyEditor)
         self._editor_registry.register("editor.professional", ProfessionalEditor)
+        self._editor_registry.register("editor.object_list", ObjectListEditor)
         _logger.debug(
             "MainWindow registered editor.tomography -> %s",
             TomographyEditor.__module__,

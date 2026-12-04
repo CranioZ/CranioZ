@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from tests.conftest import make_theme_service
+from tests.conftest import make_icon_provider, make_theme_service
 
 from cranioz.application.event_bus import EventBus
 from cranioz.application.project.access_policy import (
@@ -64,6 +64,7 @@ def window(qtbot) -> MainWindow:
     editor_registry = EditorRegistry()
     editor_registry.register(PLACEHOLDER_EDITOR_ID, PLACEHOLDER_EDITOR_CLASS)
     editor_catalog = EditorCatalog.empty(editor_registry)
+    theme_service = make_theme_service(ThemeMode.DARK)
 
     window = MainWindow(
         catalog=catalog,
@@ -72,7 +73,8 @@ def window(qtbot) -> MainWindow:
         editor_registry=editor_registry,
         editor_catalog=editor_catalog,
         tool_registry=ToolRegistry(),
-        theme_service=make_theme_service(ThemeMode.DARK),
+        theme_service=theme_service,
+        icon_provider=make_icon_provider(theme_service),
         scene_provider=scene_provider,
         domain_object_store=domain_object_store,
     )

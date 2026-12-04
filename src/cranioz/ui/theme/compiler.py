@@ -407,6 +407,34 @@ QPushButton[class="icon"]:focus {{
     border-color: {c.border_focus};
 }}
 
+/* Compact icon action used by dense editors and side panels. */
+QToolButton[class="compact-icon"] {{
+    background-color: transparent;
+    color: {c.text_primary};
+    border: {b.width_default}px solid transparent;
+    border-radius: {b.radius_control}px;
+    min-width: 24px;
+    max-width: 24px;
+    min-height: 24px;
+    max-height: 24px;
+    padding: 0;
+    qproperty-iconSize: 16px 16px;
+}}
+
+QToolButton[class="compact-icon"]:hover {{
+    background-color: {c.background_elevated};
+    border-color: {c.border_default};
+}}
+
+QToolButton[class="compact-icon"]:pressed {{
+    background-color: {c.background_input};
+    border-color: {c.interactive_default};
+}}
+
+QToolButton[class="compact-icon"]:focus {{
+    border-color: {c.border_focus};
+}}
+
 /* Community sidebar: left-aligned navigation entries. */
 QPushButton[class="sidebar-item"] {{
     background-color: transparent;

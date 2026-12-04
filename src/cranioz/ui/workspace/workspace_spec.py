@@ -12,6 +12,7 @@ Sprint H adds DEBUG_STACK to validate the EditorStack visually.
 
 from __future__ import annotations
 
+from cranioz.editors.core.editor.editor_metadata import OBJECT_LIST_EDITOR_ID
 from cranioz.editors.core.editor.placeholder_editor import (
     PLACEHOLDER_EDITOR_ID,
     PlaceholderEditor,
@@ -42,7 +43,7 @@ DEFAULT: ModuleUISpec = ModuleUISpec(
             area_id="area.left",
             title="Left",
             placement=Placement.LEFT,
-            editor_layout=EditorLayoutSpec.leaf(PLACEHOLDER_EDITOR_ID),
+            editor_layout=EditorLayoutSpec.leaf(OBJECT_LIST_EDITOR_ID),
         ),
         AreaSpec(
             area_id="area.central",

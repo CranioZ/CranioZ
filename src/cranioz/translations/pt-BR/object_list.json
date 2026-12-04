@@ -1,0 +1,35 @@
+{
+  "_metadata": { "module": "object_list", "language": "pt-BR", "format_version": 1 },
+  "refresh": { "message": "Atualizar lista de objetos", "description": "Descrição e nome acessível para atualizar a lista de objetos." },
+  "action": {
+    "expand_all": { "message": "Expandir todos os grupos", "description": "Descrição para expandir todos os grupos de objetos." },
+    "collapse_all": { "message": "Recolher todos os grupos", "description": "Descrição para recolher todos os grupos de objetos." },
+    "focus": { "message": "Focar objeto selecionado", "description": "Descrição para focalizar a linha do objeto selecionado." },
+    "import": { "message": "Importar objetos", "description": "Descrição para importar objetos da cena; o fluxo de importação ainda não está implementado." },
+    "more": { "message": "Mais ações de objetos", "description": "Descrição do menu de ações adicionais da lista de objetos." }
+  },
+  "search": {
+    "placeholder": { "message": "Filtrar objetos", "description": "Texto de ajuda do filtro de objetos da cena." },
+    "accessible_name": { "message": "Filtrar objetos da cena", "description": "Nome acessível do filtro de objetos da cena." }
+  },
+  "tree": {
+    "accessible_name": { "message": "Objetos na cena", "description": "Nome acessível da árvore de objetos da cena." }
+  },
+  "empty": {
+    "scene": { "message": "Nenhum objeto na cena.", "description": "Exibido quando a cena ativa não possui objetos." },
+    "filter": { "message": "Nenhum objeto corresponde ao filtro atual.", "description": "Exibido quando o filtro de objetos não encontra resultados." }
+  },
+  "group": {
+    "volumes": { "message": "Volumes", "description": "Grupo de volumes de imagem." },
+    "meshes": { "message": "Malhas", "description": "Grupo de malhas de superfície." },
+    "others": { "message": "Outros objetos", "description": "Grupo de objetos sem agrupamento especializado." }
+  },
+  "type": {
+    "volume": { "message": "Volume", "description": "Tipo de volume de imagem." },
+    "mesh": { "message": "Malha", "description": "Tipo de malha de superfície." },
+    "object": { "message": "Objeto", "description": "Tipo padrão." }
+  },
+  "object": {
+    "tooltip": { "message": "{name}\nID: {id}\nTipo: {type}", "description": "Dica de um item da lista de objetos." }
+  }
+}

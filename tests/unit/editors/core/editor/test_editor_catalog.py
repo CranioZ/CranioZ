@@ -18,6 +18,7 @@ from cranioz.editors.core.editor.editor_metadata import (
     EDITOR_TAGS,
     EDITOR_TITLES,
     MESH_DEBUG_EDITOR_ID,
+    OBJECT_LIST_EDITOR_ID,
     PLACEHOLDER_EDITOR_ID,
     PROFESSIONAL_EDITOR_ID,
     TOMOGRAPHY_EDITOR_ID,
@@ -180,6 +181,7 @@ def test_default_metadata_defines_user_facing_editors() -> None:
     registry = _registry(
         TOMOGRAPHY_EDITOR_ID,
         PROFESSIONAL_EDITOR_ID,
+        OBJECT_LIST_EDITOR_ID,
         PLACEHOLDER_EDITOR_ID,
         MESH_DEBUG_EDITOR_ID,
     )
@@ -194,6 +196,7 @@ def test_default_metadata_defines_user_facing_editors() -> None:
 
     tomography = catalog.descriptor(TOMOGRAPHY_EDITOR_ID)
     professional = catalog.descriptor(PROFESSIONAL_EDITOR_ID)
+    object_list = catalog.descriptor(OBJECT_LIST_EDITOR_ID)
 
     assert tomography.category == "Visualization"
     assert tomography.title == "Tomography"
@@ -201,6 +204,9 @@ def test_default_metadata_defines_user_facing_editors() -> None:
     assert professional.category == "Information"
     assert professional.title == "Professional"
     assert professional.tags == ("profile", "settings")
+    assert object_list.category == "Information"
+    assert object_list.title == "Objects"
+    assert object_list.tags == ("scene", "objects", "outliner", "left")
 
     central = _area()
     assert tuple(descriptor.editor_id for descriptor in catalog.editors_for_area(central)) == (
@@ -214,3 +220,4 @@ def test_default_metadata_defines_user_facing_editors() -> None:
         assert PROFESSIONAL_EDITOR_ID not in candidates
         assert PLACEHOLDER_EDITOR_ID not in candidates
         assert MESH_DEBUG_EDITOR_ID not in candidates
+        assert (OBJECT_LIST_EDITOR_ID in candidates) is (placement is Placement.LEFT)

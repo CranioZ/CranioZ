@@ -1,0 +1,239 @@
+"""Tests for the Scene object list editor."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+import pytest
+from PySide6.QtWidgets import QLabel, QLineEdit, QToolButton, QTreeWidget
+from tests.conftest import make_icon_provider, make_theme_service
+
+from cranioz.application.scene.scene_query import InMemorySceneQuery
+from cranioz.domain.geometry.coordinate_frame import CoordinateFrame
+from cranioz.domain.geometry.mesh import Mesh
+from cranioz.domain.scene.domain_object_store import DomainObjectStore
+from cranioz.editors.builtin.object_list import ObjectListEditor, ObjectListWidget
+from cranioz.editors.core.editor.editor_context import EditorContext
+from cranioz.ui.theme.tokens import ThemeMode
+
+
+@dataclass(frozen=True)
+class _NamedObject:
+    name: str
+
+
+def _make_mesh() -> Mesh:
+    return Mesh(
+        vertices=np.array(
+            [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+            dtype=np.float32,
+        ),
+        faces=np.array([[0, 1, 2]], dtype=np.uint32),
+        coordinate_frame=CoordinateFrame.identity(),
+    )
+
+
+def _context(
+    scene_query: InMemorySceneQuery,
+    store: DomainObjectStore,
+) -> EditorContext:
+    return EditorContext(
+        editor_id="editor.object_list",
+        scene_query=scene_query,
+        domain_object_store=store,
+    )
+
+
+@pytest.mark.qt
+def test_object_list_editor_lists_scene_objects(qtbot) -> None:
+    scene_query = InMemorySceneQuery()
+    store = DomainObjectStore()
+    editor = ObjectListEditor()
+    editor.initialize(_context(scene_query, store))
+
+    content = editor.content_widget()
+    qtbot.addWidget(content)
+    empty = content.findChild(QLabel, "object_list.empty")
+    tree = content.findChild(QTreeWidget, "object_list.tree")
+
+    assert empty is not None
+    assert tree is not None
+    assert empty.isVisibleTo(content)
+    assert tree.topLevelItemCount() == 0
+
+    store.add("object.mandible", _NamedObject("Mandible"))
+    scene_query._add("object.mandible", None)
+    store.add("object.maxilla", _NamedObject("Maxilla"))
+    scene_query._add("object.maxilla", None)
+
+    content.refresh()
+
+    assert not empty.isVisibleTo(content)
+    assert tree.topLevelItemCount() == 1
+    group = tree.topLevelItem(0)
+    assert group.text(0) == "Other objects"
+    assert [group.child(index).text(0) for index in range(group.childCount())] == [
+        "Mandible",
+        "Maxilla",
+    ]
+    assert group.isExpanded()
+    assert content.findChild(QLabel, "object_list.count") is None
+
+
+@pytest.mark.qt
+def test_object_list_filter_matches_name_id_and_shows_empty_state(qtbot) -> None:
+    scene_query = InMemorySceneQuery()
+    store = DomainObjectStore()
+    store.add("object.mandible", _NamedObject("Mandible"))
+    scene_query._add("object.mandible", None)
+    store.add("object.maxilla", _NamedObject("Maxilla"))
+    scene_query._add("object.maxilla", None)
+
+    widget = ObjectListWidget(
+        scene_query=scene_query,
+        domain_object_store=store,
+    )
+    qtbot.addWidget(widget)
+    filter_field = widget.findChild(QLineEdit, "object_list.filter")
+    tree = widget.findChild(QTreeWidget, "object_list.tree")
+    empty = widget.findChild(QLabel, "object_list.empty")
+
+    assert filter_field is not None
+    assert tree is not None
+    assert empty is not None
+
+    filter_field.setText("maxilla")
+    assert tree.topLevelItemCount() == 1
+    assert tree.topLevelItem(0).childCount() == 1
+    assert tree.topLevelItem(0).child(0).text(0) == "Maxilla"
+
+    filter_field.setText("object.mandible")
+    assert tree.topLevelItem(0).child(0).text(0) == "Mandible"
+
+    filter_field.setText("tooth")
+    assert tree.isVisibleTo(widget) is False
+    assert empty.isVisibleTo(widget)
+    assert empty.text() == "No objects match the current filter."
+
+
+@pytest.mark.qt
+def test_editor_activation_refreshes_scene_membership(qtbot) -> None:
+    scene_query = InMemorySceneQuery()
+    store = DomainObjectStore()
+    editor = ObjectListEditor()
+    editor.initialize(_context(scene_query, store))
+    content = editor.content_widget()
+    qtbot.addWidget(content)
+    tree = content.findChild(QTreeWidget, "object_list.tree")
+    assert tree is not None
+    assert tree.topLevelItemCount() == 0
+
+    store.add("object.guide", _NamedObject("Guide 01"))
+    scene_query._add("object.guide", None)
+
+    editor.activate()
+
+    assert tree.topLevelItemCount() == 1
+    assert tree.topLevelItem(0).child(0).text(0) == "Guide 01"
+
+
+@pytest.mark.qt
+def test_double_click_emits_object_id(qtbot) -> None:
+    scene_query = InMemorySceneQuery()
+    store = DomainObjectStore()
+    store.add("object.guide", _NamedObject("Guide 01"))
+    scene_query._add("object.guide", None)
+    widget = ObjectListWidget(
+        scene_query=scene_query,
+        domain_object_store=store,
+    )
+    qtbot.addWidget(widget)
+    tree = widget.findChild(QTreeWidget, "object_list.tree")
+    assert tree is not None
+    item = tree.topLevelItem(0).child(0)
+
+    with qtbot.waitSignal(widget.object_activated) as emitted:
+        tree.itemDoubleClicked.emit(item, 0)
+
+    assert emitted.args == ["object.guide"]
+
+
+@pytest.mark.qt
+def test_tree_groups_meshes_and_other_objects(qtbot) -> None:
+    scene_query = InMemorySceneQuery()
+    store = DomainObjectStore()
+    store.add("object.mesh", _make_mesh())
+    scene_query._add("object.mesh", None)
+    store.add("object.guide", _NamedObject("Guide 01"))
+    scene_query._add("object.guide", None)
+    widget = ObjectListWidget(
+        scene_query=scene_query,
+        domain_object_store=store,
+    )
+    qtbot.addWidget(widget)
+    tree = widget.findChild(QTreeWidget, "object_list.tree")
+    assert tree is not None
+    assert [tree.topLevelItem(index).text(0) for index in range(tree.topLevelItemCount())] == [
+        "Meshes",
+        "Other objects",
+    ]
+
+
+@pytest.mark.qt
+def test_header_has_import_and_only_one_more_action(qtbot) -> None:
+    scene_query = InMemorySceneQuery()
+    store = DomainObjectStore()
+    theme_service = make_theme_service(ThemeMode.DARK)
+    widget = ObjectListWidget(
+        scene_query=scene_query,
+        domain_object_store=store,
+        icon_provider=make_icon_provider(theme_service),
+    )
+    qtbot.addWidget(widget)
+
+    assert widget.findChild(QLabel, "object_list.count") is None
+    assert widget.import_button().objectName() == "object_list.import"
+    assert widget.more_button().objectName() == "object_list.more"
+    for object_name in (
+        "object_list.focus",
+        "object_list.expand_all",
+        "object_list.collapse_all",
+    ):
+        button = widget.findChild(QToolButton, object_name)
+        assert button is not None
+        assert not button.icon().isNull()
+    assert not widget.import_button().icon().isNull()
+    assert not widget.more_button().icon().isNull()
+    assert widget.more_button().menu() is None
+
+    with qtbot.waitSignal(widget.import_requested):
+        widget.import_button().click()
+
+
+@pytest.mark.qt
+def test_tree_actions_expand_collapse_and_focus(qtbot) -> None:
+    scene_query = InMemorySceneQuery()
+    store = DomainObjectStore()
+    store.add("object.mesh", _make_mesh())
+    scene_query._add("object.mesh", None)
+    store.add("object.guide", _NamedObject("Guide 01"))
+    scene_query._add("object.guide", None)
+    widget = ObjectListWidget(
+        scene_query=scene_query,
+        domain_object_store=store,
+    )
+    qtbot.addWidget(widget)
+    tree = widget.findChild(QTreeWidget, "object_list.tree")
+    assert tree is not None
+
+    widget.collapse_all()
+    assert all(
+        not tree.topLevelItem(index).isExpanded() for index in range(tree.topLevelItemCount())
+    )
+
+    widget.expand_all()
+    assert all(tree.topLevelItem(index).isExpanded() for index in range(tree.topLevelItemCount()))
+
+    widget.focus_selected()
+    assert widget.selected_object_id() == "object.mesh"

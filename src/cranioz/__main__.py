@@ -88,6 +88,7 @@ from cranioz.config.schema import Config  # noqa: E402
 from cranioz.domain.scene.domain_object_store import DomainObjectStore  # noqa: E402
 
 # --- Editors ---
+from cranioz.editors.builtin.object_list import ObjectListEditor  # noqa: E402
 from cranioz.editors.builtin.professional import (  # noqa: E402
     PROFESSIONAL_QUERIES_EXTRA,
     PROFESSIONAL_SETTINGS_EXTRA,
@@ -263,6 +264,7 @@ def _build_ui_registries() -> tuple[EditorRegistry, ToolRegistry]:
     """Build the UI registries (editors, tools)."""
     editor_registry = EditorRegistry()
     editor_registry.register("editor.professional", ProfessionalEditor)
+    editor_registry.register("editor.object_list", ObjectListEditor)
     editor_registry.register("editor.tomography", TomographyEditor)
 
     tool_registry = ToolRegistry()

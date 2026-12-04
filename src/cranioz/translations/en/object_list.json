@@ -1,0 +1,35 @@
+{
+  "_metadata": { "module": "object_list", "language": "en", "format_version": 1 },
+  "refresh": { "message": "Refresh object list", "description": "Tooltip and accessible name for refreshing the object list." },
+  "action": {
+    "expand_all": { "message": "Expand all groups", "description": "Tooltip for expanding every object group." },
+    "collapse_all": { "message": "Collapse all groups", "description": "Tooltip for collapsing every object group." },
+    "focus": { "message": "Focus selected object", "description": "Tooltip for focusing the selected object row." },
+    "import": { "message": "Import objects", "description": "Tooltip for importing scene objects; the import workflow is not implemented yet." },
+    "more": { "message": "More object actions", "description": "Tooltip for the additional object-list actions menu." }
+  },
+  "search": {
+    "placeholder": { "message": "Filter objects", "description": "Placeholder for the Scene object filter." },
+    "accessible_name": { "message": "Filter scene objects", "description": "Accessible name for the Scene object filter." }
+  },
+  "tree": {
+    "accessible_name": { "message": "Objects in the scene", "description": "Accessible name for the Scene object tree." }
+  },
+  "empty": {
+    "scene": { "message": "No objects in the scene.", "description": "Shown when the active Scene has no objects." },
+    "filter": { "message": "No objects match the current filter.", "description": "Shown when the object filter has no matches." }
+  },
+  "group": {
+    "volumes": { "message": "Volumes", "description": "Object group for imaging volumes." },
+    "meshes": { "message": "Meshes", "description": "Object group for surface meshes." },
+    "others": { "message": "Other objects", "description": "Object group for objects without a specialized group." }
+  },
+  "type": {
+    "volume": { "message": "Volume", "description": "Type label for imaging volumes." },
+    "mesh": { "message": "Mesh", "description": "Type label for surface meshes." },
+    "object": { "message": "Object", "description": "Fallback type label." }
+  },
+  "object": {
+    "tooltip": { "message": "{name}\nID: {id}\nType: {type}", "description": "Tooltip for a Scene object row." }
+  }
+}

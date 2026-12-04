@@ -357,6 +357,23 @@ class Workspace(QWidget):
                             "Editor.reload_volume() failed for %r",
                             editor.editor_id,
                         )
+        self.refresh_scene_editors()
+
+    def refresh_scene_editors(self) -> None:
+        """Ask Editors that present Scene data to refresh their content."""
+        if self._build_result is None:
+            return
+        for area in self._build_result.areas:
+            for editor in area.editors():
+                refresh = getattr(editor, "refresh_scene", None)
+                if callable(refresh):
+                    try:
+                        refresh()
+                    except Exception:
+                        _logger.exception(
+                            "Editor.refresh_scene() failed for %r",
+                            editor.editor_id,
+                        )
 
     def is_loaded(self) -> bool:
         return self._build_result is not None
