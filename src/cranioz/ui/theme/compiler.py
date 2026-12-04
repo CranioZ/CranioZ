@@ -278,6 +278,31 @@ QFrame[class="card_elevated"] {{
     padding: {s.md}px;
 }}
 
+/* ----- Selection cards ------------------------------------------- */
+QFrame[class="selection_card"] {{
+    background-color: {c.background_panel};
+    border: {b.width_default}px solid {c.border_default};
+    border-radius: {b.radius_panel}px;
+}}
+
+QFrame[class="selection_card"]:hover {{
+    border-color: {c.border_focus};
+}}
+
+QFrame[class="selection_card"][selected="true"] {{
+    background-color: {c.background_elevated};
+    border: {b.width_focus}px solid {c.border_focus};
+}}
+
+QFrame[class="selection_card"][disabled="true"] {{
+    background-color: {c.background_application};
+    border-color: {c.border_subtle};
+}}
+
+QFrame[class="selection_card"][disabled="true"] QLabel {{
+    color: {c.text_secondary};
+}}
+
 /* ----- Home Page Dashboard Containers ---------------------------- */
 QWidget#home_page_project_table, QWidget#home_page_flow_list,
 QWidget#home_page_community_sidebar, QWidget#home_page_project_management {{

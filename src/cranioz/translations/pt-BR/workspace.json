@@ -48,10 +48,12 @@
     "available_after_piece": { "message": "Disponível após {piece}.", "description": "Exibido para placeholders de funcionalidades futuras." }
   },
   "add_editor": {
-    "title": { "message": "Adicionar editor a {area}", "description": "Título do diálogo de seleção de editor." },
+    "title": { "message": "Lista de editores", "description": "Título do diálogo de seleção de editor." },
     "context": { "message": "Escolha um editor para adicionar à Área {area}.", "description": "Contexto exibido acima da lista de editores." },
     "primary": { "message": "Adicionar", "description": "Ação principal do diálogo de seleção de editor." },
     "search": { "message": "Pesquisar editores", "description": "Placeholder do campo de pesquisa de editores." },
+    "show_search": { "message": "Mostrar pesquisa", "description": "Tooltip para exibir o campo de pesquisa de editores." },
+    "hide_search": { "message": "Ocultar pesquisa", "description": "Tooltip para ocultar o campo de pesquisa de editores." },
     "empty": { "message": "Nenhum editor está disponível para esta Área.", "description": "Exibido quando a Área não possui editores compatíveis." },
     "no_matches": { "message": "Nenhum editor corresponde à pesquisa atual.", "description": "Exibido quando nenhum editor corresponde à pesquisa." },
     "required": { "message": "Selecione um editor.", "description": "Explica por que a ação principal está desabilitada." },

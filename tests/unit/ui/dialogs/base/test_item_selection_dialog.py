@@ -1,11 +1,11 @@
-"""Unit tests for the reusable item-selection dialog."""
+"""Unit tests for the reusable card-based item-selection dialog."""
 
 from __future__ import annotations
 
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QAbstractItemView, QDialog, QLabel, QListWidget
+from PySide6.QtWidgets import QDialog, QLabel, QToolButton
 
 from cranioz.ui.dialogs.base import (
     ItemDescriptor,
@@ -22,18 +22,21 @@ def _items() -> tuple[ItemDescriptor, ...]:
             item_id="item.alpha",
             title="Alpha",
             description="First item",
+            group="Group one",
             tags=("one", "imaging"),
         ),
         ItemDescriptor(
             item_id="item.beta",
             title="Beta",
             description="Second item",
+            group="Group one",
             tags=("two",),
         ),
         ItemDescriptor(
             item_id="item.gamma",
             title="Gamma",
             description="Third item",
+            group="Group two",
             tags=("three",),
         ),
     )
@@ -54,39 +57,42 @@ def _dialog(
     )
 
 
-def _list_widget(dialog: ItemSelectionDialog) -> QListWidget:
-    widget = dialog.findChild(QListWidget, "cranioz.dialog.item_selection.list")
-    assert widget is not None
-    return widget
-
-
 def _search_field(dialog: ItemSelectionDialog) -> SearchField:
     widget = dialog.findChild(SearchField, "cranioz.dialog.item_selection.search")
     assert widget is not None
     return widget
 
 
-def test_renders_items_in_supplied_order(qtbot, icon_provider: IconProvider) -> None:
+def _search_toggle(dialog: ItemSelectionDialog) -> QToolButton:
+    widget = dialog.findChild(QToolButton, "cranioz.dialog.item_selection.search_toggle")
+    assert widget is not None
+    return widget
+
+
+def test_renders_items_as_ordered_cards(qtbot, icon_provider: IconProvider) -> None:
     dialog = _dialog(icon_provider)
     qtbot.addWidget(dialog)
-    items = _list_widget(dialog)
 
-    assert items.selectionMode() == QAbstractItemView.SelectionMode.SingleSelection
+    cards = [dialog.selection_card(item.item_id) for item in _items()]
+
     assert dialog.is_multiple_selection() is False
-    assert [items.item(index).data(Qt.ItemDataRole.UserRole) for index in range(items.count())] == [
+    assert [card.item_id for card in cards] == [
         "item.alpha",
         "item.beta",
         "item.gamma",
     ]
-    assert items.item(0).text() == "Alpha\nFirst item"
+    assert cards[0].property("class") == "selection_card"
+    alpha_title = cards[0].findChild(QLabel, "cranioz.dialog.selection.card.title")
+    assert alpha_title is not None
+    assert alpha_title.text() == "Alpha"
 
 
 def test_single_selection_returns_stable_request(qtbot, icon_provider: IconProvider) -> None:
     dialog = _dialog(icon_provider)
     qtbot.addWidget(dialog)
     dialog.show()
-    items = _list_widget(dialog)
-    items.item(1).setSelected(True)
+    card = dialog.selection_card("item.beta")
+    QTest.mouseClick(card, Qt.MouseButton.LeftButton)
 
     primary = dialog.primary_button
     assert primary is not None
@@ -101,24 +107,34 @@ def test_multiple_selection_preserves_supplied_order(qtbot, icon_provider: IconP
     dialog = _dialog(icon_provider, allow_multiple=True)
     qtbot.addWidget(dialog)
     dialog.show()
-    items = _list_widget(dialog)
-    items.item(2).setSelected(True)
-    items.item(0).setSelected(True)
+    QTest.mouseClick(dialog.selection_card("item.gamma"), Qt.MouseButton.LeftButton)
+    QTest.mouseClick(dialog.selection_card("item.alpha"), Qt.MouseButton.LeftButton)
 
     primary = dialog.primary_button
     assert primary is not None
     QTest.mouseClick(primary, Qt.MouseButton.LeftButton)
 
     assert dialog.is_multiple_selection() is True
-    assert items.selectionMode() == QAbstractItemView.SelectionMode.ExtendedSelection
     assert dialog.request() == ItemSelectionRequest(("item.alpha", "item.gamma"))
+
+
+def test_single_selection_replaces_previous_card(qtbot, icon_provider: IconProvider) -> None:
+    dialog = _dialog(icon_provider)
+    qtbot.addWidget(dialog)
+    dialog.show()
+
+    QTest.mouseClick(dialog.selection_card("item.alpha"), Qt.MouseButton.LeftButton)
+    QTest.mouseClick(dialog.selection_card("item.beta"), Qt.MouseButton.LeftButton)
+
+    assert dialog.selection_card("item.alpha").is_selected() is False
+    assert dialog.selection_card("item.beta").is_selected() is True
 
 
 def test_cancel_has_no_request_or_selection_side_effect(qtbot, icon_provider: IconProvider) -> None:
     dialog = _dialog(icon_provider)
     qtbot.addWidget(dialog)
     dialog.show()
-    _list_widget(dialog).item(0).setSelected(True)
+    QTest.mouseClick(dialog.selection_card("item.alpha"), Qt.MouseButton.LeftButton)
 
     cancel = dialog.cancel_button
     assert cancel is not None
@@ -128,25 +144,49 @@ def test_cancel_has_no_request_or_selection_side_effect(qtbot, icon_provider: Ic
     assert dialog.request() is None
 
 
-def test_search_matches_title_description_and_tags(qtbot, icon_provider: IconProvider) -> None:
+def test_search_is_hidden_until_toggled_and_can_be_hidden_again(
+    qtbot, icon_provider: IconProvider
+) -> None:
     dialog = _dialog(icon_provider)
     qtbot.addWidget(dialog)
     dialog.show()
-    items = _list_widget(dialog)
+    search = _search_field(dialog)
+    toggle = _search_toggle(dialog)
+
+    assert search.isHidden() is True
+
+    QTest.mouseClick(toggle, Qt.MouseButton.LeftButton)
+    assert search.isHidden() is False
+    assert toggle.toolTip() == "Hide search"
+
+    search.set_text("alpha")
+    QTest.mouseClick(toggle, Qt.MouseButton.LeftButton)
+
+    assert search.isHidden() is True
+    assert search.text() == ""
+    assert dialog.selection_card("item.alpha").isHidden() is False
+    assert toggle.toolTip() == "Show search"
+
+
+def test_search_matches_title_description_group_and_tags(
+    qtbot, icon_provider: IconProvider
+) -> None:
+    dialog = _dialog(icon_provider)
+    qtbot.addWidget(dialog)
+    dialog.show()
     search = _search_field(dialog)
 
     search.set_text("imaging")
-
-    assert items.item(0).isHidden() is False
-    assert items.item(1).isHidden() is True
-    assert items.item(2).isHidden() is True
+    assert dialog.selection_card("item.alpha").isHidden() is False
+    assert dialog.selection_card("item.beta").isHidden() is True
+    assert dialog.selection_card("item.gamma").isHidden() is True
 
     search.set_text("second")
-    assert items.item(0).isHidden() is True
-    assert items.item(1).isHidden() is False
+    assert dialog.selection_card("item.alpha").isHidden() is True
+    assert dialog.selection_card("item.beta").isHidden() is False
 
-    search.set_text("gamma three")
-    assert items.item(2).isHidden() is False
+    search.set_text("group two")
+    assert dialog.selection_card("item.gamma").isHidden() is False
 
 
 def test_no_matches_shows_empty_state_and_disables_primary(
@@ -172,12 +212,11 @@ def test_filter_clears_a_selection_that_no_longer_matches(
     dialog = _dialog(icon_provider)
     qtbot.addWidget(dialog)
     dialog.show()
-    items = _list_widget(dialog)
-    items.item(0).setSelected(True)
+    QTest.mouseClick(dialog.selection_card("item.alpha"), Qt.MouseButton.LeftButton)
 
     _search_field(dialog).set_text("Beta")
 
-    assert items.item(0).isSelected() is False
+    assert dialog.selection_card("item.alpha").is_selected() is False
     assert dialog.primary_button is not None
     assert dialog.primary_button.isEnabled() is False
 
@@ -193,12 +232,12 @@ def test_disabled_items_are_visible_but_not_selectable(qtbot, icon_provider: Ico
     )
     dialog = _dialog(icon_provider, items=items)
     qtbot.addWidget(dialog)
-    list_widget = _list_widget(dialog)
-    item = list_widget.item(0)
+    dialog.show()
+    card = dialog.selection_card("item.disabled")
 
-    assert item.isHidden() is False
-    assert not (item.flags() & Qt.ItemFlag.ItemIsSelectable)
-    assert item.toolTip() == "Required data is missing."
+    assert card.isHidden() is False
+    assert card.toolTip() == "Required data is missing."
+    assert card.focusPolicy() is Qt.FocusPolicy.NoFocus
     assert dialog.primary_button is not None
     assert dialog.primary_button.isEnabled() is False
 
@@ -212,9 +251,21 @@ def test_empty_collection_shows_empty_state(qtbot, icon_provider: IconProvider) 
     assert empty is not None
     assert empty.isHidden() is False
     assert empty.text() == "No items are available."
-    assert _list_widget(dialog).isHidden() is True
     assert dialog.primary_button is not None
     assert dialog.primary_button.isEnabled() is False
+
+
+def test_enter_on_selected_card_accepts(qtbot, icon_provider: IconProvider) -> None:
+    dialog = _dialog(icon_provider)
+    qtbot.addWidget(dialog)
+    dialog.show()
+    card = dialog.selection_card("item.alpha")
+    card.setFocus()
+
+    QTest.keyClick(card, Qt.Key.Key_Return)
+
+    assert dialog.result() == QDialog.DialogCode.Accepted
+    assert dialog.request() == ItemSelectionRequest(("item.alpha",))
 
 
 def test_retranslate_updates_text_without_losing_selection(
@@ -223,7 +274,7 @@ def test_retranslate_updates_text_without_losing_selection(
     dialog = _dialog(icon_provider)
     qtbot.addWidget(dialog)
     dialog.show()
-    _list_widget(dialog).item(0).setSelected(True)
+    QTest.mouseClick(dialog.selection_card("item.alpha"), Qt.MouseButton.LeftButton)
 
     def _translated(key: str, source_text: str, **_params: object) -> str:
         messages = {
@@ -231,12 +282,13 @@ def test_retranslate_updates_text_without_losing_selection(
             "dialogs.item_selection.primary": "Adicionar",
             "dialogs.item_selection.search": "Pesquisar itens",
             "dialogs.item_selection.list": "Itens",
-            "dialogs.item_selection.required.single": "Selecione um item.",
+            "dialogs.item_selection.required": "Selecione um item.",
+            "dialogs.item_selection.search.show": "Mostrar pesquisa",
         }
         return messages.get(key, source_text)
 
     monkeypatch.setattr(
-        "cranioz.ui.dialogs.base.item_selection_dialog.tr",
+        "cranioz.ui.dialogs.base.selection_dialog_base.tr",
         _translated,
     )
 
@@ -247,7 +299,7 @@ def test_retranslate_updates_text_without_losing_selection(
     assert dialog.primary_button is not None
     assert dialog.primary_button.text() == "Adicionar"
     assert search.placeholder_text() == "Pesquisar itens"
-    assert _list_widget(dialog).selectedItems()
+    assert dialog.selection_card("item.alpha").is_selected() is True
     assert dialog.primary_button.isEnabled() is True
 
 

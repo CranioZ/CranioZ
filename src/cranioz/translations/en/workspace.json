@@ -48,10 +48,12 @@
     "available_after_piece": { "message": "Available after {piece}.", "description": "Shown for placeholders of future features." }
   },
   "add_editor": {
-    "title": { "message": "Add Editor to {area}", "description": "Title of the Editor-selection dialog." },
+    "title": { "message": "Editor list", "description": "Title of the Editor-selection dialog." },
     "context": { "message": "Choose an editor to add to the {area} Area.", "description": "Context shown above the Editor list." },
     "primary": { "message": "Add", "description": "Primary action in the Editor-selection dialog." },
     "search": { "message": "Search editors", "description": "Placeholder for the Editor search field." },
+    "show_search": { "message": "Show search", "description": "Tooltip for revealing the Editor search field." },
+    "hide_search": { "message": "Hide search", "description": "Tooltip for hiding the Editor search field." },
     "empty": { "message": "No editors are available for this Area.", "description": "Shown when the Area has no compatible Editors." },
     "no_matches": { "message": "No editors match the current search.", "description": "Shown when no Editor matches the search." },
     "required": { "message": "Select an editor.", "description": "Explains why the primary action is disabled." },

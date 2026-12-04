@@ -25,6 +25,8 @@ class SearchField(QWidget):
         icon_provider: IconProvider,
         placeholder: str = "",
         parent: QWidget | None = None,
+        *,
+        show_search_button: bool = True,
     ) -> None:
         super().__init__(parent)
         self._icons = icon_provider
@@ -35,6 +37,7 @@ class SearchField(QWidget):
         self._edit.textChanged.connect(self.text_changed)
 
         self._search_btn = self._make_button("search")
+        self._search_btn.setVisible(show_search_button)
         self._search_btn.clicked.connect(self._emit_search)
 
         self._clear_btn = self._make_button("clear")
@@ -81,6 +84,11 @@ class SearchField(QWidget):
 
     def placeholder_text(self) -> str:
         return self._placeholder
+
+    def focus_input(self) -> None:
+        """Focus the text input and select its current contents."""
+        self._edit.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        self._edit.selectAll()
 
     def clear(self) -> None:
         self._edit.clear()

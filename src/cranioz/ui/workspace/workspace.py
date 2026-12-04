@@ -72,18 +72,23 @@ from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QResizeEvent, QShowEvent
-from PySide6.QtWidgets import QSizePolicy, QSplitter, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QDialog, QMessageBox, QSizePolicy, QSplitter, QVBoxLayout, QWidget
 
 from cranioz.application.project.context import ProjectContext
 from cranioz.editors.core.editor.base_editor import Editor
 from cranioz.editors.core.editor.editor_catalog import EditorCatalog
 from cranioz.editors.core.editor.editor_context import EditorContext
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
+from cranioz.infrastructure.i18n import tr
+from cranioz.ui.dialogs.workspace import AddEditorDialog
 from cranioz.ui.icons.provider import IconProvider
 from cranioz.ui.theme.service import ThemeService
 from cranioz.ui.tools.registry.tool_registry import ToolRegistry
 from cranioz.ui.workspace.areas.area import Area
-from cranioz.ui.workspace.areas.area_editor_controller import AreaEditorController
+from cranioz.ui.workspace.areas.area_editor_controller import (
+    AreaEditorController,
+    AreaEditorControllerError,
+)
 from cranioz.ui.workspace.areas.area_manager import AreaManager
 from cranioz.ui.workspace.areas.area_widget import AreaWidget
 from cranioz.ui.workspace.areas.editor_layout_spec import SplitDirection
@@ -108,6 +113,17 @@ if TYPE_CHECKING:
     from cranioz.infrastructure.i18n.translation_service import TranslationService
 
 _logger = logging.getLogger(__name__)
+
+_ADD_EDITOR_STALE_TITLE_KEY = "workspace.add_editor.stale.title"
+_ADD_EDITOR_STALE_TITLE = "Area updated"
+_ADD_EDITOR_STALE_MESSAGE_KEY = "workspace.add_editor.notice"
+_ADD_EDITOR_STALE_MESSAGE = (
+    "The Area changed while this dialog was open. The available editors were refreshed."
+)
+_ADD_EDITOR_FAILED_TITLE_KEY = "workspace.add_editor.failed.title"
+_ADD_EDITOR_FAILED_TITLE = "Could not add editor"
+_ADD_EDITOR_FAILED_MESSAGE_KEY = "workspace.add_editor.failed.message"
+_ADD_EDITOR_FAILED_MESSAGE = "The selected editor could not be added to the Area."
 
 
 class WorkspaceError(RuntimeError):
@@ -374,10 +390,7 @@ class Workspace(QWidget):
                 w: AreaWidget,
             ) -> Callable[[str], None]:
                 def handler(_area_id: str) -> None:
-                    available = ctrl.available_editors()
-                    if available:
-                        ctrl.attach(available[0], area.area_id)
-                        self._sync_area_editor_layout(area, w)
+                    self._request_editor_for_area(area, ctrl, w)
 
                 return handler
 
@@ -427,6 +440,103 @@ class Workspace(QWidget):
             )
             widget.set_expand_handler(make_expand_handler(area, widget))
             widget.set_split_handler(make_split_handler(area, widget))
+
+    def _request_editor_for_area(
+        self,
+        area: Area,
+        controller: AreaEditorController,
+        widget: AreaWidget,
+    ) -> None:
+        """Open the Editor-selection dialog and apply a valid request."""
+        notice: str | None = None
+        while True:
+            try:
+                candidates = controller.candidates_for(area.area_id)
+            except AreaEditorControllerError:
+                _logger.warning("Cannot add an Editor to unknown Area %r", area.area_id)
+                return
+
+            dialog = AddEditorDialog(
+                area,
+                items=candidates,
+                icon_provider=self._icon_provider,
+                notice=notice,
+                parent=widget,
+            )
+            if dialog.exec() != QDialog.DialogCode.Accepted:
+                return
+
+            request = dialog.request()
+            if request is None:
+                return
+
+            try:
+                current_candidates = controller.candidates_for(area.area_id)
+            except AreaEditorControllerError:
+                current_candidates = ()
+
+            selected = next(
+                (
+                    candidate
+                    for candidate in current_candidates
+                    if candidate.editor_id == request.editor_id and candidate.enabled
+                ),
+                None,
+            )
+            if request.area_id != area.area_id or selected is None:
+                notice = tr(_ADD_EDITOR_STALE_MESSAGE_KEY, _ADD_EDITOR_STALE_MESSAGE)
+                QMessageBox.information(
+                    widget,
+                    tr(_ADD_EDITOR_STALE_TITLE_KEY, _ADD_EDITOR_STALE_TITLE),
+                    notice,
+                )
+                continue
+
+            editor: Editor | None = None
+            try:
+                editor = controller.attach_by_id(
+                    selected.editor_id,
+                    area.area_id,
+                    title=selected.title,
+                )
+                editor.initialize(self._editor_context_for(editor.editor_id))
+            except Exception:
+                _logger.exception(
+                    "Failed to add Editor %r to Area %r",
+                    selected.editor_id,
+                    area.area_id,
+                )
+                if editor is not None:
+                    removed = controller.detach(editor.editor_id, area.area_id)
+                    if removed is not None:
+                        removed.dispose()
+                QMessageBox.warning(
+                    widget,
+                    tr(_ADD_EDITOR_FAILED_TITLE_KEY, _ADD_EDITOR_FAILED_TITLE),
+                    tr(_ADD_EDITOR_FAILED_MESSAGE_KEY, _ADD_EDITOR_FAILED_MESSAGE),
+                )
+                self._sync_area_editor_layout(area, widget)
+                return
+
+            self._sync_area_editor_layout(area, widget)
+            return
+
+    def _editor_context_for(self, editor_id: str) -> EditorContext:
+        """Build the standard context for an Editor added after layout build."""
+        return EditorContext(
+            editor_id=editor_id,
+            command_dispatcher=self._command_dispatcher,
+            task_manager=self._task_manager,
+            event_subscription=self._event_subscription,
+            tool_registry=self._tool_registry,
+            domain_object_store=self._domain_object_store,
+            scene_query=self._scene_query,
+            translation_service=self._translation_service,
+            theme_service=self._theme_service,
+            icon_provider=self._icon_provider,
+            extras=dict(self._editor_context_extras),
+            telemetry=self._telemetry,
+        )
 
     def _on_attach_requested(
         self,
@@ -707,22 +817,7 @@ class Workspace(QWidget):
             title=source.title,
         )
         try:
-            duplicate.initialize(
-                EditorContext(
-                    editor_id=duplicate_id,
-                    command_dispatcher=self._command_dispatcher,
-                    task_manager=self._task_manager,
-                    event_subscription=self._event_subscription,
-                    tool_registry=self._tool_registry,
-                    domain_object_store=self._domain_object_store,
-                    scene_query=self._scene_query,
-                    translation_service=self._translation_service,
-                    theme_service=self._theme_service,
-                    icon_provider=self._icon_provider,
-                    extras=dict(self._editor_context_extras),
-                    telemetry=self._telemetry,
-                )
-            )
+            duplicate.initialize(self._editor_context_for(duplicate_id))
         except Exception:
             duplicate.dispose()
             raise

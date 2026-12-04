@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QAbstractItemView, QDialog, QLabel, QLineEdit, QListWidget
+from PySide6.QtWidgets import QDialog, QLabel, QLineEdit, QToolButton
 
 from cranioz.editors.core.editor.editor_catalog import EditorDescriptor
 from cranioz.ui.dialogs.workspace import AddEditorDialog, EditorSelectionRequest
@@ -63,49 +63,98 @@ def _dialog(
     )
 
 
-def _list_widget(dialog: AddEditorDialog) -> QListWidget:
-    widget = dialog.findChild(QListWidget, "cranioz.dialog.add_editor.list")
-    assert widget is not None
-    return widget
-
-
 def _search_field(dialog: AddEditorDialog) -> SearchField:
     widget = dialog.findChild(SearchField, "cranioz.dialog.add_editor.search")
     assert widget is not None
     return widget
 
 
-def _row_for_editor(dialog: AddEditorDialog, editor_id: str):
-    items = _list_widget(dialog)
-    for index in range(items.count()):
-        item = items.item(index)
-        if item.data(Qt.ItemDataRole.UserRole) == editor_id:
-            return item
-    raise AssertionError(f"row not found for {editor_id!r}")
+def _search_toggle(dialog: AddEditorDialog) -> QToolButton:
+    widget = dialog.findChild(QToolButton, "cranioz.dialog.add_editor.search_toggle")
+    assert widget is not None
+    return widget
 
 
-def test_items_are_grouped_by_category_in_first_appearance_order(
+def _group_label(dialog: AddEditorDialog, editor_id: str) -> QLabel:
+    card = dialog.selection_card(editor_id)
+    label = card.findChild(QLabel, "cranioz.dialog.selection.card.group")
+    assert label is not None
+    return label
+
+
+def _title_label(dialog: AddEditorDialog, editor_id: str) -> QLabel:
+    card = dialog.selection_card(editor_id)
+    label = card.findChild(QLabel, "cranioz.dialog.selection.card.title")
+    assert label is not None
+    return label
+
+
+def test_items_are_rendered_as_cards_in_catalog_order(
     qtbot,
     icon_provider: IconProvider,
 ) -> None:
     dialog = _dialog(icon_provider)
     qtbot.addWidget(dialog)
-    list_widget = _list_widget(dialog)
 
-    assert list_widget.selectionMode() == QAbstractItemView.SelectionMode.SingleSelection
-    rows = [list_widget.item(index) for index in range(list_widget.count())]
-    assert [row.text() for row in rows[:1]] == ["Visualization"]
-    assert [row.data(Qt.ItemDataRole.UserRole) for row in rows] == [
-        None,
+    assert dialog.windowTitle() == "Editor list"
+    assert [dialog.selection_card(item.editor_id).item_id for item in _items()] == [
         "editor.tomography",
-        "editor.three_d",
-        None,
         "editor.professional",
+        "editor.three_d",
     ]
-    assert all(row.data(Qt.ItemDataRole.UserRole) is not None for row in rows[1:3])
-    assert not (rows[0].flags() & Qt.ItemFlag.ItemIsSelectable)
-    assert not (rows[3].flags() & Qt.ItemFlag.ItemIsSelectable)
-    assert rows[1].text() == "Tomography\nInspect image volumes."
+    assert _group_label(dialog, "editor.tomography").text() == "Visualization"
+    assert _group_label(dialog, "editor.professional").text() == "Information"
+
+
+def test_cards_are_compact_emphasize_category_and_move_description_to_tooltip(
+    qtbot,
+    icon_provider: IconProvider,
+) -> None:
+    dialog = _dialog(icon_provider)
+    qtbot.addWidget(dialog)
+
+    card = dialog.selection_card("editor.tomography")
+    description = card.findChild(QLabel, "cranioz.dialog.selection.card.description")
+
+    assert card.minimumHeight() == 64
+    assert card.maximumHeight() == 88
+    assert _group_label(dialog, "editor.tomography").property("role") == "title"
+    assert _title_label(dialog, "editor.tomography").property("role") == "subtitle"
+    assert description is not None
+    assert description.isHidden() is True
+    assert card.toolTip() == "Inspect image volumes."
+
+
+def test_search_is_positioned_above_the_cards(
+    qtbot,
+    icon_provider: IconProvider,
+) -> None:
+    dialog = _dialog(icon_provider)
+    qtbot.addWidget(dialog)
+    dialog.show()
+    qtbot.wait(10)
+
+    toggle_y = _search_toggle(dialog).mapTo(dialog, QPoint(0, 0)).y()
+    card_y = dialog.selection_card("editor.tomography").mapTo(dialog, QPoint(0, 0)).y()
+
+    assert toggle_y < card_y
+
+
+def test_missing_selection_does_not_show_required_label(
+    qtbot,
+    icon_provider: IconProvider,
+) -> None:
+    dialog = _dialog(icon_provider)
+    qtbot.addWidget(dialog)
+    dialog.show()
+
+    validation = dialog.findChild(QLabel, "cranioz.dialog.validation")
+
+    assert validation is not None
+    assert validation.isHidden() is True
+    assert dialog.primary_button is not None
+    assert dialog.primary_button.isEnabled() is False
+    assert dialog.primary_button.toolTip() == "Select an editor."
 
 
 def test_title_and_context_are_parameterized(
@@ -125,6 +174,41 @@ def test_title_and_context_are_parameterized(
     assert context is not None
     assert dialog.windowTitle() == "Add a viewer to Central"
     assert context.text() == "Target Area: Central"
+    assert context.isHidden() is False
+
+
+def test_context_is_hidden_in_the_minimal_default_layout(
+    qtbot,
+    icon_provider: IconProvider,
+) -> None:
+    dialog = _dialog(icon_provider)
+    qtbot.addWidget(dialog)
+
+    context = dialog.findChild(QLabel, "cranioz.dialog.add_editor.context")
+    assert context is not None
+    assert context.isHidden() is True
+
+
+def test_search_starts_collapsed_and_toggles(
+    qtbot,
+    icon_provider: IconProvider,
+) -> None:
+    dialog = _dialog(icon_provider)
+    qtbot.addWidget(dialog)
+    dialog.show()
+    search = _search_field(dialog)
+    toggle = _search_toggle(dialog)
+
+    assert search.isHidden() is True
+    assert toggle.toolTip() == "Show search"
+
+    QTest.mouseClick(toggle, Qt.MouseButton.LeftButton)
+    assert search.isHidden() is False
+    assert toggle.toolTip() == "Hide search"
+
+    QTest.mouseClick(toggle, Qt.MouseButton.LeftButton)
+    assert search.isHidden() is True
+    assert toggle.toolTip() == "Show search"
 
 
 def test_accept_returns_area_and_editor_identifiers(
@@ -134,7 +218,8 @@ def test_accept_returns_area_and_editor_identifiers(
     dialog = _dialog(icon_provider)
     qtbot.addWidget(dialog)
     dialog.show()
-    _row_for_editor(dialog, "editor.professional").setSelected(True)
+    card = dialog.selection_card("editor.professional")
+    QTest.mouseClick(card, Qt.MouseButton.LeftButton)
 
     primary = dialog.primary_button
     assert primary is not None
@@ -152,7 +237,10 @@ def test_cancel_returns_no_request(qtbot, icon_provider: IconProvider) -> None:
     dialog = _dialog(icon_provider)
     qtbot.addWidget(dialog)
     dialog.show()
-    _row_for_editor(dialog, "editor.tomography").setSelected(True)
+    QTest.mouseClick(
+        dialog.selection_card("editor.tomography"),
+        Qt.MouseButton.LeftButton,
+    )
 
     cancel = dialog.cancel_button
     assert cancel is not None
@@ -162,7 +250,7 @@ def test_cancel_returns_no_request(qtbot, icon_provider: IconProvider) -> None:
     assert dialog.request() is None
 
 
-def test_search_filters_items_and_hides_empty_category_headers(
+def test_search_filters_cards(
     qtbot,
     icon_provider: IconProvider,
 ) -> None:
@@ -173,18 +261,13 @@ def test_search_filters_items_and_hides_empty_category_headers(
 
     search.set_text("dicom")
 
-    assert _row_for_editor(dialog, "editor.tomography").isHidden() is False
-    assert _row_for_editor(dialog, "editor.three_d").isHidden() is True
-    assert _row_for_editor(dialog, "editor.professional").isHidden() is True
-    visualization_header = _list_widget(dialog).item(0)
-    information_header = _list_widget(dialog).item(3)
-    assert visualization_header.isHidden() is False
-    assert information_header.isHidden() is True
+    assert dialog.selection_card("editor.tomography").isHidden() is False
+    assert dialog.selection_card("editor.three_d").isHidden() is True
+    assert dialog.selection_card("editor.professional").isHidden() is True
 
     search.set_text("information")
-    assert visualization_header.isHidden() is True
-    assert information_header.isHidden() is False
-    assert _row_for_editor(dialog, "editor.professional").isHidden() is False
+    assert dialog.selection_card("editor.tomography").isHidden() is True
+    assert dialog.selection_card("editor.professional").isHidden() is False
 
 
 def test_no_match_shows_explanation_and_disables_primary(
@@ -212,12 +295,14 @@ def test_filter_clears_a_selection_that_no_longer_matches(
     dialog = _dialog(icon_provider)
     qtbot.addWidget(dialog)
     dialog.show()
-    tomography = _row_for_editor(dialog, "editor.tomography")
-    tomography.setSelected(True)
+    QTest.mouseClick(
+        dialog.selection_card("editor.tomography"),
+        Qt.MouseButton.LeftButton,
+    )
 
     _search_field(dialog).set_text("professional")
 
-    assert tomography.isSelected() is False
+    assert dialog.selection_card("editor.tomography").is_selected() is False
     assert dialog.primary_button is not None
     assert dialog.primary_button.isEnabled() is False
 
@@ -234,7 +319,6 @@ def test_empty_catalog_shows_explicit_empty_state(
     assert empty is not None
     assert empty.isHidden() is False
     assert empty.text() == "No editors are available for this Area."
-    assert _list_widget(dialog).isHidden() is True
     assert dialog.primary_button is not None
     assert dialog.primary_button.isEnabled() is False
 
@@ -254,11 +338,11 @@ def test_disabled_editor_is_visible_but_not_selectable(
     )
     dialog = _dialog(icon_provider, items=items)
     qtbot.addWidget(dialog)
+    dialog.show()
+    card = dialog.selection_card("editor.unavailable")
 
-    item = _row_for_editor(dialog, "editor.unavailable")
-    assert item.isHidden() is False
-    assert not (item.flags() & Qt.ItemFlag.ItemIsSelectable)
-    assert item.toolTip() == "Required data is missing."
+    assert card.isHidden() is False
+    assert card.toolTip() == "Required data is missing."
     assert dialog.primary_button is not None
     assert dialog.primary_button.isEnabled() is False
 
@@ -270,11 +354,10 @@ def test_enter_on_selected_editor_accepts(
     dialog = _dialog(icon_provider)
     qtbot.addWidget(dialog)
     dialog.show()
-    item = _row_for_editor(dialog, "editor.tomography")
-    item.setSelected(True)
-    _list_widget(dialog).setFocus()
+    card = dialog.selection_card("editor.tomography")
+    card.setFocus()
 
-    QTest.keyClick(_list_widget(dialog), Qt.Key.Key_Return)
+    QTest.keyClick(card, Qt.Key.Key_Return)
 
     assert dialog.result() == QDialog.DialogCode.Accepted
     assert dialog.request() == EditorSelectionRequest(
@@ -290,6 +373,7 @@ def test_enter_in_search_does_not_accept(
     dialog = _dialog(icon_provider)
     qtbot.addWidget(dialog)
     dialog.show()
+    QTest.mouseClick(_search_toggle(dialog), Qt.MouseButton.LeftButton)
     edit = _search_field(dialog).findChild(QLineEdit)
     assert edit is not None
     edit.setFocus()
@@ -321,22 +405,30 @@ def test_retranslate_updates_text_without_losing_selection(
     dialog = _dialog(icon_provider, notice=notice)
     qtbot.addWidget(dialog)
     dialog.show()
-    _row_for_editor(dialog, "editor.tomography").setSelected(True)
+    QTest.mouseClick(
+        dialog.selection_card("editor.tomography"),
+        Qt.MouseButton.LeftButton,
+    )
 
     def _translated(key: str, source_text: str, **params: object) -> str:
         messages = {
-            "workspace.add_editor.title": "Adicionar editor a {area}",
+            "workspace.add_editor.title": "Lista de editores",
             "workspace.add_editor.context": "Escolha um editor para a Área {area}.",
             "workspace.add_editor.primary": "Adicionar",
             "workspace.add_editor.search": "Pesquisar editores",
             "workspace.add_editor.list": "Editores disponíveis",
             "workspace.add_editor.required": "Selecione um editor.",
             "workspace.add_editor.notice": "A Área foi atualizada.",
+            "workspace.add_editor.show_search": "Mostrar pesquisa",
             "workspace.add_editor.category.visualization": "Visualização",
             "workspace.add_editor.category.information": "Informações",
         }
         return messages.get(key, source_text).format(**params)
 
+    monkeypatch.setattr(
+        "cranioz.ui.dialogs.base.selection_dialog_base.tr",
+        _translated,
+    )
     monkeypatch.setattr(
         "cranioz.ui.dialogs.workspace.add_editor_dialog.tr",
         _translated,
@@ -344,20 +436,17 @@ def test_retranslate_updates_text_without_losing_selection(
 
     dialog.retranslate_ui()
 
-    assert dialog.windowTitle() == "Adicionar editor a Central"
-    context = dialog.findChild(QLabel, "cranioz.dialog.add_editor.context")
-    assert context is not None
-    assert context.text() == "Escolha um editor para a Área Central."
+    assert dialog.windowTitle() == "Lista de editores"
     assert _search_field(dialog).placeholder_text() == "Pesquisar editores"
     assert dialog.primary_button is not None
     assert dialog.primary_button.text() == "Adicionar"
     assert dialog.primary_button.isEnabled() is True
-    assert _list_widget(dialog).item(0).text() == "Visualização"
-    assert _list_widget(dialog).item(3).text() == "Informações"
+    assert _group_label(dialog, "editor.tomography").text() == "Visualização"
+    assert _group_label(dialog, "editor.professional").text() == "Informações"
     notice_label = dialog.findChild(QLabel, "cranioz.dialog.add_editor.notice")
     assert notice_label is not None
     assert notice_label.text() == "A Área foi atualizada."
-    assert _row_for_editor(dialog, "editor.tomography").isSelected() is True
+    assert dialog.selection_card("editor.tomography").is_selected() is True
 
 
 def test_duplicate_editor_ids_are_rejected(
