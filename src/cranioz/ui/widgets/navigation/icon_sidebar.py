@@ -35,6 +35,7 @@ class IconSidebar(QWidget):
         self._layout.setContentsMargins(0, 0, 0, 0)
         self._layout.setSpacing(6)
         self._layout.addStretch(1)
+        self._layout.addStretch(1)
         self.setAccessibleName(self.tr("Navigation sidebar"))
 
     def add_item(self, key: str, icon_name: str, tooltip: str) -> None:
@@ -62,7 +63,7 @@ class IconSidebar(QWidget):
         self._icon_names[key] = icon_name
         self._button_group.addButton(button)
         self._layout.insertWidget(
-            len(self._buttons) - 1,
+            len(self._buttons),
             button,
             alignment=Qt.AlignmentFlag.AlignHCenter,
         )

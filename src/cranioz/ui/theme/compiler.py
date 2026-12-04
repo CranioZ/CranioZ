@@ -271,6 +271,12 @@ QFrame[class="card"] {{
     padding: {s.md}px;
 }}
 
+/* Collapsible sections use tighter vertical padding to keep their
+   headers compact while preserving the standard horizontal inset. */
+QFrame[class="card"][variant="collapsible-section"] {{
+    padding: {s.xs}px;
+}}
+
 QFrame[class="card_elevated"] {{
     background-color: {c.background_elevated};
     border: {b.width_default}px solid {c.border_default};

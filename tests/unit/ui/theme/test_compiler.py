@@ -229,6 +229,13 @@ def test_qss_contains_home_button_variants() -> None:
     assert 'QPushButton[class="sidebar-item"]' in qss
 
 
+def test_qss_contains_compact_collapsible_section_padding() -> None:
+    qss = ThemeCompiler().compile(DARK_TOKENS).qss
+
+    assert 'QFrame[class="card"][variant="collapsible-section"]' in qss
+    assert f"padding: {DARK_TOKENS.spacing.xs}px;" in qss
+
+
 # ----- apply: with QApplication (uses qapp fixture) ------------------
 
 

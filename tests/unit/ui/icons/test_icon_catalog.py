@@ -54,3 +54,23 @@ def test_svg_catalog_names_have_unicode_fallbacks() -> None:
 def test_split_icon_assets_match_the_split_direction() -> None:
     assert SVG_ICON_ASSETS["split_horizontal"] == ("workspace/areas/view_column.svg")
     assert SVG_ICON_ASSETS["split_vertical"] == ("workspace/areas/horizontal_view.svg")
+
+
+def test_drag_icon_uses_button_asset() -> None:
+    assert SVG_ICON_ASSETS["drag"] == "buttons/drag.svg"
+
+
+def test_professional_icons_use_editor_assets() -> None:
+    professional_icons = {
+        "professional_profile",
+        "document_templates",
+        "budget",
+        "schedule",
+        "procedures",
+        "professional_settings",
+    }
+
+    assert all(
+        SVG_ICON_ASSETS[name].startswith("editors/central/professional/")
+        for name in professional_icons
+    )
