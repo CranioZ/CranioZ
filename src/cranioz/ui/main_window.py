@@ -909,6 +909,20 @@ class MainWindow(QMainWindow):
             )
             return
 
+        scene_provider = self._scene_provider
+        object_store = self._domain_object_store
+        if scene_provider is None or object_store is None:
+            QMessageBox.critical(
+                self,
+                self._tr("workspace.dialog.stl_import_failed", "Failed to import STL"),
+                self._tr(
+                    "workspace.dialog.scene_unavailable",
+                    "The Scene or the DomainObjectStore is not available. "
+                    "Open a project before importing files.",
+                ),
+            )
+            return
+
         path, _ = QFileDialog.getOpenFileName(
             self,
             self._tr("workspace.dialog.select_stl_file", "Select STL file"),
@@ -932,10 +946,34 @@ class MainWindow(QMainWindow):
             )
             return
 
-        viewport.set_mesh(mesh)
+        object_id = f"mesh-{uuid.uuid4().hex[:8]}"
+        scene = scene_provider.get_scene()
+        try:
+            object_store.add(object_id, mesh)
+            scene.add_object(object_id)
+            viewport.set_mesh(mesh)
+        except Exception as exc:
+            if scene.contains(object_id):
+                scene.remove_object(object_id)
+            if object_store.contains(object_id):
+                object_store.remove(object_id)
+            _logger.exception("STL import failed for %s", path)
+            QMessageBox.critical(
+                self,
+                self._tr("workspace.dialog.stl_import_failed", "Failed to import STL"),
+                self._tr(
+                    "workspace.dialog.unexpected_error",
+                    "Unexpected error: {detail}",
+                    detail=exc,
+                ),
+            )
+            return
+
+        workspace.refresh_scene_editors()
         _logger.info(
-            "Loaded debug STL %s as Mesh(vertices=%d, faces=%d)",
+            "Loaded debug STL %s as %s: Mesh(vertices=%d, faces=%d)",
             path,
+            object_id,
             mesh.vertex_count,
             mesh.face_count,
         )

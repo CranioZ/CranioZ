@@ -331,12 +331,14 @@ class ObjectListWidget(QWidget):
                 self._tree.setCurrentItem(selected_item)
 
     def _collect_rows(self) -> list[_ObjectRow]:
-        if self._scene_query is None:
+        if self._scene_query is None or self._domain_object_store is None:
             return []
 
         rows: list[_ObjectRow] = []
         for object_id in self._scene_query.list_objects():
-            payload = self._resolve_payload(object_id)
+            if not self._domain_object_store.contains(object_id):
+                continue
+            payload = self._domain_object_store.get(object_id)
             kind_key = self._kind_key(payload)
             rows.append(
                 _ObjectRow(
@@ -347,13 +349,6 @@ class ObjectListWidget(QWidget):
                 )
             )
         return rows
-
-    def _resolve_payload(self, object_id: str) -> Any:
-        if self._domain_object_store is not None and self._domain_object_store.contains(object_id):
-            return self._domain_object_store.get(object_id)
-        if self._scene_query is not None:
-            return self._scene_query.get_object(object_id)
-        return None
 
     def _display_name(self, object_id: str, payload: Any) -> str:
         for attribute in ("display_name", "name", "label", "title"):
