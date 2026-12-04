@@ -47,6 +47,22 @@
     "contribute": { "message": "Contribuir", "description": "Placeholder: contribuir." },
     "available_after_piece": { "message": "Disponível após {piece}.", "description": "Exibido para placeholders de funcionalidades futuras." }
   },
+  "add_editor": {
+    "title": { "message": "Adicionar editor a {area}", "description": "Título do diálogo de seleção de editor." },
+    "context": { "message": "Escolha um editor para adicionar à Área {area}.", "description": "Contexto exibido acima da lista de editores." },
+    "primary": { "message": "Adicionar", "description": "Ação principal do diálogo de seleção de editor." },
+    "search": { "message": "Pesquisar editores", "description": "Placeholder do campo de pesquisa de editores." },
+    "empty": { "message": "Nenhum editor está disponível para esta Área.", "description": "Exibido quando a Área não possui editores compatíveis." },
+    "no_matches": { "message": "Nenhum editor corresponde à pesquisa atual.", "description": "Exibido quando nenhum editor corresponde à pesquisa." },
+    "required": { "message": "Selecione um editor.", "description": "Explica por que a ação principal está desabilitada." },
+    "list": { "message": "Editores disponíveis", "description": "Nome acessível da lista de editores." },
+    "notice": { "message": "A Área mudou enquanto este diálogo estava aberto. Os editores disponíveis foram atualizados.", "description": "Aviso inline exibido após uma seleção obsoleta." },
+    "category": {
+      "visualization": { "message": "Visualização", "description": "Categoria de editor." },
+      "information": { "message": "Informações", "description": "Categoria de editor." },
+      "general": { "message": "Geral", "description": "Categoria padrão de editor." }
+    }
+  },
   "dialog": {
     "cannot_open_project": { "message": "Não foi possível abrir o projeto", "description": "Título do diálogo de erro ao abrir projeto." },
     "dicom_import_failed": { "message": "Falha ao importar DICOM", "description": "Título do diálogo de erro na importação DICOM." },

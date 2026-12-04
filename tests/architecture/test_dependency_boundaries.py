@@ -161,6 +161,23 @@ def test_dialogs_base_does_not_import_domain_or_concrete_consumers() -> None:
             )
 
 
+def test_dialogs_workspace_does_not_import_concrete_consumers() -> None:
+    files = _get_all_py_files(SRC_ROOT / "ui" / "dialogs" / "workspace")
+    assert files, "dialogs.workspace contains no Python files to check."
+
+    forbidden = (
+        "cranioz.editors.builtin",
+        "cranioz.modules",
+        "cranioz.ui.main_window",
+    )
+    for py_file, imp in _iter_imports(files):
+        for prefix in forbidden:
+            assert not imp.startswith(prefix), (
+                f"{py_file.relative_to(SRC_ROOT)} imports '{imp}'. "
+                f"dialogs.workspace must not depend on {prefix}."
+            )
+
+
 def test_domain_imports_no_higher_layers() -> None:
     files = _get_all_py_files(SRC_ROOT / "domain")
     forbidden = (
