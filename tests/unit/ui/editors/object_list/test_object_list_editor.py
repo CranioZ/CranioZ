@@ -82,6 +82,29 @@ def test_object_list_editor_lists_scene_objects(qtbot) -> None:
 
 
 @pytest.mark.qt
+def test_object_list_shows_only_objects_in_project_and_scene(qtbot) -> None:
+    scene_query = InMemorySceneQuery()
+    store = DomainObjectStore()
+    store.add("object.in-both", _NamedObject("In Both"))
+    scene_query._add("object.in-both", None)
+    store.add("object.project-only", _NamedObject("Project Only"))
+    scene_query._add("object.scene-only", None)
+
+    widget = ObjectListWidget(
+        scene_query=scene_query,
+        domain_object_store=store,
+    )
+    qtbot.addWidget(widget)
+    tree = widget.findChild(QTreeWidget, "object_list.tree")
+    assert tree is not None
+
+    assert tree.topLevelItemCount() == 1
+    group = tree.topLevelItem(0)
+    assert group.text(0) == "Other objects"
+    assert [group.child(index).text(0) for index in range(group.childCount())] == ["In Both"]
+
+
+@pytest.mark.qt
 def test_object_list_filter_matches_name_id_and_shows_empty_state(qtbot) -> None:
     scene_query = InMemorySceneQuery()
     store = DomainObjectStore()
