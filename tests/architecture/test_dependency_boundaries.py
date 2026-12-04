@@ -110,14 +110,20 @@ def test_editors_core_does_not_import_modules_or_workspace() -> None:
         "exists with .py files. Refusing to pass silently."
     )
 
+    placement_contract = "cranioz.ui.workspace.areas.placement"
+
     for py_file, imp in _iter_imports(files):
         assert not imp.startswith("cranioz.modules"), (
             f"{py_file.relative_to(SRC_ROOT)} imports '{imp}'. "
             f"Rule 4.1.4: editors.core must not depend on Modules."
         )
-        assert not imp.startswith("cranioz.ui.workspace"), (
+        # Placement is context metadata shared by EditorCatalog and Areas.
+        # It is the only Workspace contract editors.core may import.
+        imports_placement = imp == placement_contract or imp.startswith(f"{placement_contract}.")
+        assert not imp.startswith("cranioz.ui.workspace") or imports_placement, (
             f"{py_file.relative_to(SRC_ROOT)} imports '{imp}'. "
-            f"Rule 4.1.4: editors.core must not depend on Workspace Areas."
+            f"Rule 4.1.4: editors.core must not depend on Workspace Areas "
+            "except Placement."
         )
 
 
