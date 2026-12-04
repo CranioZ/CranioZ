@@ -2,7 +2,7 @@
 
 The TopOverlay is the first concrete Overlay. It materializes the
 Top Bar geometry: a fixed-height widget anchored to the top of the
-Central Region with small lateral and top margins.
+Central Region with fixed outer margins and no internal content margin.
 
 The tests verify:
 
@@ -30,6 +30,7 @@ Block 5.5:
 from __future__ import annotations
 
 import pytest
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QLabel, QLayout, QPushButton, QWidget
 from pytestqt.qtbot import QtBot
 
@@ -86,6 +87,29 @@ def test_widget_is_stable_across_calls(overlay: TopOverlay) -> None:
 
 def test_widget_has_object_name(overlay: TopOverlay) -> None:
     assert overlay.widget().objectName() == "top_overlay"
+
+
+def test_widget_uses_reusable_floating_glass_surface(overlay: TopOverlay) -> None:
+    widget = overlay.widget()
+
+    assert widget.property("surface") == "floating_glass"
+    assert widget.property("role") == "top_bar"
+    assert widget.testAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+    # WA_TranslucentBackground also enables WA_NoSystemBackground and
+    # prevents the alpha-composited QSS gradient from being painted.
+    assert not widget.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+    assert widget.styleSheet() == ""
+
+
+def test_segment_containers_are_transparent_content_layers(overlay: TopOverlay) -> None:
+    segments = (
+        overlay.left_segment(),
+        overlay.center_segment(),
+        overlay.right_segment(),
+    )
+
+    for segment in segments:
+        assert segment.property("class") == "top-overlay-content"
 
 
 def test_widget_has_fixed_height(overlay: TopOverlay) -> None:
@@ -164,8 +188,8 @@ def test_reposition_uses_bounds_width_when_above_minimum(
 def test_minimum_width_is_zero_when_segments_empty(overlay: TopOverlay) -> None:
     """The default minimum is the layout's margins + spacings only
     (segments are empty in a fresh TopOverlay)."""
-    # 2 * margin + 2 * spacing = 8 + 8 = 16
-    assert overlay.minimum_width() == 16
+    # 2 * margin + 2 * spacing = 0 + 8 = 8
+    assert overlay.minimum_width() == 8
 
 
 def test_minimum_width_grows_with_content(qtbot: QtBot) -> None:
@@ -306,6 +330,16 @@ def test_content_layout_returns_qlayout(overlay: TopOverlay) -> None:
 
 def test_content_layout_is_stable(overlay: TopOverlay) -> None:
     assert overlay.content_layout() is overlay.content_layout()
+
+
+def test_content_layout_has_no_internal_margin(overlay: TopOverlay) -> None:
+    margins = overlay.content_layout().contentsMargins()
+    assert (margins.left(), margins.top(), margins.right(), margins.bottom()) == (
+        0,
+        0,
+        0,
+        0,
+    )
 
 
 # ----- set_left_content (ADR-0006) ----------------------------------

@@ -1,6 +1,6 @@
 """Ensure every canonical token is consumed by the compilation pipeline.
 
-Per themes-and-design-tokens.md §9.6, all 47 tokens must be consumed
+Per themes-and-design-tokens.md §9.6, all 48 tokens must be consumed
 by ``ThemeCompiler`` or exposed via ``ThemeService``. A token that no
 consumer references is either dead or a bug.
 

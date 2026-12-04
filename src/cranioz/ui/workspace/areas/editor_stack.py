@@ -70,7 +70,6 @@ class EditorStackSwitcher(QWidget):
         self._icon_provider = icon_provider
         self.setProperty("class", "editor-stack-switcher")
         self.setProperty("surface", "floating_glass")
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self._buttons: dict[str, QPushButton] = {}
         self._tabs: dict[str, QWidget] = {}

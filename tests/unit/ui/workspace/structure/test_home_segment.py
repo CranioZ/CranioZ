@@ -21,6 +21,11 @@ def segment(qtbot) -> HomeSegment:
 
 
 @pytest.mark.qt
+def test_is_transparent_content_layer(segment: HomeSegment) -> None:
+    assert segment.property("class") == "top-overlay-content"
+
+
+@pytest.mark.qt
 def test_toggle_area_left_button_emits_signal(qtbot, segment: HomeSegment) -> None:
     with qtbot.waitSignal(segment.toggle_area_left_requested, timeout=1000):
         segment.findChild(

@@ -82,7 +82,10 @@ def test_switcher_uses_reusable_floating_glass_surface(qtbot, editors):
 
     assert switcher is not None
     assert switcher.property("surface") == "floating_glass"
-    assert switcher.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+    # Explicit translucency disables the QSS surface and prevents proper
+    # composition over QVTK's QOpenGLWidget. The theme's rgba colors own
+    # the glass effect instead.
+    assert not switcher.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
     assert switcher.styleSheet() == ""
 
 

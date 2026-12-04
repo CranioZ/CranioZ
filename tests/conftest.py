@@ -21,6 +21,9 @@ from pytestqt.qtbot import QtBot
 os.environ.setdefault("VTK_REPORT_OPENGL_ERRORS", "0")
 
 try:
+    import vtkmodules.qt
+
+    vtkmodules.qt.QVTKRWIBase = "QOpenGLWidget"
     from vtkmodules.qt.QVTKRenderWindowInteractor import (
         QVTKRenderWindowInteractor,
     )

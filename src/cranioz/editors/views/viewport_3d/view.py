@@ -27,14 +27,11 @@ See ADR-0013 §2.3, scene.md §24, scene.md §27 (presentation state).
 from __future__ import annotations
 
 import contextlib
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QLayout, QVBoxLayout, QWidget
-from vtkmodules.qt.QVTKRenderWindowInteractor import (
-    QVTKRenderWindowInteractor,
-)
 from vtkmodules.vtkCommonDataModel import vtkPiecewiseFunction
 from vtkmodules.vtkFiltersModeling import vtkOutlineFilter
 from vtkmodules.vtkRenderingCore import (
@@ -59,6 +56,11 @@ from cranioz.infrastructure.geometry.adapters.vtk.polydata import (
 )
 from cranioz.infrastructure.visualization.vtk_image_adapter import VtkImageAdapter
 from cranioz.ui.toolbars.specification import ToolbarSpec
+
+if TYPE_CHECKING:
+    from vtkmodules.qt.QVTKRenderWindowInteractor import (
+        QVTKRenderWindowInteractor,
+    )
 
 _DEFAULT_PRESET = "bone"
 _CBCT_PRESET = "cbct"
@@ -370,6 +372,16 @@ class Viewport3DView(View):
         """Create the renderer, interactor, volume, and render timer on first use."""
         if self._interactor is not None:
             return
+
+        from cranioz.infrastructure.rendering.qt_opengl_config import (  # noqa: PLC0415
+            configure_vtk_qt_backend,
+        )
+
+        configure_vtk_qt_backend()
+
+        from vtkmodules.qt.QVTKRenderWindowInteractor import (  # noqa: PLC0415
+            QVTKRenderWindowInteractor,
+        )
 
         interactor = QVTKRenderWindowInteractor()  # type: ignore[no-untyped-call]
         renderer = vtkRenderer()

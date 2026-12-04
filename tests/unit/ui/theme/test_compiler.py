@@ -235,8 +235,16 @@ def test_qss_contains_reusable_floating_glass_surface() -> None:
     for tokens in (DARK_TOKENS, LIGHT_TOKENS):
         qss = compiler.compile(tokens).qss
         assert 'QWidget[surface="floating_glass"]' in qss
+        assert 'QWidget[surface="floating_glass"][role="top_bar"]' in qss
+        top_bar_rule = qss.split(
+            'QWidget[surface="floating_glass"][role="top_bar"]',
+            1,
+        )[1].split("}", 1)[0]
+        assert "border: none;" in top_bar_rule
         assert "qlineargradient" in qss
+        assert 'QWidget[class="top-overlay-content"]' in qss
         assert 'QPushButton[role="editor-tab"]:checked' in qss
+        assert "QFrame#top_overlay" not in qss
 
 
 def test_qss_contains_compact_collapsible_section_padding() -> None:

@@ -18,9 +18,25 @@ from __future__ import annotations
 import os
 
 import vtk
+import vtkmodules.qt
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QSurfaceFormat
 from PySide6.QtWidgets import QApplication
+
+
+def configure_vtk_qt_backend() -> None:
+    """Use a Qt-composited OpenGL surface for VTK widget overlays.
+
+    ``QVTKRenderWindowInteractor`` defaults to a ``QWidget`` with a
+    native, on-screen paint surface on Windows. That surface is painted
+    above sibling Qt widgets, so floating editor toolbars disappear
+    behind it. ``QOpenGLWidget`` renders through Qt's widget
+    composition, allowing translucent overlays to remain visible.
+
+    This must run before ``vtkmodules.qt.QVTKRenderWindowInteractor``
+    is imported because VTK chooses the base class at import time.
+    """
+    vtkmodules.qt.QVTKRWIBase = "QOpenGLWidget"
 
 
 def configure_vtk_opengl() -> None:
@@ -29,6 +45,8 @@ def configure_vtk_opengl() -> None:
     Must be called once, at the start of ``__main__``, before any
     ``QApplication`` or VTK widget is created.
     """
+    configure_vtk_qt_backend()
+
     # 1. Silence VTK's OpenGL warnings (they do not affect rendering).
     vtk.vtkObject.GlobalWarningDisplayOff()
 

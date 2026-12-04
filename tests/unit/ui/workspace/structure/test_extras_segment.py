@@ -40,6 +40,10 @@ def segment(qtbot: QtBot) -> ExtrasSegment:
 # ----- Composition ---------------------------------------------------
 
 
+def test_is_transparent_content_layer(segment: ExtrasSegment) -> None:
+    assert segment.property("class") == "top-overlay-content"
+
+
 def test_segment_has_six_buttons(segment: ExtrasSegment) -> None:
     """The segment hosts exactly six buttons (menu, two toggles,
     minimize, maximize, close)."""

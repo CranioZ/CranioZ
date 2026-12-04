@@ -219,6 +219,14 @@ def _build_qss(tokens: ThemeTokens) -> str:
         c.background_panel,
         tokens.surfaces.opacity_toolbar,
     )
+    top_bar_glass_top = _compose_rgba(
+        c.background_elevated,
+        tokens.surfaces.opacity_top_bar,
+    )
+    top_bar_glass_bottom = _compose_rgba(
+        c.background_panel,
+        tokens.surfaces.opacity_top_bar,
+    )
 
     return f"""
 /* ----- Base ------------------------------------------------------ */
@@ -256,12 +264,6 @@ QSplitter::handle:horizontal {{
 
 QSplitter::handle:vertical {{
     height: 2px;
-}}
-
-/* ----- TopOverlay (Top Bar) -------------------------------------- */
-QFrame#top_overlay {{
-    background-color: {c.background_application};
-    border-radius: {area_radius}px;
 }}
 
 /* ----- Panels ---------------------------------------------------- */
@@ -377,6 +379,22 @@ QWidget[surface="floating_glass"] {{
     );
     border: {b.width_default}px solid {c.border_default};
     border-radius: {b.radius_dialog}px;
+}}
+
+QWidget[surface="floating_glass"][role="top_bar"] {{
+    background: qlineargradient(
+        x1: 0, y1: 0, x2: 0, y2: 1,
+        stop: 0 {top_bar_glass_top},
+        stop: 0.18 {top_bar_glass_top},
+        stop: 1 {top_bar_glass_bottom}
+    );
+    border: none;
+    border-radius: {b.radius_dialog}px;
+}}
+
+QWidget[class="top-overlay-content"] {{
+    background: transparent;
+    border: none;
 }}
 
 QWidget[class="editor-stack-switcher-section"],
