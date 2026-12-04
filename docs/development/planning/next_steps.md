@@ -1,14 +1,14 @@
 Next Steps
 Document type: Development action plan and handoff
 Status: Active
-Current phase: Phase 4B — Workspace/Editor slice (Delivery 3 complete; Delivery 4 in progress — EditorCatalog wiring complete)
+Current phase: Phase 4B — Workspace/Editor slice (Delivery 3 complete; Delivery 4 in progress — ItemSelectionDialog complete)
 Last closed phase: Phase 4A — Imaging Core & Rendering Validation (closed 2026-11-30)
 Last updated: 2026-12-03
 
-Current dialog slice: BaseDialog, EditorCatalog, the default Editor
-metadata, and EditorCatalog wiring are complete. ItemSelectionDialog is the
-next concrete step, followed by AddEditorDialog. The dialog architecture in
-dialogs.md is authoritative.
+Current dialog slice: BaseDialog, ItemSelectionDialog, EditorCatalog, the
+default Editor metadata, and EditorCatalog wiring are complete. AddEditorDialog
+is the next concrete step. The dialog architecture in dialogs.md is
+authoritative.
 
 1. Purpose and Planning Hierarchy
 This document defines the immediate development priorities, execution sequence, current status, and handoff information for CranioZ.
@@ -91,6 +91,7 @@ Dialog architecture contract (dialogs.md)	Complete 2026-12-02
 Dialog package skeleton and BaseDialog	Complete 2026-12-02
 Phase 4B slice — Delivery 4 Fase 0 (EditorCatalog and metadata)	Complete 2026-12-03
 Phase 4B slice — Delivery 4 Fase 1 (EditorCatalog wiring)	Complete 2026-12-03
+Phase 4B slice — Delivery 4 Fase 2 (ItemSelectionDialog)	Complete 2026-12-03
 2.2 Current Validation Baseline
 Last full-suite baseline before the dialog foundation, 2026-12-02:
 
@@ -173,6 +174,21 @@ mypy src clean (341 source files).
 
 Production smoke test resolved the default catalog in registry order:
 editor.professional, then editor.tomography.
+
+Focused Phase 4B Delivery 4 Fase 2 validation, 2026-12-03:
+
+24 passed in the ItemSelectionDialog, SearchField, and architecture
+dependency tests.
+
+108 passed in tests/unit/ui/dialogs and tests/unit/ui/widgets.
+
+ruff check and ruff format --check clean for the new and modified source and
+tests.
+
+mypy src clean (342 source files).
+
+The dialogs.base architecture guard verifies that the generic dialog layer
+does not import Domain, Editors, Modules, or Workspace contracts.
 
 2026-12-02, after split-icon correction:
 2123 passed, 2 skipped, 674 files formatted, 333 source files
@@ -726,7 +742,7 @@ Focused validation completed with 1896 tests in tests/unit and
 tests/integration/ui/workspace, plus 210 tests and 2 skips in
 tests/integration/ui. Ruff, formatting, and mypy src are clean.
 
-Fase 2 — ItemSelectionDialog (independent).
+[Completed 2026-12-03] Fase 2 — ItemSelectionDialog (independent).
 
 Implement in src/cranioz/ui/dialogs/base/item_selection_dialog.py:
 ItemDescriptor, ItemSelectionRequest, and
@@ -738,6 +754,11 @@ Export from ui/dialogs/base/__init__.py.
 
 Tests in
 tests/unit/ui/dialogs/base/test_item_selection_dialog.py.
+
+Delivered with ItemDescriptor, ItemSelectionRequest, live search over title,
+description, and tags, single/multiple selection, disabled items, empty and
+no-match states, deterministic request order, and runtime retranslation.
+SearchField gained public placeholder getter/setter support.
 
 This phase does not depend on EditorCatalog, Area, Placement,
 or Workspace.
@@ -847,10 +868,10 @@ Phase 4B.
 
 The active parallel Workspace slice is the Editor Tab Bar plan.
 Deliveries 1, 2, and 3, the Workspace refinements, and duplicate Area
-splits are complete. The dialog foundation and EditorCatalog wiring are
-complete. The next sequence is ItemSelectionDialog (Fase 2), then
-AddEditorDialog and the + wiring (Fase 3–4). This work must not expand
-into Flow mutation or general module management.
+splits are complete. The dialog foundation, EditorCatalog wiring, and
+ItemSelectionDialog are complete. The next sequence is AddEditorDialog
+plus the + wiring (Fase 3–4). This work must not expand into Flow
+mutation or general module management.
 
 4. Sprint L — Closed Professional Module Scope
 Sprint L is closed for the accepted Phase 3 scope.
@@ -1095,7 +1116,7 @@ Dialog package and BaseDialog foundation	Complete 2026-12-02	§2.8, dialogs.md
 EditorCatalog concrete class (Option B adopted)	Complete 2026-12-03 — Fase 0	§2.8
 EditorCatalog wiring through Workspace and MainWindow	Complete 2026-12-03 — Fase 1	§2.8
 editor_tab_bar_slice.md §4.2 supersession (Option A → Option B)	Pending edit	§2.8 D7
-ItemSelectionDialog	Planned — Fase 2	§2.8
+ItemSelectionDialog	Complete 2026-12-03 — Fase 2	§2.8
 AddEditorDialog and + wiring	Planned — Fase 3–4	§2.8
 AddModuleDialog, ImportObjectsDialog, shared import progress surface	Planned	dialogs.md §15
 Reconcile editor_tab_bar_slice.md §6 "EditorListDialog in ui/workspace/areas" with dialogs.md §4.3 ("ui/dialogs/workspace/")	Pending decision	§2.8, dialogs.md
@@ -1427,7 +1448,7 @@ __main__.py, tests/conftest.py, and the debug scripts listed in §2.8.
 Focused validation of tests/unit and
 tests/integration/ui/workspace.
 
-Fase 2 — ItemSelectionDialog.
+[Completed 2026-12-03] Fase 2 — ItemSelectionDialog.
 
 src/cranioz/ui/dialogs/base/item_selection_dialog.py and tests.
 

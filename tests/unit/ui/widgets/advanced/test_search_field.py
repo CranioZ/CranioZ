@@ -57,6 +57,18 @@ def test_clear_button_hidden_when_empty(qtbot, icon_provider: IconProvider) -> N
     assert w._clear_btn.isVisible() is True  # noqa: SLF001
 
 
+def test_placeholder_can_change_without_losing_text(qtbot, icon_provider: IconProvider) -> None:
+    w = SearchField(icon_provider, placeholder="Search patients")
+    qtbot.addWidget(w)
+    w.set_text("abc")
+
+    w.set_placeholder_text("Find patients")
+
+    assert w.placeholder_text() == "Find patients"
+    assert w.accessibleName() == "Find patients"
+    assert w.text() == "abc"
+
+
 def test_uses_real_icons(qtbot, icon_provider: IconProvider) -> None:
     w = SearchField(icon_provider)
     qtbot.addWidget(w)
