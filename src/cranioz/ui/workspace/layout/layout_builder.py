@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from cranioz.editors.core.editor.base_editor import Editor
+from cranioz.editors.core.editor.editor_catalog import EditorCatalog
 from cranioz.editors.core.editor.editor_context import EditorContext
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
 from cranioz.ui.workspace.areas.area import Area
@@ -47,8 +48,13 @@ class BuildResult:
 class LayoutBuilder:
     """Materializes a ModuleUISpec into Areas, Editors, and a LayoutTree."""
 
-    def __init__(self, editor_registry: EditorRegistry) -> None:
+    def __init__(
+        self,
+        editor_registry: EditorRegistry,
+        editor_catalog: EditorCatalog,
+    ) -> None:
         self._registry = editor_registry
+        self._editor_catalog = editor_catalog
 
     def build(
         self,
@@ -98,6 +104,7 @@ class LayoutBuilder:
         controller = area_editor_controller or AreaEditorController(
             area_manager=manager,
             editor_registry=self._registry,
+            editor_catalog=self._editor_catalog,
         )
 
         return BuildResult(

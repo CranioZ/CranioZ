@@ -24,6 +24,7 @@ from cranioz.application.project.index_synchronizer import (
 from cranioz.application.project.manager import ProjectManager
 from cranioz.domain.patient.value_objects.patient_id import PatientId
 from cranioz.domain.project.project_id import ProjectId
+from cranioz.editors.core.editor.editor_catalog import EditorCatalog
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
 from cranioz.ui.main_window import MainWindow
 from cranioz.ui.theme.tokens import ThemeMode
@@ -87,6 +88,7 @@ def _workspace(qtbot) -> Workspace:
     registry.register(PLACEHOLDER_EDITOR_ID, PLACEHOLDER_EDITOR_CLASS)
     workspace = Workspace(
         editor_registry=registry,
+        editor_catalog=EditorCatalog.empty(registry),
         tool_registry=ToolRegistry(),
         theme_service=theme_service,
         icon_provider=make_icon_provider(theme_service),
@@ -222,6 +224,7 @@ def test_main_window_populates_modules_from_selected_flow(qtbot) -> None:
         manager=manager,
         actor="test-actor",
         editor_registry=registry,
+        editor_catalog=EditorCatalog.empty(registry),
         tool_registry=ToolRegistry(),
         theme_service=theme_service,
         icon_provider=make_icon_provider(theme_service),

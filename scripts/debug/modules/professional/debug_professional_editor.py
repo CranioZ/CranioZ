@@ -41,6 +41,7 @@ from cranioz.editors.builtin.professional import (
     PROFESSIONAL_SETTINGS_EXTRA,
     ProfessionalEditor,
 )
+from cranioz.editors.core.editor.editor_catalog import EditorCatalog
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
 from cranioz.infrastructure.i18n.translation_service import IdentityTranslationService
 from cranioz.infrastructure.settings.in_memory_settings_service import (
@@ -111,6 +112,7 @@ def main() -> int:
 
     workspace = Workspace(
         editor_registry=editor_registry,
+        editor_catalog=EditorCatalog.empty(editor_registry),
         tool_registry=tool_registry,
         theme_service=theme,
         icon_provider=SvgIconProvider(

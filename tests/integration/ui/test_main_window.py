@@ -49,6 +49,7 @@ from cranioz.application.project.manager import ProjectManager
 from cranioz.domain.patient.value_objects.patient_id import PatientId
 from cranioz.domain.project.project_id import ProjectId
 from cranioz.editors.builtin.tomography.editor import TomographyEditor
+from cranioz.editors.core.editor.editor_catalog import EditorCatalog
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
 from cranioz.ui.main_window import MainWindow, WindowDragFilter
 from cranioz.ui.theme.tokens import ThemeMode
@@ -105,6 +106,7 @@ def window(
         manager=manager,
         actor=_ACTOR,
         editor_registry=editor_registry,
+        editor_catalog=EditorCatalog.empty(editor_registry),
         tool_registry=tool_registry,
         theme_service=theme_service,
         icon_provider=icon_provider,

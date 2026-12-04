@@ -26,6 +26,7 @@ from cranioz.application.project.index_synchronizer import (
 from cranioz.application.project.manager import ProjectManager
 from cranioz.domain.patient.value_objects.patient_id import PatientId
 from cranioz.domain.project.project_id import ProjectId
+from cranioz.editors.core.editor.editor_catalog import EditorCatalog
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
 from cranioz.infrastructure.scene import filesystem_scene_provider
 from cranioz.infrastructure.scene.filesystem_scene_provider import (
@@ -89,6 +90,7 @@ def _build_window(
         manager=manager,
         actor=_ACTOR,
         editor_registry=editor_registry,
+        editor_catalog=EditorCatalog.empty(editor_registry),
         tool_registry=ToolRegistry(),
         theme_service=theme_service,
         icon_provider=icon_provider,

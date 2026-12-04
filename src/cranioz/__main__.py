@@ -94,6 +94,14 @@ from cranioz.editors.builtin.professional import (  # noqa: E402
     ProfessionalEditor,
 )
 from cranioz.editors.builtin.tomography.editor import TomographyEditor  # noqa: E402
+from cranioz.editors.core.editor.editor_catalog import EditorCatalog  # noqa: E402
+from cranioz.editors.core.editor.editor_metadata import (  # noqa: E402
+    EDITOR_CATEGORIES,
+    EDITOR_COMPATIBILITY,
+    EDITOR_DESCRIPTIONS,
+    EDITOR_TAGS,
+    EDITOR_TITLES,
+)
 from cranioz.editors.core.editor.editor_registry import EditorRegistry  # noqa: E402
 
 # --- Infrastructure: Application paths, settings, flows, i18n ---
@@ -264,6 +272,18 @@ def _build_ui_registries() -> tuple[EditorRegistry, ToolRegistry]:
     return editor_registry, tool_registry
 
 
+def _build_editor_catalog(editor_registry: EditorRegistry) -> EditorCatalog:
+    """Build the user-facing Editor catalog from the default metadata."""
+    return EditorCatalog(
+        editor_registry,
+        compatibility=EDITOR_COMPATIBILITY,
+        categories=EDITOR_CATEGORIES,
+        titles=EDITOR_TITLES,
+        descriptions=EDITOR_DESCRIPTIONS,
+        tags=EDITOR_TAGS,
+    )
+
+
 def _build_professional_service(
     app_paths: AppPathResolver,
     command_bus: InMemoryCommandBus,
@@ -404,6 +424,7 @@ def main() -> int:
 
     # ----- UI services ------------------------------------------------
     editor_registry, tool_registry = _build_ui_registries()
+    editor_catalog = _build_editor_catalog(editor_registry)
     theme_service = _build_theme_service(config, settings)
     theme_service.compiler().apply(theme_service.compiled())
     icon_provider = SvgIconProvider(
@@ -423,6 +444,7 @@ def main() -> int:
         manager=manager,
         actor=actor,
         editor_registry=editor_registry,
+        editor_catalog=editor_catalog,
         tool_registry=tool_registry,
         theme_service=theme_service,
         icon_provider=icon_provider,

@@ -25,10 +25,11 @@ from cranioz.application.project.access_policy import (
 from cranioz.application.project.manager import ProjectManager
 from cranioz.domain.patient.value_objects.patient_id import PatientId
 from cranioz.domain.project.project_id import ProjectId
+from cranioz.editors.core.editor.editor_catalog import EditorCatalog
+from cranioz.editors.core.editor.editor_registry import EditorRegistry
 from cranioz.infrastructure.settings.in_memory_settings_service import (
     InMemorySettingsService,
 )
-from cranioz.ui.editors.editor_registry import EditorRegistry
 from cranioz.ui.editors.mock.console import MockConsoleEditor
 from cranioz.ui.editors.mock.objetos import MockObjetosEditor
 from cranioz.ui.editors.mock.posicao import MockPosicaoEditor
@@ -90,6 +91,7 @@ def main() -> int:
     # ----- Workspace (direct construction, no MainWindow) -----
     workspace = Workspace(
         editor_registry=editors,
+        editor_catalog=EditorCatalog.empty(editors),
         tool_registry=tools,
         theme_service=theme,
         icon_provider=icons,

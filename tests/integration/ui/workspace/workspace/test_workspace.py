@@ -64,6 +64,7 @@ from cranioz.domain.patient.value_objects.patient_id import PatientId
 from cranioz.domain.project.project_id import ProjectId
 from cranioz.domain.project.project_metadata import ProjectMetadata
 from cranioz.domain.project.project_status import ProjectStatus
+from cranioz.editors.core.editor.editor_catalog import EditorCatalog
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
 from cranioz.ui.theme.service import ThemeService
 from cranioz.ui.theme.tokens import ThemeMode
@@ -75,7 +76,7 @@ from cranioz.ui.workspace.areas.placement import Placement
 from cranioz.ui.workspace.specs.area_spec import AreaSpec
 from cranioz.ui.workspace.specs.editor_layout_spec import EditorLayoutSpec
 from cranioz.ui.workspace.specs.module_ui_spec import ModuleUISpec
-from cranioz.ui.workspace.workspace import Workspace
+from cranioz.ui.workspace.workspace import Workspace, WorkspaceError
 
 # ----- Local helpers ------------------------------------------------
 
@@ -174,6 +175,7 @@ def workspace(
     icon_provider = make_icon_provider(theme_service)
     ws = Workspace(
         editor_registry=editor_registry,
+        editor_catalog=EditorCatalog.empty(editor_registry),
         tool_registry=tool_registry,
         theme_service=theme_service,
         icon_provider=icon_provider,
@@ -188,6 +190,25 @@ def workspace(
 
 def test_workspace_is_a_qwidget(workspace: Workspace) -> None:
     assert isinstance(workspace, QWidget)
+
+
+def test_workspace_requires_editor_catalog(
+    qtbot: QtBot,
+    editor_registry: EditorRegistry,
+    tool_registry: ToolRegistry,
+    theme_service: ThemeService,
+    project_context: ProjectContext,
+) -> None:
+    del qtbot
+    with pytest.raises(WorkspaceError, match="EditorCatalog"):
+        Workspace(
+            editor_registry=editor_registry,
+            editor_catalog=None,  # type: ignore[arg-type]
+            tool_registry=tool_registry,
+            theme_service=theme_service,
+            icon_provider=make_icon_provider(theme_service),
+            project_context=project_context,
+        )
 
 
 def test_workspace_has_object_name(workspace: Workspace) -> None:
@@ -559,6 +580,7 @@ def test_workspace_propagates_scene_query_to_editor(
     icon_provider = make_icon_provider(theme_service)
     workspace = Workspace(
         editor_registry=editor_registry,
+        editor_catalog=EditorCatalog.empty(editor_registry),
         tool_registry=tool_registry,
         theme_service=theme_service,
         icon_provider=icon_provider,

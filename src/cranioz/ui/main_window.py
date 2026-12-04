@@ -35,6 +35,7 @@ from cranioz.application.scene.handlers.scene_handlers import (
 )
 from cranioz.application.tasks.base import CancelToken
 from cranioz.domain.project.project_id import ProjectId
+from cranioz.editors.core.editor.editor_catalog import EditorCatalog
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
 from cranioz.editors.views.viewport_3d.mesh_debug_editor import (
     MESH_DEBUG_EDITOR_ID,
@@ -165,6 +166,7 @@ class MainWindow(QMainWindow):
         manager: ProjectManager,
         actor: str,
         editor_registry: EditorRegistry,
+        editor_catalog: EditorCatalog,
         tool_registry: ToolRegistry,
         theme_service: ThemeService,
         icon_provider: IconProvider,
@@ -186,6 +188,7 @@ class MainWindow(QMainWindow):
         self._manager = manager
         self._actor = actor
         self._editor_registry = editor_registry
+        self._editor_catalog = editor_catalog
         self._tool_registry = tool_registry
         self._theme_service = theme_service
         self._icon_provider = icon_provider
@@ -511,6 +514,7 @@ class MainWindow(QMainWindow):
 
         workspace = Workspace(
             editor_registry=self._editor_registry,
+            editor_catalog=self._editor_catalog,
             tool_registry=self._tool_registry,
             theme_service=self._theme_service,
             icon_provider=self._icon_provider,

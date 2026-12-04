@@ -76,6 +76,7 @@ from PySide6.QtWidgets import QSizePolicy, QSplitter, QVBoxLayout, QWidget
 
 from cranioz.application.project.context import ProjectContext
 from cranioz.editors.core.editor.base_editor import Editor
+from cranioz.editors.core.editor.editor_catalog import EditorCatalog
 from cranioz.editors.core.editor.editor_context import EditorContext
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
 from cranioz.ui.icons.provider import IconProvider
@@ -132,6 +133,7 @@ class Workspace(QWidget):
         task_manager: TaskManager | None = None,
         telemetry: TelemetrySink | None = None,
         editor_registry: EditorRegistry,
+        editor_catalog: EditorCatalog,
         tool_registry: ToolRegistry,
         theme_service: ThemeService,
         icon_provider: IconProvider,
@@ -147,6 +149,8 @@ class Workspace(QWidget):
                 "Workspace requires a ProjectContext; it exists only "
                 "within an opened project (ADR-0006)."
             )
+        if editor_catalog is None:
+            raise WorkspaceError("Workspace requires an EditorCatalog.")
 
         self._project_context = project_context
         self._command_dispatcher = command_dispatcher
@@ -157,6 +161,7 @@ class Workspace(QWidget):
         self._telemetry = telemetry
 
         self._editor_registry = editor_registry
+        self._editor_catalog = editor_catalog
         self._tool_registry = tool_registry
         self._theme_service = theme_service
         self._icon_provider = icon_provider
@@ -164,7 +169,7 @@ class Workspace(QWidget):
         self._editor_context_extras = dict(editor_context_extras or {})
         self._debug_colors = debug_colors
 
-        self._layout_builder = LayoutBuilder(editor_registry)
+        self._layout_builder = LayoutBuilder(editor_registry, editor_catalog)
         self._layout_renderer = LayoutRenderer(
             tool_registry,
             theme_service,
