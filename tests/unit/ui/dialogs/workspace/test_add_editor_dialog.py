@@ -28,21 +28,21 @@ def _items() -> tuple[EditorDescriptor, ...]:
         EditorDescriptor(
             editor_id="editor.tomography",
             title="Tomography",
-            category="Visualization",
+            category="Volume",
             description="Inspect image volumes.",
             tags=("dicom", "mpr"),
         ),
         EditorDescriptor(
             editor_id="editor.professional",
             title="Professional",
-            category="Information",
+            category="Professional",
             description="Manage profile preferences.",
             tags=("profile",),
         ),
         EditorDescriptor(
             editor_id="editor.three_d",
             title="3D Viewer",
-            category="Visualization",
+            category="Volume",
             description="Inspect three-dimensional models.",
             tags=("surface",),
         ),
@@ -102,8 +102,8 @@ def test_items_are_rendered_as_cards_in_catalog_order(
         "editor.professional",
         "editor.three_d",
     ]
-    assert _group_label(dialog, "editor.tomography").text() == "Visualization"
-    assert _group_label(dialog, "editor.professional").text() == "Information"
+    assert _group_label(dialog, "editor.tomography").text() == "Volume"
+    assert _group_label(dialog, "editor.professional").text() == "Professional"
 
 
 def test_cards_are_compact_emphasize_category_and_move_description_to_tooltip(
@@ -265,9 +265,22 @@ def test_search_filters_cards(
     assert dialog.selection_card("editor.three_d").isHidden() is True
     assert dialog.selection_card("editor.professional").isHidden() is True
 
-    search.set_text("information")
+    search.set_text("professional")
     assert dialog.selection_card("editor.tomography").isHidden() is True
     assert dialog.selection_card("editor.professional").isHidden() is False
+
+
+def test_category_is_searchable_without_being_duplicated_as_a_tag(
+    qtbot,
+    icon_provider: IconProvider,
+) -> None:
+    dialog = _dialog(icon_provider)
+    qtbot.addWidget(dialog)
+    dialog.show()
+
+    assert dialog._items[0].tags == ("dicom", "mpr")
+    _search_field(dialog).set_text("volume")
+    assert dialog.selection_card("editor.tomography").isHidden() is False
 
 
 def test_no_match_shows_explanation_and_disables_primary(
@@ -331,7 +344,7 @@ def test_disabled_editor_is_visible_but_not_selectable(
         EditorDescriptor(
             editor_id="editor.unavailable",
             title="Unavailable",
-            category="Visualization",
+            category="Volume",
             enabled=False,
             reason="Required data is missing.",
         ),
@@ -420,8 +433,10 @@ def test_retranslate_updates_text_without_losing_selection(
             "workspace.add_editor.required": "Selecione um editor.",
             "workspace.add_editor.notice": "A Área foi atualizada.",
             "workspace.add_editor.show_search": "Mostrar pesquisa",
-            "workspace.add_editor.category.visualization": "Visualização",
-            "workspace.add_editor.category.information": "Informações",
+            "workspace.add_editor.editor.tomography": "Tomografia",
+            "workspace.add_editor.editor.professional": "Profissional",
+            "workspace.add_editor.category.volume": "Volume",
+            "workspace.add_editor.category.professional": "Profissional",
         }
         return messages.get(key, source_text).format(**params)
 
@@ -441,8 +456,10 @@ def test_retranslate_updates_text_without_losing_selection(
     assert dialog.primary_button is not None
     assert dialog.primary_button.text() == "Adicionar"
     assert dialog.primary_button.isEnabled() is True
-    assert _group_label(dialog, "editor.tomography").text() == "Visualização"
-    assert _group_label(dialog, "editor.professional").text() == "Informações"
+    assert _group_label(dialog, "editor.tomography").text() == "Volume"
+    assert _group_label(dialog, "editor.professional").text() == "Profissional"
+    assert _title_label(dialog, "editor.tomography").text() == "Tomografia"
+    assert _title_label(dialog, "editor.professional").text() == "Profissional"
     notice_label = dialog.findChild(QLabel, "cranioz.dialog.add_editor.notice")
     assert notice_label is not None
     assert notice_label.text() == "A Área foi atualizada."
@@ -457,7 +474,7 @@ def test_duplicate_editor_ids_are_rejected(
     duplicate = EditorDescriptor(
         editor_id="editor.same",
         title="First",
-        category="Visualization",
+        category="Volume",
     )
     with pytest.raises(ValueError, match="unique"):
         _dialog(
@@ -467,7 +484,7 @@ def test_duplicate_editor_ids_are_rejected(
                 EditorDescriptor(
                     editor_id="editor.same",
                     title="Second",
-                    category="Visualization",
+                    category="Volume",
                 ),
             ),
         )

@@ -143,6 +143,10 @@ class SelectionCard(QFrame):
         self._group_label.setText(text)
         self._group_label.setVisible(bool(text))
 
+    def set_title_text(self, text: str) -> None:
+        self._title_label.setText(text)
+        self.setAccessibleName(text)
+
     def _refresh_style(self) -> None:
         style = self.style()
         style.unpolish(self)

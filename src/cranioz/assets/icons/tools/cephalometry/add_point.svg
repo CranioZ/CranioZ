@@ -1,17 +1,1 @@
-<?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
-<svg width="100%" height="100%" viewBox="0 0 32 32" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:serif="http://www.serif.com/" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2;">
-    <g transform="matrix(0.91778,0,0,0.91778,1.940133,0.37613)">
-        <circle cx="9.692" cy="22.308" r="9.692" style="fill:rgb(255,8,8);"/>
-    </g>
-    <g transform="matrix(1.38964,0,0,1.547151,-367.220055,-394.720729)">
-        <use xlink:href="#_Image1" x="277" y="256" width="6px" height="16px"/>
-    </g>
-    <g transform="matrix(1.38964,0,0,1.547151,-366.826582,-394.720729)">
-        <use xlink:href="#_Image2" x="272" y="261" width="16px" height="6px"/>
-    </g>
-    <defs>
-        <image id="_Image1" width="6px" height="16px" xlink:href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAYAAAAQCAYAAAA1Qw7OAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAU0lEQVQYlWNgwAf+///P8P/7963/v38/8v/79wwGBgYGFiR5cwYGBmEGBoZDDAwMDExIEjD2P8olmKlnFFUkfvxgRFKAooMJXQI5rJZCFdxkwAcAbfgdQDR5srgAAAAASUVORK5CYII="/>
-        <image id="_Image2" width="16px" height="6px" xlink:href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAGCAYAAADKfB7nAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAV0lEQVQYlWNgoBAwMjAwMPz//l2ZgYFBm4GB4T8SZkDjo+O/jJyc+1mgCgMYGBh6SLT8BwMDAycTBa7/z8CA8IIgAwODKIwPpZExNrH/jJyclyhwAAQAAEh7FuVJ0IaXAAAAAElFTkSuQmCC"/>
-    </defs>
-</svg>
+<svg width="115" height="92" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" overflow="hidden"><defs><clipPath id="clip0"><rect x="1211" y="716" width="115" height="92"/></clipPath></defs><g clip-path="url(#clip0)" transform="translate(-1211 -716)"><path d="M1211 745C1211 728.984 1223.76 716 1239.5 716 1255.24 716 1268 728.984 1268 745 1268 761.016 1255.24 774 1239.5 774 1223.76 774 1211 761.016 1211 745Z" fill="#FFC000" fill-rule="evenodd"/><path d="M1268 770.855 1288.86 770.855 1288.86 750 1305.15 750 1305.15 770.855 1326 770.855 1326 787.145 1305.15 787.145 1305.15 808 1288.86 808 1288.86 787.145 1268 787.145Z" fill="#4472C4" fill-rule="evenodd"/></g></svg>

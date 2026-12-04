@@ -59,8 +59,14 @@
     "required": { "message": "Selecione um editor.", "description": "Explica por que a ação principal está desabilitada." },
     "list": { "message": "Editores disponíveis", "description": "Nome acessível da lista de editores." },
     "notice": { "message": "A Área mudou enquanto este diálogo estava aberto. Os editores disponíveis foram atualizados.", "description": "Aviso inline exibido após uma seleção obsoleta." },
+    "editor": {
+      "tomography": { "message": "Tomografia", "description": "Título do editor." },
+      "professional": { "message": "Profissional", "description": "Título do editor." },
+      "object_list": { "message": "Objetos", "description": "Título do editor." }
+    },
     "category": {
-      "visualization": { "message": "Visualização", "description": "Categoria de editor." },
+      "volume": { "message": "Volume", "description": "Categoria de editor." },
+      "professional": { "message": "Profissional", "description": "Categoria de editor." },
       "information": { "message": "Informações", "description": "Categoria de editor." },
       "general": { "message": "Geral", "description": "Categoria padrão de editor." }
     }
