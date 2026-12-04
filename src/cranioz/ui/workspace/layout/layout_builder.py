@@ -130,10 +130,11 @@ class LayoutBuilder:
         editors: list[Editor] = []
         for editor_id in editor_ids:
             _logger.debug("LayoutBuilder: Creating editor instance: %s", editor_id)
+            descriptor = self._editor_catalog.descriptor(editor_id)
             editor = self._registry.create(
                 editor_id,
                 editor_id=editor_id,
-                title=editor_id,
+                title=descriptor.title,
             )
             context = EditorContext(
                 editor_id=editor_id,

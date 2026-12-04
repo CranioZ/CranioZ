@@ -211,6 +211,14 @@ def _build_qss(tokens: ThemeTokens) -> str:
     area_side_bg = c.background_panel
     splitter_handle_bg = c.background_application
     area_radius = b.radius_panel
+    floating_glass_top = _compose_rgba(
+        c.background_elevated,
+        tokens.surfaces.opacity_toolbar,
+    )
+    floating_glass_bottom = _compose_rgba(
+        c.background_panel,
+        tokens.surfaces.opacity_toolbar,
+    )
 
     return f"""
 /* ----- Base ------------------------------------------------------ */
@@ -243,11 +251,11 @@ QSplitter::handle {{
 }}
 
 QSplitter::handle:horizontal {{
-    width: 8px;
+    width: 2px;
 }}
 
 QSplitter::handle:vertical {{
-    height: 8px;
+    height: 2px;
 }}
 
 /* ----- TopOverlay (Top Bar) -------------------------------------- */
@@ -357,6 +365,83 @@ QToolBar QToolButton:hover {{
 
 QToolBar QToolButton:pressed {{
     background-color: {c.interactive_pressed};
+}}
+
+/* ----- Floating glass surfaces ---------------------------------- */
+QWidget[surface="floating_glass"] {{
+    background: qlineargradient(
+        x1: 0, y1: 0, x2: 0, y2: 1,
+        stop: 0 {floating_glass_top},
+        stop: 0.18 {floating_glass_top},
+        stop: 1 {floating_glass_bottom}
+    );
+    border: {b.width_default}px solid {c.border_default};
+    border-radius: {b.radius_dialog}px;
+}}
+
+QWidget[class="editor-stack-switcher-section"],
+QWidget[class="editor-stack-tab"] {{
+    background: transparent;
+    border: none;
+}}
+
+QPushButton[role="editor-tab"] {{
+    background-color: transparent;
+    color: {c.text_secondary};
+    border: {b.width_default}px solid transparent;
+    border-bottom: {b.width_focus}px solid transparent;
+    border-radius: {b.radius_control}px;
+    min-height: 24px;
+    max-height: 24px;
+    padding: 0 {s.sm}px;
+    font-size: {t.size_caption}pt;
+    font-weight: {t.weight_medium};
+}}
+
+QPushButton[role="editor-tab"]:hover {{
+    background-color: {tokens.effects.hover_overlay};
+    color: {c.text_primary};
+    border-color: transparent;
+}}
+
+QPushButton[role="editor-tab"]:checked {{
+    background-color: {tokens.effects.hover_overlay};
+    color: {c.text_primary};
+    border: {b.width_default}px solid {c.border_subtle};
+    border-bottom: {b.width_focus}px solid {c.interactive_default};
+}}
+
+QPushButton[role="editor-tab"]:focus {{
+    border-color: {c.border_focus};
+}}
+
+QPushButton[role="editor-action"] {{
+    background-color: transparent;
+    color: {c.text_secondary};
+    border: {b.width_default}px solid transparent;
+    border-radius: {b.radius_control}px;
+    min-width: 20px;
+    max-width: 20px;
+    min-height: 20px;
+    max-height: 20px;
+    padding: 0;
+}}
+
+QPushButton[role="editor-action"]:hover {{
+    background-color: {tokens.effects.hover_overlay};
+    color: {c.text_primary};
+    border-color: {c.border_subtle};
+}}
+
+QPushButton[role="editor-action"]:pressed {{
+    background-color: {tokens.effects.selection_highlight};
+    border-color: {c.border_focus};
+}}
+
+QPushButton[role="editor-action"]:disabled {{
+    background-color: transparent;
+    color: {c.text_disabled};
+    border-color: transparent;
 }}
 
 /* ----- Buttons --------------------------------------------------- */
@@ -617,6 +702,60 @@ QComboBox QAbstractItemView {{
     border: {b.width_default}px solid {c.border_default};
     selection-background-color: {c.interactive_selected};
     selection-color: {c.text_inverse};
+}}
+
+/* ----- View overlay controls ------------------------------------- */
+QWidget[class="slice-control-overlay"] {{
+    background: transparent;
+}}
+
+QFrame[class="slice-control-panel"] {{
+    background-color: {c.background_panel};
+    border: {b.width_default}px solid {c.border_default};
+    border-radius: {b.radius_panel}px;
+}}
+
+QLabel[class="slice-control-value"] {{
+    background: transparent;
+    color: {c.text_secondary};
+    font-size: {t.size_caption}pt;
+}}
+
+QSlider[class="slice-control-slider"] {{
+    background: transparent;
+    min-height: 20px;
+    max-height: 20px;
+}}
+
+QSlider[class="slice-control-slider"]::groove:horizontal {{
+    height: 2px;
+    background-color: {c.background_input};
+    border: none;
+    border-radius: 1px;
+}}
+
+QSlider[class="slice-control-slider"]::sub-page:horizontal {{
+    height: 2px;
+    background-color: {c.interactive_default};
+    border-radius: 1px;
+}}
+
+QSlider[class="slice-control-slider"]::add-page:horizontal {{
+    height: 2px;
+    background: transparent;
+}}
+
+QSlider[class="slice-control-slider"]::handle:horizontal {{
+    width: 12px;
+    margin: -5px 0;
+    background-color: {c.text_primary};
+    border: {b.width_default}px solid {c.background_elevated};
+    border-radius: 6px;
+}}
+
+QSlider[class="slice-control-slider"]::handle:horizontal:hover {{
+    background-color: {c.interactive_hover};
+    border-color: {c.border_focus};
 }}
 
 /* ----- Labels ---------------------------------------------------- */

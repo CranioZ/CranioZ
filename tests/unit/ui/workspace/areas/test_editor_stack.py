@@ -1,5 +1,5 @@
 import pytest
-from PySide6.QtCore import QSize
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import QLabel, QPushButton, QSizePolicy, QTabWidget
 
 from cranioz.editors.core.editor.base_editor import Editor
@@ -52,6 +52,38 @@ def test_single_editor_stack_renders_one_materialized_editor(qtbot):
     assert stack._stack.count() == 1
     assert editor.content_calls == 1
     assert editor.activate_calls == 1
+
+
+def test_editor_tab_uses_localized_catalog_title(qtbot, monkeypatch):
+    editor = FakeEditor("editor.tomography")
+    editor.title = "Tomography"
+
+    def translate(key: str, source_text: str, **params: object) -> str:
+        del params
+        if key == "workspace.editor_tab.editor.tomography":
+            return "Tomografia"
+        return source_text
+
+    monkeypatch.setattr("cranioz.ui.workspace.areas.editor_stack.tr", translate)
+    stack = EditorStack((editor,), EditorStackOrientation.BOTTOM)
+    qtbot.addWidget(stack)
+
+    button = stack.findChild(QPushButton, "editor_stack.tab.editor.tomography.select")
+    assert button is not None
+    assert button.text() == "Tomografia"
+    assert button.toolTip() == "Tomografia"
+    assert button.accessibleName() == "Tomografia"
+
+
+def test_switcher_uses_reusable_floating_glass_surface(qtbot, editors):
+    stack = EditorStack(editors, EditorStackOrientation.BOTTOM)
+    qtbot.addWidget(stack)
+    switcher = stack.findChild(EditorStackSwitcher)
+
+    assert switcher is not None
+    assert switcher.property("surface") == "floating_glass"
+    assert switcher.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+    assert switcher.styleSheet() == ""
 
 
 def test_empty_editor_stack_keeps_tab_bar_controls(qtbot):

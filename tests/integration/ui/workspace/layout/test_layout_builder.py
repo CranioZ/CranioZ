@@ -207,6 +207,21 @@ def test_build_single_central_creates_editor(builder: LayoutBuilder) -> None:
     assert isinstance(editors[0], DummyEditor)
 
 
+def test_build_uses_catalog_title_instead_of_editor_id(
+    registry: EditorRegistry,
+) -> None:
+    catalog = EditorCatalog(registry, titles={"editor.patient": "Paciente"})
+    builder = LayoutBuilder(registry, catalog)
+    spec = _spec(
+        _area("area.central", Placement.CENTRAL, _leaf("editor.patient")),
+    )
+
+    editor = builder.build(spec).editors("area.central")[0]
+
+    assert editor.editor_id == "editor.patient"
+    assert editor.title == "Paciente"
+
+
 # ----- Building LEFT + CENTRAL + RIGHT ------------------------------
 
 

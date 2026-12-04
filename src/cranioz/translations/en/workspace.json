@@ -47,6 +47,13 @@
     "contribute": { "message": "Contribute", "description": "Placeholder: contribute." },
     "available_after_piece": { "message": "Available after {piece}.", "description": "Shown for placeholders of future features." }
   },
+  "editor_tab": {
+    "editor": {
+      "tomography": { "message": "Tomography", "description": "Tomography editor tab title." },
+      "professional": { "message": "Professional", "description": "Professional editor tab title." },
+      "object_list": { "message": "Objects", "description": "Object list editor tab title." }
+    }
+  },
   "add_editor": {
     "title": { "message": "Editor list", "description": "Title of the Editor-selection dialog." },
     "context": { "message": "Choose an editor to add to the {area} Area.", "description": "Context shown above the Editor list." },
