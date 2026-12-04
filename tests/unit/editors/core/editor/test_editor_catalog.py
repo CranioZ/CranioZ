@@ -198,10 +198,10 @@ def test_default_metadata_defines_user_facing_editors() -> None:
     professional = catalog.descriptor(PROFESSIONAL_EDITOR_ID)
     object_list = catalog.descriptor(OBJECT_LIST_EDITOR_ID)
 
-    assert tomography.category == "Visualization"
+    assert tomography.category == "Volume"
     assert tomography.title == "Tomography"
     assert tomography.tags == ("imaging", "dicom", "mpr", "3d")
-    assert professional.category == "Information"
+    assert professional.category == "Professional"
     assert professional.title == "Professional"
     assert professional.tags == ("profile", "settings")
     assert object_list.category == "Information"

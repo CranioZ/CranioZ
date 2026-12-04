@@ -59,8 +59,14 @@
     "required": { "message": "Select an editor.", "description": "Explains why the primary action is disabled." },
     "list": { "message": "Available editors", "description": "Accessible name for the Editor list." },
     "notice": { "message": "The Area changed while this dialog was open. The available editors were refreshed.", "description": "Inline notice shown after a stale selection." },
+    "editor": {
+      "tomography": { "message": "Tomography", "description": "Editor title." },
+      "professional": { "message": "Professional", "description": "Editor title." },
+      "object_list": { "message": "Objects", "description": "Editor title." }
+    },
     "category": {
-      "visualization": { "message": "Visualization", "description": "Editor category." },
+      "volume": { "message": "Volume", "description": "Editor category." },
+      "professional": { "message": "Professional", "description": "Editor category." },
       "information": { "message": "Information", "description": "Editor category." },
       "general": { "message": "General", "description": "Default Editor category." }
     }

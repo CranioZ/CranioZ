@@ -13,8 +13,8 @@ PLACEHOLDER_EDITOR_ID: Final = "editor.placeholder.no_flow"
 MESH_DEBUG_EDITOR_ID: Final = "editor.mesh_debug"
 
 EDITOR_CATEGORIES: Final[dict[str, str]] = {
-    TOMOGRAPHY_EDITOR_ID: "Visualization",
-    PROFESSIONAL_EDITOR_ID: "Information",
+    TOMOGRAPHY_EDITOR_ID: "Volume",
+    PROFESSIONAL_EDITOR_ID: "Professional",
     OBJECT_LIST_EDITOR_ID: "Information",
 }
 

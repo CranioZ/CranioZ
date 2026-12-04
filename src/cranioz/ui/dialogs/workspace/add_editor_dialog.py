@@ -69,13 +69,19 @@ class AddEditorDialog(SelectionDialogBase[EditorSelectionRequest]):
         self._categories = {
             descriptor.editor_id: descriptor.category for descriptor in editor_descriptors
         }
+        self._titles = {
+            descriptor.editor_id: descriptor.title for descriptor in editor_descriptors
+        }
         selection_items = tuple(
             SelectionItemDescriptor(
                 item_id=descriptor.editor_id,
-                title=descriptor.title,
+                title=tr(
+                    self._editor_title_key(descriptor.editor_id),
+                    descriptor.title,
+                ),
                 description=descriptor.description,
                 group=tr(self._category_key(descriptor.category), descriptor.category),
-                tags=(descriptor.category, *descriptor.tags),
+                tags=descriptor.tags,
                 enabled=descriptor.enabled,
                 reason=descriptor.reason,
             )
@@ -121,9 +127,9 @@ class AddEditorDialog(SelectionDialogBase[EditorSelectionRequest]):
     def retranslate_ui(self) -> None:
         super().retranslate_ui()
         for editor_id, category in self._categories.items():
-            self.selection_card(editor_id).set_group_text(
-                tr(self._category_key(category), category)
-            )
+            card = self.selection_card(editor_id)
+            card.set_group_text(tr(self._category_key(category), category))
+            card.set_title_text(tr(self._editor_title_key(editor_id), self._titles[editor_id]))
 
     def _request_from_selection(
         self,
@@ -138,5 +144,15 @@ class AddEditorDialog(SelectionDialogBase[EditorSelectionRequest]):
 
     @staticmethod
     def _category_key(category: str) -> str:
-        slug = "_".join(part for part in re.split(r"[^a-z0-9]+", category.casefold()) if part)
-        return f"workspace.add_editor.category.{slug or 'general'}"
+        return f"workspace.add_editor.category.{AddEditorDialog._translation_slug(category)}"
+
+    @staticmethod
+    def _editor_title_key(editor_id: str) -> str:
+        identifier = editor_id.removeprefix("editor.")
+        slug = AddEditorDialog._translation_slug(identifier)
+        return f"workspace.add_editor.editor.{slug}"
+
+    @staticmethod
+    def _translation_slug(value: str) -> str:
+        parts = (part for part in re.split(r"[^a-z0-9]+", value.casefold()) if part)
+        return "_".join(parts) or "general"
