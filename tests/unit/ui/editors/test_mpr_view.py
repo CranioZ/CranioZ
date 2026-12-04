@@ -22,6 +22,10 @@ from datetime import UTC, datetime
 
 import numpy as np
 import pytest
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+from PySide6.QtGui import QMouseEvent
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QLabel, QSlider, QWidget
 
 pytest.importorskip("vtk")
 pytest.importorskip("vtkmodules.qt")
@@ -31,6 +35,7 @@ from cranioz.domain.imaging.volume import IntensityScale, Volume
 from cranioz.domain.imaging.volume_geometry import VolumeGeometry
 from cranioz.domain.imaging.volume_provenance import VolumeProvenance
 from cranioz.editors.views.mpr_viewer.view import MPRView
+from cranioz.ui.widgets.sliders import SliceControl
 
 
 def _make_volume() -> Volume:
@@ -162,3 +167,101 @@ def test_mpr_view_set_slice_clamps_to_range(qtbot) -> None:
 
     view.set_slice(10000)
     assert view.get_slice() == view.get_max_slice()
+
+
+@pytest.mark.qt
+def test_mpr_view_slice_control_floats_over_full_viewport(qtbot) -> None:
+    view = MPRView(view_id="view.axial", view_type="axial")
+    widget = view.content_widget()
+    qtbot.addWidget(widget)
+    widget.resize(640, 480)
+    widget.show()
+    qtbot.wait(10)
+
+    image = widget.findChild(QLabel, "mpr.view.view.axial.image")
+    control = widget.findChild(SliceControl)
+
+    assert image is not None
+    assert control is not None
+    assert widget.findChild(QWidget, "mpr.view.view.axial.slider_row") is None
+    assert image.geometry() == widget.rect()
+    assert control.parentWidget() is widget
+    assert abs(control.geometry().center().x() - widget.rect().center().x()) <= 1
+    assert control.geometry().bottom() == widget.rect().bottom()
+
+
+@pytest.mark.qt
+def test_mpr_view_slider_and_slice_state_stay_in_sync(qtbot) -> None:
+    volume = _make_volume()
+    view = MPRView(view_id="view.axial", view_type="axial")
+    widget = view.content_widget()
+    qtbot.addWidget(widget)
+    view.set_volume(volume)
+
+    slider = widget.findChild(QSlider, "mpr.view.view.axial.slider")
+    assert slider is not None
+    assert slider.maximum() == view.get_max_slice()
+
+    slider.setValue(1)
+    assert view.get_slice() == 1
+
+    view.set_slice(3)
+    assert slider.value() == 3
+
+
+@pytest.mark.qt
+def test_mpr_view_click_reveals_slice_control(qtbot) -> None:
+    view = MPRView(view_id="view.axial", view_type="axial")
+    widget = view.content_widget()
+    qtbot.addWidget(widget)
+    widget.resize(640, 480)
+    widget.show()
+    qtbot.wait(10)
+
+    image = widget.findChild(QLabel, "mpr.view.view.axial.image")
+    control = widget.findChild(SliceControl)
+    assert image is not None
+    assert control is not None
+    assert control.opacity == pytest.approx(0.32)
+
+    QTest.mouseClick(
+        image,
+        Qt.MouseButton.LeftButton,
+        pos=image.rect().center(),
+    )
+
+    qtbot.waitUntil(lambda: control.opacity > 0.99, timeout=500)
+
+
+@pytest.mark.qt
+def test_mpr_view_pointer_near_control_reveals_it(qtbot) -> None:
+    view = MPRView(view_id="view.axial", view_type="axial")
+    widget = view.content_widget()
+    qtbot.addWidget(widget)
+    widget.resize(640, 480)
+    widget.show()
+    qtbot.wait(10)
+
+    image = widget.findChild(QLabel, "mpr.view.view.axial.image")
+    control = widget.findChild(SliceControl)
+    assert image is not None
+    assert control is not None
+
+    near_position = QPoint(
+        control.geometry().right() + 10,
+        control.geometry().center().y(),
+    )
+    QApplication.sendEvent(
+        image,
+        QMouseEvent(
+            QEvent.Type.MouseMove,
+            QPointF(near_position),
+            QPointF(image.mapToGlobal(near_position)),
+            Qt.MouseButton.NoButton,
+            Qt.MouseButton.NoButton,
+            Qt.KeyboardModifier.NoModifier,
+        ),
+    )
+
+    qtbot.waitUntil(lambda: control.pointer_is_near, timeout=500)
+    qtbot.waitUntil(lambda: control.opacity > 0.99, timeout=500)

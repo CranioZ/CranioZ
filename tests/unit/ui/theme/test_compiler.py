@@ -229,6 +229,16 @@ def test_qss_contains_home_button_variants() -> None:
     assert 'QPushButton[class="sidebar-item"]' in qss
 
 
+def test_qss_contains_reusable_floating_glass_surface() -> None:
+    compiler = ThemeCompiler()
+
+    for tokens in (DARK_TOKENS, LIGHT_TOKENS):
+        qss = compiler.compile(tokens).qss
+        assert 'QWidget[surface="floating_glass"]' in qss
+        assert "qlineargradient" in qss
+        assert 'QPushButton[role="editor-tab"]:checked' in qss
+
+
 def test_qss_contains_compact_collapsible_section_padding() -> None:
     qss = ThemeCompiler().compile(DARK_TOKENS).qss
 

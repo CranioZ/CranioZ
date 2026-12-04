@@ -47,6 +47,13 @@
     "contribute": { "message": "Contribuir", "description": "Placeholder: contribuir." },
     "available_after_piece": { "message": "Disponível após {piece}.", "description": "Exibido para placeholders de funcionalidades futuras." }
   },
+  "editor_tab": {
+    "editor": {
+      "tomography": { "message": "Tomografia", "description": "Título da aba do editor de tomografia." },
+      "professional": { "message": "Profissional", "description": "Título da aba do editor profissional." },
+      "object_list": { "message": "Objetos", "description": "Título da aba do editor de objetos." }
+    }
+  },
   "add_editor": {
     "title": { "message": "Lista de editores", "description": "Título do diálogo de seleção de editor." },
     "context": { "message": "Escolha um editor para adicionar à Área {area}.", "description": "Contexto exibido acima da lista de editores." },

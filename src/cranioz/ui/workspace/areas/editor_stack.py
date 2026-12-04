@@ -16,6 +16,7 @@ dispose() fires once per Editor when the stack is disposed.
 from __future__ import annotations
 
 import logging
+import re
 
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QResizeEvent, QShowEvent
@@ -35,6 +36,13 @@ from cranioz.ui.icons.provider import IconProvider
 from cranioz.ui.workspace.areas.editor_layout_spec import EditorStackOrientation
 
 _logger = logging.getLogger(__name__)
+
+
+def _editor_tab_title(editor: Editor) -> str:
+    """Return the localized display title for an Editor tab."""
+    identifier = editor.editor_id.removeprefix("editor.")
+    slug = "_".join(part for part in re.split(r"[^a-z0-9]+", identifier.casefold()) if part)
+    return tr(f"workspace.editor_tab.editor.{slug}", editor.title)
 
 
 class EditorStackSwitcher(QWidget):
@@ -61,6 +69,8 @@ class EditorStackSwitcher(QWidget):
         self._orientation = orientation
         self._icon_provider = icon_provider
         self.setProperty("class", "editor-stack-switcher")
+        self.setProperty("surface", "floating_glass")
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self._buttons: dict[str, QPushButton] = {}
         self._tabs: dict[str, QWidget] = {}
@@ -81,6 +91,7 @@ class EditorStackSwitcher(QWidget):
         self._layout.setSpacing(4)
 
         self._tabs_widget = QWidget(self)
+        self._tabs_widget.setProperty("class", "editor-stack-switcher-section")
         if orientation in (EditorStackOrientation.TOP, EditorStackOrientation.BOTTOM):
             self._tabs_layout: QHBoxLayout | QVBoxLayout = QHBoxLayout(self._tabs_widget)
         else:
@@ -90,6 +101,7 @@ class EditorStackSwitcher(QWidget):
         self._tabs_layout.addStretch(1)
 
         self._controls_widget = QWidget(self)
+        self._controls_widget.setProperty("class", "editor-stack-switcher-section")
         if orientation in (EditorStackOrientation.TOP, EditorStackOrientation.BOTTOM):
             controls_layout: QHBoxLayout | QVBoxLayout = QHBoxLayout(self._controls_widget)
         else:
@@ -136,44 +148,22 @@ class EditorStackSwitcher(QWidget):
         self._layout.addWidget(self._tabs_widget, 1)
         self._layout.addWidget(self._controls_widget)
 
-        # Floating Tab Bar surface and actions.
-        self.setStyleSheet("""
-            QWidget[class="editor-stack-switcher"] {
-                background-color: #252526;
-                border-radius: 8px;
-            }
-            QPushButton {
-                background-color: transparent;
-                color: #A8A8A8;
-                border: 1px solid transparent;
-                border-radius: 4px;
-                padding: 4px 12px;
-                font-size: 13px;
-            }
-            QPushButton:hover {
-                background-color: #3A3A3C;
-                color: #E8E8E8;
-            }
-            QPushButton:checked {
-                background-color: #1F5FCC;
-                color: #FFFFFF;
-                border: 1px solid #4A90D9;
-            }
-        """)
-
     def add_editor(self, editor: Editor) -> None:
         tab = QWidget(self)
         tab.setObjectName(f"editor_stack.tab.{editor.editor_id}")
+        tab.setProperty("class", "editor-stack-tab")
         tab_layout = QHBoxLayout(tab)
         tab_layout.setContentsMargins(0, 0, 0, 0)
         tab_layout.setSpacing(0)
 
         btn = QPushButton(tab)
         btn.setObjectName(f"editor_stack.tab.{editor.editor_id}.select")
+        btn.setProperty("role", "editor-tab")
         btn.setCheckable(True)
-        btn.setText(editor.title)
-        btn.setToolTip(editor.title)
-        btn.setAccessibleName(editor.title)
+        title = _editor_tab_title(editor)
+        btn.setText(title)
+        btn.setToolTip(title)
+        btn.setAccessibleName(title)
         btn.setFixedHeight(24)
 
         if self._icon_provider is not None:
@@ -271,6 +261,7 @@ class EditorStackSwitcher(QWidget):
     ) -> QPushButton:
         button = QPushButton(parent)
         button.setObjectName(object_name)
+        button.setProperty("role", "editor-action")
         button.setFlat(True)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
         button.setFixedSize(20, 20)

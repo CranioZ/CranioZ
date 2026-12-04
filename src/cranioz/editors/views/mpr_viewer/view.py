@@ -48,9 +48,9 @@ Architectural notes:
   with the Compatibility Profile so the 3D view works.
 
 The display plane is locked: the user cannot pan, zoom, or rotate
-the image. Navigation between slices is done via the slider at the
-bottom of the widget. The slider value is kept in sync with the
-current slice index.
+the image. Navigation between slices is done via a compact slider
+that floats over the center-bottom of the viewport. The slider value
+is kept in sync with the current slice index.
 
 Block 5.5 note: the View-level Toolbars (Tools on the LEFT,
 Display on the RIGHT) are temporarily disabled to reduce visual
@@ -74,10 +74,8 @@ import numpy as np
 from PySide6.QtCore import QObject, Qt, Signal, SignalInstance
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
-    QHBoxLayout,
+    QGridLayout,
     QLabel,
-    QSlider,
-    QVBoxLayout,
     QWidget,
 )
 from vtkmodules.util.numpy_support import vtk_to_numpy
@@ -87,6 +85,7 @@ from cranioz.domain.imaging.volume import Volume
 from cranioz.editors.core.view.view import View
 from cranioz.infrastructure.visualization.vtk_image_adapter import VtkImageAdapter
 from cranioz.ui.toolbars.specification import ToolbarSpec
+from cranioz.ui.widgets.sliders import SliceControl
 
 _logger = logging.getLogger(__name__)
 
@@ -136,8 +135,7 @@ class MPRView(View):
 
         self._container: QWidget | None = None
         self._image_label: QLabel | None = None
-        self._slider: QSlider | None = None
-        self._slice_label: QLabel | None = None
+        self._slice_control: SliceControl | None = None
 
     @property
     def slice_changed(self) -> SignalInstance:
@@ -186,7 +184,6 @@ class MPRView(View):
         self._slice_index = new_index
         self._render_slice()
         self._sync_slider()
-        self._sync_label()
         self._signals.slice_changed.emit(new_index)
 
     def get_slice(self) -> int:
@@ -209,8 +206,7 @@ class MPRView(View):
             self._container = None
         self._volume = None
         self._volume_set = False
-        self._slider = None
-        self._slice_label = None
+        self._slice_control = None
         self._image_label = None
 
     # ----- Slice extraction ----------------------------------------
@@ -448,29 +444,15 @@ class MPRView(View):
         image_label.setPixmap(pixmap)
 
     def _update_slider_range(self) -> None:
-        slider = self._slider
-        if slider is None:
+        slice_control = self._slice_control
+        if slice_control is None:
             return
-        slider.blockSignals(True)
-        slider.setMinimum(0)
-        slider.setMaximum(self._max_slice)
-        slider.setValue(self._slice_index)
-        slider.blockSignals(False)
-        self._sync_label()
+        slice_control.set_range(0, self._max_slice, self._slice_index)
 
     def _sync_slider(self) -> None:
-        slider = self._slider
-        if slider is None:
-            return
-        slider.blockSignals(True)
-        slider.setValue(self._slice_index)
-        slider.blockSignals(False)
-
-    def _sync_label(self) -> None:
-        label = self._slice_label
-        if label is None:
-            return
-        label.setText(f"{self._slice_index + 1} / {self._max_slice + 1}")
+        slice_control = self._slice_control
+        if slice_control is not None:
+            slice_control.set_value(self._slice_index)
 
     def _on_slider_value_changed(self, value: int) -> None:
         if not self._volume_set:
@@ -485,9 +467,9 @@ class MPRView(View):
         container.setObjectName(f"mpr.view.{self.view_id}")
         container.setMinimumSize(1, 1)
 
-        outer_layout = QVBoxLayout(container)
-        outer_layout.setContentsMargins(0, 0, 0, 0)
-        outer_layout.setSpacing(0)
+        viewport_layout = QGridLayout(container)
+        viewport_layout.setContentsMargins(0, 0, 0, 0)
+        viewport_layout.setSpacing(0)
 
         image_label = QLabel()
         image_label.setObjectName(f"mpr.view.{self.view_id}.image")
@@ -495,37 +477,26 @@ class MPRView(View):
         image_label.setStyleSheet("background-color: black;")
         image_label.setMinimumSize(1, 1)
 
-        slider_row = QWidget()
-        slider_row.setObjectName(f"mpr.view.{self.view_id}.slider_row")
-        slider_row.setFixedHeight(28)
-        slider_layout = QHBoxLayout(slider_row)
-        slider_layout.setContentsMargins(8, 2, 8, 2)
-        slider_layout.setSpacing(8)
+        slice_control = SliceControl(
+            container,
+            object_name_prefix=f"mpr.view.{self.view_id}",
+        )
+        slice_control.value_changed.connect(self._on_slider_value_changed)
+        slice_control.watch_view(container)
+        slice_control.watch_view(image_label)
 
-        slice_label = QLabel("0 / 0")
-        slice_label.setObjectName(f"mpr.view.{self.view_id}.slice_label")
-        slice_label.setMinimumWidth(60)
-        slice_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-
-        slider = QSlider(Qt.Orientation.Horizontal)
-        slider.setObjectName(f"mpr.view.{self.view_id}.slider")
-        slider.setMinimum(0)
-        slider.setMaximum(0)
-        slider.setValue(0)
-        slider.setSingleStep(1)
-        slider.setPageStep(10)
-        slider.valueChanged.connect(self._on_slider_value_changed)
-
-        slider_layout.addWidget(slice_label)
-        slider_layout.addWidget(slider, stretch=1)
-
-        outer_layout.addWidget(image_label, stretch=1)
-        outer_layout.addWidget(slider_row, stretch=0)
+        viewport_layout.addWidget(image_label, 0, 0)
+        viewport_layout.addWidget(
+            slice_control,
+            0,
+            0,
+            Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom,
+        )
+        slice_control.raise_()
 
         self._container = container
         self._image_label = image_label
-        self._slice_label = slice_label
-        self._slider = slider
+        self._slice_control = slice_control
 
     def toolbar_specs(self) -> list[ToolbarSpec]:
         """Return the View-level Toolbar specs.
