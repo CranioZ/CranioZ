@@ -49,11 +49,69 @@ def test_single_editor_materializes_an_editor_stack(
     assert widget.findChild(QSplitter) is None
 
 
-def test_non_central_area_hides_editor_tab_bar(
+def test_left_area_shows_docked_top_editor_tab_bar(
     qtbot: QtBot,
     renderer: AreaLayoutRenderer,
 ) -> None:
     area = Area(area_id="area.left", title="Left", placement=Placement.LEFT)
+    area.add_editor(DummyEditor(editor_id="editor.a"))
+    content_widgets: dict[str, QWidget] = {}
+
+    widget = renderer.render(area, content_widgets)
+    qtbot.addWidget(widget)
+    widget.resize(320, 480)
+    widget.show()
+    qtbot.wait(0)
+
+    assert isinstance(widget, EditorStack)
+    assert not widget._switcher.isHidden()
+    assert widget._switcher.property("docked") is True
+    assert widget._switcher.width() == widget.width()
+    assert widget._switcher.geometry().bottom() < widget._stack.geometry().top()
+    assert widget.findChild(QPushButton, "editor_stack.add") is not None
+    assert widget.findChild(QPushButton, "editor_stack.split.horizontal") is None
+    assert widget.findChild(QPushButton, "editor_stack.split.vertical") is None
+
+
+def test_left_area_stack_places_all_tabs_in_the_docked_bar(
+    qtbot: QtBot,
+    renderer: AreaLayoutRenderer,
+) -> None:
+    area = Area(area_id="area.left", title="Left", placement=Placement.LEFT)
+    area.add_editor(DummyEditor(editor_id="editor.a"))
+    area.add_editor(DummyEditor(editor_id="editor.b"))
+    area.set_editor_layout_spec(
+        EditorLayoutSpec.stack(
+            children=(
+                EditorLayoutSpec.leaf("editor.a"),
+                EditorLayoutSpec.leaf("editor.b"),
+            ),
+            direction=SplitDirection.HORIZONTAL,
+            orientation=EditorStackOrientation.BOTTOM,
+        )
+    )
+    content_widgets: dict[str, QWidget] = {}
+
+    widget = renderer.render(area, content_widgets)
+    qtbot.addWidget(widget)
+
+    assert isinstance(widget, EditorStack)
+    assert widget._switcher.property("docked") is True
+    assert widget._switcher.findChild(
+        QPushButton,
+        "editor_stack.tab.editor.a.select",
+    ) is not None
+    assert widget._switcher.findChild(
+        QPushButton,
+        "editor_stack.tab.editor.b.select",
+    ) is not None
+
+
+def test_non_central_area_without_tab_bar_hides_switcher(
+    qtbot: QtBot,
+    renderer: AreaLayoutRenderer,
+) -> None:
+    area = Area(area_id="area.right", title="Right", placement=Placement.RIGHT)
     area.add_editor(DummyEditor(editor_id="editor.a"))
     content_widgets: dict[str, QWidget] = {}
 

@@ -204,7 +204,7 @@ def test_default_metadata_defines_user_facing_editors() -> None:
     assert professional.category == "Professional"
     assert professional.title == "Professional"
     assert professional.tags == ("profile", "settings")
-    assert object_list.category == "Information"
+    assert object_list.category == "Lists"
     assert object_list.title == "Objects"
     assert object_list.tags == ("scene", "objects", "outliner", "left")
 

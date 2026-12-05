@@ -254,6 +254,26 @@ def test_tab_bar_floats_inside_the_editor_stack(qtbot, editors):
     assert switcher.y() < stack._stack.geometry().bottom()
 
 
+def test_docked_top_switcher_reserves_a_full_width_bar(qtbot, editors):
+    stack = EditorStack(
+        editors,
+        EditorStackOrientation.TOP,
+        docked_switcher=True,
+    )
+    qtbot.addWidget(stack)
+    stack.resize(640, 420)
+    stack.show()
+    qtbot.wait(0)
+
+    switcher = stack.findChild(EditorStackSwitcher)
+    assert switcher is not None
+    assert switcher.property("docked") is True
+    assert switcher.property("surface") is None
+    assert switcher.geometry().top() == 0
+    assert switcher.width() == stack.width()
+    assert switcher.geometry().bottom() < stack._stack.geometry().top()
+
+
 def test_switcher_can_be_hidden_without_hiding_editor_content(qtbot, editors):
     stack = EditorStack(
         editors,

@@ -74,7 +74,7 @@
     "category": {
       "volume": { "message": "Volume", "description": "Categoria de editor." },
       "professional": { "message": "Profissional", "description": "Categoria de editor." },
-      "information": { "message": "Informações", "description": "Categoria de editor." },
+      "lists": { "message": "Listas", "description": "Categoria de editor." },
       "general": { "message": "Geral", "description": "Categoria padrão de editor." }
     }
   },
