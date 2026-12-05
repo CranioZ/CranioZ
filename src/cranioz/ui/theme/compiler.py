@@ -403,6 +403,13 @@ QWidget[class="editor-stack-tab"] {{
     border: none;
 }}
 
+QWidget[class="editor-stack-switcher"][docked="true"] {{
+    background-color: {area_side_bg};
+    border: none;
+    border-bottom: {b.width_default}px solid {c.border_subtle};
+    border-radius: 0;
+}}
+
 QPushButton[role="editor-tab"] {{
     background-color: transparent;
     color: {c.text_secondary};
@@ -427,6 +434,12 @@ QPushButton[role="editor-tab"]:checked {{
     color: {c.text_primary};
     border: {b.width_default}px solid {c.border_subtle};
     border-bottom: {b.width_focus}px solid {c.interactive_default};
+}}
+
+QWidget[class="editor-stack-switcher"][docked="true"] QPushButton[role="editor-tab"]:checked {{
+    background-color: {c.interactive_default};
+    color: {c.text_inverse};
+    border-color: {c.interactive_default};
 }}
 
 QPushButton[role="editor-tab"]:focus {{

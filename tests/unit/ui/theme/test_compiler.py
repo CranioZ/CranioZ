@@ -243,6 +243,7 @@ def test_qss_contains_reusable_floating_glass_surface() -> None:
         assert "border: none;" in top_bar_rule
         assert "qlineargradient" in qss
         assert 'QWidget[class="top-overlay-content"]' in qss
+        assert 'QWidget[class="editor-stack-switcher"][docked="true"]' in qss
         assert 'QPushButton[role="editor-tab"]:checked' in qss
         assert "QFrame#top_overlay" not in qss
 

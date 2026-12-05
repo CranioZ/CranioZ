@@ -63,13 +63,17 @@ class EditorStackSwitcher(QWidget):
         orientation: EditorStackOrientation,
         icon_provider: IconProvider | None,
         *,
+        docked: bool = False,
+        show_split_controls: bool = True,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self._orientation = orientation
         self._icon_provider = icon_provider
         self.setProperty("class", "editor-stack-switcher")
-        self.setProperty("surface", "floating_glass")
+        self.setProperty("docked", docked)
+        if not docked:
+            self.setProperty("surface", "floating_glass")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self._buttons: dict[str, QPushButton] = {}
         self._tabs: dict[str, QWidget] = {}
@@ -86,8 +90,8 @@ class EditorStackSwitcher(QWidget):
             self._layout = QVBoxLayout(self)
             self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
 
-        self._layout.setContentsMargins(4, 4, 4, 4)
-        self._layout.setSpacing(4)
+        self._layout.setContentsMargins(2, 2, 2, 2)
+        self._layout.setSpacing(2)
 
         self._tabs_widget = QWidget(self)
         self._tabs_widget.setProperty("class", "editor-stack-switcher-section")
@@ -108,8 +112,26 @@ class EditorStackSwitcher(QWidget):
         controls_layout.setContentsMargins(0, 0, 0, 0)
         controls_layout.setSpacing(2)
 
-        # Split controls first, then Add. Final order (left to right):
-        # [Split Horizontal] [Split Vertical] [+].
+        if show_split_controls:
+            self._build_split_controls(controls_layout)
+
+        self._add_button = self._make_action_button(
+            icon_name="plus",
+            object_name="editor_stack.add",
+            tooltip=tr("workspace.editor_tab.add", "Add editor"),
+            parent=self._controls_widget,
+        )
+        self._add_button.clicked.connect(self.add_requested)
+        controls_layout.addWidget(self._add_button)
+
+        self._layout.addWidget(self._tabs_widget, 1)
+        self._layout.addWidget(self._controls_widget)
+
+    def _build_split_controls(
+        self,
+        controls_layout: QHBoxLayout | QVBoxLayout,
+    ) -> None:
+        """Build the horizontal and vertical split actions."""
         for icon_name, object_name, tooltip in (
             (
                 "split_horizontal",
@@ -134,18 +156,6 @@ class EditorStackSwitcher(QWidget):
             )
             self._split_buttons[icon_name] = button
             controls_layout.addWidget(button)
-
-        self._add_button = self._make_action_button(
-            icon_name="plus",
-            object_name="editor_stack.add",
-            tooltip=tr("workspace.editor_tab.add", "Add editor"),
-            parent=self._controls_widget,
-        )
-        self._add_button.clicked.connect(self.add_requested)
-        controls_layout.addWidget(self._add_button)
-
-        self._layout.addWidget(self._tabs_widget, 1)
-        self._layout.addWidget(self._controls_widget)
 
     def add_editor(self, editor: Editor) -> None:
         tab = QWidget(self)
@@ -290,6 +300,8 @@ class EditorStack(QWidget):
         area_id: str = "",
         add_enabled: bool = True,
         show_switcher: bool = True,
+        docked_switcher: bool = False,
+        show_split_controls: bool = True,
         icon_provider: IconProvider | None = None,
         empty_text: str = "",
         parent: QWidget | None = None,
@@ -302,6 +314,10 @@ class EditorStack(QWidget):
         self._empty_text = empty_text
         self._overlay_margin = 8
         self._show_switcher = show_switcher
+        self._docked_switcher = docked_switcher and orientation in (
+            EditorStackOrientation.TOP,
+            EditorStackOrientation.BOTTOM,
+        )
         # CORREÇÃO: Inicializa como None para que _set_active não pule a
         # primeira ativação devido à verificação de "já é o ativo".
         self._active_editor_id: str | None = None
@@ -312,6 +328,8 @@ class EditorStack(QWidget):
         self._switcher = EditorStackSwitcher(
             orientation,
             icon_provider,
+            docked=self._docked_switcher,
+            show_split_controls=show_split_controls,
             parent=self,
         )
         self._switcher.setVisible(show_switcher)
@@ -347,6 +365,8 @@ class EditorStack(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
+        if self._docked_switcher and self._show_switcher:
+            outer.addWidget(self._switcher)
         outer.addWidget(self._stack, 1)
         self._stack.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self._stack.setMinimumSize(0, 0)
@@ -360,7 +380,7 @@ class EditorStack(QWidget):
         self._position_switcher()
 
     def _position_switcher(self) -> None:
-        if not self._show_switcher:
+        if not self._show_switcher or self._docked_switcher:
             return
         self._switcher.ensurePolished()
         hint = self._switcher.sizeHint()
