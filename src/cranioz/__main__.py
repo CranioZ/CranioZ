@@ -154,6 +154,7 @@ from cranioz.modules.core.registry import (  # noqa: E402
 from cranioz.ui.icons import (  # noqa: E402
     SvgIconProvider,
     UnicodeIconProvider,
+    app_icon,
     default_svg_icons_root,
 )
 from cranioz.ui.main_window import MainWindow  # noqa: E402
@@ -366,6 +367,7 @@ def main() -> int:
             "AA_ShareOpenGLContexts were not applied. VTK may fail "
             "to create an OpenGL context."
         )
+    app.setWindowIcon(app_icon())
 
     # ----- Application paths -----------------------------------------
     app_paths = AppPathResolver()

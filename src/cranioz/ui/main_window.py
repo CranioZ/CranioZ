@@ -46,6 +46,7 @@ from cranioz.infrastructure.scene.scene_query_adapter import SceneQueryAdapter
 from cranioz.ui.home.home_page import HomePage
 from cranioz.ui.home.project_management_page import ProjectManagementPage
 from cranioz.ui.icons.provider import IconProvider
+from cranioz.ui.icons.svg import app_icon
 from cranioz.ui.theme.service import ThemeService
 from cranioz.ui.tools.registry.tool_registry import ToolRegistry
 from cranioz.ui.workspace.areas.placement import Placement
@@ -266,9 +267,7 @@ class MainWindow(QMainWindow):
         self._connect_project_management_signals()
         self._dispatch_flow_loading()
 
-        self.setWindowTitle(self._tr("core.app.name", "CranioZ"))
-        self.resize(1000, 650)
-        self._update_window_control_state()
+        self._configure_initial_window_state()
 
     def _configure_scene_services(
         self,
@@ -285,6 +284,12 @@ class MainWindow(QMainWindow):
             self._autosave_timer = QTimer(self)
             self._autosave_timer.setInterval(AUTOSAVE_INTERVAL_MS)
             self._autosave_timer.timeout.connect(self._on_autosave_tick)
+
+    def _configure_initial_window_state(self) -> None:
+        self.setWindowIcon(app_icon())
+        self.setWindowTitle(self._tr("core.app.name", "CranioZ"))
+        self.resize(1000, 650)
+        self._update_window_control_state()
 
     # ----- Redimensionamento Nativo (Qt 6) ---------------------------
     # (idêntico ao original; omitido aqui por brevidade — NÃO MUDA)

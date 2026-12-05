@@ -165,6 +165,10 @@ def test_window_has_expected_title(window: MainWindow) -> None:
     assert window.windowTitle() == "CranioZ"
 
 
+def test_window_uses_application_icon(window: MainWindow) -> None:
+    assert window.windowIcon().isNull() is False
+
+
 # ----- Open project -------------------------------------------------
 
 
