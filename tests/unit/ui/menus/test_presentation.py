@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, QPointF, Qt
+from PySide6.QtGui import QEnterEvent
 from PySide6.QtWidgets import QLabel, QMenu, QWidget, QWidgetAction
 from pytestqt.qtbot import QtBot
 
@@ -144,6 +145,13 @@ def _action_by_name(menu: QMenu, object_name: str) -> QWidgetAction:
     raise AssertionError(f"menu action not found: {object_name}")
 
 
+def _row_surface(row: _MenuRow) -> QWidget:
+    object_name = row.objectName().removesuffix(".row") + ".surface"
+    surface = row.findChild(QWidget, object_name)
+    assert surface is not None
+    return surface
+
+
 def test_rows_render_icon_label_and_shortcut_columns(
     qtbot: QtBot,
     presenter: QtMenuPresenter,
@@ -159,6 +167,8 @@ def test_rows_render_icon_label_and_shortcut_columns(
     label = row.findChild(QLabel, "menu.item.new.label")
     shortcut = row.findChild(QLabel, "menu.item.new.shortcut")
 
+    assert row.testAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+    assert _row_surface(row).testAttribute(Qt.WidgetAttribute.WA_StyledBackground)
     assert icon_slot is not None
     assert icon_slot.width() == theme_service.tokens().dimensions.icon_size
     assert label is not None
@@ -166,6 +176,26 @@ def test_rows_render_icon_label_and_shortcut_columns(
     assert shortcut is not None
     assert shortcut.text() == "Ctrl+N"
     assert action.shortcut().isEmpty()
+
+
+def test_highlight_surface_is_inset_from_all_row_edges(
+    qtbot: QtBot,
+    presenter: QtMenuPresenter,
+) -> None:
+    menu = presenter.create_menu("menu.main")
+    qtbot.addWidget(menu)
+    menu.show()
+    qtbot.waitExposed(menu)
+
+    action = _action_by_name(menu, "menu.item.new")
+    row = action.defaultWidget()
+    assert isinstance(row, _MenuRow)
+    surface = _row_surface(row)
+
+    assert surface.geometry().left() > 0
+    assert surface.geometry().top() > 0
+    assert surface.geometry().right() < row.rect().right()
+    assert surface.geometry().bottom() < row.rect().bottom()
 
 
 def test_action_state_controls_enabled_checked_and_visible(
@@ -182,6 +212,7 @@ def test_action_state_controls_enabled_checked_and_visible(
     indicator = toggle_row.findChild(QLabel, "menu.item.toggle.indicator")
     assert indicator is not None
     assert indicator.text() == "\u2713"
+    assert "background-color: transparent" in _row_surface(toggle_row).styleSheet()
 
     more = _action_by_name(menu, "menu.item.more")
     submenu = more.menu()
@@ -210,6 +241,33 @@ def test_action_state_controls_enabled_checked_and_visible(
     shortcut = toggle_row.findChild(QLabel, "menu.item.toggle.shortcut")
     assert shortcut is not None
     assert shortcut.text() == "Ctrl+G"
+
+
+def test_transient_highlight_uses_hover_color(
+    qtbot: QtBot,
+    presenter: QtMenuPresenter,
+    theme_service: ThemeService,
+) -> None:
+    menu = presenter.create_menu("menu.main")
+    qtbot.addWidget(menu)
+    toggle = _action_by_name(menu, "menu.item.toggle")
+    row = toggle.defaultWidget()
+    assert isinstance(row, _MenuRow)
+    colors = theme_service.tokens().colors
+
+    assert "background-color: transparent" in _row_surface(row).styleSheet()
+
+    row.set_highlighted(True)
+    assert f"background-color: {colors.interactive_hover}" in _row_surface(row).styleSheet()
+
+    row.set_highlighted(False)
+    assert "background-color: transparent" in _row_surface(row).styleSheet()
+
+    row.enterEvent(QEnterEvent(QPointF(1, 1), QPointF(1, 1), QPointF(1, 1)))
+    assert f"background-color: {colors.interactive_hover}" in _row_surface(row).styleSheet()
+
+    row.leaveEvent(QEvent(QEvent.Type.Leave))
+    assert "background-color: transparent" in _row_surface(row).styleSheet()
 
 
 def test_action_activation_uses_provider_boundary(
@@ -246,6 +304,7 @@ def test_keyboard_enter_activates_the_active_item(
 def test_submenu_is_materialized_from_referenced_menu(
     qtbot: QtBot,
     presenter: QtMenuPresenter,
+    theme_service: ThemeService,
 ) -> None:
     menu = presenter.create_menu("menu.main")
     qtbot.addWidget(menu)
@@ -255,6 +314,16 @@ def test_submenu_is_materialized_from_referenced_menu(
     assert action.menu().objectName() == "menu.menu.more"
     assert action.defaultWidget() is not None
     assert isinstance(action.defaultWidget(), QWidget)
+
+    child = action.menu()
+    assert child is not None
+    child.aboutToShow.emit()
+    assert f"background-color: {theme_service.tokens().colors.interactive_hover}" in (
+        _row_surface(action.defaultWidget()).styleSheet()
+    )
+
+    child.aboutToHide.emit()
+    assert "background-color: transparent" in _row_surface(action.defaultWidget()).styleSheet()
 
 
 def test_missing_action_state_fails_loudly(

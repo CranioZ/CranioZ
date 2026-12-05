@@ -3,17 +3,22 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 
 import numpy as np
 import pytest
-from PySide6.QtWidgets import QLabel, QLineEdit, QToolButton, QTreeWidget
+from PySide6.QtWidgets import QLabel, QLineEdit, QToolButton, QTreeWidget, QWidgetAction
 from tests.conftest import make_icon_provider, make_theme_service
 
 from cranioz.application.scene.scene_query import InMemorySceneQuery
 from cranioz.domain.geometry.coordinate_frame import CoordinateFrame
 from cranioz.domain.geometry.mesh import Mesh
 from cranioz.domain.scene.domain_object_store import DomainObjectStore
-from cranioz.editors.builtin.object_list import ObjectListEditor, ObjectListWidget
+from cranioz.editors.builtin.object_list import (
+    ObjectListEditor,
+    ObjectListSortMode,
+    ObjectListWidget,
+)
 from cranioz.editors.core.editor.editor_context import EditorContext
 from cranioz.ui.theme.tokens import ThemeMode
 
@@ -21,6 +26,12 @@ from cranioz.ui.theme.tokens import ThemeMode
 @dataclass(frozen=True)
 class _NamedObject:
     name: str
+
+
+@dataclass(frozen=True)
+class _CreatedObject:
+    name: str
+    created_at: datetime
 
 
 def _make_mesh() -> Mesh:
@@ -212,6 +223,7 @@ def test_header_has_import_and_only_one_more_action(qtbot) -> None:
         scene_query=scene_query,
         domain_object_store=store,
         icon_provider=make_icon_provider(theme_service),
+        theme_service=theme_service,
     )
     qtbot.addWidget(widget)
 
@@ -229,9 +241,147 @@ def test_header_has_import_and_only_one_more_action(qtbot) -> None:
     assert not widget.import_button().icon().isNull()
     assert not widget.more_button().icon().isNull()
     assert widget.more_button().menu() is None
+    menu = widget.more_menu()
+    assert menu is not None
+    assert menu.objectName() == "menu.object_list.more"
+    assert [action.text() for action in menu.actions()] == ["Sort"]
+
+    sort_action = menu.actions()[0]
+    assert sort_action.menu() is not None
+    assert sort_action.menu().objectName() == "menu.object_list.sort"
+    assert [action.text() for action in sort_action.menu().actions()] == [
+        "Alphabetical",
+        "Newest first",
+        "Oldest first",
+    ]
+    assert all(isinstance(action, QWidgetAction) for action in sort_action.menu().actions())
 
     with qtbot.waitSignal(widget.import_requested):
         widget.import_button().click()
+
+
+@pytest.mark.qt
+def test_more_button_opens_menu_without_a_menu_indicator(qtbot) -> None:
+    theme_service = make_theme_service(ThemeMode.DARK)
+    widget = ObjectListWidget(
+        scene_query=InMemorySceneQuery(),
+        domain_object_store=DomainObjectStore(),
+        icon_provider=make_icon_provider(theme_service),
+        theme_service=theme_service,
+    )
+    qtbot.addWidget(widget)
+    widget.show()
+    qtbot.waitExposed(widget)
+    menu = widget.more_menu()
+    assert menu is not None
+
+    widget.more_button().click()
+    qtbot.waitUntil(menu.isVisible)
+
+    assert widget.more_button().menu() is None
+    menu.close()
+
+
+@pytest.mark.qt
+def test_more_menu_selects_exclusive_sort_modes(qtbot) -> None:
+    theme_service = make_theme_service(ThemeMode.DARK)
+    widget = ObjectListWidget(
+        scene_query=InMemorySceneQuery(),
+        domain_object_store=DomainObjectStore(),
+        icon_provider=make_icon_provider(theme_service),
+        theme_service=theme_service,
+    )
+    qtbot.addWidget(widget)
+    menu = widget.more_menu()
+    assert menu is not None
+    sort_menu = menu.actions()[0].menu()
+    assert sort_menu is not None
+    newest = sort_menu.findChild(QWidgetAction, "menu.item.object_list.sort.newest_first")
+    oldest = sort_menu.findChild(QWidgetAction, "menu.item.object_list.sort.oldest_first")
+    alphabetical = sort_menu.findChild(
+        QWidgetAction,
+        "menu.item.object_list.sort.alphabetical",
+    )
+    assert newest is not None
+    assert oldest is not None
+    assert alphabetical is not None
+
+    alphabetical.trigger()
+    newest.trigger()
+    assert widget.sort_mode() is ObjectListSortMode.NEWEST_FIRST
+
+    oldest.trigger()
+    assert widget.sort_mode() is ObjectListSortMode.OLDEST_FIRST
+
+    sort_menu.aboutToShow.emit()
+    assert newest.defaultWidget().isEnabled()
+    assert oldest.defaultWidget().isEnabled()
+
+
+@pytest.mark.qt
+def test_sort_modes_order_objects_by_name_and_creation_time(qtbot) -> None:
+    scene_query = InMemorySceneQuery()
+    store = DomainObjectStore()
+    created = datetime(2026, 1, 1, tzinfo=UTC)
+    objects = (
+        ("object.zulu", _CreatedObject("Zulu", created)),
+        ("object.alpha", _CreatedObject("Alpha", created + timedelta(days=2))),
+        ("object.mike", _CreatedObject("Mike", created + timedelta(days=1))),
+    )
+    for object_id, payload in objects:
+        store.add(object_id, payload)
+        scene_query._add(object_id, None)
+
+    widget = ObjectListWidget(
+        scene_query=scene_query,
+        domain_object_store=store,
+    )
+    qtbot.addWidget(widget)
+    tree = widget.tree_widget()
+
+    def labels() -> list[str]:
+        group = tree.topLevelItem(0)
+        assert group is not None
+        return [group.child(index).text(0) for index in range(group.childCount())]
+
+    assert labels() == ["Alpha", "Mike", "Zulu"]
+
+    widget.set_sort_mode(ObjectListSortMode.NEWEST_FIRST)
+    assert labels() == ["Alpha", "Mike", "Zulu"]
+
+    widget.set_sort_mode(ObjectListSortMode.OLDEST_FIRST)
+    assert labels() == ["Zulu", "Mike", "Alpha"]
+
+
+@pytest.mark.qt
+def test_creation_sort_uses_scene_order_when_timestamps_are_unavailable(qtbot) -> None:
+    scene_query = InMemorySceneQuery()
+    store = DomainObjectStore()
+    for object_id, name in (
+        ("object.first", "First"),
+        ("object.second", "Second"),
+        ("object.third", "Third"),
+    ):
+        store.add(object_id, _NamedObject(name))
+        scene_query._add(object_id, None)
+
+    widget = ObjectListWidget(
+        scene_query=scene_query,
+        domain_object_store=store,
+    )
+    qtbot.addWidget(widget)
+    tree = widget.tree_widget()
+
+    def labels() -> list[str]:
+        group = tree.topLevelItem(0)
+        assert group is not None
+        return [group.child(index).text(0) for index in range(group.childCount())]
+
+    widget.set_sort_mode(ObjectListSortMode.OLDEST_FIRST)
+    assert labels() == ["First", "Second", "Third"]
+
+    widget.set_sort_mode(ObjectListSortMode.NEWEST_FIRST)
+    assert labels() == ["Third", "Second", "First"]
 
 
 @pytest.mark.qt

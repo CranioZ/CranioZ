@@ -22,6 +22,7 @@ from cranioz.ui.menus.composer import MenuComposer
 from cranioz.ui.menus.definition import MenuItemDef, MenuItemKind
 from cranioz.ui.menus.registry import MenuRegistry
 from cranioz.ui.theme.service import ThemeService
+from cranioz.ui.theme.tokens import ThemeTokens
 
 
 class _MenuRow(QWidget):
@@ -46,6 +47,7 @@ class _MenuRow(QWidget):
         self._icon_size = theme_service.tokens().dimensions.icon_size
         self._hovered = False
         self._highlighted = False
+        self._submenu_open = False
         self._checked = False
         self._shortcut_text = ""
 
@@ -54,26 +56,46 @@ class _MenuRow(QWidget):
         self.setMinimumHeight(tokens.dimensions.control_height)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self._build_layout(item, label, tokens)
+        self.setAccessibleName(label)
+        self._apply_visual_state()
 
-        layout = QHBoxLayout(self)
+    def _build_layout(self, item: MenuItemDef, label: str, tokens: ThemeTokens) -> None:
+        vertical_inset = max(2, tokens.spacing.xs // 2)
+        outer_layout = QHBoxLayout(self)
+        outer_layout.setContentsMargins(
+            tokens.spacing.sm,
+            vertical_inset,
+            tokens.spacing.sm,
+            vertical_inset,
+        )
+        outer_layout.setSpacing(0)
+
+        self._surface = QWidget(self)
+        self._surface.setObjectName(f"menu.item.{item.id}.surface")
+        self._surface.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        outer_layout.addWidget(self._surface)
+
+        layout = QHBoxLayout(self._surface)
         layout.setContentsMargins(
             tokens.spacing.xs,
-            tokens.spacing.xs,
+            vertical_inset,
             tokens.spacing.sm,
-            tokens.spacing.xs,
+            vertical_inset,
         )
         layout.setSpacing(tokens.spacing.sm)
 
         # Check/radio indicators have their own slot so they remain
         # distinguishable from functional icons.
-        self._indicator = QLabel(self)
+        self._indicator = QLabel(self._surface)
         self._indicator.setObjectName(f"menu.item.{item.id}.indicator")
         self._indicator.setFixedWidth(tokens.spacing.md)
         self._indicator.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._indicator.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         layout.addWidget(self._indicator)
 
-        self._icon_slot = QLabel(self)
+        self._icon_slot = QLabel(self._surface)
         self._icon_slot.setObjectName(f"menu.item.{item.id}.icon")
         self._icon_slot.setFixedSize(self._icon_size, self._icon_size)
         self._icon_slot.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -81,12 +103,12 @@ class _MenuRow(QWidget):
         self._render_icon(IconState.DEFAULT)
         layout.addWidget(self._icon_slot)
 
-        self._label = QLabel(label, self)
+        self._label = QLabel(label, self._surface)
         self._label.setObjectName(f"menu.item.{item.id}.label")
         self._label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         layout.addWidget(self._label, 1)
 
-        self._shortcut_label = QLabel("", self)
+        self._shortcut_label = QLabel("", self._surface)
         self._shortcut_label.setObjectName(f"menu.item.{item.id}.shortcut")
         self._shortcut_label.setAlignment(
             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
@@ -98,13 +120,10 @@ class _MenuRow(QWidget):
         layout.addWidget(self._shortcut_label)
 
         if item.kind is MenuItemKind.SUBMENU:
-            arrow = QLabel("\u203a", self)
+            arrow = QLabel("\u203a", self._surface)
             arrow.setObjectName(f"menu.item.{item.id}.submenu_arrow")
             arrow.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
             layout.addWidget(arrow)
-
-        self.setAccessibleName(label)
-        self._apply_visual_state()
 
     def set_state(self, state: MenuActionState) -> None:
         self._checked = state.checked
@@ -119,6 +138,12 @@ class _MenuRow(QWidget):
         if self._highlighted == highlighted:
             return
         self._highlighted = highlighted
+        self._apply_visual_state()
+
+    def set_submenu_open(self, open_: bool) -> None:
+        if self._submenu_open == open_:
+            return
+        self._submenu_open = open_
         self._apply_visual_state()
 
     def enterEvent(self, event: QEnterEvent) -> None:  # noqa: N802
@@ -156,7 +181,8 @@ class _MenuRow(QWidget):
         )
 
     def _apply_visual_state(self) -> None:
-        colors = self._theme_service.tokens().colors
+        tokens = self._theme_service.tokens()
+        colors = tokens.colors
         shortcut = self._shortcut_text
         self._shortcut_label.setText(shortcut)
 
@@ -170,12 +196,13 @@ class _MenuRow(QWidget):
         if not self.isEnabled():
             background = "transparent"
             foreground = colors.text_disabled
-        elif self._hovered:
+        elif self._hovered or self._highlighted or self._submenu_open:
             background = colors.interactive_hover
             foreground = colors.text_inverse
-        elif self._highlighted:
-            background = colors.interactive_selected
-            foreground = colors.text_inverse
+        elif self._checked:
+            # Persistent selection relies on the check/radio indicator only.
+            background = "transparent"
+            foreground = colors.text_primary
         else:
             background = "transparent"
             if self._item_kind is MenuItemKind.SECTION:
@@ -183,7 +210,12 @@ class _MenuRow(QWidget):
             else:
                 foreground = colors.text_primary
 
-        self.setStyleSheet(f"background-color: {background}; color: {foreground};")
+        radius = tokens.borders.radius_control
+        self.setStyleSheet(f"background-color: {colors.background_elevated};")
+        self._surface.setStyleSheet(
+            f"background-color: {background}; color: {foreground}; "
+            f"border-radius: {radius}px;"
+        )
 
         description_parts = [self.accessibleName()]
         if shortcut:
@@ -335,6 +367,8 @@ class QtMenuPresenter:
         action.setText(label)
         action.setMenu(child)
         action.setDefaultWidget(row)
+        child.aboutToShow.connect(lambda source_row=row: source_row.set_submenu_open(True))
+        child.aboutToHide.connect(lambda source_row=row: source_row.set_submenu_open(False))
         row.activated.connect(
             lambda source_row=row, target_menu=child: self._open_submenu(source_row, target_menu)
         )

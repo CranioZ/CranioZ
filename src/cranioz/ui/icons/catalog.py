@@ -54,6 +54,10 @@ SVG_ICON_ASSETS: Final[dict[str, str]] = {
     "object_list_import": "editors/left/objects/import.svg",
     "object_list_more": "editors/left/objects/more_vert.svg",
     "object_list_search": "editors/left/objects/search.svg",
+    "object_list_sort": "editors/left/objects/sort.svg",
+    "object_list_sort_alpha": "editors/left/objects/sort_by_alpha.svg",
+    "object_list_sort_newest": "editors/left/objects/timer_arrow_down.svg",
+    "object_list_sort_oldest": "editors/left/objects/timer_arrow_up_.svg",
     # Shared widget affordances.
     "drag": "buttons/drag.svg",
     # Professional editor.

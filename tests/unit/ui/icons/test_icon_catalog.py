@@ -43,8 +43,8 @@ def test_catalog_contains_required_names() -> None:
 def test_catalog_has_expected_count() -> None:
     # 60 canonical + 6 Professional + 9 shell + 5 window + 1 toggle
     # + 4 L.0.2 additions + 4 Home Page project/flow actions
-    # + 5 Area Editor Tab Bar actions = 94
-    assert len(_DEFAULT_GLYPHS) == 100
+    # + 5 Area Editor Tab Bar actions + 4 object-list sort actions
+    assert len(_DEFAULT_GLYPHS) == 104
 
 
 def test_svg_catalog_names_have_unicode_fallbacks() -> None:
@@ -74,3 +74,16 @@ def test_professional_icons_use_editor_assets() -> None:
         SVG_ICON_ASSETS[name].startswith("editors/central/professional/")
         for name in professional_icons
     )
+
+
+def test_object_list_sort_icons_use_editor_assets() -> None:
+    sort_icons = {
+        "object_list_sort": "sort.svg",
+        "object_list_sort_alpha": "sort_by_alpha.svg",
+        "object_list_sort_newest": "timer_arrow_down.svg",
+        "object_list_sort_oldest": "timer_arrow_up_.svg",
+    }
+
+    assert {
+        name: SVG_ICON_ASSETS[name].removeprefix("editors/left/objects/") for name in sort_icons
+    } == sort_icons
