@@ -37,6 +37,7 @@ class ObjectListEditor(Editor):
                 domain_object_store=context.domain_object_store,
                 translation_service=context.translation_service,
                 icon_provider=context.icon_provider,
+                theme_service=context.theme_service,
             )
         return self._content
 

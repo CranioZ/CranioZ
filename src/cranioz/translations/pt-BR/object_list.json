@@ -1,12 +1,17 @@
 {
   "_metadata": { "module": "object_list", "language": "pt-BR", "format_version": 1 },
-  "refresh": { "message": "Atualizar lista de objetos", "description": "Descrição e nome acessível para atualizar a lista de objetos." },
   "action": {
     "expand_all": { "message": "Expandir todos os grupos", "description": "Descrição para expandir todos os grupos de objetos." },
     "collapse_all": { "message": "Recolher todos os grupos", "description": "Descrição para recolher todos os grupos de objetos." },
     "focus": { "message": "Focar objeto selecionado", "description": "Descrição para focalizar a linha do objeto selecionado." },
     "import": { "message": "Importar objetos", "description": "Descrição para importar objetos da cena; o fluxo de importação ainda não está implementado." },
     "more": { "message": "Mais ações de objetos", "description": "Descrição do menu de ações adicionais da lista de objetos." }
+  },
+  "menu": {
+    "sort": { "message": "Ordenação", "description": "Submenu para escolher a ordenação dos objetos." },
+    "sort_alphabetical": { "message": "Ordem alfabética", "description": "Ordena os objetos pelo nome." },
+    "sort_newest_first": { "message": "Recentes primeiro", "description": "Coloca os arquivos criados por último no topo da lista." },
+    "sort_oldest_first": { "message": "Últimos primeiro", "description": "Coloca os arquivos criados primeiro no topo da lista." }
   },
   "search": {
     "placeholder": { "message": "Filtrar objetos", "description": "Texto de ajuda do filtro de objetos da cena." },

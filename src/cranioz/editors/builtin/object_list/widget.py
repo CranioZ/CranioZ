@@ -5,10 +5,12 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
+from enum import StrEnum
 from typing import Any
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QAction, QFont, QIcon
+from PySide6.QtGui import QAction, QActionGroup, QFont, QIcon
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -28,6 +30,16 @@ from cranioz.domain.scene.domain_object_store import DomainObjectStore
 from cranioz.infrastructure.i18n.translation_service import TranslationService
 from cranioz.ui.icons.provider import IconProvider
 from cranioz.ui.icons.state import IconState
+from cranioz.ui.menus import (
+    MenuActionNotFoundError,
+    MenuActionState,
+    MenuDef,
+    MenuItemDef,
+    MenuItemKind,
+    MenuRegistry,
+    QtMenuPresenter,
+)
+from cranioz.ui.theme.service import ThemeService
 
 _OBJECT_ID_ROLE = int(Qt.ItemDataRole.UserRole)
 _ACTION_GLYPHS = {
@@ -37,6 +49,72 @@ _ACTION_GLYPHS = {
     "object_list_import": "⇩",
     "object_list_more": "⋮",
 }
+_MORE_MENU_ID = "object_list.more"
+_SORT_MENU_ID = "object_list.sort"
+_SORT_RADIO_GROUP = "object_list.sort"
+_MORE_MENU = MenuDef(
+    id=_MORE_MENU_ID,
+    items=(
+        MenuItemDef(
+            id="object_list.sort",
+            kind=MenuItemKind.SUBMENU,
+            label_key="object_list.menu.sort",
+            label_source="Sort",
+            icon_id="object_list_sort",
+            target_menu_id=_SORT_MENU_ID,
+        ),
+    ),
+)
+
+
+class ObjectListSortMode(StrEnum):
+    """Ordering applied to objects within each type group."""
+
+    ALPHABETICAL = "alphabetical"
+    NEWEST_FIRST = "newest_first"
+    OLDEST_FIRST = "oldest_first"
+
+
+_SORT_ACTIONS = {
+    "object_list.sort.alphabetical": ObjectListSortMode.ALPHABETICAL,
+    "object_list.sort.newest_first": ObjectListSortMode.NEWEST_FIRST,
+    "object_list.sort.oldest_first": ObjectListSortMode.OLDEST_FIRST,
+}
+_SORT_MENU = MenuDef(
+    id=_SORT_MENU_ID,
+    items=(
+        MenuItemDef(
+            id="object_list.sort.alphabetical",
+            kind=MenuItemKind.RADIO,
+            label_key="object_list.menu.sort_alphabetical",
+            label_source="Alphabetical",
+            icon_id="object_list_sort_alpha",
+            action_id="object_list.sort.alphabetical",
+            radio_group=_SORT_RADIO_GROUP,
+            order=10,
+        ),
+        MenuItemDef(
+            id="object_list.sort.newest_first",
+            kind=MenuItemKind.RADIO,
+            label_key="object_list.menu.sort_newest_first",
+            label_source="Newest first",
+            icon_id="object_list_sort_newest",
+            action_id="object_list.sort.newest_first",
+            radio_group=_SORT_RADIO_GROUP,
+            order=20,
+        ),
+        MenuItemDef(
+            id="object_list.sort.oldest_first",
+            kind=MenuItemKind.RADIO,
+            label_key="object_list.menu.sort_oldest_first",
+            label_source="Oldest first",
+            icon_id="object_list_sort_oldest",
+            action_id="object_list.sort.oldest_first",
+            radio_group=_SORT_RADIO_GROUP,
+            order=30,
+        ),
+    ),
+)
 
 
 @dataclass(frozen=True)
@@ -45,6 +123,27 @@ class _ObjectRow:
     display_name: str
     kind_key: str
     kind_label: str
+    scene_index: int
+    created_at: datetime | None
+
+
+class _ObjectListMenuActionProvider:
+    """Expose sorting state and commands to the shared menu presentation."""
+
+    def __init__(self, owner: ObjectListWidget) -> None:
+        self._owner = owner
+
+    def state(self, action_id: str) -> MenuActionState:
+        mode = _SORT_ACTIONS.get(action_id)
+        if mode is None:
+            raise MenuActionNotFoundError(action_id)
+        return MenuActionState(checked=self._owner.sort_mode() is mode)
+
+    def invoke(self, action_id: str) -> None:
+        mode = _SORT_ACTIONS.get(action_id)
+        if mode is None:
+            raise MenuActionNotFoundError(action_id)
+        self._owner.set_sort_mode(mode)
 
 
 class ObjectListWidget(QWidget):
@@ -61,6 +160,7 @@ class ObjectListWidget(QWidget):
         domain_object_store: DomainObjectStore | None,
         translation_service: TranslationService | None = None,
         icon_provider: IconProvider | None = None,
+        theme_service: ThemeService | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -68,7 +168,12 @@ class ObjectListWidget(QWidget):
         self._domain_object_store = domain_object_store
         self._translation_service = translation_service
         self._icon_provider = icon_provider
+        self._theme_service = theme_service
         self._items_by_object_id: dict[str, QTreeWidgetItem] = {}
+        self._sort_mode = ObjectListSortMode.ALPHABETICAL
+        self._more_menu: QMenu | None = None
+        self._menu_presenter: QtMenuPresenter | None = None
+        self._fallback_sort_actions: dict[ObjectListSortMode, QAction] = {}
 
         self.setObjectName("object_list_widget")
         self._build_ui()
@@ -99,6 +204,20 @@ class ObjectListWidget(QWidget):
 
     def more_button(self) -> QToolButton:
         return self._more_button
+
+    def more_menu(self) -> QMenu | None:
+        return self._more_menu
+
+    def sort_mode(self) -> ObjectListSortMode:
+        return self._sort_mode
+
+    def set_sort_mode(self, mode: ObjectListSortMode) -> None:
+        if self._sort_mode is mode:
+            return
+        self._sort_mode = mode
+        for action_mode, action in self._fallback_sort_actions.items():
+            action.setChecked(action_mode is mode)
+        self._render(self.selected_object_id())
 
     def expand_all(self) -> None:
         for index in range(self._tree.topLevelItemCount()):
@@ -220,15 +339,63 @@ class ObjectListWidget(QWidget):
         else:
             button.setText(_ACTION_GLYPHS["object_list_more"])
 
-        menu = QMenu(button)
-        refresh_action = QAction(
-            self._tr("object_list.refresh", "Refresh object list"),
-            menu,
-        )
-        refresh_action.triggered.connect(self.refresh)
-        menu.addAction(refresh_action)
-        button.clicked.connect(lambda: menu.exec(button.mapToGlobal(button.rect().bottomLeft())))
+        self._more_menu = self._create_more_menu(button)
+        button.clicked.connect(self._show_more_menu)
         return button
+
+    def _show_more_menu(self) -> None:
+        menu = self._more_menu
+        if menu is None:
+            return
+        if self._menu_presenter is not None:
+            self._menu_presenter.refresh(menu)
+        menu.popup(self._more_button.mapToGlobal(self._more_button.rect().bottomLeft()))
+
+    def _create_more_menu(self, button: QToolButton) -> QMenu:
+        if self._theme_service is not None and self._icon_provider is not None:
+            registry = MenuRegistry()
+            registry.register_menu(_MORE_MENU)
+            registry.register_menu(_SORT_MENU)
+            self._menu_presenter = QtMenuPresenter(
+                registry=registry,
+                theme_service=self._theme_service,
+                icon_provider=self._icon_provider,
+                action_provider=_ObjectListMenuActionProvider(self),
+                translation_service=self._translation_service,
+            )
+            return self._menu_presenter.create_menu(_MORE_MENU_ID, parent=button)
+
+        menu = QMenu(button)
+        menu.setObjectName(f"menu.{_MORE_MENU_ID}")
+        sort_menu = menu.addMenu(self._tr("object_list.menu.sort", "Sort"))
+        sort_menu.setObjectName(f"menu.{_SORT_MENU_ID}")
+        sort_icon = self._icon("object_list_sort")
+        if sort_icon is not None:
+            sort_menu.setIcon(sort_icon)
+            menu.setIcon(sort_icon)
+
+        group = QActionGroup(sort_menu)
+        group.setExclusive(True)
+        for item in _SORT_MENU.items:
+            action_id = item.action_id
+            mode = _SORT_ACTIONS.get(action_id or "")
+            if action_id is None or mode is None:
+                continue
+            action = QAction(self._tr(item.label_key, item.label_source), group)
+            action.setObjectName(f"menu.item.{action_id}")
+            action.setCheckable(True)
+            action.setChecked(mode is self._sort_mode)
+            action.setData(action_id)
+            if item.icon_id is not None:
+                icon = self._icon(item.icon_id)
+                if icon is not None:
+                    action.setIcon(icon)
+            action.triggered.connect(
+                lambda _checked=False, selected_mode=mode: self.set_sort_mode(selected_mode)
+            )
+            sort_menu.addAction(action)
+            self._fallback_sort_actions[mode] = action
+        return menu
 
     def _build_filter(self) -> QLineEdit:
         self._filter = QLineEdit()
@@ -293,7 +460,7 @@ class ObjectListWidget(QWidget):
             group_item.setFont(0, group_font)
             self._tree.addTopLevelItem(group_item)
 
-            for row in sorted(grouped[kind_key], key=lambda value: value.display_name.casefold()):
+            for row in self._sorted_rows(grouped[kind_key]):
                 object_item = QTreeWidgetItem([row.display_name])
                 object_item.setData(0, _OBJECT_ID_ROLE, row.object_id)
                 object_item.setToolTip(
@@ -335,7 +502,7 @@ class ObjectListWidget(QWidget):
             return []
 
         rows: list[_ObjectRow] = []
-        for object_id in self._scene_query.list_objects():
+        for scene_index, object_id in enumerate(self._scene_query.list_objects()):
             if not self._domain_object_store.contains(object_id):
                 continue
             payload = self._domain_object_store.get(object_id)
@@ -346,9 +513,71 @@ class ObjectListWidget(QWidget):
                     display_name=self._display_name(object_id, payload),
                     kind_key=kind_key,
                     kind_label=self._kind_label(kind_key, payload),
+                    scene_index=scene_index,
+                    created_at=self._created_at(payload),
                 )
             )
         return rows
+
+    def _sorted_rows(self, rows: list[_ObjectRow]) -> list[_ObjectRow]:
+        if self._sort_mode is ObjectListSortMode.ALPHABETICAL:
+            return sorted(
+                rows,
+                key=lambda row: (
+                    row.display_name.casefold(),
+                    row.object_id.casefold(),
+                ),
+            )
+        newest_first = self._sort_mode is ObjectListSortMode.NEWEST_FIRST
+        return sorted(rows, key=lambda row: self._chronological_key(row, newest_first))
+
+    @staticmethod
+    def _chronological_key(row: _ObjectRow, newest_first: bool) -> tuple[bool, float, int, str]:
+        if row.created_at is None:
+            scene_index = -row.scene_index if newest_first else row.scene_index
+            return (True, 0.0, scene_index, row.display_name.casefold())
+        timestamp = row.created_at.timestamp()
+        return (
+            False,
+            -timestamp if newest_first else timestamp,
+            row.scene_index,
+            row.display_name.casefold(),
+        )
+
+    @classmethod
+    def _created_at(cls, payload: Any) -> datetime | None:
+        owners = (
+            payload,
+            cls._safe_attribute(payload, "provenance"),
+            cls._safe_attribute(payload, "metadata"),
+        )
+        attributes = (
+            "created_at",
+            "creation_timestamp",
+            "import_timestamp",
+            "imported_at",
+        )
+        for owner in owners:
+            for attribute in attributes:
+                value = cls._safe_attribute(owner, attribute)
+                parsed = cls._parse_datetime(value)
+                if parsed is not None:
+                    return parsed
+        return None
+
+    @staticmethod
+    def _parse_datetime(value: Any) -> datetime | None:
+        if isinstance(value, datetime):
+            if value.tzinfo is None:
+                return value.replace(tzinfo=UTC)
+            return value.astimezone(UTC)
+        if isinstance(value, str):
+            try:
+                parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            except ValueError:
+                return None
+            return ObjectListWidget._parse_datetime(parsed)
+        return None
 
     def _display_name(self, object_id: str, payload: Any) -> str:
         for attribute in ("display_name", "name", "label", "title"):

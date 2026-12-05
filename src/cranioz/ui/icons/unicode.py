@@ -107,6 +107,10 @@ _DEFAULT_GLYPHS: Final[dict[str, str]] = {
     "object_list_import": "⇩",
     "object_list_more": "⋮",
     "object_list_search": "⌕",
+    "object_list_sort": "⇅",
+    "object_list_sort_alpha": "A↕Z",
+    "object_list_sort_newest": "↧",
+    "object_list_sort_oldest": "↥",
     # 6.9 System (4)
     "settings": "⚙",
     "help": "?",
