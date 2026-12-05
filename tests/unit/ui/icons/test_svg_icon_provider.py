@@ -13,7 +13,11 @@ from cranioz.infrastructure.settings.in_memory_settings_service import (
 )
 from cranioz.ui.icons.catalog import SVG_ICON_ASSETS
 from cranioz.ui.icons.state import IconState
-from cranioz.ui.icons.svg import SvgIconProvider, default_svg_icons_root
+from cranioz.ui.icons.svg import (
+    SvgIconProvider,
+    app_icon,
+    default_svg_icons_root,
+)
 from cranioz.ui.icons.unicode import UnicodeIconProvider
 from cranioz.ui.theme.service import ThemeService
 from cranioz.ui.theme.tokens import ThemeMode
@@ -100,6 +104,19 @@ def test_wide_svg_preserves_its_aspect_ratio(provider: SvgIconProvider) -> None:
     assert image.isNull() is False
     assert image.width() == 100
     assert image.height() == 20
+    assert any(
+        image.pixelColor(x, y).alpha() > 0
+        for x in range(image.width())
+        for y in range(image.height())
+    )
+
+
+def test_application_icon_renders_visible_pixels(qapp: QApplication) -> None:
+    icon = app_icon()
+    image = icon.pixmap(64, 64).toImage()
+
+    assert icon.isNull() is False
+    assert image.isNull() is False
     assert any(
         image.pixelColor(x, y).alpha() > 0
         for x in range(image.width())

@@ -24,6 +24,12 @@ def default_svg_icons_root() -> Path:
     return Path(__file__).resolve().parents[2] / "assets" / "icons"
 
 
+def app_icon() -> QIcon:
+    """Load the packaged application icon for windows and the taskbar."""
+    path = Path(__file__).resolve().parents[2] / "assets" / "logo" / "icon.svg"
+    return QIcon(str(path))
+
+
 class SvgIconProvider(IconProvider):
     """Resolve SVG assets by logical name and fall back when unavailable.
 
