@@ -133,9 +133,9 @@ class WorkspaceError(RuntimeError):
 class Workspace(QWidget):
     """The Workspace facade."""
 
-    _LEFT_RATIO: float = 0.20
-    _RIGHT_RATIO: float = 0.25
-    _BOTTOM_RATIO: float = 0.20
+    _LEFT_RATIO: float = 0.23
+    _RIGHT_RATIO: float = 0.23
+    _BOTTOM_RATIO: float = 0.23
     _LAYOUT_DEBOUNCE_MS: int = 50
 
     def __init__(
