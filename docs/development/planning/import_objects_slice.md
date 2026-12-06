@@ -180,6 +180,7 @@ class TaskProgressState(StrEnum):
     FAILED = "failed"
     CANCELLED = "cancelled"
 
+
 class TaskProgressSurface(QWidget):
     cancel_requested = Signal()
     dismissed = Signal()

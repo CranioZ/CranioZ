@@ -457,10 +457,7 @@ class QtMenuPresenter:
 
     @staticmethod
     def _uses_indicator(items: tuple[MenuItemDef, ...]) -> bool:
-        return any(
-            item.kind in (MenuItemKind.CHECKABLE, MenuItemKind.RADIO)
-            for item in items
-        )
+        return any(item.kind in (MenuItemKind.CHECKABLE, MenuItemKind.RADIO) for item in items)
 
     def _invoke(self, action_id: str) -> None:
         self._action_provider.invoke(action_id)

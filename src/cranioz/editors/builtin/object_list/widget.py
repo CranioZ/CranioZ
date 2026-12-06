@@ -800,10 +800,13 @@ class ObjectListWidget(QWidget):
         for action_id, action in self._fallback_context_actions.items():
             context_action = CONTEXT_ACTIONS_BY_ID[action_id]
             state = self._context_action_state(context_action)
-            action.setText(state.label or self._tr(
-                context_action.label_key,
-                context_action.label_source,
-            ))
+            action.setText(
+                state.label
+                or self._tr(
+                    context_action.label_key,
+                    context_action.label_source,
+                )
+            )
             action.setEnabled(state.enabled)
             action.setVisible(state.visible)
 

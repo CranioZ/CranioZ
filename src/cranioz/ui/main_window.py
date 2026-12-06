@@ -251,8 +251,8 @@ class MainWindow(QMainWindow):
 
         self.setCentralWidget(self._central_container)
 
-        # Importante: aplica o mouse tracking também no container central
-        # para que os eventos de mouse cheguem na MainWindow
+        # Important: apply mouse tracking to the central container as well,
+        # so that mouse events reach the MainWindow
         self._central_container.setMouseTracking(True)
 
         self._install_top_bar_drag_filter(self._home._top_bar_widget())
@@ -283,11 +283,11 @@ class MainWindow(QMainWindow):
     def _configure_initial_window_state(self) -> None:
         self.setWindowIcon(app_icon())
         self.setWindowTitle(self._tr("core.app.name", "CranioZ"))
-        self.resize(1000, 650)
+        self.resize(1100, 650)
         self._update_window_control_state()
 
-    # ----- Redimensionamento Nativo (Qt 6) ---------------------------
-    # (idêntico ao original; omitido aqui por brevidade — NÃO MUDA)
+    # ----- Native Resizing (Qt 6) ---------------------------
+    # (identical to the original; omitted here for brevity — DOES NOT CHANGE)
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:  # noqa: N802
         pos = event.position().toPoint()
@@ -819,10 +819,13 @@ class MainWindow(QMainWindow):
         if self._command_dispatcher is None:
             QMessageBox.critical(
                 self,
-                self._tr("workspace.dialog.dicom_import_failed", "Failed to import_objets DICOM"),
+                self._tr(
+                    "workspace.dialog.dicom_import_failed",
+                    "Failed to import_objets DICOM",
+                ),
                 self._tr(
                     "workspace.dialog.command_dispatcher_unavailable",
-                    "The command dispatcher is not available.",
+                    "Command dispatcher is not available.",
                 ),
             )
             return
@@ -843,7 +846,10 @@ class MainWindow(QMainWindow):
         if scene is None:
             QMessageBox.critical(
                 self,
-                self._tr("workspace.dialog.dicom_import_failed", "Failed to import_objets DICOM"),
+                self._tr(
+                    "workspace.dialog.dicom_import_failed",
+                    "Failed to import_objets DICOM",
+                ),
                 self._tr(
                     "workspace.dialog.scene_provider_unavailable",
                     "The Scene provider is not available.",
@@ -865,18 +871,24 @@ class MainWindow(QMainWindow):
                 _logger.exception("DICOM import_objets failed for %s", path)
                 QMessageBox.critical(
                     self,
-                    self._tr("workspace.dialog.dicom_import_failed", "Failed to import_objets DICOM"),
+                    self._tr(
+                        "workspace.dialog.dicom_import_failed",
+                        "Failed to import_objets DICOM",
+                    ),
                     str(exc),
                 )
             else:
                 _logger.exception("unexpected error importing DICOM from %s", path)
                 QMessageBox.critical(
                     self,
-                    self._tr("workspace.dialog.dicom_import_failed", "Failed to import_objets DICOM"),
+                    self._tr(
+                        "workspace.dialog.dicom_import_failed",
+                        "Failed to import_objets DICOM",
+                    ),
                     self._tr(
                         "workspace.dialog.unexpected_error",
                         "Unexpected error: {detail}",
-                        detail=exc,
+                        detail=str(exc),
                     ),
                 )
             return
