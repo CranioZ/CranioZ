@@ -34,6 +34,12 @@ class _CreatedObject:
     created_at: datetime
 
 
+@dataclass(frozen=True)
+class _PropertyObject:
+    name: str
+    properties: dict[str, object]
+
+
 def _make_mesh() -> Mesh:
     return Mesh(
         vertices=np.array(
@@ -212,6 +218,77 @@ def test_tree_groups_meshes_and_other_objects(qtbot) -> None:
         "Meshes",
         "Other objects",
     ]
+
+
+@pytest.mark.qt
+def test_object_list_visualizes_display_properties(qtbot) -> None:
+    scene_query = InMemorySceneQuery()
+    store = DomainObjectStore()
+    store.add(
+        "object.mandible",
+        _PropertyObject(
+            "Mandible",
+            {
+                "visible": False,
+                "color": "#AABBCC",
+                "manipulation_locked": True,
+                "opacity": 65,
+                "tags": ["bone", "mandible"],
+            },
+        ),
+    )
+    scene_query._add("object.mandible", None)
+    theme_service = make_theme_service(ThemeMode.DARK)
+    widget = ObjectListWidget(
+        scene_query=scene_query,
+        domain_object_store=store,
+        icon_provider=make_icon_provider(theme_service),
+        theme_service=theme_service,
+    )
+    qtbot.addWidget(widget)
+
+    tree = widget.tree_widget()
+    group = tree.topLevelItem(0)
+    assert group is not None
+    item = group.child(0)
+    assert tree.columnCount() == 6
+    assert [tree.headerItem().text(column) for column in range(6)] == [
+        "",
+        "Visibility",
+        "Color",
+        "Manipulation lock",
+        "Opacity",
+        "Tags",
+    ]
+    assert item.text(0) == "Mandible"
+    assert item.text(2) == "#FFAABBCC"
+    assert item.text(4) == "65%"
+    assert item.text(5) == "bone, mandible"
+    assert item.toolTip(1) == "Hidden"
+    assert item.toolTip(3) == "Locked"
+    assert not item.icon(1).isNull()
+    assert not item.icon(3).isNull()
+    assert "bone, mandible" in item.toolTip(0)
+
+
+@pytest.mark.qt
+def test_object_list_uses_default_properties_for_plain_objects(qtbot) -> None:
+    scene_query = InMemorySceneQuery()
+    store = DomainObjectStore()
+    store.add("object.guide", _NamedObject("Guide 01"))
+    scene_query._add("object.guide", None)
+    widget = ObjectListWidget(
+        scene_query=scene_query,
+        domain_object_store=store,
+    )
+    qtbot.addWidget(widget)
+
+    item = widget.tree_widget().topLevelItem(0).child(0)
+    assert item.toolTip(1) == "Visible"
+    assert item.toolTip(3) == "Unlocked"
+    assert item.text(4) == "100%"
+    assert item.text(5) == "—"
+    assert item.text(2).startswith("#")
 
 
 @pytest.mark.qt

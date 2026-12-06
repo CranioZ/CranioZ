@@ -34,7 +34,20 @@
     "mesh": { "message": "Malha", "description": "Tipo de malha de superfície." },
     "object": { "message": "Objeto", "description": "Tipo padrão." }
   },
+  "property": {
+    "visibility": { "message": "Visibilidade", "description": "Coluna de visibilidade do objeto." },
+    "color": { "message": "Cor", "description": "Coluna de cor do objeto." },
+    "manipulation_lock": { "message": "Bloqueio de manipulação", "description": "Coluna de bloqueio de manipulação do objeto." },
+    "opacity": { "message": "Opacidade", "description": "Coluna de opacidade do objeto." },
+    "tags": { "message": "Tags", "description": "Coluna de tags do objeto." },
+    "visible": { "message": "Visível", "description": "Valor de objeto visível." },
+    "hidden": { "message": "Oculto", "description": "Valor de objeto oculto." },
+    "locked": { "message": "Bloqueada", "description": "Valor de manipulação bloqueada." },
+    "unlocked": { "message": "Livre", "description": "Valor de manipulação livre." },
+    "none": { "message": "—", "description": "Valor de propriedade vazio." }
+  },
   "object": {
-    "tooltip": { "message": "{name}\nID: {id}\nTipo: {type}", "description": "Dica de um item da lista de objetos." }
+    "tooltip": { "message": "{name}\nID: {id}\nTipo: {type}", "description": "Dica de um item da lista de objetos." },
+    "properties_tooltip": { "message": "{name}\nID: {id}\nTipo: {type}\nVisibilidade: {visibility}\nCor: {color}\nManipulação: {manipulation}\nOpacidade: {opacity}\nTags: {tags}", "description": "Dica de um item da lista com propriedades de exibição." }
   }
 }

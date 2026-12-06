@@ -111,6 +111,10 @@ _DEFAULT_GLYPHS: Final[dict[str, str]] = {
     "object_list_sort_alpha": "A↕Z",
     "object_list_sort_newest": "↧",
     "object_list_sort_oldest": "↥",
+    "object_list_lock": "🔒",
+    "object_list_unlock": "🔓",
+    "object_list_visibility_off": "⊘",
+    "object_list_visibility_on": "👁",
     # 6.9 System (4)
     "settings": "⚙",
     "help": "?",

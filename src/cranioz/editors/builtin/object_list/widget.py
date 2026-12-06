@@ -3,19 +3,34 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any
+from zlib import crc32
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QAction, QActionGroup, QFont, QIcon
+from PySide6.QtCore import QRectF, QSize, Qt, Signal
+from PySide6.QtGui import (
+    QAction,
+    QActionGroup,
+    QColor,
+    QFont,
+    QFontMetrics,
+    QIcon,
+    QPainter,
+    QPalette,
+)
 from PySide6.QtWidgets import (
+    QApplication,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QLineEdit,
     QMenu,
+    QStyle,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
     QToolButton,
     QTreeWidget,
     QTreeWidgetItem,
@@ -42,6 +57,31 @@ from cranioz.ui.menus import (
 from cranioz.ui.theme.service import ThemeService
 
 _OBJECT_ID_ROLE = int(Qt.ItemDataRole.UserRole)
+_VISIBILITY_ROLE = _OBJECT_ID_ROLE + 1
+_COLOR_ROLE = _OBJECT_ID_ROLE + 2
+_LOCKED_ROLE = _OBJECT_ID_ROLE + 3
+_OPACITY_ROLE = _OBJECT_ID_ROLE + 4
+_TAGS_ROLE = _OBJECT_ID_ROLE + 5
+_VISIBILITY_COLUMN = 1
+_COLOR_COLUMN = 2
+_LOCK_COLUMN = 3
+_OPACITY_COLUMN = 4
+_TAGS_COLUMN = 5
+_PROPERTY_COLUMN_COUNT = 6
+_PROPERTY_CONTAINERS = (
+    "properties",
+    "display_properties",
+    "presentation",
+    "display",
+    "metadata",
+)
+_DEFAULT_COLOR_TOKENS = (
+    "interactive_default",
+    "interactive_hover",
+    "feedback_information",
+    "feedback_warning",
+    "text_secondary",
+)
 _ACTION_GLYPHS = {
     "object_list_expand_all": "⌄",
     "object_list_collapse_all": "⌃",
@@ -118,6 +158,15 @@ _SORT_MENU = MenuDef(
 
 
 @dataclass(frozen=True)
+class _ObjectDisplayProperties:
+    visible: bool
+    color: str
+    manipulation_locked: bool
+    opacity: float
+    tags: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class _ObjectRow:
     object_id: str
     display_name: str
@@ -125,6 +174,222 @@ class _ObjectRow:
     kind_label: str
     scene_index: int
     created_at: datetime | None
+    properties: _ObjectDisplayProperties
+
+
+class _ObjectPropertyDelegate(QStyledItemDelegate):
+    """Paint compact read-only object property values in the tree."""
+
+    def __init__(
+        self,
+        *,
+        theme_service: ThemeService | None,
+        parent: QWidget,
+    ) -> None:
+        super().__init__(parent)
+        self._theme_service = theme_service
+        self._parent = parent
+
+    def paint(
+        self,
+        painter: QPainter,
+        option: QStyleOptionViewItem,
+        index: Any,
+    ) -> None:
+        column = index.column()
+        if column not in (
+            _VISIBILITY_COLUMN,
+            _COLOR_COLUMN,
+            _LOCK_COLUMN,
+            _OPACITY_COLUMN,
+            _TAGS_COLUMN,
+        ):
+            super().paint(painter, option, index)
+            return
+
+        self._paint_cell_background(painter, option, index)
+        if column in (_VISIBILITY_COLUMN, _LOCK_COLUMN):
+            self._paint_icon(painter, option, index)
+        elif column == _COLOR_COLUMN:
+            self._paint_color(painter, option, index)
+        elif column == _OPACITY_COLUMN:
+            self._paint_opacity(painter, option, index)
+        else:
+            self._paint_tags(painter, option, index)
+
+    def _paint_cell_background(
+        self,
+        painter: QPainter,
+        option: QStyleOptionViewItem,
+        index: Any,
+    ) -> None:
+        cell_option = QStyleOptionViewItem(option)
+        self.initStyleOption(cell_option, index)
+        cell_option.text = ""
+        cell_option.icon = QIcon()
+        widget = cell_option.widget
+        style = widget.style() if widget is not None else QApplication.style()
+        style.drawControl(
+            QStyle.ControlElement.CE_ItemViewItem,
+            cell_option,
+            painter,
+            widget,
+        )
+
+    @staticmethod
+    def _paint_icon(
+        painter: QPainter,
+        option: QStyleOptionViewItem,
+        index: Any,
+    ) -> None:
+        icon = index.data(Qt.ItemDataRole.DecorationRole)
+        if not isinstance(icon, QIcon):
+            return
+        size = min(16, option.rect.width() - 4, option.rect.height() - 4)
+        if size <= 0:
+            return
+        center = option.rect.center()
+        target = QRectF(
+            center.x() - size / 2,
+            center.y() - size / 2,
+            size,
+            size,
+        )
+        icon.paint(painter, target.toRect(), Qt.AlignmentFlag.AlignCenter)
+
+    def _paint_color(
+        self,
+        painter: QPainter,
+        option: QStyleOptionViewItem,
+        index: Any,
+    ) -> None:
+        color = QColor(index.data(_COLOR_ROLE))
+        if not color.isValid():
+            return
+
+        size = min(16, option.rect.width() - 4, option.rect.height() - 4)
+        if size <= 0:
+            return
+        center = option.rect.center()
+        swatch = QRectF(
+            center.x() - size / 2,
+            center.y() - size / 2,
+            size,
+            size,
+        )
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setPen(self._theme_color("border_default", QPalette.ColorRole.Mid))
+        painter.setBrush(color)
+        painter.drawRoundedRect(swatch, 2, 2)
+        painter.restore()
+
+    def _paint_opacity(
+        self,
+        painter: QPainter,
+        option: QStyleOptionViewItem,
+        index: Any,
+    ) -> None:
+        value = index.data(_OPACITY_ROLE)
+        try:
+            opacity = min(1.0, max(0.0, float(value)))
+        except (TypeError, ValueError):
+            return
+
+        groove = QRectF(
+            option.rect.left() + 5,
+            option.rect.center().y() - 1,
+            max(1, option.rect.width() - 10),
+            2,
+        )
+        active_width = groove.width() * opacity
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(self._theme_color("border_default", QPalette.ColorRole.Mid))
+        painter.drawRoundedRect(groove, 1, 1)
+        painter.setBrush(self._theme_color("interactive_default", QPalette.ColorRole.Highlight))
+        painter.drawRoundedRect(
+            QRectF(groove.left(), groove.top(), active_width, groove.height()),
+            1,
+            1,
+        )
+        handle_size = 8
+        painter.setBrush(self._theme_color("text_primary", QPalette.ColorRole.Text))
+        painter.drawEllipse(
+            QRectF(
+                groove.left() + active_width - handle_size / 2,
+                groove.center().y() - handle_size / 2,
+                handle_size,
+                handle_size,
+            )
+        )
+        painter.restore()
+
+    def _paint_tags(
+        self,
+        painter: QPainter,
+        option: QStyleOptionViewItem,
+        index: Any,
+    ) -> None:
+        raw_tags = index.data(_TAGS_ROLE)
+        tags = tuple(raw_tags) if isinstance(raw_tags, (list, tuple)) else ()
+        if not tags:
+            self._paint_text(painter, option, index)
+            return
+
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        font_metrics = QFontMetrics(option.font)
+        chip_height = min(18, option.rect.height() - 6)
+        x = option.rect.left() + 4
+        right = option.rect.right() - 4
+        for tag in tags:
+            remaining = right - x
+            if remaining < 16:
+                break
+            text = font_metrics.elidedText(str(tag), Qt.TextElideMode.ElideRight, remaining - 10)
+            chip_width = min(remaining, font_metrics.horizontalAdvance(text) + 10)
+            chip = QRectF(
+                x,
+                option.rect.center().y() - chip_height / 2,
+                chip_width,
+                chip_height,
+            )
+            painter.setPen(self._theme_color("border_default", QPalette.ColorRole.Mid))
+            painter.setBrush(
+                self._theme_color("background_input", QPalette.ColorRole.AlternateBase)
+            )
+            painter.drawRoundedRect(chip, 3, 3)
+            painter.setPen(self._text_color(option))
+            painter.drawText(chip, Qt.AlignmentFlag.AlignCenter, text)
+            x += chip_width + 4
+        painter.restore()
+
+    def _paint_text(
+        self,
+        painter: QPainter,
+        option: QStyleOptionViewItem,
+        index: Any,
+    ) -> None:
+        painter.save()
+        painter.setPen(self._text_color(option))
+        painter.drawText(
+            option.rect.adjusted(4, 0, -4, 0),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            str(index.data(Qt.ItemDataRole.DisplayRole) or ""),
+        )
+        painter.restore()
+
+    def _text_color(self, option: QStyleOptionViewItem) -> QColor:
+        if option.state & QStyle.StateFlag.State_Selected:
+            return option.palette.color(QPalette.ColorRole.HighlightedText)
+        return self._theme_color("text_secondary", QPalette.ColorRole.Text)
+
+    def _theme_color(self, token: str, fallback: QPalette.ColorRole) -> QColor:
+        if self._theme_service is not None:
+            return QColor(self._theme_service.color(token))
+        return self._parent.palette().color(fallback)
 
 
 class _ObjectListMenuActionProvider:
@@ -177,6 +442,8 @@ class ObjectListWidget(QWidget):
 
         self.setObjectName("object_list_widget")
         self._build_ui()
+        if self._theme_service is not None:
+            self._theme_service.theme_changed.connect(self._on_theme_changed)
         self.refresh()
 
     # ----- Public API ------------------------------------------------
@@ -415,14 +682,46 @@ class ObjectListWidget(QWidget):
     def _build_tree(self) -> QTreeWidget:
         self._tree = QTreeWidget()
         self._tree.setObjectName("object_list.tree")
-        self._tree.setHeaderHidden(True)
+        self._tree.setColumnCount(_PROPERTY_COLUMN_COUNT)
+        self._tree.setHeaderLabels(
+            (
+                "",
+                self._tr("object_list.property.visibility", "Visibility"),
+                self._tr("object_list.property.color", "Color"),
+                self._tr(
+                    "object_list.property.manipulation_lock",
+                    "Manipulation lock",
+                ),
+                self._tr("object_list.property.opacity", "Opacity"),
+                self._tr("object_list.property.tags", "Tags"),
+            )
+        )
+        self._tree.setHeaderHidden(False)
         self._tree.setRootIsDecorated(True)
         self._tree.setIndentation(12)
         self._tree.setUniformRowHeights(True)
         self._tree.setAlternatingRowColors(True)
+        self._tree.setIconSize(QSize(16, 16))
+        self._tree.setAllColumnsShowFocus(True)
         self._tree.setSelectionMode(QTreeWidget.SelectionMode.SingleSelection)
         self._tree.setAccessibleName(
             self._tr("object_list.tree.accessible_name", "Objects in the scene")
+        )
+        header = self._tree.header()
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        for column in (_VISIBILITY_COLUMN, _COLOR_COLUMN, _LOCK_COLUMN):
+            header.setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
+            self._tree.setColumnWidth(column, 30)
+        header.setSectionResizeMode(_OPACITY_COLUMN, QHeaderView.ResizeMode.Fixed)
+        self._tree.setColumnWidth(_OPACITY_COLUMN, 64)
+        header.setSectionResizeMode(_TAGS_COLUMN, QHeaderView.ResizeMode.Interactive)
+        self._tree.setColumnWidth(_TAGS_COLUMN, 96)
+        header.setMinimumSectionSize(24)
+        self._tree.setItemDelegate(
+            _ObjectPropertyDelegate(
+                theme_service=self._theme_service,
+                parent=self._tree,
+            )
         )
         self._tree.currentItemChanged.connect(self._on_current_item_changed)
         self._tree.itemDoubleClicked.connect(self._on_item_double_clicked)
@@ -451,7 +750,7 @@ class ObjectListWidget(QWidget):
             grouped[row.kind_key].append(row)
 
         for kind_key in self._kind_order(grouped):
-            group_item = QTreeWidgetItem([self._group_label(kind_key)])
+            group_item = QTreeWidgetItem([self._group_label(kind_key), "", "", "", "", ""])
             group_item.setFlags(
                 group_item.flags() & ~Qt.ItemFlag.ItemIsSelectable & ~Qt.ItemFlag.ItemIsDragEnabled
             )
@@ -461,16 +760,25 @@ class ObjectListWidget(QWidget):
             self._tree.addTopLevelItem(group_item)
 
             for row in self._sorted_rows(grouped[kind_key]):
-                object_item = QTreeWidgetItem([row.display_name])
+                object_item = QTreeWidgetItem([row.display_name, "", "", "", "", ""])
                 object_item.setData(0, _OBJECT_ID_ROLE, row.object_id)
+                self._apply_properties(object_item, row)
                 object_item.setToolTip(
                     0,
                     self._tr(
-                        "object_list.object.tooltip",
-                        "{name}\nID: {id}\nType: {type}",
+                        "object_list.object.properties_tooltip",
+                        "{name}\nID: {id}\nType: {type}\n"
+                        "Visibility: {visibility}\nColor: {color}\n"
+                        "Manipulation: {manipulation}\nOpacity: {opacity}\n"
+                        "Tags: {tags}",
                         name=row.display_name,
                         id=row.object_id,
                         type=row.kind_label,
+                        visibility=self._visibility_label(row.properties.visible),
+                        color=row.properties.color.upper(),
+                        manipulation=self._lock_label(row.properties.manipulation_locked),
+                        opacity=f"{round(row.properties.opacity * 100)}%",
+                        tags=self._tags_text(row.properties.tags),
                     ),
                 )
                 icon = self._object_icon(row.kind_key)
@@ -497,6 +805,86 @@ class ObjectListWidget(QWidget):
             if selected_item is not None:
                 self._tree.setCurrentItem(selected_item)
 
+    def _apply_properties(
+        self,
+        item: QTreeWidgetItem,
+        row: _ObjectRow,
+    ) -> None:
+        properties = row.properties
+        item.setData(_VISIBILITY_COLUMN, _VISIBILITY_ROLE, properties.visible)
+        item.setData(_COLOR_COLUMN, _COLOR_ROLE, properties.color)
+        item.setData(
+            _LOCK_COLUMN,
+            _LOCKED_ROLE,
+            properties.manipulation_locked,
+        )
+        item.setData(_OPACITY_COLUMN, _OPACITY_ROLE, properties.opacity)
+        item.setData(_TAGS_COLUMN, _TAGS_ROLE, list(properties.tags))
+
+        visibility_label = self._visibility_label(properties.visible)
+        self._set_property_icon(
+            item,
+            _VISIBILITY_COLUMN,
+            "object_list_visibility_on" if properties.visible else "object_list_visibility_off",
+            visibility_label,
+        )
+        item.setText(_COLOR_COLUMN, properties.color.upper())
+        item.setToolTip(_COLOR_COLUMN, properties.color.upper())
+
+        lock_label = self._lock_label(properties.manipulation_locked)
+        self._set_property_icon(
+            item,
+            _LOCK_COLUMN,
+            "object_list_lock" if properties.manipulation_locked else "object_list_unlock",
+            lock_label,
+        )
+
+        opacity_text = f"{round(properties.opacity * 100)}%"
+        item.setText(_OPACITY_COLUMN, opacity_text)
+        item.setToolTip(_OPACITY_COLUMN, opacity_text)
+
+        tags_text = self._tags_text(properties.tags)
+        item.setText(_TAGS_COLUMN, tags_text)
+        item.setToolTip(_TAGS_COLUMN, tags_text)
+        for column in (
+            _VISIBILITY_COLUMN,
+            _COLOR_COLUMN,
+            _LOCK_COLUMN,
+            _OPACITY_COLUMN,
+        ):
+            item.setTextAlignment(
+                column,
+                Qt.AlignmentFlag.AlignCenter,
+            )
+
+    def _set_property_icon(
+        self,
+        item: QTreeWidgetItem,
+        column: int,
+        icon_name: str,
+        tooltip: str,
+    ) -> None:
+        icon = self._icon(icon_name, size=16)
+        if icon is not None:
+            item.setIcon(column, icon)
+        else:
+            item.setText(column, _ACTION_GLYPHS.get(icon_name, "•"))
+        item.setToolTip(column, tooltip)
+        item.setData(column, Qt.ItemDataRole.AccessibleTextRole, tooltip)
+
+    def _visibility_label(self, visible: bool) -> str:
+        if visible:
+            return self._tr("object_list.property.visible", "Visible")
+        return self._tr("object_list.property.hidden", "Hidden")
+
+    def _lock_label(self, locked: bool) -> str:
+        if locked:
+            return self._tr("object_list.property.locked", "Locked")
+        return self._tr("object_list.property.unlocked", "Unlocked")
+
+    def _tags_text(self, tags: tuple[str, ...]) -> str:
+        return ", ".join(tags) if tags else self._tr("object_list.property.none", "—")
+
     def _collect_rows(self) -> list[_ObjectRow]:
         if self._scene_query is None or self._domain_object_store is None:
             return []
@@ -515,6 +903,10 @@ class ObjectListWidget(QWidget):
                     kind_label=self._kind_label(kind_key, payload),
                     scene_index=scene_index,
                     created_at=self._created_at(payload),
+                    properties=self._display_properties(
+                        object_id,
+                        payload,
+                    ),
                 )
             )
         return rows
@@ -578,6 +970,188 @@ class ObjectListWidget(QWidget):
                 return None
             return ObjectListWidget._parse_datetime(parsed)
         return None
+
+    def _display_properties(
+        self,
+        object_id: str,
+        payload: Any,
+    ) -> _ObjectDisplayProperties:
+        visible_value = self._property_value(
+            payload,
+            ("visible", "is_visible", "visibility"),
+        )
+        visible = self._coerce_bool(visible_value, default=True)
+
+        locked_value = self._property_value(
+            payload,
+            (
+                "manipulation_locked",
+                "locked",
+                "is_locked",
+                "manipulation_lock",
+            ),
+        )
+        if locked_value is None:
+            editable_value = self._property_value(payload, ("editable", "is_editable"))
+            manipulation_locked = not self._coerce_bool(editable_value, default=True)
+        else:
+            manipulation_locked = self._coerce_bool(locked_value, default=False)
+
+        color_value = self._property_value(
+            payload,
+            (
+                "display_color",
+                "object_color",
+                "color",
+                "colour",
+                "tint",
+            ),
+        )
+        color = self._coerce_color(color_value)
+        if color is None:
+            color = self._default_property_color(object_id)
+
+        opacity_value = self._property_value(
+            payload,
+            ("opacity", "alpha", "display_opacity"),
+        )
+        opacity = self._coerce_opacity(opacity_value, default=1.0)
+
+        tags_value = self._property_value(
+            payload,
+            ("tags", "object_tags", "labels"),
+        )
+        return _ObjectDisplayProperties(
+            visible=visible,
+            color=color,
+            manipulation_locked=manipulation_locked,
+            opacity=opacity,
+            tags=self._coerce_tags(tags_value),
+        )
+
+    @classmethod
+    def _property_value(
+        cls,
+        payload: Any,
+        names: tuple[str, ...],
+    ) -> Any:
+        queue: list[tuple[Any, int]] = [(payload, 0)]
+        seen: set[int] = set()
+        while queue:
+            owner, depth = queue.pop(0)
+            if owner is None or id(owner) in seen:
+                continue
+            seen.add(id(owner))
+            for name in names:
+                value = cls._safe_member(owner, name)
+                if value is not None:
+                    return value
+            if depth >= 2 or isinstance(owner, (str, bytes)):
+                continue
+            for container_name in _PROPERTY_CONTAINERS:
+                nested = cls._safe_member(owner, container_name)
+                if nested is not None and nested is not owner:
+                    queue.append((nested, depth + 1))
+        return None
+
+    @staticmethod
+    def _safe_member(value: Any, name: str) -> Any:
+        if isinstance(value, Mapping):
+            try:
+                return value.get(name)
+            except Exception:
+                return None
+        return ObjectListWidget._safe_attribute(value, name)
+
+    @staticmethod
+    def _coerce_bool(value: Any, *, default: bool) -> bool:
+        if value is None:
+            return default
+        raw_value = getattr(value, "value", value)
+        if isinstance(raw_value, bool):
+            return raw_value
+        if isinstance(raw_value, (int, float)):
+            return bool(raw_value)
+        if isinstance(raw_value, str):
+            normalized = raw_value.strip().casefold()
+            if normalized in {"1", "true", "yes", "on", "visible", "shown", "locked"}:
+                return True
+            if normalized in {"0", "false", "no", "off", "hidden", "unlocked"}:
+                return False
+        return default
+
+    @staticmethod
+    def _coerce_opacity(value: Any, *, default: float) -> float:
+        if value is None or isinstance(value, bool):
+            return default
+        try:
+            opacity = float(value)
+        except (TypeError, ValueError):
+            return default
+        if 1.0 < opacity <= 100.0:
+            opacity /= 100.0
+        return min(1.0, max(0.0, opacity))
+
+    @staticmethod
+    def _coerce_color(value: Any) -> str | None:
+        if isinstance(value, QColor):
+            return value.name(QColor.NameFormat.HexArgb)
+        if isinstance(value, str):
+            color = QColor(value.strip())
+            if color.isValid():
+                return color.name(QColor.NameFormat.HexArgb)
+        if isinstance(value, (tuple, list)) and len(value) >= 3:
+            components: list[int] = []
+            for component in value[:3]:
+                try:
+                    number = float(component)
+                except (TypeError, ValueError):
+                    return None
+                components.append(round(number * 255) if 0.0 <= number <= 1.0 else round(number))
+            if all(0 <= component <= 255 for component in components):
+                return QColor(*components).name(QColor.NameFormat.HexArgb)
+        return None
+
+    @staticmethod
+    def _coerce_tags(value: Any) -> tuple[str, ...]:
+        if value is None:
+            return ()
+        if isinstance(value, str):
+            raw_items: tuple[Any, ...] = tuple(value.split(","))
+        elif isinstance(value, Mapping):
+            raw_items = tuple(
+                tag
+                for tag, enabled in value.items()
+                if ObjectListWidget._coerce_bool(enabled, default=True)
+            )
+        elif isinstance(value, (list, tuple, set, frozenset)):
+            raw_items = tuple(value)
+        else:
+            return ()
+
+        tags: list[str] = []
+        for raw_item in raw_items:
+            tag = raw_item
+            if isinstance(raw_item, Mapping):
+                tag = raw_item.get("label") or raw_item.get("name") or raw_item.get("title") or ""
+            text = str(tag).strip() if tag is not None else ""
+            if text and text not in tags:
+                tags.append(text)
+        return tuple(tags)
+
+    def _default_property_color(self, object_id: str) -> str:
+        color_index = crc32(object_id.encode("utf-8")) % len(_DEFAULT_COLOR_TOKENS)
+        if self._theme_service is not None:
+            token = _DEFAULT_COLOR_TOKENS[color_index]
+            return QColor(self._theme_service.color(token)).name(QColor.NameFormat.HexArgb)
+        palette_roles = (
+            QPalette.ColorRole.Highlight,
+            QPalette.ColorRole.Link,
+            QPalette.ColorRole.BrightText,
+            QPalette.ColorRole.Midlight,
+            QPalette.ColorRole.Text,
+        )
+        return self.palette().color(palette_roles[color_index]).name(QColor.NameFormat.HexArgb)
 
     def _display_name(self, object_id: str, payload: Any) -> str:
         for attribute in ("display_name", "name", "label", "title"):
@@ -646,10 +1220,14 @@ class ObjectListWidget(QWidget):
         }.get(kind_key, "object_group")
         return self._icon(name)
 
-    def _icon(self, name: str) -> QIcon | None:
+    def _icon(self, name: str, *, size: int | None = None) -> QIcon | None:
         if self._icon_provider is None:
             return None
-        icon = self._icon_provider.icon(name, state=IconState.DEFAULT)
+        icon = self._icon_provider.icon(
+            name,
+            size=size,
+            state=IconState.DEFAULT,
+        )
         return None if icon.isNull() else icon
 
     def _first_object_item(self) -> QTreeWidgetItem | None:
@@ -672,6 +1250,9 @@ class ObjectListWidget(QWidget):
     # ----- Events ---------------------------------------------------
 
     def _on_filter_changed(self, _text: str) -> None:
+        self._render(self.selected_object_id())
+
+    def _on_theme_changed(self, _theme: Any) -> None:
         self._render(self.selected_object_id())
 
     def _on_current_item_changed(

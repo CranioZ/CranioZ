@@ -101,13 +101,15 @@ def test_editor_uses_canonical_ids_and_hosts_one_view() -> None:
 
 
 @pytest.mark.qt
-def test_content_and_refresh_reconcile_latest_mesh_with_scene(qtbot) -> None:
+def test_content_and_refresh_reconcile_all_meshes_with_scene(qtbot) -> None:
     store = DomainObjectStore()
-    scene_query = _SceneQuery(("mesh-a", "mesh-b"))
+    scene_query = _SceneQuery(("mesh-a", "mesh-b", "mesh-c"))
     mesh_a = _mesh(0.0)
     mesh_b = _mesh(2.0)
+    mesh_c = _mesh(4.0)
     store.add("mesh-a", mesh_a)
     store.add("mesh-b", mesh_b)
+    store.add("mesh-c", mesh_c)
 
     editor = Viewport3DEditor()
     editor.initialize(_context(store, scene_query))
@@ -116,19 +118,29 @@ def test_content_and_refresh_reconcile_latest_mesh_with_scene(qtbot) -> None:
     view = editor.views()[0]
     assert isinstance(view, Viewport3DView)
     assert view.has_mesh is True
-    assert view.mesh is mesh_b
+    assert len(view.meshes) == 3
+    assert view.meshes[0] is mesh_a
+    assert view.meshes[1] is mesh_b
+    assert view.meshes[2] is mesh_c
+    assert view.mesh is mesh_c
 
     scene_query.remove("mesh-b")
     store.remove("mesh-b")
     editor.refresh_scene()
 
-    assert view.mesh is mesh_a
+    assert len(view.meshes) == 2
+    assert view.meshes[0] is mesh_a
+    assert view.meshes[1] is mesh_c
+    assert view.mesh is mesh_c
 
+    scene_query.remove("mesh-c")
+    store.remove("mesh-c")
     scene_query.remove("mesh-a")
     store.remove("mesh-a")
     editor.refresh_scene()
 
     assert view.has_mesh is False
+    assert view.meshes == ()
 
 
 @pytest.mark.qt

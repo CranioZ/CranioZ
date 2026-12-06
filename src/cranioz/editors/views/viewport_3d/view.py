@@ -4,15 +4,17 @@ Two independent rendering paths share the same ``vtkRenderer``:
 
 - ``set_volume``: volume rendering via ``vtkSmartVolumeMapper``, with
   presets (Bone, Soft Tissue, Skin, CT Angio, CBCT).
-- ``set_mesh``: polygonal rendering via ``mesh_to_polydata``, used to
-  validate the VTK pipeline independently of the DICOM volume path.
+- ``set_mesh`` / ``set_meshes``: polygonal rendering via
+  ``mesh_to_polydata``, used to validate the VTK pipeline independently
+  of the DICOM volume path.
 
 The two can coexist: a volume and one or more meshes can be shown in
-the same viewport. ``set_volume`` and ``set_mesh`` are additive; each
-replaces only its own actor (the volume actor or the last mesh actor).
+the same viewport. ``set_volume`` and ``set_mesh`` are additive.
+``set_meshes`` reconciles the complete mesh collection with the Scene,
+adding, retaining, and removing actors as needed.
 
 The View does not know about the Scene. The Editor resolves the
-``Volume`` (via ``set_volume``) or the ``Mesh`` (via ``set_mesh``).
+``Volume`` (via ``set_volume``) and mesh collection (via ``set_meshes``).
 
 Block 5.5 note: the View-level Toolbars (Tools on the LEFT,
 Display on the RIGHT) are temporarily disabled to reduce visual
@@ -27,6 +29,7 @@ See ADR-0013 §2.3, scene.md §24, scene.md §27 (presentation state).
 from __future__ import annotations
 
 import contextlib
+from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -82,7 +85,8 @@ class Viewport3DView(View):
         self._volume_property: vtkVolumeProperty | None = None
         self._volume_attached = False
         self._outline_actor: vtkActor | None = None
-        self._mesh_actor: vtkActor | None = None
+        self._mesh_actors: dict[int, tuple[Mesh, vtkActor]] = {}
+        self._meshes: tuple[Mesh, ...] = ()
         self._window: float = self._preset.default_window
         self._level: float = self._preset.default_level
         self._container: QWidget | None = None
@@ -194,15 +198,15 @@ class Viewport3DView(View):
         self._render_pending = False
 
         try:
-            self._configure_camera_for_volume()
+            self._configure_camera()
             render_window = interactor.GetRenderWindow()  # type: ignore[no-untyped-call]
             if render_window is not None:
                 render_window.Render()
         except RuntimeError:
             return
 
-    def _configure_camera_for_volume(self) -> None:
-        """Configure the camera to frame the current volume."""
+    def _configure_camera(self) -> None:
+        """Configure the camera to frame the current volume and meshes."""
         renderer = self._renderer
         if renderer is None:
             return
@@ -232,57 +236,90 @@ class Viewport3DView(View):
         renderer.ResetCameraClippingRange()
 
     def _current_bounds(self) -> tuple[float, ...] | None:
-        """Return the bounds of the current volume or mesh actor."""
+        """Return the combined bounds of the current volume and mesh actors."""
+        bounds: list[tuple[float, ...]] = []
         try:
             if self._volume_actor is not None and self._volume_set:
-                return self._volume_actor.GetBounds()
-            if self._mesh_actor is not None:
-                return self._mesh_actor.GetBounds()
+                bounds.append(self._volume_actor.GetBounds())
+            bounds.extend(actor.GetBounds() for _, actor in self._mesh_actors.values())
         except RuntimeError:
             return None
-        return None
+
+        valid_bounds = [
+            item
+            for item in bounds
+            if item[0] <= item[1] and item[2] <= item[3] and item[4] <= item[5]
+        ]
+        if not valid_bounds:
+            return None
+        return (
+            min(item[0] for item in valid_bounds),
+            max(item[1] for item in valid_bounds),
+            min(item[2] for item in valid_bounds),
+            max(item[3] for item in valid_bounds),
+            min(item[4] for item in valid_bounds),
+            max(item[5] for item in valid_bounds),
+        )
 
     def set_mesh(self, mesh: Mesh) -> None:
-        """Render a canonical ``Mesh`` as a polygonal actor."""
+        """Add a canonical ``Mesh`` without removing meshes already shown."""
         if mesh is None:
             raise ValueError("Viewport3DView.set_mesh requires a non-None Mesh")
+        self.set_meshes((*self._meshes, mesh))
+
+    def set_meshes(self, meshes: Iterable[Mesh]) -> None:
+        """Reconcile the viewport with exactly the supplied mesh collection."""
+        mesh_sequence = tuple(meshes)
+        if any(mesh is None for mesh in mesh_sequence):
+            raise ValueError("Viewport3DView.set_meshes requires non-None Mesh values")
 
         self._ensure_pipeline()
         self._ensure_interactor_in_layout()
-
-        poly = mesh_to_polydata(mesh)
-
-        mapper = vtkPolyDataMapper()
-        mapper.SetInputData(poly)
-
-        actor = vtkActor()
-        actor.SetMapper(mapper)
-        actor.GetProperty().SetColor(0.85, 0.85, 0.85)
-        actor.GetProperty().SetEdgeVisibility(False)
 
         renderer = self._renderer
         if renderer is None:
             raise RuntimeError("Viewport3DView pipeline was not initialized correctly")
 
-        if self._mesh_actor is not None:
-            renderer.RemoveActor(self._mesh_actor)
-        renderer.AddActor(actor)
-        self._mesh_actor = actor
-        self._mesh = mesh
+        desired: dict[int, Mesh] = {}
+        for mesh in mesh_sequence:
+            desired.setdefault(id(mesh), mesh)
 
-        interactor = self._interactor
-        if interactor is not None:
-            with contextlib.suppress(RuntimeError):
-                interactor.Initialize()
+        current = self._mesh_actors
+        added_actors = {
+            mesh_key: self._build_mesh_actor(mesh)
+            for mesh_key, mesh in desired.items()
+            if mesh_key not in current
+        }
+        removed_keys = tuple(mesh_key for mesh_key in current if mesh_key not in desired)
+        changed = bool(added_actors or removed_keys)
 
-        self._schedule_initial_render()
+        for mesh_key in removed_keys:
+            renderer.RemoveActor(current[mesh_key][1])
+        for actor in added_actors.values():
+            renderer.AddActor(actor)
+
+        self._mesh_actors = {
+            mesh_key: (current[mesh_key] if mesh_key in current else (mesh, added_actors[mesh_key]))
+            for mesh_key, mesh in desired.items()
+        }
+        self._meshes = tuple(desired.values())
+        self._mesh = self._meshes[-1] if self._meshes else None
+
+        if changed:
+            interactor = self._interactor
+            if interactor is not None:
+                with contextlib.suppress(RuntimeError):
+                    interactor.Initialize()
+            self._schedule_initial_render()
 
     def clear_mesh(self) -> None:
-        """Remove the current mesh actor."""
+        """Remove every mesh actor from the viewport."""
         renderer = self._renderer
-        if renderer is not None and self._mesh_actor is not None:
-            renderer.RemoveActor(self._mesh_actor)
-        self._mesh_actor = None
+        if renderer is not None:
+            for _, actor in self._mesh_actors.values():
+                renderer.RemoveActor(actor)
+        self._mesh_actors.clear()
+        self._meshes = ()
         self._mesh = None
         self._schedule_initial_render()
 
@@ -325,10 +362,16 @@ class Viewport3DView(View):
 
     @property
     def has_mesh(self) -> bool:
-        return self._mesh_actor is not None
+        return bool(self._mesh_actors)
+
+    @property
+    def meshes(self) -> tuple[Mesh, ...]:
+        """Return the meshes currently rendered by the viewport."""
+        return self._meshes
 
     @property
     def mesh(self) -> Mesh | None:
+        """Return the most recently added mesh for backwards compatibility."""
         return self._mesh
 
     @property
@@ -376,7 +419,8 @@ class Viewport3DView(View):
         self._volume_actor = None
         self._volume_property = None
         self._volume_attached = False
-        self._mesh_actor = None
+        self._mesh_actors.clear()
+        self._meshes = ()
 
         if self._interactor is not None:
             with contextlib.suppress(RuntimeError):
@@ -485,6 +529,18 @@ class Viewport3DView(View):
         actor.GetProperty().SetLineWidth(2.0)
         if self._renderer is not None:
             self._renderer.AddActor(actor)
+        return actor
+
+    @staticmethod
+    def _build_mesh_actor(mesh: Mesh) -> vtkActor:
+        """Build a VTK actor for one canonical mesh."""
+        mapper = vtkPolyDataMapper()
+        mapper.SetInputData(mesh_to_polydata(mesh))
+
+        actor = vtkActor()
+        actor.SetMapper(mapper)
+        actor.GetProperty().SetColor(0.85, 0.85, 0.85)
+        actor.GetProperty().SetEdgeVisibility(False)
         return actor
 
     def _apply_transfer_functions(self) -> None:

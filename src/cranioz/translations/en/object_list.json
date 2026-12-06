@@ -34,7 +34,20 @@
     "mesh": { "message": "Mesh", "description": "Type label for surface meshes." },
     "object": { "message": "Object", "description": "Fallback type label." }
   },
+  "property": {
+    "visibility": { "message": "Visibility", "description": "Object visibility column." },
+    "color": { "message": "Color", "description": "Object color column." },
+    "manipulation_lock": { "message": "Manipulation lock", "description": "Object manipulation-lock column." },
+    "opacity": { "message": "Opacity", "description": "Object opacity column." },
+    "tags": { "message": "Tags", "description": "Object tags column." },
+    "visible": { "message": "Visible", "description": "Visible object property value." },
+    "hidden": { "message": "Hidden", "description": "Hidden object property value." },
+    "locked": { "message": "Locked", "description": "Locked manipulation property value." },
+    "unlocked": { "message": "Unlocked", "description": "Unlocked manipulation property value." },
+    "none": { "message": "—", "description": "Empty property value." }
+  },
   "object": {
-    "tooltip": { "message": "{name}\nID: {id}\nType: {type}", "description": "Tooltip for a Scene object row." }
+    "tooltip": { "message": "{name}\nID: {id}\nType: {type}", "description": "Tooltip for a Scene object row." },
+    "properties_tooltip": { "message": "{name}\nID: {id}\nType: {type}\nVisibility: {visibility}\nColor: {color}\nManipulation: {manipulation}\nOpacity: {opacity}\nTags: {tags}", "description": "Tooltip for a Scene object row with display properties." }
   }
 }

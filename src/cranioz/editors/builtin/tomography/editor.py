@@ -5,8 +5,8 @@ grid: Axial (top-left), Coronal (top-right), Sagittal (bottom-left),
 and 3D (bottom-right).
 
 The Editor receives an ``EditorContext`` at ``initialize``. It resolves
-the first ``Volume`` and the most recent ``Mesh`` from the Scene and
-passes them to the Views. The 3D View can display both simultaneously.
+the first ``Volume`` and every ``Mesh`` from the Scene and passes them
+to the Views. The 3D View can display both simultaneously.
 
 The "first" object is a placeholder: when the ``CommandExecutor``
 publishes ``SceneObjectAdded`` events (ADR-0007), the Editor will
@@ -73,8 +73,8 @@ class TomographyEditor(Editor):
         self._content: QWidget | None = None
         self._context: EditorContext | None = None
         self._volume_applied = False
-        self._mesh_object_id: str | None = None
-        self._mesh: Mesh | None = None
+        self._mesh_object_ids: tuple[str, ...] = ()
+        self._meshes: tuple[Mesh, ...] = ()
         self._editor_toolbars: list[Toolbar] = []
 
     # ----- Lifecycle -------------------------------------------------
@@ -302,27 +302,25 @@ class TomographyEditor(Editor):
         if store is None or scene_query is None:
             return
 
-        resolved = self._resolve_last_mesh(store, scene_query)
-        if resolved is None:
-            if self._mesh is not None:
-                self._viewport.clear_mesh()
-                self._mesh = None
-                self._mesh_object_id = None
-            return
-
-        object_id, mesh = resolved
-        if object_id == self._mesh_object_id and mesh is self._mesh:
+        resolved = self._resolve_meshes(store, scene_query)
+        object_ids = tuple(object_id for object_id, _ in resolved)
+        meshes = tuple(mesh for _, mesh in resolved)
+        if (
+            object_ids == self._mesh_object_ids
+            and len(meshes) == len(self._meshes)
+            and all(mesh is cached for mesh, cached in zip(meshes, self._meshes, strict=True))
+        ):
             return
         try:
-            self._viewport.set_mesh(mesh)
+            self._viewport.set_meshes(meshes)
         except RuntimeError:
             _logger.warning(
-                "VTK is not available; Viewport3DView cannot render mesh %s",
-                object_id,
+                "VTK is not available; Viewport3DView cannot render %d meshes",
+                len(meshes),
             )
             return
-        self._mesh_object_id = object_id
-        self._mesh = mesh
+        self._mesh_object_ids = object_ids
+        self._meshes = meshes
 
     @staticmethod
     def _resolve_first_volume(
@@ -338,17 +336,18 @@ class TomographyEditor(Editor):
         return None
 
     @staticmethod
-    def _resolve_last_mesh(
+    def _resolve_meshes(
         store: DomainObjectStore,
         scene_query: Any,
-    ) -> tuple[str, Mesh] | None:
-        for object_id in reversed(scene_query.list_objects()):
+    ) -> tuple[tuple[str, Mesh], ...]:
+        resolved: list[tuple[str, Mesh]] = []
+        for object_id in scene_query.list_objects():
             if not store.contains(object_id):
                 continue
             candidate = store.get(object_id)
             if isinstance(candidate, Mesh):
-                return object_id, candidate
-        return None
+                resolved.append((object_id, candidate))
+        return tuple(resolved)
 
     # ----- Volume preset ---------------------------------------------
 
@@ -375,5 +374,5 @@ class TomographyEditor(Editor):
         self._view_layout_renderer = None
         self._context = None
         self._volume_applied = False
-        self._mesh_object_id = None
-        self._mesh = None
+        self._mesh_object_ids = ()
+        self._meshes = ()
