@@ -29,6 +29,9 @@ Active-View flow (Block 4)
 When the renderer is constructed with an ``editor``, it installs an
 event filter on each View's ``activation_widget()``. Mouse presses
 and focus-in events forward to ``editor.set_active_view(view_id)``.
+Mouse double-clicks switch the View into an isolated layout that fills
+the Editor, and a second double-click restores the previous splitter
+sizes and sibling Views.
 The Editor's ``active_view_changed`` signal is connected to
 ``_on_active_view_changed``, which toggles the ``ACTIVE_ONLY``
 Toolbars of each View: active View's toolbars are emphasized, the
@@ -85,22 +88,34 @@ class _ViewActivationFilter(QObject):
     """Event filter that forwards activation events to a callback.
 
     Installed on a View's ``activation_widget()``. Detects
-    ``MouseButtonPress`` and ``FocusIn`` and calls the callback with
-    the view_id. Always returns False so that the event continues to
-    propagate (the View's own handlers must keep working; the filter
-    only observes).
+    ``MouseButtonPress``, ``MouseButtonDblClick``, and ``FocusIn``.
+    Mouse presses and focus events activate the View; double-clicks
+    additionally request layout expansion. Always returns False so
+    that the event continues to propagate (the View's own handlers
+    must keep working; the filter only observes).
     """
 
     _ACTIVATION_EVENTS = frozenset({QEvent.Type.MouseButtonPress, QEvent.Type.FocusIn})
 
-    def __init__(self, view_id: str, callback: Callable[[str], None]) -> None:
+    def __init__(
+        self,
+        view_id: str,
+        callback: Callable[[str], None],
+        double_click_callback: Callable[[str], None] | None = None,
+    ) -> None:
         super().__init__()
         self._view_id = view_id
         self._callback = callback
+        self._double_click_callback = double_click_callback
 
     def eventFilter(self, obj: QObject, event: QEvent) -> bool:  # noqa: N802
         if event.type() in self._ACTIVATION_EVENTS:
             self._callback(self._view_id)
+        elif (
+            event.type() == QEvent.Type.MouseButtonDblClick
+            and self._double_click_callback is not None
+        ):
+            self._double_click_callback(self._view_id)
         return False
 
 
@@ -145,6 +160,8 @@ class ViewLayoutRenderer:
         self._view_filters: dict[str, _ViewActivationFilter] = {}
         self._view_filter_targets: dict[str, QWidget] = {}
         self._toolbars_by_view: dict[str, list[Toolbar]] = {}
+        self._maximized_view_id: str | None = None
+        self._maximized_splitter_states: list[tuple[QSplitter, list[int]]] = []
         if editor is not None:
             editor.active_view_changed.connect(self._on_active_view_changed)
 
@@ -160,6 +177,7 @@ class ViewLayoutRenderer:
 
     def clear_cache(self) -> None:
         """Discard all cached widgets."""
+        self._restore_maximized_view()
         # Remove event filters first: the widgets may be destroyed
         # below, and removeEventFilter on a dead C++ object raises
         # RuntimeError.
@@ -373,7 +391,11 @@ class ViewLayoutRenderer:
         # is the leaf that receives MouseButtonPress.
         if self._editor is not None:
             activation_widget = view.activation_widget()
-            activation_filter = _ViewActivationFilter(view.view_id, self._on_view_activated)
+            activation_filter = _ViewActivationFilter(
+                view.view_id,
+                self._on_view_activated,
+                self._on_view_double_clicked,
+            )
             activation_widget.installEventFilter(activation_filter)
             self._view_filters[view.view_id] = activation_filter
             self._view_filter_targets[view.view_id] = activation_widget
@@ -522,6 +544,62 @@ class ViewLayoutRenderer:
         if self._editor is None:
             return
         self._editor.set_active_view(view_id)
+
+    def _on_view_double_clicked(self, view_id: str) -> None:
+        """Toggle the double-clicked View between the grid and full Editor."""
+        self._on_view_activated(view_id)
+        if self._maximized_view_id == view_id:
+            self._restore_maximized_view()
+            return
+        self._maximize_view(view_id)
+
+    def _maximize_view(self, view_id: str) -> None:
+        """Hide every sibling branch on the path from the View to the root."""
+        self._restore_maximized_view()
+        view_container = self._view_containers.get(view_id)
+        if view_container is None:
+            return
+
+        splitter_states: list[tuple[QSplitter, list[int]]] = []
+        current: QWidget | None = view_container
+        while current is not None:
+            parent = current.parentWidget()
+            if parent is None:
+                break
+            if isinstance(parent, QSplitter):
+                splitter_states.append((parent, parent.sizes()))
+                for index in range(parent.count()):
+                    sibling = parent.widget(index)
+                    if sibling is not None and sibling is not current:
+                        sibling.hide()
+            current = parent
+
+        if not splitter_states:
+            return
+
+        self._maximized_view_id = view_id
+        self._maximized_splitter_states = splitter_states
+        focus_target = self._view_filter_targets.get(view_id)
+        if focus_target is not None:
+            focus_target.setFocus(Qt.FocusReason.MouseFocusReason)
+
+    def _restore_maximized_view(self) -> None:
+        """Reveal hidden siblings and restore the saved splitter sizes."""
+        if self._maximized_view_id is None:
+            return
+
+        for splitter, _ in self._maximized_splitter_states:
+            for index in range(splitter.count()):
+                widget = splitter.widget(index)
+                if widget is not None:
+                    widget.show()
+
+        for splitter, sizes in self._maximized_splitter_states:
+            splitter.setSizes(sizes)
+            splitter.updateGeometry()
+
+        self._maximized_splitter_states.clear()
+        self._maximized_view_id = None
 
     def _on_active_view_changed(self, view_id: str | None) -> None:
         """Apply the ACTIVE_ONLY policy to every Toolbar.

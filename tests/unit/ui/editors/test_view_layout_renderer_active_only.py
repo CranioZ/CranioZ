@@ -4,12 +4,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QPointF, Qt
 from PySide6.QtGui import QMouseEvent
-from PySide6.QtWidgets import (
-    QApplication,
-    QGraphicsOpacityEffect,
-    QLabel,
-    QWidget,
-)
+from PySide6.QtWidgets import QApplication, QGraphicsOpacityEffect, QLabel, QSplitter, QWidget
 from pytestqt.qtbot import QtBot
 from tests.conftest import make_icon_provider, make_theme_service
 
@@ -293,3 +288,96 @@ def test_filter_ignores_other_events() -> None:
     result = f.eventFilter(_Obj(), QEvent(QEvent.Type.Enter))
     assert result is False
     assert calls == []
+
+
+def test_filter_forwards_mouse_double_click() -> None:
+    activated: list[str] = []
+    double_clicked: list[str] = []
+    f = _ViewActivationFilter(
+        "view.a",
+        activated.append,
+        double_clicked.append,
+    )
+
+    class _Obj:
+        pass
+
+    result = f.eventFilter(_Obj(), QEvent(QEvent.Type.MouseButtonDblClick))
+
+    assert result is False
+    assert activated == []
+    assert double_clicked == ["view.a"]
+
+
+def test_double_click_maximizes_view_and_second_double_click_restores(
+    qtbot: QtBot,
+) -> None:
+    view_a = _FakeView("view.a")
+    view_b = _FakeView("view.b")
+    view_c = _FakeView("view.c")
+    view_d = _FakeView("view.d")
+    editor = _FakeEditor((view_a, view_b, view_c, view_d))
+    renderer = _make_renderer(qtbot, editor)
+    spec = ViewLayoutSpec.split(
+        SplitDirection.VERTICAL,
+        (
+            ViewLayoutSpec.split(
+                SplitDirection.HORIZONTAL,
+                (ViewLayoutSpec.leaf("view.a"), ViewLayoutSpec.leaf("view.b")),
+            ),
+            ViewLayoutSpec.split(
+                SplitDirection.HORIZONTAL,
+                (ViewLayoutSpec.leaf("view.c"), ViewLayoutSpec.leaf("view.d")),
+            ),
+        ),
+    )
+    root = renderer.render(
+        spec,
+        {
+            "view.a": view_a,
+            "view.b": view_b,
+            "view.c": view_c,
+            "view.d": view_d,
+        },
+    )
+    qtbot.addWidget(root)
+    root.resize(800, 600)
+    root.show()
+    QApplication.processEvents()
+
+    container_a = renderer._view_containers["view.a"]
+    container_b = renderer._view_containers["view.b"]
+    container_c = renderer._view_containers["view.c"]
+    container_d = renderer._view_containers["view.d"]
+    outer = root.findChild(QSplitter, f"view_layout_grid_{id(spec)}_rows")
+    assert outer is not None
+    original_outer_sizes = outer.sizes()
+
+    double_click = QMouseEvent(
+        QEvent.Type.MouseButtonDblClick,
+        QPointF(5, 5),
+        QPointF(5, 5),
+        Qt.MouseButton.LeftButton,
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+    )
+    QApplication.sendEvent(view_a.activation_widget(), double_click)
+    QApplication.processEvents()
+
+    assert renderer._maximized_view_id == "view.a"
+    assert container_a.isVisible()
+    assert not container_b.isVisible()
+    assert not container_c.isVisible()
+    assert not container_d.isVisible()
+    assert container_a.width() == root.width()
+    assert container_a.height() == root.height()
+
+    QApplication.sendEvent(view_a.activation_widget(), double_click)
+    QApplication.processEvents()
+
+    assert renderer._maximized_view_id is None
+    assert container_a.isVisible()
+    assert container_b.isVisible()
+    assert container_c.isVisible()
+    assert container_d.isVisible()
+    assert outer.sizes() == original_outer_sizes
