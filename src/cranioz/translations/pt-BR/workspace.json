@@ -88,7 +88,7 @@
     "command_dispatcher_unavailable": { "message": "O despachante de comandos não está disponível.", "description": "Exibido quando o despachante de comandos está ausente." },
     "scene_provider_unavailable": { "message": "O provedor de Scene não está disponível.", "description": "Exibido quando o provedor de Scene está ausente." },
     "scene_unavailable": { "message": "O Scene ou o DomainObjectStore não está disponível. Abra um projeto antes de importar DICOM.", "description": "Exibido quando Scene ou DomainObjectStore estão ausentes." },
-    "no_viewport_3d": { "message": "Nenhuma Viewport 3D na cena. Rode a aplicação com CRANIOZ_DEBUG_MESH=1 para habilitar o editor de debug de malhas, ou abra um projeto com o TomographyEditor.", "description": "Exibido quando não há Viewport 3D para importação de STL." },
+    "no_viewport_3d": { "message": "Nenhuma Viewport 3D na cena. Rode a aplicação com CRANIOZ_DEBUG_MESH=1 para abrir o editor de viewport 3D, ou abra um projeto com o TomographyEditor.", "description": "Exibido quando não há Viewport 3D para importação de STL." },
     "unexpected_error": { "message": "Erro inesperado: {detail}", "description": "Exibido quando ocorre uma exceção inesperada." }
   }
 }

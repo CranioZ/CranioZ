@@ -95,6 +95,7 @@ from cranioz.editors.builtin.professional import (  # noqa: E402
     ProfessionalEditor,
 )
 from cranioz.editors.builtin.tomography.editor import TomographyEditor  # noqa: E402
+from cranioz.editors.builtin.viewport_3d import Viewport3DEditor  # noqa: E402
 from cranioz.editors.core.editor.editor_catalog import EditorCatalog  # noqa: E402
 from cranioz.editors.core.editor.editor_metadata import (  # noqa: E402
     EDITOR_CATEGORIES,
@@ -102,6 +103,7 @@ from cranioz.editors.core.editor.editor_metadata import (  # noqa: E402
     EDITOR_DESCRIPTIONS,
     EDITOR_TAGS,
     EDITOR_TITLES,
+    VIEWPORT_3D_EDITOR_ID,
 )
 from cranioz.editors.core.editor.editor_registry import EditorRegistry  # noqa: E402
 
@@ -267,6 +269,7 @@ def _build_ui_registries() -> tuple[EditorRegistry, ToolRegistry]:
     editor_registry.register("editor.professional", ProfessionalEditor)
     editor_registry.register("editor.object_list", ObjectListEditor)
     editor_registry.register("editor.tomography", TomographyEditor)
+    editor_registry.register(VIEWPORT_3D_EDITOR_ID, Viewport3DEditor)
 
     tool_registry = ToolRegistry()
     tool_registry.register("tool.log", LogTool)

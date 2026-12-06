@@ -11,15 +11,8 @@ from cranioz.domain.geometry.coordinate_frame import CoordinateFrame
 from cranioz.domain.geometry.mesh import Mesh
 from cranioz.domain.project.project_id import ProjectId
 from cranioz.editors.builtin.object_list import ObjectListEditor
+from cranioz.editors.views.viewport_3d.view import Viewport3DView
 from cranioz.ui.workspace.areas.placement import Placement
-
-
-class _ViewportRecorder:
-    def __init__(self) -> None:
-        self.mesh: Mesh | None = None
-
-    def set_mesh(self, mesh: Mesh) -> None:
-        self.mesh = mesh
 
 
 def _make_mesh() -> Mesh:
@@ -47,8 +40,16 @@ def test_debug_stl_import_registers_mesh_and_refreshes_object_list(
 
     workspace = window.current_workspace()
     assert workspace is not None
-    viewport = _ViewportRecorder()
-    monkeypatch.setattr(workspace, "find_viewport_3d", lambda: viewport)
+    viewport = workspace.find_viewport_3d()
+    assert isinstance(viewport, Viewport3DView)
+    refreshed: list[bool] = []
+    refresh_scene_editors = workspace.refresh_scene_editors
+
+    def refresh_and_record() -> None:
+        refreshed.append(True)
+        refresh_scene_editors()
+
+    monkeypatch.setattr(workspace, "refresh_scene_editors", refresh_and_record)
 
     mesh = _make_mesh()
     monkeypatch.setattr(
@@ -71,6 +72,7 @@ def test_debug_stl_import_registers_mesh_and_refreshes_object_list(
     store = window._domain_object_store  # noqa: SLF001
     assert store is not None
     assert store.get(object_id) is mesh
+    assert refreshed == [True]
     assert viewport.mesh is mesh
 
     left_area = next(area for area in workspace.areas() if area.placement is Placement.LEFT)
