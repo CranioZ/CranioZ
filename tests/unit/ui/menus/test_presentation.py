@@ -164,6 +164,7 @@ def test_rows_render_icon_label_and_shortcut_columns(
     assert isinstance(row, _MenuRow)
 
     icon_slot = row.findChild(QLabel, "menu.item.new.icon")
+    indicator_slot = row.findChild(QLabel, "menu.item.new.indicator")
     label = row.findChild(QLabel, "menu.item.new.label")
     shortcut = row.findChild(QLabel, "menu.item.new.shortcut")
 
@@ -171,11 +172,51 @@ def test_rows_render_icon_label_and_shortcut_columns(
     assert _row_surface(row).testAttribute(Qt.WidgetAttribute.WA_StyledBackground)
     assert icon_slot is not None
     assert icon_slot.width() == theme_service.tokens().dimensions.icon_size
+    assert indicator_slot is not None
     assert label is not None
     assert label.text() == "New"
     assert shortcut is not None
     assert shortcut.text() == "Ctrl+N"
     assert action.shortcut().isEmpty()
+
+
+def test_indicator_slot_is_omitted_when_menu_has_no_checkable_or_radio_item(
+    qtbot: QtBot,
+    theme_service: ThemeService,
+    icon_provider: IconProvider,
+    action_provider: FakeActionProvider,
+) -> None:
+    registry = MenuRegistry()
+    registry.register_menu(
+        MenuDef(
+            id="menu.actions",
+            items=(
+                MenuItemDef(
+                    id="action_only",
+                    kind=MenuItemKind.ACTION,
+                    label_key="menu.action_only",
+                    label_source="Action only",
+                    action_id="action.new",
+                ),
+            ),
+        )
+    )
+    presenter = QtMenuPresenter(
+        registry=registry,
+        theme_service=theme_service,
+        icon_provider=icon_provider,
+        action_provider=action_provider,
+    )
+    action_provider.states["action.new"] = MenuActionState()
+
+    menu = presenter.create_menu("menu.actions")
+    qtbot.addWidget(menu)
+    action = _action_by_name(menu, "menu.item.action_only")
+    row = action.defaultWidget()
+    assert isinstance(row, _MenuRow)
+
+    assert row.findChild(QLabel, "menu.item.action_only.indicator") is None
+    assert row.findChild(QLabel, "menu.item.action_only.icon") is not None
 
 
 def test_highlight_surface_is_inset_from_all_row_edges(
@@ -241,6 +282,32 @@ def test_action_state_controls_enabled_checked_and_visible(
     shortcut = toggle_row.findChild(QLabel, "menu.item.toggle.shortcut")
     assert shortcut is not None
     assert shortcut.text() == "Ctrl+G"
+
+
+def test_action_state_can_replace_the_dynamic_label(
+    qtbot: QtBot,
+    presenter: QtMenuPresenter,
+    action_provider: FakeActionProvider,
+) -> None:
+    menu = presenter.create_menu("menu.main")
+    qtbot.addWidget(menu)
+    action = _action_by_name(menu, "menu.item.toggle")
+    row = action.defaultWidget()
+    assert isinstance(row, _MenuRow)
+
+    action_provider.states["action.toggle"] = MenuActionState(label="Hide")
+    presenter.refresh(menu)
+
+    label = row.findChild(QLabel, "menu.item.toggle.label")
+    assert label is not None
+    assert label.text() == "Hide"
+    assert row.accessibleName() == "Hide"
+
+    action_provider.states["action.toggle"] = MenuActionState()
+    presenter.refresh(menu)
+
+    assert label.text() == "Show grid"
+    assert row.accessibleName() == "Show grid"
 
 
 def test_transient_highlight_uses_hover_color(

@@ -22,10 +22,13 @@ class MenuActionState:
     visible: bool = True
     checked: bool = False
     shortcut: str | None = None
+    label: str | None = None
 
     def __post_init__(self) -> None:
         if self.shortcut == "":
             raise ValueError("shortcut must be None or a non-empty string")
+        if self.label == "":
+            raise ValueError("label must be None or a non-empty string")
 
 
 @runtime_checkable

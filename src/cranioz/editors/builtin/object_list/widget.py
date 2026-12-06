@@ -7,10 +7,10 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from zlib import crc32
 
-from PySide6.QtCore import QRectF, QSize, Qt, Signal
+from PySide6.QtCore import QPoint, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import (
     QAction,
     QActionGroup,
@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMenu,
+    QMessageBox,
     QStyle,
     QStyledItemDelegate,
     QStyleOptionViewItem,
@@ -43,6 +44,12 @@ from cranioz.application.scene.scene_query import SceneQuery
 from cranioz.domain.geometry.mesh import Mesh
 from cranioz.domain.imaging.volume import Volume
 from cranioz.domain.scene.domain_object_store import DomainObjectStore
+from cranioz.editors.builtin.object_list.context_menu import (
+    CONTEXT_ACTIONS_BY_ID,
+    OBJECT_CONTEXT_MENU,
+    OBJECT_CONTEXT_MENU_ID,
+    ObjectContextAction,
+)
 from cranioz.infrastructure.i18n.translation_service import TranslationService
 from cranioz.ui.icons.provider import IconProvider
 from cranioz.ui.icons.state import IconState
@@ -56,6 +63,9 @@ from cranioz.ui.menus import (
     QtMenuPresenter,
 )
 from cranioz.ui.theme.service import ThemeService
+
+if TYPE_CHECKING:
+    from cranioz.application.commands.dispatcher import CommandDispatcher
 
 _OBJECT_ID_ROLE = int(Qt.ItemDataRole.UserRole)
 _VISIBILITY_ROLE = _OBJECT_ID_ROLE + 1
@@ -395,22 +405,30 @@ class _ObjectPropertyDelegate(QStyledItemDelegate):
 
 
 class _ObjectListMenuActionProvider:
-    """Expose sorting state and commands to the shared menu presentation."""
+    """Expose object-list state and actions to the shared menu presentation."""
 
     def __init__(self, owner: ObjectListWidget) -> None:
         self._owner = owner
 
     def state(self, action_id: str) -> MenuActionState:
         mode = _SORT_ACTIONS.get(action_id)
-        if mode is None:
-            raise MenuActionNotFoundError(action_id)
-        return MenuActionState(checked=self._owner.sort_mode() is mode)
+        if mode is not None:
+            return MenuActionState(checked=self._owner.sort_mode() is mode)
+        context_action = CONTEXT_ACTIONS_BY_ID.get(action_id)
+        if context_action is not None:
+            return self._owner._context_action_state(context_action)
+        raise MenuActionNotFoundError(action_id)
 
     def invoke(self, action_id: str) -> None:
         mode = _SORT_ACTIONS.get(action_id)
-        if mode is None:
-            raise MenuActionNotFoundError(action_id)
-        self._owner.set_sort_mode(mode)
+        if mode is not None:
+            self._owner.set_sort_mode(mode)
+            return
+        context_action = CONTEXT_ACTIONS_BY_ID.get(action_id)
+        if context_action is not None:
+            self._owner._invoke_context_action(context_action)
+            return
+        raise MenuActionNotFoundError(action_id)
 
 
 class ObjectListWidget(QWidget):
@@ -428,6 +446,7 @@ class ObjectListWidget(QWidget):
         translation_service: TranslationService | None = None,
         icon_provider: IconProvider | None = None,
         theme_service: ThemeService | None = None,
+        command_dispatcher: CommandDispatcher | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -436,11 +455,14 @@ class ObjectListWidget(QWidget):
         self._translation_service = translation_service
         self._icon_provider = icon_provider
         self._theme_service = theme_service
+        self._command_dispatcher = command_dispatcher
         self._items_by_object_id: dict[str, QTreeWidgetItem] = {}
         self._sort_mode = ObjectListSortMode.ALPHABETICAL
         self._more_menu: QMenu | None = None
+        self._context_menu: QMenu | None = None
         self._menu_presenter: QtMenuPresenter | None = None
         self._fallback_sort_actions: dict[ObjectListSortMode, QAction] = {}
+        self._fallback_context_actions: dict[str, QAction] = {}
 
         self.setObjectName("object_list_widget")
         self._build_ui()
@@ -476,6 +498,12 @@ class ObjectListWidget(QWidget):
 
     def more_menu(self) -> QMenu | None:
         return self._more_menu
+
+    def context_menu(self) -> QMenu | None:
+        return self._context_menu
+
+    def command_dispatcher(self) -> CommandDispatcher | None:
+        return self._command_dispatcher
 
     def sort_mode(self) -> ObjectListSortMode:
         return self._sort_mode
@@ -625,6 +653,7 @@ class ObjectListWidget(QWidget):
             registry = MenuRegistry()
             registry.register_menu(_MORE_MENU)
             registry.register_menu(_SORT_MENU)
+            registry.register_menu(OBJECT_CONTEXT_MENU)
             self._menu_presenter = QtMenuPresenter(
                 registry=registry,
                 theme_service=self._theme_service,
@@ -709,6 +738,7 @@ class ObjectListWidget(QWidget):
         self._tree.setAccessibleName(
             self._tr("object_list.tree.accessible_name", "Objects in the scene")
         )
+        self._tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         header = self._tree.header()
         header.setStretchLastSection(False)
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
@@ -728,8 +758,66 @@ class ObjectListWidget(QWidget):
         )
         self._tree.currentItemChanged.connect(self._on_current_item_changed)
         self._tree.itemDoubleClicked.connect(self._on_item_double_clicked)
+        self._tree.customContextMenuRequested.connect(self._on_context_menu_requested)
+        self._context_menu = self._create_context_menu(self._tree)
         self._update_property_column_visibility()
         return self._tree
+
+    def _create_context_menu(self, parent: QWidget) -> QMenu:
+        if self._menu_presenter is not None:
+            return self._menu_presenter.create_menu(OBJECT_CONTEXT_MENU_ID, parent=parent)
+
+        menu = QMenu(parent)
+        menu.setObjectName(f"menu.{OBJECT_CONTEXT_MENU_ID}")
+        for item in OBJECT_CONTEXT_MENU.items:
+            if item.kind is MenuItemKind.SEPARATOR:
+                menu.addSeparator()
+                continue
+            action_id = item.action_id
+            context_action = CONTEXT_ACTIONS_BY_ID.get(action_id or "")
+            if action_id is None or context_action is None:
+                continue
+            action = QAction(
+                self._tr(context_action.label_key, context_action.label_source),
+                menu,
+            )
+            action.setObjectName(f"menu.item.{action_id}")
+            action.setData(action_id)
+            icon = self._icon(context_action.icon_id)
+            if icon is not None:
+                action.setIcon(icon)
+            action.triggered.connect(
+                lambda _checked=False, selected=context_action: self._invoke_context_action(
+                    selected
+                )
+            )
+            menu.addAction(action)
+            self._fallback_context_actions[action_id] = action
+        menu.aboutToShow.connect(self._refresh_context_fallback_actions)
+        return menu
+
+    def _refresh_context_fallback_actions(self) -> None:
+        for action_id, action in self._fallback_context_actions.items():
+            context_action = CONTEXT_ACTIONS_BY_ID[action_id]
+            state = self._context_action_state(context_action)
+            action.setText(state.label or self._tr(
+                context_action.label_key,
+                context_action.label_source,
+            ))
+            action.setEnabled(state.enabled)
+            action.setVisible(state.visible)
+
+    def _on_context_menu_requested(self, position: QPoint) -> None:
+        item = self._tree.itemAt(position)
+        if item is None or item.parent() is None:
+            return
+        self._tree.setCurrentItem(item)
+        menu = self._context_menu
+        if menu is None:
+            return
+        if self._menu_presenter is not None:
+            self._menu_presenter.refresh(menu)
+        menu.popup(self._tree.viewport().mapToGlobal(position))
 
     def _build_empty_state(self) -> QLabel:
         self._empty = QLabel()
@@ -885,6 +973,45 @@ class ObjectListWidget(QWidget):
         if locked:
             return self._tr("object_list.property.locked", "Locked")
         return self._tr("object_list.property.unlocked", "Unlocked")
+
+    def _context_action_state(self, action: ObjectContextAction) -> MenuActionState:
+        return MenuActionState(
+            enabled=self.selected_object_id() is not None,
+            shortcut=action.shortcut or None,
+            label=self._context_action_label(action),
+        )
+
+    def _context_action_label(self, action: ObjectContextAction) -> str:
+        visibility = self._selected_property_flag(_VISIBILITY_COLUMN, _VISIBILITY_ROLE)
+        if action.action_id == "object_list.object.toggle_visibility" and visibility is not None:
+            if visibility:
+                return self._tr("object_list.menu.hide", "Hide")
+            return self._tr("object_list.menu.show", "Show")
+        locked = self._selected_property_flag(_LOCK_COLUMN, _LOCKED_ROLE)
+        if action.action_id == "object_list.object.toggle_lock" and locked is not None:
+            if locked:
+                return self._tr("object_list.menu.unlock", "Unlock")
+            return self._tr("object_list.menu.lock", "Lock")
+        return self._tr(action.label_key, action.label_source)
+
+    def _selected_property_flag(self, column: int, role: int) -> bool | None:
+        item = self._tree.currentItem()
+        if item is None or item.parent() is None:
+            return None
+        value = item.data(column, role)
+        return value if isinstance(value, bool) else None
+
+    def _invoke_context_action(self, action: ObjectContextAction) -> None:
+        if self.selected_object_id() is None:
+            return
+        QMessageBox.information(
+            self,
+            self._context_action_label(action),
+            self._tr(
+                "object_list.menu.action_unavailable",
+                "This action is not available yet.",
+            ),
+        )
 
     def _tags_text(self, tags: tuple[str, ...]) -> str:
         return ", ".join(tags) if tags else self._tr("object_list.property.none", "—")
