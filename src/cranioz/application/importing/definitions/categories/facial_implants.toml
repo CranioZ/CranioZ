@@ -1,0 +1,12 @@
+id = "facial_implants"
+label = "Facial Implants"
+
+[[subcategory]]
+id = "mandibular_angle"
+label = "Mandibular Angle"
+enabled = false
+handler = "stl_mesh"
+geometric_type = "mesh"
+accepted_formats = ["stl"]
+source_structure = "file"
+source_types = ["file"]

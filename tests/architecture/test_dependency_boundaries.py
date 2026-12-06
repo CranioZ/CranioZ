@@ -186,6 +186,7 @@ def test_domain_imports_no_higher_layers() -> None:
         "cranioz.ui",
         "cranioz.editors",
         "cranioz.modules",
+        "cranioz.application",
     )
     for py_file, imp in _iter_imports(files):
         for prefix in forbidden:

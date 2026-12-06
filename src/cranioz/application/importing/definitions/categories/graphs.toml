@@ -1,0 +1,12 @@
+id = "graphs"
+label = "Graphs"
+
+[[subcategory]]
+id = "smile_template"
+label = "Smile Template"
+enabled = false
+handler = "document"
+geometric_type = "document"
+accepted_formats = ["pdf"]
+source_structure = "file"
+source_types = ["file"]

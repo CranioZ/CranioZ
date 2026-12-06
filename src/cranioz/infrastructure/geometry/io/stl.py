@@ -1,4 +1,4 @@
-"""STL import_objets and export.
+"""STL import and export.
 
 STL is the initial external mesh interchange format. It carries no
 units and no coordinate frame, so the caller must supply both. The
@@ -66,7 +66,7 @@ def read_stl(
     file_path = Path(path).expanduser()
     if not file_path.is_file():
         raise StlReadError(f"STL file not found: {file_path}")
-    if unit_scale <= 0 or not np.isfinite(unit_scale):
+    if isinstance(unit_scale, bool) or unit_scale <= 0 or not np.isfinite(unit_scale):
         raise StlReadError(f"unit_scale must be a positive finite number, got {unit_scale}")
 
     reader = vtkSTLReader()
@@ -108,9 +108,12 @@ def write_stl(
     writer.SetFileName(str(file_path))
     writer.SetInputData(poly)
     try:
-        writer.Write()
+        file_path.parent.mkdir(parents=True, exist_ok=True)
+        written = writer.Write()
     except Exception as exc:
         raise StlWriteError(f"cannot write STL to {file_path}: {exc}") from exc
+    if not written or not file_path.is_file():
+        raise StlWriteError(f"failed to write STL to {file_path}")
 
 
 # ----- Internals ---------------------------------------------------
