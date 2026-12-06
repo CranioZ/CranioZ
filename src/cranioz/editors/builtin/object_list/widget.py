@@ -20,6 +20,7 @@ from PySide6.QtGui import (
     QIcon,
     QPainter,
     QPalette,
+    QResizeEvent,
 )
 from PySide6.QtWidgets import (
     QApplication,
@@ -68,6 +69,7 @@ _LOCK_COLUMN = 3
 _OPACITY_COLUMN = 4
 _TAGS_COLUMN = 5
 _PROPERTY_COLUMN_COUNT = 6
+_FULL_PROPERTY_COLUMNS_MIN_WIDTH = 560
 _PROPERTY_CONTAINERS = (
     "properties",
     "display_properties",
@@ -696,7 +698,7 @@ class ObjectListWidget(QWidget):
                 self._tr("object_list.property.tags", "Tags"),
             )
         )
-        self._tree.setHeaderHidden(False)
+        self._tree.setHeaderHidden(True)
         self._tree.setRootIsDecorated(True)
         self._tree.setIndentation(12)
         self._tree.setUniformRowHeights(True)
@@ -708,6 +710,7 @@ class ObjectListWidget(QWidget):
             self._tr("object_list.tree.accessible_name", "Objects in the scene")
         )
         header = self._tree.header()
+        header.setStretchLastSection(False)
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         for column in (_VISIBILITY_COLUMN, _COLOR_COLUMN, _LOCK_COLUMN):
             header.setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
@@ -725,6 +728,7 @@ class ObjectListWidget(QWidget):
         )
         self._tree.currentItemChanged.connect(self._on_current_item_changed)
         self._tree.itemDoubleClicked.connect(self._on_item_double_clicked)
+        self._update_property_column_visibility()
         return self._tree
 
     def _build_empty_state(self) -> QLabel:
@@ -1248,6 +1252,15 @@ class ObjectListWidget(QWidget):
         return self._translation_service.tr(key, source, **params)
 
     # ----- Events ---------------------------------------------------
+
+    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        self._update_property_column_visibility()
+
+    def _update_property_column_visibility(self) -> None:
+        expanded = self.width() >= _FULL_PROPERTY_COLUMNS_MIN_WIDTH
+        for column in (_OPACITY_COLUMN, _TAGS_COLUMN):
+            self._tree.setColumnHidden(column, not expanded)
 
     def _on_filter_changed(self, _text: str) -> None:
         self._render(self.selected_object_id())

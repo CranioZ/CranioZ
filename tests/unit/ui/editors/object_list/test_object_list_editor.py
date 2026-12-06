@@ -252,6 +252,7 @@ def test_object_list_visualizes_display_properties(qtbot) -> None:
     assert group is not None
     item = group.child(0)
     assert tree.columnCount() == 6
+    assert tree.isHeaderHidden()
     assert [tree.headerItem().text(column) for column in range(6)] == [
         "",
         "Visibility",
@@ -269,6 +270,35 @@ def test_object_list_visualizes_display_properties(qtbot) -> None:
     assert not item.icon(1).isNull()
     assert not item.icon(3).isNull()
     assert "bone, mandible" in item.toolTip(0)
+
+
+@pytest.mark.qt
+def test_object_list_shows_opacity_and_tags_only_when_expanded(qtbot) -> None:
+    scene_query = InMemorySceneQuery()
+    store = DomainObjectStore()
+    store.add("object.mandible", _PropertyObject("Mandible", {"opacity": 65}))
+    scene_query._add("object.mandible", None)
+    widget = ObjectListWidget(
+        scene_query=scene_query,
+        domain_object_store=store,
+    )
+    qtbot.addWidget(widget)
+    tree = widget.tree_widget()
+
+    widget.resize(360, 320)
+    widget.show()
+    qtbot.waitExposed(widget)
+
+    assert not tree.isColumnHidden(0)
+    assert not tree.isColumnHidden(1)
+    assert not tree.isColumnHidden(2)
+    assert not tree.isColumnHidden(3)
+    assert tree.isColumnHidden(4)
+    assert tree.isColumnHidden(5)
+    assert tree.columnWidth(0) > 200
+
+    widget.resize(720, 320)
+    qtbot.waitUntil(lambda: not tree.isColumnHidden(4) and not tree.isColumnHidden(5))
 
 
 @pytest.mark.qt
