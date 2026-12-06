@@ -1,0 +1,12 @@
+id = "dental_implants"
+label = "Dental Implants"
+
+[[subcategory]]
+id = "implant"
+label = "Implant"
+enabled = false
+handler = "stl_mesh"
+geometric_type = "mesh"
+accepted_formats = ["stl"]
+source_structure = "file"
+source_types = ["file"]

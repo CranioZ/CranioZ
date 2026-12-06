@@ -20,6 +20,7 @@ from cranioz.application.scene.commands.scene_commands import (
     AddObjectToSceneCommand,
     AddRelationshipCommand,
     ImportDicomSeriesCommand,
+    ImportObjectCommand,
     RemoveObjectFromSceneCommand,
     SetParentCommand,
     TransformObjectCommand,
@@ -132,3 +133,32 @@ class ImportDicomSeriesHandler:
             command.object_id,
             report.summary(),
         )
+
+
+class ImportObjectHandler:
+    """Commit a prepared import into the store and the Scene.
+
+    The store insertion happens first. If the Scene incorporation
+    raises, the store insertion is compensated and the error is
+    re-raised. This keeps store and Scene consistent even though the
+    Transaction contract does not expose cross-aggregate compensation.
+
+    See import_objects.md §26, §29.
+    """
+
+    def __init__(self, scene: Scene, store: DomainObjectStore) -> None:
+        self._scene = scene
+        self._store = store
+
+    def handle(self, command: ImportObjectCommand) -> None:
+        self._store.add(
+            command.object_id,
+            command.payload,
+            display_name=command.display_name,
+            classification=command.classification,
+        )
+        try:
+            self._scene.add_object(command.object_id)
+        except Exception:
+            self._store.remove(command.object_id)
+            raise

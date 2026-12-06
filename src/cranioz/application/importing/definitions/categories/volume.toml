@@ -1,0 +1,12 @@
+id = "volume"
+label = "Volume"
+
+[[subcategory]]
+id = "dicom"
+label = "DICOM"
+enabled = false
+handler = "dicom_volume"
+geometric_type = "scalar_volume"
+accepted_formats = ["dcm"]
+source_structure = "directory"
+source_types = ["file_collection", "directory"]

@@ -7,8 +7,11 @@ Every persistent mutation of the Scene goes through a Command
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 from cranioz.application.commands.base import Command
+from cranioz.application.importing.contracts import ImportMetadata, ObjectId
+from cranioz.domain.scene.object_classification import ObjectClassification
 from cranioz.domain.scene.relationship import SpatialRelationship
 from cranioz.domain.scene.transform import Transform
 
@@ -75,3 +78,32 @@ class ImportDicomSeriesCommand(Command):
             raise ValueError("path must not be empty")
         if not self.object_id:
             raise ValueError("object_id must not be empty")
+
+
+@dataclass(frozen=True, kw_only=True)
+class ImportObjectCommand(Command):
+    """Commit a prepared import into the DomainObjectStore and Scene.
+
+    The service builds this command after the handler has produced a
+    PreparedImportObject. The handler for this command performs the
+    store insertion and the Scene incorporation as one compensated
+    operation.
+
+    Imports are not reversible in this slice (no undo of imports).
+    """
+
+    scene_id: str
+    object_id: ObjectId
+    display_name: str
+    payload: Any
+    classification: ObjectClassification
+    import_metadata: ImportMetadata
+    is_reversible: bool = False
+
+    def __post_init__(self) -> None:
+        if not self.scene_id:
+            raise ValueError("scene_id must not be empty")
+        if not self.object_id:
+            raise ValueError("object_id must not be empty")
+        if not self.display_name:
+            raise ValueError("display_name must not be empty")

@@ -1,0 +1,12 @@
+id = "meshes"
+label = "Meshes"
+
+[[subcategory]]
+id = "generic_mesh"
+label = "Generic Mesh"
+enabled = false
+handler = "stl_mesh"
+geometric_type = "mesh"
+accepted_formats = ["stl"]
+source_structure = "file"
+source_types = ["file"]

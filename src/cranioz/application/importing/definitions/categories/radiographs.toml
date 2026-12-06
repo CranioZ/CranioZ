@@ -1,0 +1,12 @@
+id = "radiographs"
+label = "Radiographs"
+
+[[subcategory]]
+id = "panoramic"
+label = "Panoramic"
+enabled = false
+handler = "image_2d"
+geometric_type = "image_2d"
+accepted_formats = ["png", "jpg"]
+source_structure = "file"
+source_types = ["file"]
