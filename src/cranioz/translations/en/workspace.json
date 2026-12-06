@@ -88,7 +88,7 @@
     "command_dispatcher_unavailable": { "message": "The command dispatcher is not available.", "description": "Shown when the command dispatcher is missing." },
     "scene_provider_unavailable": { "message": "The Scene provider is not available.", "description": "Shown when the Scene provider is missing." },
     "scene_unavailable": { "message": "The Scene or the DomainObjectStore is not available. Open a project before importing DICOM.", "description": "Shown when Scene or DomainObjectStore is missing." },
-    "no_viewport_3d": { "message": "No 3D viewport in the scene. Run the application with CRANIOZ_DEBUG_MESH=1 to enable the mesh debug editor, or open a project with the TomographyEditor.", "description": "Shown when no 3D viewport is available for STL import." },
+    "no_viewport_3d": { "message": "No 3D viewport in the scene. Run the application with CRANIOZ_DEBUG_MESH=1 to open the 3D viewport editor, or open a project with the TomographyEditor.", "description": "Shown when no 3D viewport is available for STL import." },
     "unexpected_error": { "message": "Unexpected error: {detail}", "description": "Shown when an unexpected exception occurs." }
   }
 }

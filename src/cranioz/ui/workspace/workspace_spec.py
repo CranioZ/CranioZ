@@ -12,7 +12,10 @@ Sprint H adds DEBUG_STACK to validate the EditorStack visually.
 
 from __future__ import annotations
 
-from cranioz.editors.core.editor.editor_metadata import OBJECT_LIST_EDITOR_ID
+from cranioz.editors.core.editor.editor_metadata import (
+    OBJECT_LIST_EDITOR_ID,
+    VIEWPORT_3D_EDITOR_ID,
+)
 from cranioz.editors.core.editor.placeholder_editor import (
     PLACEHOLDER_EDITOR_ID,
     PlaceholderEditor,
@@ -84,7 +87,7 @@ DEBUG_MESH: ModuleUISpec = ModuleUISpec(
             area_id="area.central",
             title="Mesh Debug",
             placement=Placement.CENTRAL,
-            editor_layout=EditorLayoutSpec.leaf("editor.mesh_debug"),
+            editor_layout=EditorLayoutSpec.leaf(VIEWPORT_3D_EDITOR_ID),
         ),
     ),
 )

@@ -262,6 +262,7 @@ def _patch_viewport_3d_view(monkeypatch: pytest.MonkeyPatch) -> None:
         # the actor; mirror that so ``view.renderer`` is not None.
         self._ensure_pipeline()
         self._renderer.AddVolume(self._volume_actor)
+        self._volume_attached = True
 
     def _fake_set_mesh(self, mesh: Any) -> None:
         """Mirror the real ``set_mesh`` contract without VTK.

@@ -80,6 +80,7 @@ class Viewport3DView(View):
         self._renderer: vtkRenderer | None = None
         self._volume_actor: vtkVolume | None = None
         self._volume_property: vtkVolumeProperty | None = None
+        self._volume_attached = False
         self._outline_actor: vtkActor | None = None
         self._mesh_actor: vtkActor | None = None
         self._window: float = self._preset.default_window
@@ -128,6 +129,9 @@ class Viewport3DView(View):
         volume_actor.SetMapper(mapper)
         self._apply_transfer_functions()
         volume_actor.SetProperty(volume_property)
+        if not self._volume_attached:
+            renderer.AddVolume(volume_actor)
+            self._volume_attached = True
 
         if self._outline_actor is not None:
             renderer.RemoveActor(self._outline_actor)
@@ -139,6 +143,21 @@ class Viewport3DView(View):
                 interactor.Initialize()
 
         self._volume_set = True
+        self._schedule_initial_render()
+
+    def clear_volume(self) -> None:
+        """Remove the current volume and outline without destroying the pipeline."""
+        renderer = self._renderer
+        if renderer is not None:
+            if self._outline_actor is not None:
+                renderer.RemoveActor(self._outline_actor)
+            if self._volume_actor is not None and self._volume_attached:
+                renderer.RemoveVolume(self._volume_actor)
+                self._volume_attached = False
+        self._outline_actor = None
+        self._vtk_image_data = None
+        self._volume = None
+        self._volume_set = False
         self._schedule_initial_render()
 
     def _schedule_initial_render(self) -> None:
@@ -258,6 +277,15 @@ class Viewport3DView(View):
 
         self._schedule_initial_render()
 
+    def clear_mesh(self) -> None:
+        """Remove the current mesh actor."""
+        renderer = self._renderer
+        if renderer is not None and self._mesh_actor is not None:
+            renderer.RemoveActor(self._mesh_actor)
+        self._mesh_actor = None
+        self._mesh = None
+        self._schedule_initial_render()
+
     def set_preset(self, name: str) -> None:
         """Change the volume rendering preset."""
         self._preset = get_preset(name)
@@ -347,6 +375,7 @@ class Viewport3DView(View):
         self._outline_actor = None
         self._volume_actor = None
         self._volume_property = None
+        self._volume_attached = False
         self._mesh_actor = None
 
         if self._interactor is not None:
@@ -399,6 +428,7 @@ class Viewport3DView(View):
         volume_actor = vtkVolume()
         volume_actor.SetProperty(volume_property)
         renderer.AddVolume(volume_actor)
+        self._volume_attached = True
 
         timer = QTimer()
         timer.setSingleShot(True)

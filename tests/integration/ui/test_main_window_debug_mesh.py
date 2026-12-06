@@ -22,12 +22,10 @@ from cranioz.application.project.manager import ProjectManager
 from cranioz.domain.patient.value_objects.patient_id import PatientId
 from cranioz.domain.project.project_id import ProjectId
 from cranioz.editors.builtin.tomography.editor import TomographyEditor
+from cranioz.editors.builtin.viewport_3d import Viewport3DEditor
 from cranioz.editors.core.editor.editor_catalog import EditorCatalog
+from cranioz.editors.core.editor.editor_metadata import VIEWPORT_3D_EDITOR_ID
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
-from cranioz.editors.views.viewport_3d.mesh_debug_editor import (
-    MESH_DEBUG_EDITOR_ID,
-    MeshDebugEditor,
-)
 from cranioz.editors.views.viewport_3d.view import Viewport3DView
 from cranioz.ui.main_window import MainWindow
 from cranioz.ui.theme.tokens import ThemeMode
@@ -69,7 +67,6 @@ def window_with_debug_mesh(qtbot, monkeypatch) -> MainWindow:
 
     editor_registry = EditorRegistry()
     editor_registry.register(PLACEHOLDER_EDITOR_ID, PLACEHOLDER_EDITOR_CLASS)
-    editor_registry.register(MESH_DEBUG_EDITOR_ID, MeshDebugEditor)
 
     theme_service = make_theme_service(ThemeMode.DARK)
     icon_provider = make_icon_provider(theme_service)
@@ -100,12 +97,12 @@ def window_with_debug_mesh(qtbot, monkeypatch) -> MainWindow:
 @pytest.mark.integration
 def test_debug_mesh_editor_is_registered(window_with_debug_mesh: MainWindow) -> None:
     window = window_with_debug_mesh
-    assert window._editor_registry.contains(MESH_DEBUG_EDITOR_ID)  # noqa: SLF001
+    assert window._editor_registry.contains(VIEWPORT_3D_EDITOR_ID)  # noqa: SLF001
 
 
 @pytest.mark.qt
 @pytest.mark.integration
-def test_workspace_loads_mesh_debug_editor(
+def test_workspace_loads_viewport_3d_editor(
     window_with_debug_mesh: MainWindow,
 ) -> None:
     window = window_with_debug_mesh
@@ -117,7 +114,7 @@ def test_workspace_loads_mesh_debug_editor(
     assert areas[0].placement.value == "central"
     editors = areas[0].editors()
     assert len(editors) == 1
-    assert isinstance(editors[0], MeshDebugEditor)
+    assert isinstance(editors[0], Viewport3DEditor)
 
 
 @pytest.mark.qt

@@ -4,11 +4,9 @@ The Editor coordinates the four Views of a tomography study in a 2x2
 grid: Axial (top-left), Coronal (top-right), Sagittal (bottom-left),
 and 3D (bottom-right).
 
-The Editor receives an ``EditorContext`` at ``initialize``. When a
-``Volume`` is available in the ``DomainObjectStore`` (via
-``context.domain_object_store``), the Editor resolves it and passes it
-to each View via ``set_volume``. The Views convert the ``Volume`` to
-``vtkImageData`` via ``VtkImageAdapter`` internally.
+The Editor receives an ``EditorContext`` at ``initialize``. It resolves
+the first ``Volume`` and the most recent ``Mesh`` from the Scene and
+passes them to the Views. The 3D View can display both simultaneously.
 
 The "first" object is a placeholder: when the ``CommandExecutor``
 publishes ``SceneObjectAdded`` events (ADR-0007), the Editor will
@@ -32,6 +30,7 @@ from typing import TYPE_CHECKING, Any
 
 from PySide6.QtWidgets import QHBoxLayout, QSizePolicy, QWidget
 
+from cranioz.domain.geometry.mesh import Mesh
 from cranioz.domain.imaging.volume import Volume
 from cranioz.editors.core.editor.base_editor import Editor
 from cranioz.editors.core.editor.editor_context import EditorContext
@@ -74,6 +73,8 @@ class TomographyEditor(Editor):
         self._content: QWidget | None = None
         self._context: EditorContext | None = None
         self._volume_applied = False
+        self._mesh_object_id: str | None = None
+        self._mesh: Mesh | None = None
         self._editor_toolbars: list[Toolbar] = []
 
     # ----- Lifecycle -------------------------------------------------
@@ -138,7 +139,7 @@ class TomographyEditor(Editor):
 
     def content_widget(self) -> QWidget:
         if self._content is None:
-            self._try_apply_volume()
+            self.refresh_scene()
             views_by_id: dict[str, View] = {v.view_id: v for v in self.views()}
             renderer = self._ensure_renderer()
             views_widget = renderer.render(
@@ -259,6 +260,11 @@ class TomographyEditor(Editor):
 
     # ----- Volume resolution ----------------------------------------
 
+    def refresh_scene(self) -> None:
+        """Reconcile the tomography and 3D Views with the current Scene."""
+        self._try_apply_volume()
+        self._try_apply_mesh()
+
     def _try_apply_volume(self) -> None:
         if self._volume_applied:
             return
@@ -287,6 +293,37 @@ class TomographyEditor(Editor):
             return
         self._volume_applied = True
 
+    def _try_apply_mesh(self) -> None:
+        context = self._context
+        if context is None:
+            return
+        store = context.domain_object_store
+        scene_query = context.scene_query
+        if store is None or scene_query is None:
+            return
+
+        resolved = self._resolve_last_mesh(store, scene_query)
+        if resolved is None:
+            if self._mesh is not None:
+                self._viewport.clear_mesh()
+                self._mesh = None
+                self._mesh_object_id = None
+            return
+
+        object_id, mesh = resolved
+        if object_id == self._mesh_object_id and mesh is self._mesh:
+            return
+        try:
+            self._viewport.set_mesh(mesh)
+        except RuntimeError:
+            _logger.warning(
+                "VTK is not available; Viewport3DView cannot render mesh %s",
+                object_id,
+            )
+            return
+        self._mesh_object_id = object_id
+        self._mesh = mesh
+
     @staticmethod
     def _resolve_first_volume(
         store: DomainObjectStore,
@@ -300,6 +337,19 @@ class TomographyEditor(Editor):
                 return candidate
         return None
 
+    @staticmethod
+    def _resolve_last_mesh(
+        store: DomainObjectStore,
+        scene_query: Any,
+    ) -> tuple[str, Mesh] | None:
+        for object_id in reversed(scene_query.list_objects()):
+            if not store.contains(object_id):
+                continue
+            candidate = store.get(object_id)
+            if isinstance(candidate, Mesh):
+                return object_id, candidate
+        return None
+
     # ----- Volume preset ---------------------------------------------
 
     def set_volume_preset(self, name: str) -> None:
@@ -307,7 +357,7 @@ class TomographyEditor(Editor):
 
     def reload_volume(self) -> None:
         self._volume_applied = False
-        self._try_apply_volume()
+        self.refresh_scene()
 
     # ----- Lifecycle (dispose) --------------------------------------
 
@@ -325,3 +375,5 @@ class TomographyEditor(Editor):
         self._view_layout_renderer = None
         self._context = None
         self._volume_applied = False
+        self._mesh_object_id = None
+        self._mesh = None

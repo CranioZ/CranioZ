@@ -17,11 +17,11 @@ from cranioz.editors.core.editor.editor_metadata import (
     EDITOR_DESCRIPTIONS,
     EDITOR_TAGS,
     EDITOR_TITLES,
-    MESH_DEBUG_EDITOR_ID,
     OBJECT_LIST_EDITOR_ID,
     PLACEHOLDER_EDITOR_ID,
     PROFESSIONAL_EDITOR_ID,
     TOMOGRAPHY_EDITOR_ID,
+    VIEWPORT_3D_EDITOR_ID,
 )
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
 from cranioz.ui.workspace.areas.area import Area
@@ -183,7 +183,7 @@ def test_default_metadata_defines_user_facing_editors() -> None:
         PROFESSIONAL_EDITOR_ID,
         OBJECT_LIST_EDITOR_ID,
         PLACEHOLDER_EDITOR_ID,
-        MESH_DEBUG_EDITOR_ID,
+        VIEWPORT_3D_EDITOR_ID,
     )
     catalog = EditorCatalog(
         registry,
@@ -219,5 +219,5 @@ def test_default_metadata_defines_user_facing_editors() -> None:
         assert TOMOGRAPHY_EDITOR_ID not in candidates
         assert PROFESSIONAL_EDITOR_ID not in candidates
         assert PLACEHOLDER_EDITOR_ID not in candidates
-        assert MESH_DEBUG_EDITOR_ID not in candidates
+        assert VIEWPORT_3D_EDITOR_ID not in candidates
         assert (OBJECT_LIST_EDITOR_ID in candidates) is (placement is Placement.LEFT)

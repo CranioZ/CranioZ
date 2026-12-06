@@ -36,11 +36,8 @@ from cranioz.application.scene.handlers.scene_handlers import (
 from cranioz.application.tasks.base import CancelToken
 from cranioz.domain.project.project_id import ProjectId
 from cranioz.editors.core.editor.editor_catalog import EditorCatalog
+from cranioz.editors.core.editor.editor_metadata import VIEWPORT_3D_EDITOR_ID
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
-from cranioz.editors.views.viewport_3d.mesh_debug_editor import (
-    MESH_DEBUG_EDITOR_ID,
-    MeshDebugEditor,
-)
 from cranioz.infrastructure.i18n.translation_service import TranslationService
 from cranioz.infrastructure.scene.scene_query_adapter import SceneQueryAdapter
 from cranioz.ui.home.home_page import HomePage
@@ -228,8 +225,6 @@ class MainWindow(QMainWindow):
 
         self._ensure_builtin_tools()
         self._editor_registry.register(PLACEHOLDER_EDITOR_ID, PLACEHOLDER_EDITOR_CLASS)
-        if self._debug_mesh:
-            self._editor_registry.register(MESH_DEBUG_EDITOR_ID, MeshDebugEditor)
 
         self._home = HomePage(
             catalog=self._catalog,
@@ -370,10 +365,12 @@ class MainWindow(QMainWindow):
         from cranioz.editors.builtin.object_list import ObjectListEditor  # noqa: PLC0415
         from cranioz.editors.builtin.professional import ProfessionalEditor  # noqa: PLC0415
         from cranioz.editors.builtin.tomography.editor import TomographyEditor  # noqa: PLC0415
+        from cranioz.editors.builtin.viewport_3d import Viewport3DEditor  # noqa: PLC0415
 
         self._editor_registry.register("editor.tomography", TomographyEditor)
         self._editor_registry.register("editor.professional", ProfessionalEditor)
         self._editor_registry.register("editor.object_list", ObjectListEditor)
+        self._editor_registry.register(VIEWPORT_3D_EDITOR_ID, Viewport3DEditor)
         _logger.debug(
             "MainWindow registered editor.tomography -> %s",
             TomographyEditor.__module__,
@@ -908,7 +905,7 @@ class MainWindow(QMainWindow):
                 self._tr(
                     "workspace.dialog.no_viewport_3d",
                     "No 3D viewport in the scene. Run the main_window with "
-                    "CRANIOZ_DEBUG_MESH=1 to enable the mesh debug editor, "
+                    "CRANIOZ_DEBUG_MESH=1 to open the 3D viewport editor, "
                     "or open a project with the TomographyEditor.",
                 ),
             )
@@ -956,7 +953,6 @@ class MainWindow(QMainWindow):
         try:
             object_store.add(object_id, mesh)
             scene.add_object(object_id)
-            viewport.set_mesh(mesh)
         except Exception as exc:
             if scene.contains(object_id):
                 scene.remove_object(object_id)
