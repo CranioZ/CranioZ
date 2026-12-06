@@ -2,7 +2,7 @@
 
 This module is the single source of truth for token *values*. Widgets
 MUST consume tokens via ``ThemeService`` and ``ThemeCompiler``; they
-MUST NOT import ``DARK_TOKENS`` / ``LIGHT_TOKENS`` directly.
+MUST NOT import_objets ``DARK_TOKENS`` / ``LIGHT_TOKENS`` directly.
 
 Specification: docs/architecture/appearance/themes-and-design-tokens.md
 

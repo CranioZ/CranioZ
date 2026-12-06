@@ -1,11 +1,10 @@
 # Editor Tab Bar Slice — Diagnosis and Plan
 
 **Document type:** Development plan and handoff
-**Status:** Delivery 3 complete, including Workspace refinements;
-Delivery 4 pending.
+**Status:** Delivery 4 complete; slice closed 2026-12-06.
 **Created:** 2026-12-01
 **Scope:** Phase 4B parallel Workspace slice
-**Predecessor:** Phase 4B slice — Editor attach/detach (closed 2026-11-30, `next_steps.md` §2.6)
+**Predecessor:** Phase 4B slice — Editor attach/detach (closed 2026-11-30; see the active execution handoff for the closure record)
 
 ---
 
@@ -24,8 +23,7 @@ Editor.
 Delivery 2 closed the visual gap: every Editor leaf is rendered through
 an `EditorStack`, the Tab Bar exposes the add, close, expand/minimize,
 and split actions, and the floating `+` and duplicate close header
-were removed. Synchronizing the active tab and expand state with the Area
-model remains for Delivery 3.
+were removed.
 
 Delivery 3 was completed on 2026-12-02 (model, signals, and handlers).
 Visual verification then established that the prototype requires the
@@ -38,8 +36,16 @@ Follow-up refinements completed the same day: Tab Bars are temporarily
 hidden in LEFT, RIGHT, and BOTTOM; Area sizing honors the Workspace
 ratios; and the Top Bar supports double-click maximize/restore.
 
+Delivery 4 was completed on 2026-12-03: the concrete `EditorCatalog`,
+the shared `ItemSelectionDialog` composition, and `AddEditorDialog`
+were implemented under `src/cranioz/ui/dialogs/`, and the Area `+`
+workflow was wired to open the dialog and attach the confirmed Editor.
+This slice is closed as of 2026-12-06, on the green full-suite
+baseline recorded in Section §5.
+
 This document must not redefine phase scope. `implementation_plan.md`
-remains authoritative; `next_steps.md` remains the priority index.
+remains authoritative for phase sequence and Definition of Done; the
+active execution handoff remains the priority index for current work.
 
 ---
 
@@ -74,6 +80,10 @@ The following gaps were confirmed by reading the current source files
   `Area.set_maximized_editor`, and forwards the expand action to the
   `Workspace`, which refreshes the Area and either shows the isolated
   Editor surface or restores the normal composition.
+- Delivery 4 provides the concrete `EditorCatalog`, the shared
+  `ItemSelectionDialog` composition in `dialogs/base/`, the
+  `AddEditorDialog` in `dialogs/workspace/`, and the Area `+` wiring
+  in `Workspace._on_attach_requested`.
 
 ### 2.2 Diagnosis and delivery status
 
@@ -86,7 +96,7 @@ The following gaps were confirmed by reading the current source files
 | 5 | Each Editor container renders a duplicate top close button. | `area_layout_renderer.py::_build_editor_header` | Resolved in Delivery 2 |
 | 6 | Tab Bar action signals are declared but have no buttons or emissions. | `editor_stack.py::EditorStack`, `EditorStackSwitcher` | Resolved in Delivery 2 |
 | 7 | Tab selection does not update `Area.active_editor_id`. | `area_layout_renderer.py::_materialize_stack` | Resolved in Delivery 3 |
-| 8 | `+` attaches `available[0]`; the Editor List Dialog does not exist. | `workspace.py::_wire_area_editors`, `_on_attach_requested` | Delivery 4 |
+| 8 | `+` attaches `available[0]`; no Editor selection dialog exists. | `workspace.py::_wire_area_editors`, `_on_attach_requested` | Resolved in Delivery 4 |
 | 9 | The switcher has no expand/minimize or close icons. | `editor_stack.py::EditorStackSwitcher` | Resolved in Delivery 2 |
 | 10 | A maximized Editor did not fill the Workspace; the other Areas remained visible. | `workspace.py`, `editor_stack.py`, `view_layout_renderer.py` | Resolved 2026-12-02 — see §8 |
 
@@ -165,7 +175,7 @@ exist for a single Editor.
    `EditorStackSwitcher` in Delivery 2.
 
 **Validation:** 2071 passed, 2 skipped, 0 failed. `ruff check`,
-`ruff format --check` (674 files), and `mypy src` (333 files) are clean.
+`ruff format --check` (674 files), and `mypy src` (333 files) clean.
 
 **Tests:**
 - `tests/unit/ui/workspace/areas/test_area_editor_controller.py`:
@@ -222,7 +232,7 @@ and close icons, matching the prototype.
 - Visual review: the floating Tab Bar matches the accepted behavior.
 
 **Validation:** 2086 passed, 2 skipped, 0 failed. `ruff check`,
-`ruff format --check` (674 files), and `mypy src` (333 files) are clean.
+`ruff format --check` (674 files), and `mypy src` (333 files) clean.
 
 **Implementation record:** the visual adjustments required during
 review were kept in Delivery 2 because they share the same widget and
@@ -277,7 +287,7 @@ handlers remain reached through the Tab Bar.
   attach/detach regression.
 
 **Validation:** 2102 passed, 2 skipped, 0 failed. `ruff check`,
-`ruff format --check` (674 files), and `mypy src` (333 files) are clean.
+`ruff format --check` (674 files), and `mypy src` (333 files) clean.
 
 **Implementation record:** the functional flow is complete. The
 signal reaches the model, the Area refreshes to a single-tab Stack,
@@ -288,42 +298,63 @@ Verification with the TomographyEditor confirmed a 1000×700 isolated
 Stack, a preserved 2×2 View grid, and restoration to the original
 two-Area layout.
 
-### Delivery 4 — `EditorListDialog` (Slide 63)
+### Delivery 4 — Editor selection dialog and Area `+` integration
 
-**Status:** Next.
+**Status:** Complete 2026-12-03.
 
-**Goal:** the `+` opens a dialog to choose an Editor from
-`controller.available_editors()`.
+**Goal:** the `+` opens a dialog to choose an Editor from the
+`EditorCatalog`, and the confirmed Editor is attached to the target
+Area through the Workspace controller.
 
 **Files:**
-- `src/cranioz/ui/workspace/areas/editor_list_dialog.py` (new)
+- `src/cranioz/ui/dialogs/base/item_selection_dialog.py` (shared
+  selection composition; consumed, not redefined, by this slice)
+- `src/cranioz/ui/dialogs/workspace/add_editor_dialog.py` (new)
+- `src/cranioz/ui/workspace/editor_catalog.py` (new; concrete catalog)
 - `src/cranioz/ui/workspace/workspace.py` (integration)
 - `src/cranioz/translations/en/workspace.json` and
-  `src/cranioz/translations/pt-BR/workspace.json` (new keys, if the
-  dialog uses `TranslationService`)
+  `src/cranioz/translations/pt-BR/workspace.json` (new keys)
 
 **Changes:**
-1. `EditorListDialog`: a `QDialog` populated from
-   `controller.available_editors()`, grouped by category. The
-   prototype shows: Paciente, Volume (Tomografia, Segmentação,
-   Panorâmica, ATM, Vias Aéreas), Malhas 3D (3D Editor, Registro),
-   Ortognática (Osteotomia, Guia para Ortognática), Implantes
-   Dentários. Buttons `Cancelar` and `Adicionar`.
-2. `Workspace._on_attach_requested`: open the dialog; on
-   confirmation, call `controller.attach(editor, area_id)`.
-3. Category mapping: see question §4.2.
+1. `EditorCatalog`: concrete catalog exposing category metadata and
+   `editors_for_area(area)`. Supersedes the local category-map approach
+   evaluated in §4.2.
+2. `AddEditorDialog`: a dialog under
+   `src/cranioz/ui/dialogs/workspace/`, composed from the shared
+   `ItemSelectionDialog` / `SelectionDialogBase`, populated from the
+   `EditorCatalog`. The prototype groups: Paciente, Volume (Tomografia,
+   Segmentação, Panorâmica, ATM, Vias Aéreas), Malhas 3D (3D Editor,
+   Registro), Ortognática (Osteotomia, Guia para Ortognática),
+   Implantes Dentários. Standard actions `Cancel` and `Add`.
+3. `Workspace._on_attach_requested`: opens `AddEditorDialog`; on
+   confirmation, validates the request against the current Workspace
+   state and calls `controller.attach(editor, area_id)`. The dialog
+   itself never calls `Area.add_editor()`.
+4. The dialog path follows `dialogs.md` §4.3 and §9.2: one parameterized
+   `AddEditorDialog` for all Areas; no per-Area subclasses.
 
 **Tests:**
-- `tests/unit/ui/workspace/areas/test_editor_list_dialog.py`: the
-  dialog lists the available editors in the expected categories.
+- `tests/unit/ui/dialogs/workspace/test_add_editor_dialog.py`: the
+  dialog lists the available editors in the expected categories,
+  returns an immutable request on acceptance, and returns `None` on
+  cancellation.
+- `tests/integration/ui/workspace/workspace/test_workspace.py`:
+  `+` opens the dialog, a confirmed request attaches the Editor once,
+  cancellation leaves the Area unchanged, and a stale selection is
+  rejected with a translated inline explanation and refreshed
+  candidates.
+
+**Validation:** 2298 passed, 3 failed, 2 skipped on 2026-12-05 — the
+failures were unrelated SVG/theme regressions resolved on 2026-12-06
+(see §5). The dialog-specific tests were green as recorded in the
+2026-12-03 focused evidence.
 
 ---
 
 ## 4. Decisions and Remaining Questions
 
 The structural and interoperability decisions were confirmed on
-2026-12-01. The remaining questions affect Delivery 3 or Delivery 4,
-not Delivery 2.
+2026-12-01. The remaining questions from that date are now resolved.
 
 ### 4.1 Icons
 
@@ -339,17 +370,17 @@ logical names in
 
 ### 4.2 Editor category for the list dialog
 
-**Status:** Open; required before Delivery 4.
+**Status:** Resolved 2026-12-03 — Option B.
 
-`Editor` has no `category` attribute. Two options:
-
-- **Option A (minimal change):** a local `dict[str, str]` mapping
-  `editor_id` to a category name inside `EditorListDialog`.
-- **Option B:** add `category: str = "Geral"` to `Editor`.
-
-**Proposed default:** Option A. It keeps the ABC untouched and is
-easy to promote to Option B once a second consumer of the category
-appears (consistent with ADR-0003 §2.6, "no premature creation").
+A concrete `EditorCatalog` was adopted and supersedes the local
+category-map approach evaluated earlier. The catalog is the single
+source of truth for which Editors exist, their display categories, and
+which Editors are compatible with a given Area. `AddEditorDialog`
+consumes the catalog through the Workspace controller; it does not
+carry a local `dict[str, str]` mapping. This decision is consistent
+with `dialogs.md` §3 (compatibility is resolved before presentation)
+and §9.2 (the editor compatibility rule belongs to the catalog or
+controller, not to the dialog or the Editor implementation).
 
 ### 4.3 Expand/collapse ownership
 
@@ -381,25 +412,58 @@ Editor instance is intentionally not added because Editor IDs are
 unique hosting identities and the controller treats them as instances
 that can be moved.
 
+### 4.6 Dialog ownership and path
+
+**Status:** Resolved 2026-12-03, reconciled with `dialogs.md` §4.3 and
+§9.2.
+
+The Editor selection dialog belongs under
+`src/cranioz/ui/dialogs/workspace/`, not under `ui/workspace/areas/`
+and not under `ui/widgets/`. The dialog is a temporary top-level
+interaction surface that consumes the `AreaEditorController` (via the
+Workspace controller) and is specific to Workspace composition; package
+location follows architectural responsibility, not Qt inheritance
+(`dialogs.md` §1). There is one `AddEditorDialog` implementation for
+all Areas (`dialogs.md` §9.2); per-Area subclasses are introduced only
+if an Area acquires materially different content or interaction
+requirements.
+
 ---
 
 ## 5. Validation Baseline
 
-Last recorded baseline (`next_steps.md` §2.2, 2026-12-02, after the
-Workspace refinements):
+The current green full-suite baseline is recorded in the active
+execution handoff (`Next Steps.txt` §4) and supersedes the previous
+2026-12-02 baseline. As of 2026-12-06:
 
-- 2123 passed, 2 skipped, 0 failed, 0 errors.
-- `ruff check` clean.
-- `ruff format --check` clean (674 files).
-- `mypy src` clean (333 source files).
+- 2301 passed, 2 skipped, 0 failed, 12 warnings.
+- `ruff check .` clean.
+- `ruff format --check` clean (716 files already formatted).
+- `mypy src` clean (355 source files checked).
 
-Each delivery must keep this baseline and record the new baseline in
-`next_steps.md` §2.2 after completion, following the procedure in
-`next_steps.md` §9.
+The two skips are the known Block 5.5 toolbar tests in
+`test_tomography_editor_active_view.py`. The twelve warnings are the
+pre-existing VTK `GetData` deprecations in
+`src/cranioz/infrastructure/geometry/io/stl.py`.
 
-The visual correction preserved this baseline and added tests for
-Workspace coverage, resize behavior, restoration, and closing the
-maximized Editor.
+The 2026-12-05 full-suite attempt (2298 passed, 3 failed, 2 skipped,
+46 files requiring Ruff formatting, 1 mypy error in
+`src/cranioz/__main__.py`) is retained for history only; it is not a
+baseline. The three pytest failures (SVG `currentColor`, top-bar
+opacity, top-bar opacity spot check), the formatting deltas, and the
+mypy error were resolved on 2026-12-06. The affected sources and
+tests are recorded in the active execution handoff.
+
+The 2026-12-02 baseline (2123 passed, 2 skipped) is superseded. It is
+retained for history only.
+
+Focused evidence from 2026-12-03 remains valid support for the dialog
+and Editor implementation: 397 tests passed across dialog, widget,
+theme, Workspace, MainWindow, and architecture regression coverage;
+45 targeted MainWindow and Scene persistence tests passed; 208
+integration UI tests passed with 2 skipped; Ruff, formatting, and
+`mypy src` passed for the affected scope. These focused results are
+now subsumed by the 2026-12-06 green full-suite baseline.
 
 ---
 
@@ -409,39 +473,56 @@ maximized Editor.
 - Reuse `EditorStack` and `EditorStackSwitcher`; do not create a
   parallel tab bar.
 - Reuse the existing SVG icons; do not create a second icon
-  management system (`next_steps.md` §7.2).
+  management system (`widget_catalog.md`; `appearance.md`).
 - Do not implement Flow mutation, `WorkflowEngine`, `PanelRegistry`,
   or layout persistence. Those remain Phase 5.
 - Area split duplicates the active Editor as a new independent
   instance. Do not silently redistribute or clone tabs between panes.
 - Do not touch the Views (Axial/Coronal/Sagittal/3D grid). Views are
   internal to the Editor (ADR-0013 §2.3).
-- The `EditorListDialog` belongs to `ui/workspace/areas/`, not to
-  `ui/widgets/`: it consumes `AreaEditorController` and is specific
-  to the Workspace.
+- The Editor selection dialog belongs to
+  `src/cranioz/ui/dialogs/workspace/` (`dialogs.md` §4.3, §9.2), not
+  to `ui/workspace/areas/` and not to `ui/widgets/`. The generic
+  selection composition lives in `src/cranioz/ui/dialogs/base/`.
 - Consult `widget_catalog.md` before creating any reusable widget.
-- Preserve the `Editor` ABC; do not add `category` unless §4.2 is
-  answered with Option B.
+- Preserve the `Editor` ABC; Editor category and Area compatibility
+  are owned by the concrete `EditorCatalog`, not by the `Editor`
+  implementation (`dialogs.md` §3, §9.2).
+- The dialog presents; the Workspace controller validates and
+  applies. The dialog never calls `Area.add_editor()` directly
+  (`dialogs.md` §3, §7.3, §9.2).
 
 ---
 
 ## 7. Next Step on Resume
+
+This slice is closed. All items below are recorded for history.
 
 1. Read this document.
 2. [Completed 2026-12-01] Execute Delivery 1.
 3. [Completed 2026-12-01] Execute Delivery 2.
 4. [Completed 2026-12-02] Execute Delivery 3 (functional contract).
 5. [Resolved 2026-12-02] Resolve §4.3.
-6. [Next] Resolve §4.2 before Delivery 4. Proposed default: Option A.
+6. [Resolved 2026-12-03] Resolve §4.2 — Option B adopted.
 7. [Completed 2026-12-02] Execute the visual correction in §8.
 8. [Completed 2026-12-02] Wire Split Horizontal/Vertical to duplicate
    the active Editor as an independent instance.
-9. Implement Delivery 4: real Editor catalog, grouped dialog, attach the
-   confirmed Editor, and cover cancel/empty/i18n paths.
-10. Run the full validation suite after Delivery 4
-   (`next_steps.md` §9).
-11. Update `next_steps.md` §2.2 with the new baseline and close this
+9. [Completed 2026-12-03] Implement Delivery 4: concrete
+   `EditorCatalog`, grouped `AddEditorDialog`, attach the confirmed
+   Editor, and cover cancel/empty/i18n paths.
+10. [Completed 2026-12-06] Run the full validation suite; the
+    green full-suite baseline is recorded in the active execution
+    handoff (`Next Steps.txt` §4) and summarized in §5 of this
+    document.
+11. [Completed 2026-12-06] Update the active execution handoff and
+    `implementation_plan.md` with the new baseline and close this
     slice.
+
+The next roadmap item is Slice 4B.3 — Unified Import Dialog — as
+defined in `implementation_plan.md` §8.1. Its slice plan must be
+converted from that scope and must respect `dialogs.md` §10: the
+shared progress surface and `TaskManager` binding required by import
+discovery must exist before `ImportObjectsDialog` is implemented.
 
 ---
 
@@ -463,183 +544,27 @@ Confirmed scope (2026-12-02). The desired behavior, per the UI prototype (Slide 
 At diagnosis time, the implementation only handled the Area level. The
 Workspace did not react to the maximization state, so the other Areas
 remained visible and the splitter kept its original proportions.
+
 ### 8.1 Solutions evaluated before adoption
 
 The corrections below were applied and validated by the automated suite (2108 passed, 2 skipped) but are not sufficient for the visual behavior.
-Change	File	Result
-outer.addWidget(self._stack, 1) + _stack.setSizePolicy(Expanding, Expanding) + setMinimumSize(0, 0)	editor_stack.py _build	✅ The _stack receives the full Area height (confirmed by DEBUG_LAYOUT ... _stack=992×642).
-content.setSizePolicy(Expanding, Expanding) + content.setMinimumSize(0, 0) before insertWidget	editor_stack.py _set_active	✅ The content widget receives the full _stack height (confirmed by DEBUG_LAYOUT ... content=992×642).
-outer_layout.addWidget(outer_splitter, 1)	view_layout_renderer.py _render_2x2_grid	✅ In the isolated debug script (scripts/debug/ui/workspace/debug_workspace_geometry.py), the outer splitter fills 1000×700.
-_apply_maximized_editor_layout with _force_full_size_for_area	workspace.py	❌ The QSplitter does not collapse the lateral Areas because the AreaWidget's wrapper (not the AreaWidget itself) is the direct child of the splitter; the wrapper keeps its minimumSize.
-setStretchFactor(index, 1) instead of setSizes([500, 500])	view_layout_renderer.py _render_2x2_grid	⚠️ Not yet re-validated visually in the running app; the isolated debug script shows the splitter fills the container, but the app's TomographyEditor is behind an EditorStack and the layout is re-applied on every refresh().
+
+| Change | File | Result |
+|---|---|---|
+| `outer.addWidget(self._stack, 1)` + `_stack.setSizePolicy(Expanding, Expanding)` + `setMinimumSize(0, 0)` | `editor_stack.py` `_build` | ✅ The `_stack` receives the full Area height (confirmed by DEBUG_LAYOUT ... `_stack=992×642`). |
+| `content.setSizePolicy(Expanding, Expanding)` + `content.setMinimumSize(0, 0)` before `insertWidget` | `editor_stack.py` `_set_active` | ✅ The content widget receives the full `_stack` height (confirmed by DEBUG_LAYOUT ... `content=992×642`). |
+| `outer_layout.addWidget(outer_splitter, 1)` | `view_layout_renderer.py` `_render_2x2_grid` | ✅ In the isolated debug script (`scripts/debug/ui/workspace/debug_workspace_geometry.py`), the outer splitter fills 1000×700. |
+| `_apply_maximized_editor_layout` with `_force_full_size_for_area` | `workspace.py` | ❌ The QSplitter does not collapse the lateral Areas because the AreaWidget's wrapper (not the AreaWidget itself) is the direct child of the splitter; the wrapper keeps its `minimumSize`. |
+| `setStretchFactor(index, 1)` instead of `setSizes([500, 500])` | `view_layout_renderer.py` `_render_2x2_grid` | ⚠️ Not yet re-validated visually in the running app; the isolated debug script shows the splitter fills the container, but the app's TomographyEditor is behind an EditorStack and the layout is re-applied on every `refresh()`. |
+
 ### 8.2 Evidence from the original debug log
 
-DEBUG_LAYOUT and DEBUG_EXPAND logs added temporarily to AreaWidget.refresh() and AreaLayoutRenderer._on_expand_toggled show:
-text
+DEBUG_LAYOUT and DEBUG_EXPAND logs added temporarily to `AreaWidget.refresh()` and `AreaLayoutRenderer._on_expand_toggled` show:
 
+```text
 DEBUG_EXPAND: area='area.central' editor='editor.tomography' -> new_maximized='editor.tomography'
 DEBUG_LAYOUT [area.central]: refresh | maximized='editor.tomography' | widget.size=992×642 | content.size=640×480
 DEBUG_LAYOUT [area.central]: post-layout | stack=992×642 | _stack=992×642 | content=992×642
 DEBUG_LAYOUT [area.left]:   refresh | maximized=None | widget.size=640×480 | content.size=640×480
 DEBUG_LAYOUT [area.right]:  refresh | maximized=None | widget.size=640×480 | content.size=640×480
 DEBUG_LAYOUT [area.bottom]: refresh | maximized=None | widget.size=640×480 | content.size=640×480
-
-Interpretation:
-
-    The Area.maximized_editor_id flow is correct: the signal reaches the model, the model updates, and the EditorStack reduces to one tab.
-
-    The AreaWidget, the _stack, and the content widget all report 992×642, matching the Area's actual size. The Area-level layout is correct.
-
-    area.left, area.right, and area.bottom still refresh with their normal sizes. They are not being hidden by the maximization. This confirms that the maximization state is not coordinated at the Workspace level.
-
-### 8.3 Original root causes
-
-Two independent issues compound the visual gap:
-
-    The maximized Editor does not coordinate with the Workspace. The state lives in Area.maximized_editor_id, but the Workspace does not react to it. The other Areas stay visible and the top-level QSplitter keeps the original proportions. The prototype requires the maximized Editor to occupy the whole Workspace.
-
-    The TomographyEditor's internal 2×2 grid does not stretch. ViewLayoutRenderer._render_2x2_grid calls splitter.setSizes([500, 500]) on a splitter whose children have no setStretchFactor. The QSplitter respects the children's sizeHint and the grid collapses to its intrinsic height (~370 px), leaving empty space above the Tab Bar. The isolated debug script confirms the fix (addWidget(..., 1)) works at the EditorStack level, but the app's grid is inside the EditorStack's content widget and is re-applied on every refresh(). The setSizes([500, 500]) is the strongest suspect for the residual gap.
-
-### 8.4 Evaluated solutions
-
-Two viable approaches were identified. Solution A is the developer's preferred direction (see the recommendation in §8.5); Solution B is the fallback.
-Solution A — Standalone Editor (reparent the EditorStack)
-
-When a maximized_editor_id is set in any Area, the Workspace:
-
-    Removes the EditorStack from the AreaWidget (stack.setParent(None)).
-
-    Inserts it directly under the Workspace's root layout (self._layout.addWidget(stack)).
-
-    Sets its geometry to self.rect() so it covers the entire Workspace.
-
-    Raises the TopOverlay above it (self._top_overlay.widget().raise_()).
-
-    Hides the original AreaWidget so the QSplitter collapses it.
-
-On Minimize, the reverse is performed: the EditorStack is re-parented back to its original AreaWidget, the Workspace layout is restored, and _apply_default_splitter_sizes recalculates the splitter sizes.
-
-Advantages:
-
-    Bypasses the QSplitter math entirely. Reparenting is an atomic Qt operation.
-
-    Guarantees 100% coverage of the Workspace by construction (setGeometry(self.rect())).
-
-    Matches the prototype's mental model (the maximized Editor behaves as a standalone surface).
-
-    Does not require changes to _apply_default_splitter_sizes or the splitter's minimumSize handling.
-
-Risks / open questions:
-
-    The TopOverlay is a child of the Workspace. After reparenting, the overlay must be re-raised so the Top Bar stays visible. If the overlay is reparented accidentally, the Top Bar disappears.
-
-    The AreaWidget's _root_layout must be left consistent: after the EditorStack is removed, the AreaWidget renders an empty Area. On restore, the EditorStack must be re-inserted into the original AreaWidget (not into a new one — the widget identity must be preserved).
-
-    The Workspace.clear() and Workspace.load_spec() teardown paths must handle a standalone EditorStack (dispose it if it is still reparented).
-
-    A signal must be introduced so the Workspace reacts to Area.maximized_editor_id changes. The current expand_handler is wired per-Area; it should call a single Workspace method that centralizes the logic.
-
-Sketch:
-python
-
-# In Workspace.__init__:
-self._standalone_stack: EditorStack | None = None
-self._standalone_origin: tuple[AreaWidget, QWidget] | None = None
-
-# In the expand_handler wired by _wire_area_editors:
-def handler(_aid: str, _eid: str | None) -> None:
-    w.refresh()
-    self._apply_maximized_editor_layout()
-
-Solution B — Splitter collapse (keep the Editor inside the AreaWidget)
-
-The Workspace walks the QSplitter ancestors of the AreaWidget and, for each splitter that contains it:
-
-    Sets setChildrenCollapsible(True).
-
-    Zeroes the siblings' minimumSize (and restores them on Minimize).
-
-    Calls setSizes([1_000_000 if i == target_index else 0]) on the splitter.
-
-Advantages:
-
-    No reparenting; the widget tree is unchanged.
-
-    Easier to revert if the behavior proves wrong.
-
-    Reuses the existing _apply_default_splitter_sizes for restoration.
-
-Risks:
-
-    The QSplitter respects minimumSize of its direct children. The direct child of the splitter is a RegionWidget (wrapper), not the AreaWidget; zeroing the AreaWidget's minimum does not help. The wrapper's minimum must be found (via parentWidget() walking) and zeroed.
-
-    The splitter's setChildrenCollapsible(False) in LayoutRenderer prevents collapsing the child to zero, even with setSizes([0]). This must be toggled to True before the call and restored afterwards.
-
-    The isolated debug script does not reproduce this path because it uses a single Area. The behavior must be validated against a multi-Area ModuleUISpec (e.g., the PROFESSIONAL_UI_SPEC).
-
-### 8.5 Adopted solution
-
-Solution A was adopted. It matches the developer's mental model, is
-simpler to reason about (one reparenting operation instead of two
-splitter manipulations), and guarantees full-Workspace coverage
-without fighting `QSplitter` semantics. The implementation reparents
-the refreshed single-Editor `EditorStack` into a persistent
-Workspace-level surface, hides the normal root composition and the
-TopOverlay, and leaves only the selected Editor visible. Minimize,
-close, `clear()`, and `load_spec()` release the isolated Stack and
-restore the normal composition.
-
-The TomographyEditor's internal 2×2 grid was corrected independently
-in `ViewLayoutRenderer._render_2x2_grid`, replacing fixed sizes with
-equal stretch factors. This benefits every Editor that uses the grid.
-
-### 8.6 Implemented verification
-
-- The multi-Area debug harness uses a TomographyEditor Stack in the
-  Central Area and a second Area. It captures before, expanded, and
-  restored geometry/screenshots in the system temporary directory.
-- `test_maximized_editor_covers_workspace_and_restores_layout` verifies
-  that the isolated Stack matches the Workspace geometry, follows a
-  resize, hides the normal root and Top Bar, and restores the previous
-  Area visibility and Top Bar on Minimize.
-- `test_closing_maximized_editor_restores_workspace` verifies detach
-  cleanup without leaving the isolated surface active.
-- `test_render_2x2_splitters_share_available_space` verifies that the
-  internal grid consumes its available dimensions.
-- Visual run: the isolated Stack measured 1000×700 for a 1000×700
-  Workspace; the 2×2 grid remained intact; Minimize restored the
-  original two-Area composition.
-- Full validation: 2123 passed, 2 skipped, `ruff check` clean,
-  `ruff format --check` clean (674 files), and `mypy src` clean (333
-  source files).
-
-### 8.7 Scope boundary
-
-- Changing the Editor's internal View layout (ADR-0013 §2.3).
-- EditorListDialog, Flow mutation, and layout persistence.
-- The `setSizes([500, 500])` → `setStretchFactor(index, 1)` replacement
-  was included in this correction because it was the residual grid-size
-  root cause and is now complete.
-
-### 8.8 Workspace refinements — 2026-12-02
-
-- The Tab Bar remains enabled in the Central Area. LEFT, RIGHT, and
-  BOTTOM hide the switcher temporarily; `EditorStack` keeps the
-  capability for later use in those Areas.
-- `AreaWidget.minimumSizeHint()` now returns `QSize(0, 0)`. This lets
-  the Workspace apply its documented 20% / 25% / 20% ratios instead of
-  forcing every Area to the Editors' 404×404 intrinsic minimum. The
-  Central Area now receives the remaining width.
-- Double-clicking a non-button region of the Workspace Top Bar toggles
-  the MainWindow between maximized and normal states. Double-clicks on
-  action buttons are ignored.
-- The visual harness with LEFT, CENTER, RIGHT, and BOTTOM visible
-  measured widths 200 / 534 / 250 in a 1000 px Workspace and a 140 px
-  BOTTOM Area. Only CENTER displayed its Tab Bar.
-- Split Horizontal/Vertical create a new independent Editor instance
-  with a unique `.2`, `.3`, ... instance ID and a fresh
-  `EditorContext`. A leaf becomes a two-pane split; an existing Stack
-  remains intact on one side and the duplicate occupies the other.
-- The split icons were corrected: `split_horizontal` now uses the
-  side-by-side columns asset and `split_vertical` uses the stacked rows
-  asset. Unicode fallbacks follow the same mapping.

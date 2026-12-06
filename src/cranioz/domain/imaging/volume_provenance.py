@@ -24,7 +24,7 @@ class VolumeProvenance:
     populates the fields it can extract.
     """
 
-    #: When the import occurred (UTC).
+    #: When the import_objets occurred (UTC).
     import_timestamp: datetime
 
     #: Source format (e.g., "DICOM", "NIfTI").
@@ -41,14 +41,14 @@ class VolumeProvenance:
     #: Import parameters (e.g., storage mode, path).
     import_parameters: tuple[tuple[str, str], ...] = ()
 
-    #: Assumptions made during import (e.g., "assumed axial
+    #: Assumptions made during import_objets (e.g., "assumed axial
     #: orientation because ImageOrientationPatient was missing").
     geometry_assumptions: tuple[str, ...] = ()
 
     #: Validation outcome summary (severity, message).
     validation_outcome: tuple[tuple[str, str], ...] = ()
 
-    #: Processing operations applied after import (e.g., Gaussian
+    #: Processing operations applied after import_objets (e.g., Gaussian
     #: smoothing). Empty for raw imported volumes.
     processing_history: tuple[str, ...] = ()
 

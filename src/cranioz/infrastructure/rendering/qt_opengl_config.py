@@ -34,7 +34,7 @@ def configure_vtk_qt_backend() -> None:
     composition, allowing translucent overlays to remain visible.
 
     This must run before ``vtkmodules.qt.QVTKRenderWindowInteractor``
-    is imported because VTK chooses the base class at import time.
+    is imported because VTK chooses the base class at import_objets time.
     """
     vtkmodules.qt.QVTKRWIBase = "QOpenGLWidget"
 

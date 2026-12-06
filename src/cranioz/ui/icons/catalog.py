@@ -51,7 +51,7 @@ SVG_ICON_ASSETS: Final[dict[str, str]] = {
     "object_list_collapse_all": "editors/left/objects/collapse_all.svg",
     "object_list_expand_all": "editors/left/objects/expand_all.svg",
     "object_list_focus": "editors/left/objects/focus.svg",
-    "object_list_import": "editors/left/objects/import.svg",
+    "object_list_import": "editors/left/objects/import_objets.svg",
     "object_list_more": "editors/left/objects/more_vert.svg",
     "object_list_search": "editors/left/objects/search.svg",
     "object_list_sort": "editors/left/objects/sort.svg",

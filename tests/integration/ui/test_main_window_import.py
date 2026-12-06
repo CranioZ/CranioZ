@@ -1,4 +1,4 @@
-"""Integration test: import DICOM via MainWindow.
+"""Integration test: import_objets DICOM via MainWindow.
 
 Covers the full path from the Top Bar's "Importar arquivos" action to
 the ``Volume`` being registered in the ``DomainObjectStore`` and the
@@ -264,7 +264,7 @@ def test_dicom_import_handler_unregistered_on_close_workspace(
     qtbot,
     window: MainWindow,
 ) -> None:
-    """Closing the project must unregister the DICOM import handler.
+    """Closing the project must unregister the DICOM import_objets handler.
 
     The handler references the project's Scene and DomainObjectStore,
     which become invalid after the project closes. Leaving it

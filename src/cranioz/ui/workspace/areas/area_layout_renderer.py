@@ -239,9 +239,7 @@ class AreaLayoutRenderer:
             )
 
         docked_switcher = area.placement is Placement.LEFT
-        switcher_orientation = (
-            EditorStackOrientation.TOP if docked_switcher else orientation
-        )
+        switcher_orientation = EditorStackOrientation.TOP if docked_switcher else orientation
         stack = EditorStack(
             editors=editors,
             orientation=switcher_orientation,

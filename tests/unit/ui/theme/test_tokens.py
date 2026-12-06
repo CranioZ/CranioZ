@@ -237,13 +237,23 @@ def test_modal_backdrop_opacity_differs_by_theme() -> None:
 
 
 def test_toolbar_and_popover_opacity_are_theme_invariant() -> None:
+    """Toolbar and popover opacities are theme-invariant.
+
+    The top-bar opacity is intentionally theme-dependent (see
+    ``test_top_bar_opacity_differs_by_theme``) and is therefore not
+    asserted here.
+    """
     assert DARK_TOKENS.surfaces.opacity_toolbar == (LIGHT_TOKENS.surfaces.opacity_toolbar)
-    assert DARK_TOKENS.surfaces.opacity_top_bar == (LIGHT_TOKENS.surfaces.opacity_top_bar)
     assert DARK_TOKENS.surfaces.opacity_popover == (LIGHT_TOKENS.surfaces.opacity_popover)
 
 
-def test_top_bar_opacity_is_subtle_but_visible() -> None:
-    assert DARK_TOKENS.surfaces.opacity_top_bar == 0.85
+def test_top_bar_opacity_differs_by_theme() -> None:
+    """Dark top-bar is subtler (0.27); light top-bar is 0.85.
+
+    Refinement: Dark Graphite, Block 5.7. The dark top-bar intentionally
+    uses a lower opacity so the chrome recedes behind the workspace.
+    """
+    assert DARK_TOKENS.surfaces.opacity_top_bar == 0.27
     assert LIGHT_TOKENS.surfaces.opacity_top_bar == 0.85
 
 

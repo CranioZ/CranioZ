@@ -10,9 +10,9 @@ Three buttons, left to right:
 The "Importar arquivos" item opens a submenu with the supported
 formats:
 
-- "DICOM (série)": the current DICOM import path.
+- "DICOM (série)": the current DICOM import_objets path.
 - "STL (debug)": a temporary tool to validate the VTK mesh rendering
-  pipeline. It will be removed when the import dialog and the
+  pipeline. It will be removed when the import_objets dialog and the
   ``ImportMeshCommand`` are implemented (Phase 6A). Tracked with a
   ``TODO(phase-4)`` in the code.
 
@@ -21,7 +21,7 @@ presentation widget: it does not know the Workspace, the
 ProjectManager or the ProjectContext. Each user intention emits a
 signal; the MainWindow decides what to do.
 
-"Fechar projeto" and the import actions are context-dependent: they
+"Fechar projeto" and the import_objets actions are context-dependent: they
 only make sense while a project is open. ``set_project_open(bool)``
 toggles their enabled state. The segment does not know what a project
 is; it only reflects the boolean it is given.
@@ -102,7 +102,7 @@ class HomeSegment(QWidget):
     def set_project_open(self, open: bool) -> None:
         """Reflect the project-open state on context-dependent actions.
 
-        "Fechar projeto" and the import actions are only enabled when
+        "Fechar projeto" and the import_objets actions are only enabled when
         a project is open. The segment does not inspect the main_window
         state; it trusts the boolean.
         """
@@ -157,14 +157,14 @@ class HomeSegment(QWidget):
         self._import_menu = self._menu.addMenu(
             tr("workspace.top_bar.menu.import_files", "Import files")
         )
-        self._import_menu.setObjectName("workspace.top_bar.home_segment.menu.import")
+        self._import_menu.setObjectName("workspace.top_bar.home_segment.menu.import_objets")
 
         self._action_import_dicom = self._import_menu.addAction(
             tr("workspace.top_bar.menu.import_dicom", "DICOM (series)")
         )
         self._action_import_dicom.triggered.connect(self.import_files_requested)
 
-        # TODO(phase-4): remove this entry when the import dialog and
+        # TODO(phase-4): remove this entry when the import_objets dialog and
         # the ImportMeshCommand exist. It is a validation tool for the
         # VTK mesh rendering pipeline, not a product feature.
         self._action_import_stl = self._import_menu.addAction(

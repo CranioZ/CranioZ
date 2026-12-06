@@ -97,14 +97,20 @@ def test_left_area_stack_places_all_tabs_in_the_docked_bar(
 
     assert isinstance(widget, EditorStack)
     assert widget._switcher.property("docked") is True
-    assert widget._switcher.findChild(
-        QPushButton,
-        "editor_stack.tab.editor.a.select",
-    ) is not None
-    assert widget._switcher.findChild(
-        QPushButton,
-        "editor_stack.tab.editor.b.select",
-    ) is not None
+    assert (
+        widget._switcher.findChild(
+            QPushButton,
+            "editor_stack.tab.editor.a.select",
+        )
+        is not None
+    )
+    assert (
+        widget._switcher.findChild(
+            QPushButton,
+            "editor_stack.tab.editor.b.select",
+        )
+        is not None
+    )
 
 
 def test_non_central_area_without_tab_bar_hides_switcher(

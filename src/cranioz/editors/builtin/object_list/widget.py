@@ -528,11 +528,11 @@ class ObjectListWidget(QWidget):
 
         self._import_button = self._make_tool_button(
             "object_list_import",
-            "object_list.action.import",
+            "object_list.action.import_objets",
             "Import objects",
             self._request_import,
         )
-        self._import_button.setObjectName("object_list.import")
+        self._import_button.setObjectName("object_list.import_objets")
         header.addWidget(self._import_button)
         header.addStretch(1)
 

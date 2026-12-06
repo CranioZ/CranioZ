@@ -5,7 +5,7 @@ contracts defined in ``cranioz.domain.geometry``.
 
 Public API:
 
-- ``read_stl``, ``write_stl`` — STL import/export.
+- ``read_stl``, ``write_stl`` — STL import_objets/export.
 - ``mesh_to_polydata`` — ``Mesh`` → ``vtkPolyData`` conversion.
 
 The initial implementation covers the STL subset of Phase 2 of the

@@ -1,4 +1,4 @@
-"""STL import and export.
+"""STL import_objets and export.
 
 STL is the initial external mesh interchange format. It carries no
 units and no coordinate frame, so the caller must supply both. The

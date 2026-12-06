@@ -1,4 +1,4 @@
-"""Application Imaging — import reporting and orchestration helpers."""
+"""Application Imaging — import_objets reporting and orchestration helpers."""
 
 from cranioz.application.imaging.import_report import (
     ImportIssue,

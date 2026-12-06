@@ -118,10 +118,10 @@ class ImportDicomSeriesHandler:
         try:
             volume, report = self._reader.read(path)
         except DicomSeriesReaderError as exc:
-            raise RuntimeError(f"cannot import DICOM series from {path}: {exc}") from exc
+            raise RuntimeError(f"cannot import_objets DICOM series from {path}: {exc}") from exc
 
         if not report.success:
-            raise RuntimeError(f"DICOM import failed for {path}: {report.summary()}")
+            raise RuntimeError(f"DICOM import_objets failed for {path}: {report.summary()}")
 
         self._object_store.add(command.object_id, volume)
         self._scene.add_object(command.object_id)

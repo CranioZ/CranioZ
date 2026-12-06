@@ -69,9 +69,7 @@ class AddEditorDialog(SelectionDialogBase[EditorSelectionRequest]):
         self._categories = {
             descriptor.editor_id: descriptor.category for descriptor in editor_descriptors
         }
-        self._titles = {
-            descriptor.editor_id: descriptor.title for descriptor in editor_descriptors
-        }
+        self._titles = {descriptor.editor_id: descriptor.title for descriptor in editor_descriptors}
         selection_items = tuple(
             SelectionItemDescriptor(
                 item_id=descriptor.editor_id,

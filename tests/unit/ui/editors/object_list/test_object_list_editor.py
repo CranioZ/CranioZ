@@ -335,7 +335,7 @@ def test_header_has_import_and_only_one_more_action(qtbot) -> None:
     qtbot.addWidget(widget)
 
     assert widget.findChild(QLabel, "object_list.count") is None
-    assert widget.import_button().objectName() == "object_list.import"
+    assert widget.import_button().objectName() == "object_list.import_objets"
     assert widget.more_button().objectName() == "object_list.more"
     for object_name in (
         "object_list.focus",
