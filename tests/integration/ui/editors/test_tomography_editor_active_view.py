@@ -17,6 +17,8 @@ from __future__ import annotations
 from unittest.mock import MagicMock, patch
 
 import pytest
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QWidget
 
 from cranioz.editors.builtin.tomography.editor import TomographyEditor
@@ -195,3 +197,81 @@ def test_editor_dispose_clears_content(qtbot) -> None:
 
     assert editor._content is None  # noqa: SLF001
     assert editor._view_layout_renderer is None  # noqa: SLF001
+
+
+# ----- Double-click view expansion ----------------------------------
+
+
+@pytest.mark.qt
+@pytest.mark.integration
+def test_double_click_mpr_image_maximizes_view(qtbot) -> None:
+    editor = _make_editor_with_context()
+    content = editor.content_widget()
+    qtbot.addWidget(content)
+    content.resize(800, 600)
+    content.show()
+    qtbot.waitExposed(content)
+
+    axial_image = content.findChild(
+        QWidget,
+        "mpr.view.view.axial.image",
+    )
+    assert axial_image is not None
+    renderer = editor._view_layout_renderer  # noqa: SLF001
+    assert renderer is not None
+
+    QTest.mouseDClick(
+        axial_image,
+        Qt.MouseButton.LeftButton,
+        pos=axial_image.rect().center(),
+    )
+    qtbot.waitUntil(lambda: renderer._maximized_view_id == "view.axial")  # noqa: SLF001
+
+    axial_container = renderer._view_containers["view.axial"]  # noqa: SLF001
+    qtbot.waitUntil(lambda: axial_container.size() == content.size())
+    assert axial_container.size() == content.size()
+
+    QTest.mouseDClick(
+        axial_image,
+        Qt.MouseButton.LeftButton,
+        pos=axial_image.rect().center(),
+    )
+    qtbot.waitUntil(lambda: renderer._maximized_view_id is None)  # noqa: SLF001
+
+    editor.dispose()
+
+
+@pytest.mark.qt
+@pytest.mark.integration
+def test_double_click_3d_activation_widget_maximizes_view(qtbot) -> None:
+    editor = _make_editor_with_context()
+    content = editor.content_widget()
+    qtbot.addWidget(content)
+    content.resize(800, 600)
+    content.show()
+    qtbot.waitExposed(content)
+
+    viewport = editor.views()[-1]
+    assert isinstance(viewport, _FakeViewport3DView)
+    renderer = editor._view_layout_renderer  # noqa: SLF001
+    assert renderer is not None
+
+    QTest.mouseDClick(
+        viewport,
+        Qt.MouseButton.LeftButton,
+        pos=viewport.rect().center(),
+    )
+    qtbot.waitUntil(lambda: renderer._maximized_view_id == "view.3d")  # noqa: SLF001
+
+    viewport_container = renderer._view_containers["view.3d"]  # noqa: SLF001
+    qtbot.waitUntil(lambda: viewport_container.size() == content.size())
+    assert viewport_container.size() == content.size()
+
+    QTest.mouseDClick(
+        viewport,
+        Qt.MouseButton.LeftButton,
+        pos=viewport.rect().center(),
+    )
+    qtbot.waitUntil(lambda: renderer._maximized_view_id is None)  # noqa: SLF001
+
+    editor.dispose()
