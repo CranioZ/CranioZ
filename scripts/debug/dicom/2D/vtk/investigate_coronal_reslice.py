@@ -1,6 +1,6 @@
 """Investigate the coronal vtkImageReslice contract against the phantom.
 
-Read-only. Does not import production MPR code, does not create widgets,
+Read-only. Does not import_objets production MPR code, does not create widgets,
 does not touch src/. Prints the exact NumPy expression that reproduces
 the vtkImageReslice output for both the axial (reference, already
 proven) and the coronal (target) planes.

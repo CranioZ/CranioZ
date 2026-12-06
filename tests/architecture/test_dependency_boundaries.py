@@ -118,7 +118,7 @@ def test_editors_core_does_not_import_modules_or_workspace() -> None:
             f"Rule 4.1.4: editors.core must not depend on Modules."
         )
         # Placement is context metadata shared by EditorCatalog and Areas.
-        # It is the only Workspace contract editors.core may import.
+        # It is the only Workspace contract editors.core may import_objets.
         imports_placement = imp == placement_contract or imp.startswith(f"{placement_contract}.")
         assert not imp.startswith("cranioz.ui.workspace") or imports_placement, (
             f"{py_file.relative_to(SRC_ROOT)} imports '{imp}'. "

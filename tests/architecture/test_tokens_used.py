@@ -77,7 +77,7 @@ def test_category_is_consumed(category: type) -> None:
 
 
 def test_compiler_and_service_imports_theme_tokens() -> None:
-    """The compiler and the service both import from tokens.py."""
+    """The compiler and the service both import_objets from tokens.py."""
     assert compiler_module is not None
     assert service_module is not None
     # Both modules have ThemeTokens in their module globals.

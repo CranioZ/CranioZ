@@ -819,7 +819,7 @@ class MainWindow(QMainWindow):
         if self._command_dispatcher is None:
             QMessageBox.critical(
                 self,
-                self._tr("workspace.dialog.dicom_import_failed", "Failed to import DICOM"),
+                self._tr("workspace.dialog.dicom_import_failed", "Failed to import_objets DICOM"),
                 self._tr(
                     "workspace.dialog.command_dispatcher_unavailable",
                     "The command dispatcher is not available.",
@@ -843,7 +843,7 @@ class MainWindow(QMainWindow):
         if scene is None:
             QMessageBox.critical(
                 self,
-                self._tr("workspace.dialog.dicom_import_failed", "Failed to import DICOM"),
+                self._tr("workspace.dialog.dicom_import_failed", "Failed to import_objets DICOM"),
                 self._tr(
                     "workspace.dialog.scene_provider_unavailable",
                     "The Scene provider is not available.",
@@ -862,17 +862,17 @@ class MainWindow(QMainWindow):
             self._command_dispatcher.dispatch(command)
         except Exception as exc:
             if isinstance(exc, CommandDispatchError):
-                _logger.exception("DICOM import failed for %s", path)
+                _logger.exception("DICOM import_objets failed for %s", path)
                 QMessageBox.critical(
                     self,
-                    self._tr("workspace.dialog.dicom_import_failed", "Failed to import DICOM"),
+                    self._tr("workspace.dialog.dicom_import_failed", "Failed to import_objets DICOM"),
                     str(exc),
                 )
             else:
                 _logger.exception("unexpected error importing DICOM from %s", path)
                 QMessageBox.critical(
                     self,
-                    self._tr("workspace.dialog.dicom_import_failed", "Failed to import DICOM"),
+                    self._tr("workspace.dialog.dicom_import_failed", "Failed to import_objets DICOM"),
                     self._tr(
                         "workspace.dialog.unexpected_error",
                         "Unexpected error: {detail}",
@@ -901,7 +901,7 @@ class MainWindow(QMainWindow):
         if viewport is None:
             QMessageBox.warning(
                 self,
-                self._tr("workspace.dialog.stl_import_failed", "Failed to import STL"),
+                self._tr("workspace.dialog.stl_import_failed", "Failed to import_objets STL"),
                 self._tr(
                     "workspace.dialog.no_viewport_3d",
                     "No 3D viewport in the scene. Run the main_window with "
@@ -916,7 +916,7 @@ class MainWindow(QMainWindow):
         if scene_provider is None or object_store is None:
             QMessageBox.critical(
                 self,
-                self._tr("workspace.dialog.stl_import_failed", "Failed to import STL"),
+                self._tr("workspace.dialog.stl_import_failed", "Failed to import_objets STL"),
                 self._tr(
                     "workspace.dialog.scene_unavailable",
                     "The Scene or the DomainObjectStore is not available. "
@@ -943,7 +943,7 @@ class MainWindow(QMainWindow):
         except StlReadError as exc:
             QMessageBox.critical(
                 self,
-                self._tr("workspace.dialog.stl_import_failed", "Failed to import STL"),
+                self._tr("workspace.dialog.stl_import_failed", "Failed to import_objets STL"),
                 str(exc),
             )
             return
@@ -958,10 +958,10 @@ class MainWindow(QMainWindow):
                 scene.remove_object(object_id)
             if object_store.contains(object_id):
                 object_store.remove(object_id)
-            _logger.exception("STL import failed for %s", path)
+            _logger.exception("STL import_objets failed for %s", path)
             QMessageBox.critical(
                 self,
-                self._tr("workspace.dialog.stl_import_failed", "Failed to import STL"),
+                self._tr("workspace.dialog.stl_import_failed", "Failed to import_objets STL"),
                 self._tr(
                     "workspace.dialog.unexpected_error",
                     "Unexpected error: {detail}",
@@ -989,7 +989,7 @@ class MainWindow(QMainWindow):
         if self._scene_provider is None or self._domain_object_store is None:
             QMessageBox.critical(
                 self,
-                self._tr("workspace.dialog.dicom_import_failed", "Failed to import DICOM"),
+                self._tr("workspace.dialog.dicom_import_failed", "Failed to import_objets DICOM"),
                 self._tr(
                     "workspace.dialog.scene_unavailable",
                     "The Scene or the DomainObjectStore is not available. "

@@ -210,7 +210,7 @@ class ProjectManagementPage(QWidget):
         self._import_button = QPushButton(
             tr("homepage.project_management.import_projects", "Import project")
         )
-        self._import_button.setObjectName("home_page.project_management.import")
+        self._import_button.setObjectName("home_page.project_management.import_objets")
         self._import_button.setProperty("class", "secondary")
 
         actions = QHBoxLayout()

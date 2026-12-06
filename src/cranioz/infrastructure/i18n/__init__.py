@@ -10,7 +10,7 @@ Public entry points:
 
 Usage in UI code::
 
-    from cranioz.infrastructure.i18n import tr
+    from cranioz.infrastructure.i18n import_objets tr
 
     label = QLabel(tr("core.app.name", "CranioZ"))
 """

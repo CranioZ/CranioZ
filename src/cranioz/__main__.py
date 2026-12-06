@@ -24,6 +24,7 @@ import logging
 import logging.config
 import os
 from pathlib import Path
+from typing import cast
 
 # Third-Party Libraries
 import vtk
@@ -370,6 +371,12 @@ def main() -> int:
             "AA_ShareOpenGLContexts were not applied. VTK may fail "
             "to create an OpenGL context."
         )
+    # ``QApplication.instance()`` is typed as ``QCoreApplication | None``
+    # by the PySide6 stubs, but at runtime it always returns the concrete
+    # ``QApplication`` created above (or None). Narrow the type so mypy
+    # accepts ``setWindowIcon`` (a QGuiApplication/QApplication method,
+    # not a QCoreApplication one).
+    app = cast(QApplication, app)
     app.setWindowIcon(app_icon())
 
     # ----- Application paths -----------------------------------------

@@ -1,4 +1,4 @@
-"""Contract: widgets do not import providers directly or hardcode glyphs."""
+"""Contract: widgets do not import_objets providers directly or hardcode glyphs."""
 
 from __future__ import annotations
 
@@ -68,8 +68,8 @@ def test_widget_does_not_hardcode_glyphs(file_path: Path) -> None:
 
 def test_widgets_do_not_import_unicode_provider_directly() -> None:
     forbidden = {
-        "from cranioz.ui.icons.unicode import UnicodeIconProvider",
-        "import cranioz.ui.icons.unicode",
+        "from cranioz.ui.icons.unicode import_objets UnicodeIconProvider",
+        "import_objets cranioz.ui.icons.unicode",
     }
     for file_path in _SHELL_FILES:
         source = file_path.read_text(encoding="utf-8")

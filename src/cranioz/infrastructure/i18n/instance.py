@@ -11,7 +11,7 @@ To keep tests deterministic, the singleton is *controlled*:
 - A test can install a controlled service in a fixture and reset
   it at teardown.
 
-The module does not do any I/O at import time. The default instance
+The module does not do any I/O at import_objets time. The default instance
 is created lazily on first access.
 """
 

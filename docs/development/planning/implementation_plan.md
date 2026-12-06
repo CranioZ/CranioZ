@@ -3,7 +3,7 @@
 **Document type:** Authoritative implementation roadmap
 **Status:** Living document
 **Scope:** Phased implementation of CranioZ, from foundation to release
-**Last updated:** 2026-12-05
+**Last updated:** 2026-12-06
 
 ## 1. Purpose and Authority
 
@@ -16,7 +16,7 @@ The planning responsibilities are:
 | Document | Responsibility |
 |---|---|
 | `implementation_plan.md` | Phase scope, sequence, dependencies, and Definition of Done |
-| `next_steps.md` | Active work queue, current blockers, and handoff evidence |
+| Active execution handoff (`Next Steps.txt`) | Active work queue, current blockers, and handoff evidence |
 | ADRs | Accepted architectural decisions and constraints |
 | Architecture and slice documents | Contracts and detailed implementation procedures |
 
@@ -78,223 +78,259 @@ Phase 4A is a hard gate for imaging UI expansion. Phase 5 integration may begin
 only against stable module and workspace contracts. Scientific validation must
 use datasets and protocols approved before results are interpreted.
 
-| Phase | Name | Status | Primary outcome |
-|---|---|---|---|
-| 0 | Foundation & Boot | Complete | Repository, configuration, boot, events |
-| 1 | Contracts, Core Domain & i18n | Complete | Domain and UI contracts, localization |
-| 2 | Workspace Engine & Icons | Complete | Workspace, themes, icons |
-| 3 | Project, Home Page & Professional Module | Complete | Project lifecycle and Professional foundation |
-| 4A | Imaging Core & Rendering Validation | Complete | Validated DICOM-to-Scene-to-render pipeline |
-| 4B | Import & Visualization UI | In progress | Workspace/Editor and visualization workflows |
-| 5 | Clinical Flows & Panel Registry | Planned | Workflow execution, panels, layout persistence |
-| 6 | Clinical Pipeline | Planned | Segmentation, cephalometry, osteotomy, guides |
-| 7 | Scientific Validation | Planned | Geometric, clinical, and usability validation |
-| 8 | Scientific Product (Release 1.0) | Planned | Packaging, project-wide persistence, release |
-| 9 | Extensibility (Release 2.0) | Planned | Module and Plugin APIs |
-| 10 | AI and Nodes (Release 3.0) | Planned | Nodes, AI assistance, MCP |
+Phase	Name	Status	Primary outcome
+0	Foundation & Boot	Complete	Repository, configuration, boot, events
+1	Contracts, Core Domain & i18n	Complete	Domain and UI contracts, localization
+2	Workspace Engine & Icons	Complete	Workspace, themes, icons
+3	Project, Home Page & Professional Module	Complete	Project lifecycle and Professional foundation
+4A	Imaging Core & Rendering Validation	Complete	Validated DICOM-to-Scene-to-render pipeline
+4B	Import & Visualization UI	In progress	Workspace/Editor and visualization workflows
+5	Clinical Flows & Panel Registry	Planned	Workflow execution, panels, layout persistence
+6	Clinical Pipeline	Planned	Segmentation, cephalometry, osteotomy, guides
+7	Scientific Validation	Planned	Geometric, clinical, and usability validation
+8	Scientific Product (Release 1.0)	Planned	Packaging, project-wide persistence, release
+9	Extensibility (Release 2.0)	Planned	Module and Plugin APIs
+10	AI and Nodes (Release 3.0)	Planned	Nodes, AI assistance, MCP
+Status meanings:
 
-**Status meanings:**
+Complete: Implemented, integrated, verified, and documented.
 
-- **Complete:** Implemented, integrated, verified, and documented.
-- **In progress:** Partially delivered or awaiting closure criteria.
-- **Planned:** Not implemented.
+In progress: Partially delivered or awaiting closure criteria.
+
+Planned: Not implemented.
 
 ADR-0001 through ADR-0016 and ADR-0018 are accepted. Key implementation
 constraints are established by ADR-0011 (threading), ADR-0014 (Qt Widgets),
 ADR-0015 (Editor and Module boundaries), ADR-0016 (ProjectIndex), and ADR-0018
 (Professional SQLite persistence).
 
-## 5. Current Baseline
-
+5. Current Baseline
 Phases 0, 1, 2, 3, and 4A are closed. Phase 4B is active.
 
-The Workspace/Editor portion of Phase 4B has delivered Editor attach/detach,
-Area stack management, the Editor Tab Bar, active-state synchronization,
-workspace and Editor maximization, duplicate splits, and sizing refinements.
-The EditorCatalog, shared selection dialog, AddEditorDialog, and Area `+`
-integration are implemented. Editor integration also now includes a canonical
+Slice 4B.1 (Workspace/Editor integration) and Slice 4B.2 (Editor catalog and
+selection) are complete in slice scope. The Workspace/Editor portion has
+delivered Editor attach/detach, Area stack management, the Editor Tab Bar,
+active-state synchronization, workspace and Editor maximization, duplicate
+splits, and sizing refinements. The EditorCatalog, shared selection dialog,
+AddEditorDialog, and Area + integration are implemented under
+src/cranioz/ui/dialogs/. Editor integration also includes a canonical
 Scene-connected standalone 3D viewport, Object List display properties with
 responsive compact/expanded layouts, and double-click expansion of an MPR or 3D
 view to fill the tomography Editor while preserving the previous 2x2 layout.
-Delivery closure still requires restoration of a green full-suite baseline and
-documentation reconciliation.
+The Delivery 4 closure record and the slice document are reconciled.
 
-The last green full-suite baseline before that dialog work is from
-2026-12-02: 2123 passed, 2 skipped, with clean `ruff` and `mypy` results.
-The latest full-suite attempt on 2026-12-05 completed with 2298 passed, 3 failed,
-and 2 skipped. It also found 46 files requiring Ruff formatting and one mypy
-error. This is current evidence but not a green baseline. The immediate queue,
-failure details, and validation evidence live in `next_steps.md`.
+The current green full-suite baseline is from 2026-12-06:
+
+2301 passed, 2 skipped, 0 failed, 12 warnings.
+
+ruff check . clean.
+
+ruff format --check clean (716 files already formatted).
+
+mypy src clean (355 source files checked).
+
+The two skips are the known Block 5.5 toolbar tests in
+test_tomography_editor_active_view.py. The twelve warnings are the
+pre-existing VTK GetData deprecations in
+src/cranioz/infrastructure/geometry/io/stl.py.
+
+This baseline supersedes the 2026-12-02 baseline (2123 passed, 2 skipped) and
+the 2026-12-05 full-suite attempt (2298 passed, 3 failed, 2 skipped, 46 files
+requiring Ruff formatting, 1 mypy error). The 2026-12-05 failures were
+unrelated SVG currentColor and top-bar opacity regressions plus one
+QCoreApplication.setWindowIcon typing error; they were resolved on
+2026-12-06. The immediate queue, failure history, and validation evidence live
+in the active execution handoff.
 
 The remaining Professional screens and their extended widgets are deferred and
 do not block Phase 4B or Phase 5.
 
-## 6. Closed Phases
-
-### Phase 0 - Foundation & Boot
-
-**Goal:** Establish repository, configuration, paths, logging, events, minimal
+6. Closed Phases
+Phase 0 - Foundation & Boot
+Goal: Establish repository, configuration, paths, logging, events, minimal
 persistence, and startup.
 
-**Delivered:** Repository and CI configuration, `ConfigurationLoader`,
-`AppPathResolver`, `EventBus`, project-metadata JSON, bootstrap in
-`__main__.py`, path error handling, initial actor resolution, and Flow contracts
+Delivered: Repository and CI configuration, ConfigurationLoader,
+AppPathResolver, EventBus, project-metadata JSON, bootstrap in
+__main__.py, path error handling, initial actor resolution, and Flow contracts
 and repositories.
 
-**Verified by:** Configuration and path tests, boot dependency construction, and
+Verified by: Configuration and path tests, boot dependency construction, and
 startup smoke tests.
 
-**Status:** Complete.
+Status: Complete.
 
-### Phase 1 - Contracts, Core Domain & i18n
+Phase 1 - Contracts, Core Domain & i18n
+Goal: Establish domain, repository, UI, and localization contracts.
 
-**Goal:** Establish domain, repository, UI, and localization contracts.
-
-**Delivered:** Patient and Project domains; value objects and invariants; Area,
+Delivered: Patient and Project domains; value objects and invariants; Area,
 Editor, EditorRegistry, ToolbarSpec, ToolSpec, LayoutBuilder, and
 LayoutRenderer contracts; project repository and catalog contracts;
-TranslationService with `pt_BR` and `en_US` catalogs; EditorContext propagation.
+TranslationService with pt_BR and en_US catalogs; EditorContext propagation.
 
-**Verified by:** Domain invariants, repository contracts, serialization
+Verified by: Domain invariants, repository contracts, serialization
 round-trips, i18n completeness, hardcoded-string guards, and context propagation
 tests.
 
-**Status:** Complete, closed 2026-11-18.
+Status: Complete, closed 2026-11-18.
 
-### Phase 2 - Workspace Engine & Icons
-
-**Goal:** Establish Workspace composition, layout rendering, themes, settings,
+Phase 2 - Workspace Engine & Icons
+Goal: Establish Workspace composition, layout rendering, themes, settings,
 and centralized icons.
 
-**Delivered:** LayoutTree, AreaManager, LayoutBuilder, LayoutRenderer, Workspace,
+Delivered: LayoutTree, AreaManager, LayoutBuilder, LayoutRenderer, Workspace,
 overlays, Top Bar, ThemeService, ThemeCompiler, design tokens, settings
 persistence, IconProvider, UnicodeIconProvider, IconManager, AreaLayoutRenderer,
 EditorStack, and the initial SVG provider.
 
-**Verified by:** Layout, Editor lifecycle, rendering, theme/token, icon fallback,
+Verified by: Layout, Editor lifecycle, rendering, theme/token, icon fallback,
 accessibility, and settings persistence tests.
 
-**Status:** Complete, closed 2026-11-18.
+Status: Complete, closed 2026-11-18.
 
-### Phase 3 - Project, Home Page & Professional Module
-
-**Goal:** Complete project lifecycle management and the first integrated
+Phase 3 - Project, Home Page & Professional Module
+Goal: Complete project lifecycle management and the first integrated
 built-in module.
 
-**Delivered:** ProjectManager, ProjectCatalog, HomePage, MainWindow project
+Delivered: ProjectManager, ProjectCatalog, HomePage, MainWindow project
 lifecycle, project search/sort/selection/deletion, FlowCatalog and repositories,
 ADR-0015 package reorganization, ADR-0016 in-memory ProjectIndex and
 synchronization, coordinated deletion, asynchronous Flow loading, and the
 Professional profile/navigation workflow with SQLite persistence.
 
-**Architectural boundary:** The project repository remains authoritative.
-`InMemoryProjectIndex` is a read-optimized projection maintained by domain
+Architectural boundary: The project repository remains authoritative.
+InMemoryProjectIndex is a read-optimized projection maintained by domain
 events. SQLite catalog persistence and disk reconciliation remain Phase 8 work.
 
-**Deferred:** Professional screens 3-7 and extended Professional widgets are
+Deferred: Professional screens 3-7 and extended Professional widgets are
 future module work and do not block the clinical-imaging sequence.
 
-**Status:** Complete, closed 2026-11-27.
+Status: Complete, closed 2026-11-27.
 
-## 7. Phase 4A - Imaging Core & Rendering Validation
-
-**Goal:** Validate the complete DICOM-to-Volume-to-Scene-to-VTK path before
+7. Phase 4A - Imaging Core & Rendering Validation
+Goal: Validate the complete DICOM-to-Volume-to-Scene-to-VTK path before
 expanding the visualization UI.
 
-### 7.1 Deliverables
+7.1 Deliverables
+Deterministic Imaging Reference Phantom v1 with known geometry, orientation,
+intensity regions, and asymmetric validation features.
 
-- Deterministic Imaging Reference Phantom v1 with known geometry, orientation,
-  intensity regions, and asymmetric validation features.
-- DICOM sorting, validation, reading, LPS-to-RAS conversion, and intensity
-  calibration integrated with Volume and Scene.
-- Scene serialization, filesystem persistence, effective-mutation revision
-  tracking, and Scene-level autosave.
-- `RenderingAdapter` responsibility materialized in `SceneBridge`, with dirty
-  synchronization based on `Scene.revision`.
-- MPR for axial, coronal, and sagittal planes using `vtkImageReslice` and final
-  physical output orientation.
-- VTK 3D rendering validation, including physical bounds and camera geometry.
-- Module discovery and registration for Editors, Tools, Services, and Flow
-  definitions. Workflow execution remains Phase 5.
+DICOM sorting, validation, reading, LPS-to-RAS conversion, and intensity
+calibration integrated with Volume and Scene.
 
-Scene-level autosave persists only `scene.json`. Phase 8 remains responsible for
+Scene serialization, filesystem persistence, effective-mutation revision
+tracking, and Scene-level autosave.
+
+RenderingAdapter responsibility materialized in SceneBridge, with dirty
+synchronization based on Scene.revision.
+
+MPR for axial, coronal, and sagittal planes using vtkImageReslice and final
+physical output orientation.
+
+VTK 3D rendering validation, including physical bounds and camera geometry.
+
+Module discovery and registration for Editors, Tools, Services, and Flow
+definitions. Workflow execution remains Phase 5.
+
+Scene-level autosave persists only scene.json. Phase 8 remains responsible for
 project-wide persistence, backup rotation, transaction journaling, crash
 recovery, and configurable intervals. An explicit Scene Save button remains
 deferred UX work.
 
-### 7.2 Acceptance Criteria
-
+7.2 Acceptance Criteria
 The imaging pipeline is validated only when:
 
-1. Physical dimensions, spacing, orientation, and origin match the reference.
-2. Axial, coronal, and sagittal views preserve the expected anatomy.
-3. Asymmetric phantom structures appear at the correct physical positions.
-4. Crosshair and navigation map to consistent physical coordinates.
-5. Intensity and Window/Level behavior match the reference data.
-6. 3D rendering preserves volume bounds and orientation.
-7. No unexplained transposition, inversion, displacement, or distortion exists.
-8. Scene serialization and reload preserve the expected geometry and state.
-9. Rendering lifecycle checks pass on the supported Windows environment.
+Physical dimensions, spacing, orientation, and origin match the reference.
+
+Axial, coronal, and sagittal views preserve the expected anatomy.
+
+Asymmetric phantom structures appear at the correct physical positions.
+
+Crosshair and navigation map to consistent physical coordinates.
+
+Intensity and Window/Level behavior match the reference data.
+
+3D rendering preserves volume bounds and orientation.
+
+No unexplained transposition, inversion, displacement, or distortion exists.
+
+Scene serialization and reload preserve the expected geometry and state.
+
+Rendering lifecycle checks pass on the supported Windows environment.
 
 The reference dataset and acceptance tests are retained for Phase 7. The
 oblique-direction phantom belongs to Phase 7 and is not a Phase 4A exception.
 
-**Status:** Complete, closed 2026-11-30. Criteria 1-9 were verified through
+Status: Complete, closed 2026-11-30. Criteria 1-9 were verified through
 automated tests, Scene persistence tests, and clinical visual acceptance.
 
-## 8. Phase 4B - Import & Visualization UI
-
-**Goal:** Expand the validated imaging core into complete import, resource, and
+8. Phase 4B - Import & Visualization UI
+Goal: Expand the validated imaging core into complete import, resource, and
 visualization workflows without regressing Phase 4A.
 
-### 8.1 Delivery sequence
-
-| Slice | Scope | Status |
-|---|---|---|
-| 4B.1 Workspace/Editor integration | Attach/detach, tabs, stack, maximize, split, sizing, Scene-connected 3D viewport, responsive Object List, active-view expansion | Complete in slice scope; suite re-verification pending |
-| 4B.2 Editor catalog and selection | EditorCatalog, shared selection dialog, AddEditorDialog, Area `+` | Implemented; closure blocked by validation and documentation |
-| 4B.3 Unified Import Dialog | ImportManager, categories, sources, preview, per-category importers | Planned |
-| 4B.4 Resource management | Preview, metadata, selection, Scene/project ownership | Planned |
-| 4B.5 Viewer layouts | 1x1, 2x2, 3x3, editable grids, panoramic/ATM layouts | In progress; 2x2/active-view toggle delivered |
-| 4B.6 Visualization tools | 2D and 3D measurement, navigation, ROI, LUT, preset tools | Planned |
-| 4B.7 Clinical visualization | HU transfer functions, orientation badges, status, lifecycle | Planned |
-
+8.1 Delivery sequence
+Slice	Scope	Status
+4B.1 Workspace/Editor integration	Attach/detach, tabs, stack, maximize, split, sizing, Scene-connected 3D viewport, responsive Object List, active-view expansion	Complete 2026-12-02
+4B.2 Editor catalog and selection	EditorCatalog, shared selection dialog, AddEditorDialog, Area +	Complete 2026-12-03; closure recorded 2026-12-06
+4B.3 Unified Import Dialog	ImportManager, categories, sources, preview, per-category importers, shared progress surface and TaskManager binding	Planned; next
+4B.4 Resource management	Preview, metadata, selection, Scene/project ownership	Planned
+4B.5 Viewer layouts	1x1, 2x2, 3x3, editable grids, panoramic/ATM layouts	In progress; 2x2/active-view toggle delivered
+4B.6 Visualization tools	2D and 3D measurement, navigation, ROI, LUT, preset tools	Planned
+4B.7 Clinical visualization	HU transfer functions, orientation badges, status, lifecycle	Planned
 The Unified Import Dialog is the first planned slice after Delivery 4 closes.
 It includes Volume, Radiograph, Scan, Photograph, Mesh, Dental Implant, and
 Facial Implant categories; Project, File, and Sample Data sources; asset
 selection and preview; Scene and DomainObjectStore integration; and
-`TaskManager` progress, cancellation, and error reporting.
+TaskManager progress, cancellation, and error reporting. Per the dialog
+architecture, the shared progress surface and the TaskManager binding required
+by import discovery must exist before ImportObjectsDialog is implemented; the
+dialog returns an immutable import request and an application controller
+validates and dispatches the import Task. ImportObjectsDialog resides under
+src/cranioz/ui/dialogs/system/ and depends only on public application
+contracts.
 
-### 8.2 Exit Criteria
+8.2 Exit Criteria
+Phase 4A geometry and rendering regressions remain green.
 
-- Phase 4A geometry and rendering regressions remain green.
-- Import flows cover success, cancellation, invalid data, and failure paths.
-- Resource operations respect Scene and project ownership rules.
-- Viewer layouts and tools are usable through the intended UI workflow.
-- VTK resources have explicit lifecycle coverage.
-- Long-running work uses `TaskManager`; render-window operations stay on the GUI
-  thread.
-- UI text and appearance use the i18n and theme infrastructure.
-- The full validation suite and documentation satisfy the Definition of Done.
+Import flows cover success, cancellation, invalid data, and failure paths.
 
-**Status:** In progress. Delivery 4 closure is the current milestone and is
-blocked by the current test, formatting, typing, and documentation work.
+Resource operations respect Scene and project ownership rules.
 
-## 9. Phase 5 - Clinical Flows & Panel Registry
+Viewer layouts and tools are usable through the intended UI workflow.
 
-**Goal:** Execute clinical workflows and compose Areas from registered panels.
+VTK resources have explicit lifecycle coverage.
 
-**Deliverables:**
+Long-running work uses TaskManager; render-window operations stay on the GUI
+thread.
 
-- WorkflowEngine for requirements, transitions, and execution state.
-- JSON Flow loading, requirement evaluation, and step-state computation.
-- Workflow breadcrumb and Flow-state persistence.
-- PanelRegistry with ID-based registration and multiple panels per Area.
-- Panel visibility, ordering, and Area composition.
-- Layout persistence per ADR-0010.
-- ModuleRegistry and ModuleLoader integration.
-- Flow management UI for create, select, remove, import, export, inspect modules,
-  and add modules.
+UI text and appearance use the i18n and theme infrastructure.
+
+The full validation suite and documentation satisfy the Definition of Done.
+
+Status: In progress. Slice 4B.3 (Unified Import Dialog) is the current
+milestone.
+
+9. Phase 5 - Clinical Flows & Panel Registry
+Goal: Execute clinical workflows and compose Areas from registered panels.
+
+Deliverables:
+
+WorkflowEngine for requirements, transitions, and execution state.
+
+JSON Flow loading, requirement evaluation, and step-state computation.
+
+Workflow breadcrumb and Flow-state persistence.
+
+PanelRegistry with ID-based registration and multiple panels per Area.
+
+Panel visibility, ordering, and Area composition.
+
+Layout persistence per ADR-0010.
+
+ModuleRegistry and ModuleLoader integration.
+
+Flow management UI for create, select, remove, import, export, inspect modules,
+and add modules.
 
 Early Workflow/Workspace module coupling is complete: the selected Flow supplies
 ordered module IDs, unavailable module UIs are disabled, and module changes load
@@ -303,17 +339,15 @@ compositions atomically.
 The Console is a clinical/application notification channel and remains distinct
 from the developer-facing Logs Monitor.
 
-**Exit criteria:** Workflow transition, requirement, Flow persistence,
+Exit criteria: Workflow transition, requirement, Flow persistence,
 PanelRegistry contract, Area composition, and layout round-trip tests pass; the
 intended Flow workflow is usable.
 
-## 10. Phase 6 - Clinical Pipeline
-
+10. Phase 6 - Clinical Pipeline
 Phase 6 contains independently scoped clinical subprojects. Each requires its
 own implementation, test, and validation criteria.
 
-### 6A - Tomography & Segmentation
-
+6A - Tomography & Segmentation
 Clinical tomography workflow; synchronized MPR navigation; physical crosshair
 and slice controls; Window/Level and intensity probing; display and processing
 ROI; threshold segmentation; mask editing; surface generation; curved MPR and
@@ -322,8 +356,7 @@ panoramic reconstruction.
 AI-assisted segmentation is not a prerequisite. General AI platform integration
 belongs to Phase 10.
 
-### 6B - Registration & Cephalometry
-
+6B - Registration & Cephalometry
 Image and surface registration; cephalometric templates; automatic,
 AI-assisted, and reference-based landmark localization; landmark
 classification, connectivity, refinement, verification, measurements, and
@@ -338,31 +371,27 @@ must not be assumed.
 AI-assisted landmark localization is a reviewable clinical algorithm in Phase
 6B, separate from the general AI Assistant in Phase 10.
 
-### 6C - Osteotomy
-
+6C - Osteotomy
 Le Fort I, BSSO, and genioplasty; pattern library; boolean operations and
 fragment separation; transforms; preoperative/postoperative comparison;
 animation; soft-tissue maps; plan persistence.
 
-### 6D - Surgical Guides
-
+6D - Surgical Guides
 Parametric guide generation; anatomy-fit validation; manufacturing constraints;
 and additive-manufacturing export.
 
-### 6E - Integrated Clinical Workflow
-
+6E - Integrated Clinical Workflow
 End-to-end orthognathic workflow with reproducibility, data integrity,
 geometric validation, usability, and integration of segmentation, registration,
 osteotomy, and guides.
 
-**Exit criteria:** Each subproject meets its own clinical, geometric, and
+Exit criteria: Each subproject meets its own clinical, geometric, and
 usability criteria; the integrated workflow is validated using approved data.
 
-## 11. Phase 7 - Scientific Validation
+11. Phase 7 - Scientific Validation
+Goal: Execute the doctoral research validation protocols.
 
-**Goal:** Execute the doctoral research validation protocols.
-
-**Deliverables:** Imaging geometry and rendering reproducibility using the
+Deliverables: Imaging geometry and rendering reproducibility using the
 Phase 4A dataset; geometric validation reports; clinical accuracy evaluation;
 inter- and intra-examiner reliability; ICC and measurement-error analysis;
 usability evaluation; reference-hardware performance; and documented methods,
@@ -371,136 +400,142 @@ results, and limitations.
 The oblique-direction imaging investigation belongs here. Clinical validation
 uses the approved data protocol established in Phase 6B.
 
-**Exit criteria:** Results are reproducible from documented data and methods,
+Exit criteria: Results are reproducible from documented data and methods,
 and scientific claims are bounded by verified evidence.
 
-## 12. Phase 8 - Scientific Product (Release 1.0)
-
-**Goal:** Consolidate the validated clinical core into a distributable
+12. Phase 8 - Scientific Product (Release 1.0)
+Goal: Consolidate the validated clinical core into a distributable
 scientific product.
 
-**Distribution and reliability:** Windows installer; project-wide autosave and
+Distribution and reliability: Windows installer; project-wide autosave and
 crash recovery; performance profiling; release packaging and versioning;
 complete user and developer documentation.
 
-**Project management:** Recent Projects; `SqliteProjectIndex`; background disk
+Project management: Recent Projects; SqliteProjectIndex; background disk
 reconciliation per ADR-0016; project import/export with compatibility,
 versioning, and integrity validation.
 
-**Appearance and localization:** Complete SVG migration and licensing review;
-finish shared-widget theme migration; locale selector; complete `pt_BR` and
-`en_US` catalogs; locale-aware formatting; high-contrast theme.
+Appearance and localization: Complete SVG migration and licensing review;
+finish shared-widget theme migration; locale selector; complete pt_BR and
+en_US catalogs; locale-aware formatting; high-contrast theme.
 
-**Medical visualization:** Custom volume-rendering preset editor.
+Medical visualization: Custom volume-rendering preset editor.
 
-**Dissemination:** Scientific publication, DOI registration, and public release.
+Dissemination: Scientific publication, DOI registration, and public release.
 
-Project-wide autosave includes `DomainObjectStore`, `layout.json`,
-`workflow.json`, backup rotation, transaction journal, crash recovery/session
+Project-wide autosave includes DomainObjectStore, layout.json,
+workflow.json, backup rotation, transaction journal, crash recovery/session
 restoration, and configurable intervals.
 
-**Exit criteria:** The validated clinical workflow is installable, recoverable,
+Exit criteria: The validated clinical workflow is installable, recoverable,
 documented, reproducible, and distributable as Release 1.0.
 
-## 13. Phase 9 - Extensibility (Release 2.0)
+13. Phase 9 - Extensibility (Release 2.0)
+Goal: Enable external modules and community contributions.
 
-**Goal:** Enable external modules and community contributions.
-
-**Deliverables:** Stable Module and Plugin APIs; plugin loader and permissions;
+Deliverables: Stable Module and Plugin APIs; plugin loader and permissions;
 external catalog; module-owned persisted state; state migration contract; and
 compatibility/versioning policies.
 
 Release 1.0 does not require external plugins.
 
-## 14. Phase 10 - AI and Nodes (Release 3.0)
+14. Phase 10 - AI and Nodes (Release 3.0)
+Goal: Add platform-level automation and procedural workflows.
 
-**Goal:** Add platform-level automation and procedural workflows.
-
-**Deliverables:** Non-destructive Node System; graph evaluation; AI Assistant
+Deliverables: Non-destructive Node System; graph evaluation; AI Assistant
 Editor; general AI-assisted clinical operations; MCP integration; and command
 parity between UI and automated execution.
 
 This phase does not replace the specific AI-assisted landmark localization
 defined in Phase 6B.
 
-## 15. Cross-Cutting Quality Requirements
-
-### 15.1 Testing
-
-| Layer | Required validation |
-|---|---|
-| Domain | Invariants, value objects, errors |
-| Application | Commands, transactions, events, tasks, workflows |
-| Infrastructure | DICOM, geometry, calibration, persistence |
-| UI | Widgets, Editor lifecycle, Workspace integration |
-| Appearance | Tokens, themes, contrast, icon catalog |
-| Integration | Scene, import, rendering, persistence |
-| End-to-end | Clinical workflows with synthetic or approved data |
-
-### 15.2 Performance
-
+15. Cross-Cutting Quality Requirements
+15.1 Testing
+Layer	Required validation
+Domain	Invariants, value objects, errors
+Application	Commands, transactions, events, tasks, workflows
+Infrastructure	DICOM, geometry, calibration, persistence
+UI	Widgets, Editor lifecycle, Workspace integration
+Appearance	Tokens, themes, contrast, icon catalog
+Integration	Scene, import, rendering, persistence
+End-to-end	Clinical workflows with synthetic or approved data
+15.2 Performance
 Performance targets require defined reference datasets and hardware:
 
-- DICOM import: 500-slice reference dataset in under 10 seconds.
-- Surface rendering: 30+ FPS for 1,000,000 polygons.
-- Memory: below 4 GB during standard facial CT processing.
-- Project catalog: no filesystem I/O per keystroke after index bootstrap.
+DICOM import: 500-slice reference dataset in under 10 seconds.
+
+Surface rendering: 30+ FPS for 1,000,000 polygons.
+
+Memory: below 4 GB during standard facial CT processing.
+
+Project catalog: no filesystem I/O per keystroke after index bootstrap.
 
 Targets are not verified claims until benchmark evidence is recorded.
 
-### 15.3 Concurrency
+15.3 Concurrency
+TaskManager owns off-thread work and cooperative cancellation.
 
-- `TaskManager` owns off-thread work and cooperative cancellation.
-- GUI and VTK render-window operations remain on the GUI thread.
-- `QTimer` may schedule small GUI-thread work, but must not simulate background
-  execution.
-- Long-running DICOM parsing, segmentation, registration, and mesh processing
-  use Tasks.
+GUI and VTK render-window operations remain on the GUI thread.
 
-### 15.4 Privacy and Telemetry
+QTimer may schedule small GUI-thread work, but must not simulate background
+execution.
 
-- Long-running operations emit telemetry through `TelemetrySink` with
-  correlation IDs.
-- Logs and telemetry must not contain PHI.
-- Project synchronization failures log only safe identifiers and operation
-  names.
-- The Logs Monitor is a developer diagnostic view, not the clinical Console or
-  telemetry channel.
+Long-running DICOM parsing, segmentation, registration, and mesh processing
+use Tasks.
 
-## 16. Definition of Done
+15.4 Privacy and Telemetry
+Long-running operations emit telemetry through TelemetrySink with
+correlation IDs.
 
+Logs and telemetry must not contain PHI.
+
+Project synchronization failures log only safe identifiers and operation
+names.
+
+The Logs Monitor is a developer diagnostic view, not the clinical Console or
+telemetry channel.
+
+16. Definition of Done
 A phase or milestone is complete only when:
 
-1. Implementation follows accepted architecture and ADRs.
-2. Applicable unit, contract, integration, and UI tests pass.
-3. New Protocols have contract tests.
-4. CI is green and no regression remains against the last recorded baseline.
-5. The intended UI workflow is integrated and usable.
-6. Documentation and phase status are updated.
-7. Unresolved work is linked to tracked follow-up.
-8. No `NoOp*` placeholder remains for a delivered service.
-9. Known technical debt is fixed or explicitly tracked.
-10. Data integrity, failure handling, and recovery are tested where relevant.
-11. User-facing strings use `TranslationService`.
-12. Shared appearance uses the appearance architecture.
+Implementation follows accepted architecture and ADRs.
 
-## 17. Deferred Work
+Applicable unit, contract, integration, and UI tests pass.
 
-| Item | Destination |
-|---|---|
-| Professional screens 3-7 and extended Professional widgets | Future module backlog |
-| Logs Monitor | Dedicated unscheduled sprint |
-| SQLite ProjectIndex, Recent Projects, disk reconciliation | Phase 8 |
-| Project import/export | Phase 8 |
-| Remaining SVG migration and shared-widget theme cleanup | Phase 8 |
-| Explicit Scene Save button | UX backlog; Scene autosave covers the current use case |
-| Project-wide autosave, journal, backup rotation, crash recovery | Phase 8 |
-| Oblique-direction imaging validation | Phase 7 |
-| Advanced geometry revisions, deduplication, booleans, welding | Future geometry work |
-| General AI and Node infrastructure | Phase 10 |
-| Startup optimization and lazy imports | Future maintenance |
-| `application/event_bus.py` package move | Future refactoring |
+New Protocols have contract tests.
 
+CI is green and no regression remains against the last recorded baseline.
+
+The intended UI workflow is integrated and usable.
+
+Documentation and phase status are updated.
+
+Unresolved work is linked to tracked follow-up.
+
+No NoOp* placeholder remains for a delivered service.
+
+Known technical debt is fixed or explicitly tracked.
+
+Data integrity, failure handling, and recovery are tested where relevant.
+
+User-facing strings use TranslationService.
+
+Shared appearance uses the appearance architecture.
+
+17. Deferred Work
+Item	Destination
+Professional screens 3-7 and extended Professional widgets	Future module backlog
+Logs Monitor	Dedicated unscheduled sprint
+SQLite ProjectIndex, Recent Projects, disk reconciliation	Phase 8
+Project import/export	Phase 8
+Remaining SVG migration and shared-widget theme cleanup	Phase 8
+Explicit Scene Save button	UX backlog; Scene autosave covers the current use case
+Project-wide autosave, journal, backup rotation, crash recovery	Phase 8
+Oblique-direction imaging validation	Phase 7
+Advanced geometry revisions, deduplication, booleans, welding	Future geometry work
+General AI and Node infrastructure	Phase 10
+Startup optimization and lazy imports	Future maintenance
+application/event_bus.py package move	Future refactoring
 Detailed rationales and contracts belong in the referenced ADRs and
 architecture documents. This roadmap defines scope and sequencing, not their
 technical specifications.

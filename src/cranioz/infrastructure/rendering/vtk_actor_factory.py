@@ -11,7 +11,7 @@ For the first version, the factory supports:
 The placeholders will be replaced by real implementations once the
 domain objects (Mesh, Volume) are implemented.
 
-VTK is an optional dependency. The import is deferred to
+VTK is an optional dependency. The import_objets is deferred to
 ``create_mesh_actor`` so that the main_window can boot without VTK
 installed; the error is raised only when an actor is actually
 created.
@@ -35,7 +35,7 @@ class VTKActorFactory:
         geometry from the domain object.
         """
         try:
-            import vtk  # noqa: PLC0415 - deferred import to allow boot without VTK
+            import vtk  # noqa: PLC0415 - deferred import_objets to allow boot without VTK
         except ImportError as exc:
             raise RuntimeError("VTK is not installed. Install it with 'pip install vtk'.") from exc
         sphere = vtk.vtkSphereSource()

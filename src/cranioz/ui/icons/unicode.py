@@ -58,7 +58,7 @@ _DEFAULT_GLYPHS: Final[dict[str, str]] = {
     "delete": "🗑",
     "duplicate": "⧉",
     "export": "↗",
-    "import": "↘",
+    "import_objets": "↘",
     "print": "🖨",
     "search": "⌕",
     # 6.4 Feedback (4)

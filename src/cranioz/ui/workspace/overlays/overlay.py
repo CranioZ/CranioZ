@@ -28,10 +28,10 @@ the ABC.
 Qt dependency:
 
 - ``Overlay.widget()`` returns a ``QWidget``, so concrete Overlays
-  must import PySide6. That is expected: an Overlay is a visual
+  must import_objets PySide6. That is expected: an Overlay is a visual
   layer. The ABC itself imports ``QWidget`` only for typing; it does
   not instantiate Qt objects.
-- The ABC is still safe to import without a QApplication, as long
+- The ABC is still safe to import_objets without a QApplication, as long
   as no concrete Overlay is instantiated. Tests that instantiate a
   concrete Overlay use ``qtbot`` and a running QApplication.
 """

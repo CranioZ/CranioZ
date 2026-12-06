@@ -9,7 +9,7 @@ The "Gerir projetos" button replaces the previous "Remover projeto".
 Rationale: the HomePage should not expose destructive operations
 directly. Project deletion belongs in a management page (settings /
 project management, piece 7.6d) where the user has context: archive,
-export, import, delete. The HomePage opens that page; it does not
+export, import_objets, delete. The HomePage opens that page; it does not
 delete a project with one click.
 
 Widget choice: QTableWidget, not QTableView + model. A surgeon

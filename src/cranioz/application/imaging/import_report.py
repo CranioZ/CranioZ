@@ -1,6 +1,6 @@
-"""ImportReport — structured report for a DICOM import operation.
+"""ImportReport — structured report for a DICOM import_objets operation.
 
-Every import operation produces a report. The report is user-facing:
+Every import_objets operation produces a report. The report is user-facing:
 it summarizes what was imported, what was rejected, and what
 assumptions were made.
 
@@ -32,7 +32,7 @@ class IssueSeverity(Enum):
 
 @dataclass(frozen=True)
 class ImportIssue:
-    """A single issue found during import."""
+    """A single issue found during import_objets."""
 
     severity: IssueSeverity
     code: str
@@ -47,9 +47,9 @@ class ImportIssue:
 
 @dataclass(frozen=True)
 class ImportReport:
-    """Structured report for a DICOM import operation."""
+    """Structured report for a DICOM import_objets operation."""
 
-    #: Whether the import succeeded (no ERROR severity issues).
+    #: Whether the import_objets succeeded (no ERROR severity issues).
     success: bool
 
     #: Number of DICOM files detected.
@@ -79,7 +79,7 @@ class ImportReport:
     #: List of issues (errors, warnings, info).
     issues: tuple[ImportIssue, ...] = field(default_factory=tuple)
 
-    #: Assumptions made during import (e.g., assumed geometry).
+    #: Assumptions made during import_objets (e.g., assumed geometry).
     assumptions: tuple[str, ...] = field(default_factory=tuple)
 
     @property

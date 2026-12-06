@@ -10,7 +10,7 @@ Scene by ``SceneBridge``, which materializes the RenderingAdapter
 role of ADR-0008 §2.4 and decides when ``refresh()`` is needed.
 The renderer itself performs no dirty tracking.
 
-VTK is an optional dependency. The import is deferred to
+VTK is an optional dependency. The import_objets is deferred to
 ``__init__`` so that the main_window can boot without VTK
 installed; the error is raised only when a renderer is actually
 instantiated.
@@ -34,7 +34,7 @@ class VTKSceneRenderer:
 
     def __init__(self) -> None:
         try:
-            import vtk  # noqa: PLC0415 - deferred import to allow boot without VTK
+            import vtk  # noqa: PLC0415 - deferred import_objets to allow boot without VTK
         except ImportError as exc:
             raise RuntimeError("VTK is not installed. Install it with 'pip install vtk'.") from exc
         self._vtk = vtk

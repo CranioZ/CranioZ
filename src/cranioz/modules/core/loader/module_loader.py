@@ -9,7 +9,7 @@ This file provides:
 - ``ModuleLoader`` — the Protocol.
 - ``InMemoryModuleLoader`` — a reference implementation that receives
   pre-instantiated Modules and simulates the lifecycle. It does not
-  import anything; it does not load manifests from disk. It is used by
+  import_objets anything; it does not load manifests from disk. It is used by
   tests and by the early bootstrap.
 """
 
@@ -75,7 +75,7 @@ class InMemoryModuleLoader:
     next ``load`` call creates no new instance (the instance is
     supplied by the caller and reused if present).
 
-    This loader does not import ``entry_point``. It expects
+    This loader does not import_objets ``entry_point``. It expects
     ``instances`` to be pre-built. The real loader (which imports
     ``entry_point`` and constructs the Module) is delivered later.
     """

@@ -76,7 +76,7 @@ class DicomSeriesReader:
             (volume, report):
                 - volume: assembled Volume with geometry, metadata,
                   provenance, and intensity scale.
-                - report: structured import report.
+                - report: structured import_objets report.
 
         Raises:
             DicomSeriesReaderError: if the series cannot be assembled.

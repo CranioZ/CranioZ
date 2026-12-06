@@ -20,7 +20,7 @@ os.environ.setdefault("VTK_DEFAULT_OPENGL_WINDOW", "vtkWin32OpenGLRenderWindow")
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QSurfaceFormat
 
-QApplication_attr = None  # placeholder para evitar import circular
+QApplication_attr = None  # placeholder para evitar import_objets circular
 
 from PySide6.QtWidgets import QApplication
 

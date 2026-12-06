@@ -213,8 +213,7 @@ class _MenuRow(QWidget):
         radius = tokens.borders.radius_control
         self.setStyleSheet(f"background-color: {colors.background_elevated};")
         self._surface.setStyleSheet(
-            f"background-color: {background}; color: {foreground}; "
-            f"border-radius: {radius}px;"
+            f"background-color: {background}; color: {foreground}; border-radius: {radius}px;"
         )
 
         description_parts = [self.accessibleName()]
