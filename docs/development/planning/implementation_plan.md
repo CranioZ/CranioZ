@@ -272,27 +272,46 @@ visualization workflows without regressing Phase 4A.
 Slice	Scope	Status
 4B.1 Workspace/Editor integration	Attach/detach, tabs, stack, maximize, split, sizing, Scene-connected 3D viewport, responsive Object List, active-view expansion	Complete 2026-12-02
 4B.2 Editor catalog and selection	EditorCatalog, shared selection dialog, AddEditorDialog, Area +	Complete 2026-12-03; closure recorded 2026-12-06
-4B.3 Unified Import Dialog	ImportManager, categories, sources, preview, per-category importers, shared progress surface and TaskManager binding	Planned; next
-4B.4 Resource management	Preview, metadata, selection, Scene/project ownership	Planned
+4B.3 Unified import and object lifecycle foundation	Import contracts/definitions/registry/service, StoredObject classification and provenance, atomic import commit, shared progress surface, Mesh/STL first, DICOM migration second, Object Manager/read-model and View reconciliation	Planned; next
+4B.4 Object Manager operations and resource management	Rename, delete, visibility, manipulation lock, grouping, preview, metadata, selection, Scene/project ownership	Planned; depends on 4B.3
 4B.5 Viewer layouts	1x1, 2x2, 3x3, editable grids, panoramic/ATM layouts	In progress; 2x2/active-view toggle delivered
 4B.6 Visualization tools	2D and 3D measurement, navigation, ROI, LUT, preset tools	Planned
 4B.7 Clinical visualization	HU transfer functions, orientation badges, status, lifecycle	Planned
-The Unified Import Dialog is the first planned slice after Delivery 4 closes.
-It includes Volume, Radiograph, Scan, Photograph, Mesh, Dental Implant, and
-Facial Implant categories; Project, File, and Sample Data sources; asset
-selection and preview; Scene and DomainObjectStore integration; and
-TaskManager progress, cancellation, and error reporting. Per the dialog
-architecture, the shared progress surface and the TaskManager binding required
-by import discovery must exist before ImportObjectsDialog is implemented; the
-dialog returns an immutable import request and an application controller
-validates and dispatches the import Task. ImportObjectsDialog resides under
-src/cranioz/ui/dialogs/system/ and depends only on public application
+The Unified Import slice is the first planned work after Delivery 4 closes.
+It includes the application import contracts, declarative definitions, Import
+Registry, Import Application Service, canonical StoredObject metadata,
+transactional incorporation into DomainObjectStore and Scene, TaskManager
+progress/cancellation, and one shared ImportObjectsDialog. The initial
+operational path is `scans.arches` with the existing STL reader, followed by
+migration of the existing DICOM path to `volume.dicom`. This order validates
+the complete architecture with Mesh first, as required by the Unified Import
+Window specification, and reuses the already Scene-connected 3D viewport.
+
+The slice must also establish the read model required by the Object Manager and
+the refresh path required by views. Imported objects must appear in the Object
+List with stable classification/metadata and in the appropriate MPR/3D views.
+The current DICOM-only MainWindow path and the debug-only STL path are
+transitional and must converge on one application workflow. The dialog resides
+under `src/cranioz/ui/dialogs/system/` and depends only on public application
 contracts.
+
+Additional categories and formats are incremental deliveries. VTI, OBJ, PLY,
+radiographs, photographs, graphics, and implant categories are not part of the
+first operational slice. Project-wide persistence of object payloads,
+classification, provenance, and assets remains Phase 8; Slice 4B.3 must record
+that current limitation explicitly and must not claim cross-session durability.
 
 8.2 Exit Criteria
 Phase 4A geometry and rendering regressions remain green.
 
 Import flows cover success, cancellation, invalid data, and failure paths.
+
+At least one Mesh import is usable end-to-end through the shared window,
+Object List, and 3D Viewport; the existing DICOM workflow is migrated through
+the same service and remains visible in MPR and 3D.
+
+Object Manager operations have canonical read data available and no longer
+infer classification from datatype or parse source files.
 
 Resource operations respect Scene and project ownership rules.
 
@@ -307,8 +326,8 @@ UI text and appearance use the i18n and theme infrastructure.
 
 The full validation suite and documentation satisfy the Definition of Done.
 
-Status: In progress. Slice 4B.3 (Unified Import Dialog) is the current
-milestone.
+Status: In progress. Slice 4B.3 (Unified Import and Object Lifecycle
+Foundation) is the current milestone.
 
 9. Phase 5 - Clinical Flows & Panel Registry
 Goal: Execute clinical workflows and compose Areas from registered panels.
@@ -533,6 +552,7 @@ Explicit Scene Save button	UX backlog; Scene autosave covers the current use cas
 Project-wide autosave, journal, backup rotation, crash recovery	Phase 8
 Oblique-direction imaging validation	Phase 7
 Advanced geometry revisions, deduplication, booleans, welding	Future geometry work
+VTI, OBJ, PLY, radiograph, photograph, and additional-category importers	Incremental import backlog after Slice 4B.3
 General AI and Node infrastructure	Phase 10
 Startup optimization and lazy imports	Future maintenance
 application/event_bus.py package move	Future refactoring

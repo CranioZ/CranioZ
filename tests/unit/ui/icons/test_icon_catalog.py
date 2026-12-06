@@ -45,7 +45,8 @@ def test_catalog_has_expected_count() -> None:
     # + 4 L.0.2 additions + 4 Home Page project/flow actions
     # + 5 Area Editor Tab Bar actions + 4 object-list sort actions
     # + 4 object-list property actions
-    assert len(_DEFAULT_GLYPHS) == 108
+    # + 11 object-list context actions
+    assert len(_DEFAULT_GLYPHS) == 119
 
 
 def test_svg_catalog_names_have_unicode_fallbacks() -> None:
@@ -101,3 +102,24 @@ def test_object_list_property_icons_use_editor_assets() -> None:
     assert {
         name: SVG_ICON_ASSETS[name].removeprefix("editors/left/objects/") for name in property_icons
     } == property_icons
+
+
+def test_object_list_context_icons_use_menu_assets() -> None:
+    context_icons = {
+        "object_list_copy": "file_copy.svg",
+        "object_list_paste": "file_paste.svg",
+        "object_list_duplicate": "duplicate.svg",
+        "object_list_rename": "rename.svg",
+        "object_list_delete": "delete.svg",
+        "object_list_group": "group.svg",
+        "object_list_export": "file_export.svg",
+        "object_list_explorer": "explorer.svg",
+        "object_list_show_hide": "show_hide.svg",
+        "object_list_lock_unlock": "lock_unlock.svg",
+        "object_list_boolean": "boolean.svg",
+    }
+
+    assert {
+        name: SVG_ICON_ASSETS[name].removeprefix("editors/left/objects/menu/")
+        for name in context_icons
+    } == context_icons

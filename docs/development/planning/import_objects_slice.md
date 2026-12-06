@@ -1,28 +1,51 @@
-# Slice 4B.3 — Unified Import Window
+# Slice 4B.3 — Unified Import and Object Lifecycle Foundation
 
 **Document type:** Slice plan
 **Status:** Ready for implementation
 **Phase:** 4B — Import & Visualization UI
-**Slice:** 4B.3 — Unified Import Window
+**Slice:** 4B.3 — Unified Import and Object Lifecycle Foundation
 **Depends on:** Phases 0–4A complete; Delivery 4 closed (baseline 2301 passed, 2 skipped)
 **Authoritative sources:**
 - `implementation_plan.md` §8.1 (phase scope)
 - `architecture/dialogs.md` (dialog contracts)
-- `architecture/Unified Import Window.md` (architectural specification)
+- `architecture/import_objets/import_objects.md` (architectural specification)
+- `architecture/objects/objects.md` and `architecture/objects/datatypes.md`
+- `architecture/scene/scene.md`
 - ADR-0007 (Commands and Transactions)
 - ADR-0008 (Scene and DomainObjectStore)
 - ADR-0011 (Threading and Task Execution)
 - ADR-0016 (index synchronization pattern)
-- `architecture/imaging/medical-imaging-infrastructure.md` §2.2, §10 (VTI scope boundary)
+- `architecture/imaging/medical-imaging-infrastructure.md` §2.2, §10 (DICOM/Volume boundaries)
 **Last updated:** 2026-12-06
 
 ---
 
 ## 1. Objective
 
-Deliver the **Unified Import Window** defined by `Unified Import Window.md`, proving the pipeline end-to-end with Volume → DICOM before opening to other categories.
+Deliver the **Unified Import Window** defined by
+`architecture/import_objets/import_objects.md`, proving the complete
+application pipeline with **Scans → Arches → STL → Mesh** first. The existing
+DICOM path is then migrated to the same contracts and service.
 
-The slice respects every invariant of the specification. It must not introduce a second import window, must not infer clinical classification from file extensions, and must not leave partially committed objects in the Scene.
+The sequence intentionally follows the specification's incremental
+implementation rule (§18): the first functional import validates a generic Mesh
+through Geometry, Scene integration, Object Manager presentation, TaskManager,
+and the 3D Viewport. DICOM follows only after that vertical slice is green.
+
+The slice respects every invariant of the specification. It must not introduce
+a second import window, must not infer clinical classification from file
+extensions or payload classes, must not bypass the Command System for the
+commit, and must not leave partially committed objects in the Scene.
+
+Current starting state:
+
+| Area | Current behavior | Slice target |
+|---|---|---|
+| DICOM | `MainWindow` opens a folder dialog and dispatches the legacy DICOM command | Shared `ImportRequest` through the application service |
+| STL | Debug-only direct mutation of `DomainObjectStore` and Scene | `scans.arches` through the same application service |
+| Object List `+` | Emits `import_requested` with no receiver | Opens `ImportObjectsDialog` |
+| Classification | Inferred from payload class and ad-hoc attributes | Selected category/subcategory stored canonically |
+| Views | Refreshed manually; first Volume and all Meshes resolved by type | Refreshed after commit through the same Scene/store state |
 
 ---
 
@@ -35,55 +58,64 @@ The slice respects every invariant of the specification. It must not introduce a
 | Generic task progress surface (shared, not import-specific) | 4B.3.0 |
 | Application contracts: `ImportContext`, `ImportRequest`, `ImportSource`, `ImportOptions`, `ImportResult`, `ImportMetadata`, `ObjectClassification`, `ImportWarning` | 4B.3.1 |
 | Error taxonomy rooted at `ImportOperationError` | 4B.3.1 |
-| Import definitions (TOML), schema validation, loader | 4B.3.1 |
+| Import definitions (TOML), schema validation, loader, and format-honest availability | 4B.3.1 |
 | Import registry and explicit handler registration | 4B.3.1 |
-| `StoredObject` in `DomainObjectStore` (payload + classification + metadata) | 4B.3.1 |
-| `ImportObjectCommand` (transactional commit across store and Scene) | 4B.3.1 (definition) / 4B.3.3 (use) |
+| `StoredObject` in `DomainObjectStore` (display name + payload + classification + provenance) | 4B.3.1 |
+| Canonical Scene/Object Manager read record | 4B.3.1 |
+| `ImportObjectCommand` (compensated commit across store and Scene) | 4B.3.1 (definition) / 4B.3.3 (use) |
 | Unified Import Window + reusable selectors (Model B) | 4B.3.2 |
 | Import Application Service with asynchronous `submit() -> TaskHandle` | 4B.3.3 |
-| Volume → DICOM handler end-to-end | 4B.3.3 |
-| Volume → VTI handler end-to-end | 4B.3.3 (after DICOM proves the pipeline) |
+| Scans → Arches → STL/Mesh handler end-to-end | 4B.3.3 |
+| Object List presentation from canonical records | 4B.3.3 |
+| 3D Viewport reconciliation after Mesh import | 4B.3.3 |
 | `+` integration in `ObjectListEditor` | 4B.3.3 |
-| `ImportDicomSeriesCommand` removal and `test_import_dicom.py` rewrite | 4B.3.3 |
-| `medical-imaging-infrastructure.md` §2.2 and §10 amendment recording VTI introduction | 4B.3.3 |
+| Volume → DICOM migration to the shared service | 4B.3.4 |
+| MPR and 3D reconciliation after Volume import | 4B.3.4 |
+| `ImportDicomSeriesCommand` removal and `test_import_dicom.py` rewrite | 4B.3.4 |
 | Atomicity test between store and Scene | 4B.3.3 |
+| Session-state limitation and Phase 8 persistence boundary recorded | 4B.3.4 |
 
 ### 2.2 Out of scope (deferred)
 
 | Item | Deferred to |
 |---|---|
-| Additional import origins (`From Project`, `Online`) | Slice 4B.4 |
-| File picker with favorites/shortcuts | Slice 4B.4 |
-| Categories beyond Volume: Radiographs, Scans, Photographs, Graphs, Meshes, Teeth, Dental Implants, Facial Implants | Slice 4B.4 and later |
+| Additional import origins (`From Project`, `Online`) | After object-manager foundation |
+| File picker with favorites/shortcuts | Later import UX work |
+| Categories beyond the initial Scans/Arches and Volume/DICOM paths: Radiographs, Photographs, Graphics, generic Meshes, Teeth, Dental Implants, Facial Implants | 4B.3.5+ |
+| OBJ, PLY, VTI, VTK, NRRD, NIfTI, and MetaImage readers | Future interoperability |
+| Object Manager mutations: rename, delete, visibility, lock, grouping, copy/paste/duplicate | Slice 4B.4 |
+| Scene transform and per-object visibility propagation into Views | Slice 4B.4 after canonical read state is stable |
 | Batch import (multiple `ImportRequest` in one operation) | Not scheduled |
 | Undo/redo of imports | Requires dedicated ADR |
 | DICOM privacy / anonymization policy | Requires dedicated ADR |
 | Source persistence policy (External Reference vs Managed Copy) | Requires dedicated ADR; provisional behavior is External Reference |
-| NIfTI, NRRD, VTK, MetaImage readers | Future interoperability |
 | Compressed DICOM transfer syntaxes | Future imaging work |
-| Persistent per-object classification (stored in project file) | Future persistence work |
+| Persistent object payloads, classification, provenance, and source assets | Phase 8 project-wide persistence |
 
 ### 2.3 Package naming
 
 The application subpackage is **`application/importing/`**, not `application/import/`. `import` is a Python reserved word and cannot appear in an import path. Tests mirror the naming: `tests/unit/application/importing/`, `tests/integration/importing/`.
 
-### 2.4 VTI scope resolution
+### 2.4 Initial format boundary
 
-`medical-imaging-infrastructure.md` §2.2 and §10 state that VTI import is not part of the initial imaging scope. `Unified Import Window.md` shows VTI as `enabled=true`.
+The first operational definition is `scans.arches` with `accepted_formats =
+["stl"]`. The existing `read_stl` reader is the only production Mesh reader.
+OBJ and PLY remain disabled until concrete readers, validation, and tests
+exist.
 
-**Resolution:** the Unified Import Window specification governs the import capability for this slice. VTI is implemented as a Volume subcategory with its own handler, because:
-
-1. VTI is VTK-native; the `Volume` model already round-trips through `vtkImageData`.
-2. The VTI reader is a thin adapter (`vtkXMLImageDataReader`), not a new imaging foundation.
-3. The DICOM series remains the canonical clinical source.
-
-The `medical-imaging-infrastructure.md` amendment in Delivery 4B.3.3 records the introduction, the exact validation criteria, and the assumption policy (see Anexo D). Without that amendment, the slice does not close.
+`volume.dicom` is enabled only in Delivery 4B.3.4 after the Mesh vertical slice
+is green. VTI and the remaining Volume formats are explicitly deferred. This
+keeps the registry honest: a definition may declare future options, but the
+Unified Import Window must never expose a format without an operational
+handler.
 
 ---
 
 ## 3. Architectural invariants
 
-Every invariant of `Unified Import Window.md` is listed. Each is either **enforced** in a delivery with named tests, or **explicitly deferred** with justification.
+Every invariant of `architecture/import_objets/import_objects.md` is listed.
+Each is either **enforced** in a delivery with named tests, or **explicitly
+deferred** with justification.
 
 | # | Invariant | Status |
 |---|---|---|
@@ -108,10 +140,10 @@ Every invariant of `Unified Import Window.md` is listed. Each is either **enforc
 | 19 | Every operation is an explicit `ImportRequest` | Enforced 4B.3.1 |
 | 20 | Success returns `ImportResult` with object in Scene | Enforced 4B.3.3 — `on_result` |
 | 21 | Failure never returns `ImportResult` | Enforced 4B.3.1 + 4B.3.3 — typed errors |
-| 22 | Handlers perform category/format-specific processing | Enforced 4B.3.3 — `DicomImportHandler`, `VtiImportHandler` |
+| 22 | Handlers perform category/format-specific processing | Enforced 4B.3.3 — `MeshImportHandler`; extended in 4B.3.4 with `DicomImportHandler` |
 | 23 | Geometry independent of clinical classification | Enforced 4B.3.3 — handlers return `PreparedImportObject` without classification; service assigns it |
 | 24 | Result geometric type compatible with definition | Enforced 4B.3.3 — service validates before commit |
-| 25 | Classification and provenance retained with object | Enforced 4B.3.1 (`StoredObject`) + 4B.3.3 (persistence) |
+| 25 | Classification and provenance retained with object | Enforced 4B.3.1 (`StoredObject`) and 4B.3.3 for active-session state; cross-session persistence remains Phase 8 |
 | 26 | Scene integration consistent (membership + classification + metadata) | Enforced 4B.3.3 — `ImportObjectHandler` |
 | 27 | Object Manager reads through Scene read contracts | Enforced 4B.3.3 — `ObjectListWidget` via `get_record()` |
 | 28 | Object Manager does not parse files or infer classification | Enforced 4B.3.3 — widget reads `StoredObject` only |
@@ -121,7 +153,7 @@ Every invariant of `Unified Import Window.md` is listed. Each is either **enforc
 | 32 | Cancellation leaves no partial Scene state | Enforced 4B.3.3 — deterministic cancellation window (Anexo E) |
 | 33 | Modules/Editors use shared contracts | Enforced 4B.3.2 — `ObjectListEditor` |
 | 34 | Compatible with Command architecture | Enforced 4B.3.3 — `ImportObjectCommand` |
-| 35 | Adding a category does not require a new window | Architectural property validated in 4B.3.4+; declared now and tested incrementally as each new TOML lands |
+| 35 | Adding a category does not require a new window | Architectural property validated incrementally as each new TOML + handler lands after 4B.3 |
 
 ---
 
@@ -189,7 +221,10 @@ Definition of Done:
 Estimated tests: ~15.
 Delivery 4B.3.1 — Contracts, definitions, registry, and StoredObject
 
-Purpose: establish every application-level contract and the definition/registry infrastructure. Prepare DomainObjectStore to carry classification and metadata alongside the payload. No handlers, no UI, no service.
+Purpose: establish every application-level contract, the definition/registry
+infrastructure, and the canonical object record consumed by the Scene, Object
+Manager, Commands, and Views. No handlers, no UI, and no production service
+wiring.
 
 Files (new):
 Path	Contents
@@ -203,7 +238,7 @@ src/cranioz/application/importing/definitions/schema.py	validation rules
 src/cranioz/application/importing/definitions/loader.py	TOML → dataclasses
 src/cranioz/application/importing/definitions/categories/volume.toml	Volume category
 src/cranioz/application/importing/definitions/categories/radiographs.toml	declarations, disabled
-src/cranioz/application/importing/definitions/categories/scans.toml	declarations, disabled
+src/cranioz/application/importing/definitions/categories/scans.toml	Arches declaration with STL only, disabled until 4B.3.3
 src/cranioz/application/importing/definitions/categories/photographs.toml	declarations, disabled
 src/cranioz/application/importing/definitions/categories/graphs.toml	declarations, disabled
 src/cranioz/application/importing/definitions/categories/meshes.toml	declarations, disabled
@@ -219,12 +254,14 @@ Path	Change
 src/cranioz/domain/scene/domain_object_store.py	add StoredObject, get_record(), optional classification/metadata on add(); get() unchanged
 src/cranioz/application/scene/commands/scene_commands.py	add ImportObjectCommand (definition only; not used until 4B.3.3)
 src/cranioz/application/scene/handlers/scene_handlers.py	add ImportObjectHandler (definition only; not registered until 4B.3.3)
+src/cranioz/application/scene/scene_query.py	add read-only object record access for Scene members
 
 Contracts: Anexo A (request/result), Anexo C (errors), plus:
 python
 
 @dataclass(frozen=True, kw_only=True)
 class StoredObject:
+    display_name: str
     payload: Any
     classification: ObjectClassification | None = None
     metadata: ImportMetadata | None = None
@@ -235,6 +272,7 @@ class DomainObjectStore:
         object_id: str,
         payload: Any,
         *,
+        display_name: str,
         classification: ObjectClassification | None = None,
         metadata: ImportMetadata | None = None,
     ) -> None: ...
@@ -257,9 +295,11 @@ Definition of Done:
 
     Error taxonomy under ImportOperationError complete.
 
-    StoredObject is immutable; get() returns the payload; get_record() returns the record.
+    StoredObject is immutable; it carries display name, payload, classification, and provenance; get() returns the payload; get_record() returns the record.
 
-    DomainObjectStore.add with classification/metadata stores the record; remove removes the record.
+    DomainObjectStore.add with display name/classification/metadata stores the record; remove removes the record.
+
+    Object Manager and future Views have a read-only record contract that does not require inspecting arbitrary payload attributes.
 
     ImportObjectCommand and ImportObjectHandler exist but are not registered in the CommandBus yet.
 
@@ -272,14 +312,14 @@ Purpose: the dialog and its five reusable components. It produces an ImportReque
 
 Files (new):
 Path	Contents
-src/cranioz/ui/dialogs/workspace/import_contracts.py	UI re-exports
-src/cranioz/ui/dialogs/workspace/import_category_selector.py	ImportCategorySelector
-src/cranioz/ui/dialogs/workspace/import_subcategory_selector.py	ImportSubcategorySelector
-src/cranioz/ui/dialogs/workspace/import_origin_selector.py	ImportOriginSelector
-src/cranioz/ui/dialogs/workspace/import_source_panel.py	ImportSourcePanel
-src/cranioz/ui/dialogs/workspace/import_action_panel.py	ImportActionPanel
-src/cranioz/ui/dialogs/workspace/import_objects_dialog.py	ImportObjectsDialog(BaseDialog[ImportRequest])
-tests/unit/ui/dialogs/workspace/...	selector and dialog tests
+src/cranioz/ui/dialogs/system/import_contracts.py	UI re-exports
+src/cranioz/ui/dialogs/system/import_category_selector.py	ImportCategorySelector
+src/cranioz/ui/dialogs/system/import_subcategory_selector.py	ImportSubcategorySelector
+src/cranioz/ui/dialogs/system/import_origin_selector.py	ImportOriginSelector
+src/cranioz/ui/dialogs/system/import_source_panel.py	ImportSourcePanel
+src/cranioz/ui/dialogs/system/import_action_panel.py	ImportActionPanel
+src/cranioz/ui/dialogs/system/import_objects_dialog.py	ImportObjectsDialog(BaseDialog[ImportRequest])
+tests/unit/ui/dialogs/system/...	selector and dialog tests
 
 Files (modified):
 Path	Change
@@ -340,44 +380,42 @@ Definition of Done:
     Full validation sequence green.
 
 Estimated tests: ~25.
-Delivery 4B.3.3 — Import application service and Volume category
+Delivery 4B.3.3 — Import application service and Mesh vertical slice
 
-Purpose: the execution pipeline end-to-end, proven by Volume → DICOM first, then Volume → VTI. Connect the + button to the dialog and the dialog to the service.
+Purpose: deliver the execution pipeline end-to-end with Scans → Arches →
+STL → Mesh. Connect the + button to the dialog and the dialog to the service.
+The resulting object must be visible in the Object List and the 3D Viewport.
 
 Internal sequencing (must not be reordered):
 
-    DICOM pipeline with NoOpTaskManager (contract tests).
+    Mesh pipeline with NoOpTaskManager (contract tests).
 
-    DICOM pipeline with QtTaskManager (real asynchronous flow).
+    Mesh pipeline with QtTaskManager (real asynchronous flow).
 
     Atomicity between DomainObjectStore and Scene demonstrated.
 
-    VTI handler and end-to-end test.
+    Object List and Viewport 3D reconciliation demonstrated.
 
 Files (new):
 Path	Contents
 src/cranioz/application/importing/service.py	ImportApplicationService
 src/cranioz/application/importing/handlers/__init__.py	handler registration entry point
-src/cranioz/application/importing/handlers/dicom.py	DicomImportHandler
-src/cranioz/application/importing/handlers/vti.py	VtiImportHandler
+src/cranioz/application/importing/handlers/mesh.py	StlMeshImportHandler
 tests/unit/application/importing/test_service.py	service contract tests
-tests/unit/application/importing/test_dicom_handler.py	handler unit tests
-tests/unit/application/importing/test_vti_handler.py	handler unit tests
-tests/integration/importing/test_import_volume_dicom.py	end-to-end
-tests/integration/importing/test_import_volume_vti.py	end-to-end
+tests/unit/application/importing/test_mesh_handler.py	handler unit tests
+tests/integration/importing/test_import_mesh_stl.py	end-to-end
 tests/integration/importing/test_import_atomicity.py	store/scene atomicity
 tests/integration/importing/test_import_qt_task_manager.py	real QtTaskManager flow
 
 Files (modified):
 Path	Change
-src/cranioz/application/importing/definitions/categories/volume.toml	dicom and vti → enabled=true
+src/cranioz/application/importing/definitions/categories/scans.toml	arches enabled=true with accepted_formats=["stl"]
 src/cranioz/editors/builtin/object_list/editor.py	connect import_requested → _open_import_dialog()
 src/cranioz/editors/builtin/object_list/widget.py	surface classification via get_record()
 src/cranioz/application/services/container.py	register ImportApplicationService
-src/cranioz/application/scene/commands/scene_commands.py	remove ImportDicomSeriesCommand
-src/cranioz/application/scene/handlers/scene_handlers.py	remove ImportDicomSeriesHandler; register ImportObjectHandler
-tests/integration/scene/test_import_dicom.py	rewrite for the new pipeline (same file name)
-docs/architecture/imaging/medical-imaging-infrastructure.md	amend §2.2 and §10 (Anexo D)
+src/cranioz/application/scene/handlers/scene_handlers.py	register ImportObjectHandler
+src/cranioz/ui/main_window.py	keep the existing DICOM path temporarily; migrate it only in 4B.3.4
+src/cranioz/ui/workspace/structure/home_segment.py	remove the debug STL entry when the production Scans path lands
 
 Contracts:
 python
@@ -430,12 +468,15 @@ ImportApplicationService.submit(request) -> TaskHandle
                 v
         ImportObjectHandler:
             store.add(object_id, payload,
+                      display_name=...,
                       classification=..., metadata=...)
-            scene.add(object_id)
-            on failure of scene.add: store.remove(object_id) and raise
+            scene.add_object(object_id)
+            on failure of scene.add_object: store.remove(object_id) and raise
         |
         v
-on_result(ImportResult) -> TaskProgressSurface + ObjectListWidget.refresh()
+on_result(ImportResult) -> TaskProgressSurface
+                         + ObjectListWidget.refresh()
+                         + Workspace.refresh_scene_editors()
 
 Cancellation window (deterministic):
 
@@ -449,7 +490,11 @@ A dedicated test exercises "cancel at the instant of completion": the task retur
 
 Atomicity (compensation):
 
-ImportObjectHandler.handle performs store.add then scene.add. If scene.add raises, the handler calls store.remove(object_id) and re-raises. The ImportObjectCommand fails, the transaction rolls back via CommandBus, and the store ends in its prior state. A dedicated test injects a scene.add that raises and asserts that store.contains(object_id) is False and no object appears in the Scene.
+ImportObjectHandler.handle performs `store.add` and then
+`scene.add_object`. If Scene incorporation raises, the handler calls
+`store.remove(object_id)` and re-raises. A dedicated test injects a failing
+Scene insertion and asserts that `store.contains(object_id)` is False and no
+object appears in the Scene.
 
 The choice of explicit compensation (not Transaction-level rollback) is recorded because the current Transaction contract does not expose cross-aggregate compensation. If ADR-0007 is amended to provide it, ImportObjectHandler can migrate without changing the external contract.
 
@@ -461,9 +506,9 @@ Definition of Done:
 
     ImportApplicationService requires task_manager; raises ValueError if None.
 
-    DICOM end-to-end with NoOpTaskManager: _write_synthetic_dcm → submit() → on_result → store.contains and scene.contains.
+    STL Mesh end-to-end with NoOpTaskManager: generated STL → submit() → on_result → store.contains and scene.contains.
 
-    DICOM end-to-end with QtTaskManager: same outcome, real worker thread, on_progress reaching the GUI thread.
+    STL Mesh end-to-end with QtTaskManager: same outcome, real worker thread, on_progress reaching the GUI thread.
 
     Atomicity test: scene.add raises → store.contains == False and scene.contains == False.
 
@@ -475,24 +520,54 @@ Definition of Done:
 
     geometric_type mismatch → ImportCompatibilityError; no commit.
 
-    VTI end-to-end with the validation criteria of Anexo D.
+    ObjectListWidget shows display name and classification via get_record().
 
-    ObjectListWidget shows classification via get_record().
+    The 3D Viewport renders the imported Mesh after commit.
 
-    + opens the dialog in production; dialog produces ImportRequest; service executes; list refreshes.
-
-    ImportDicomSeriesCommand and ImportDicomSeriesHandler removed.
-
-    test_import_dicom.py rewritten against the new pipeline (same file name).
-
-    medical-imaging-infrastructure.md §2.2 and §10 amended (Anexo D content).
-
-    Privacy test: caplog scan confirms no PatientName or PatientID in import logs.
+    + opens the dialog in production; dialog produces ImportRequest; service executes; Object List and Workspace refresh exactly once.
 
     Full validation sequence green; baseline recorded in next_steps.md §4.
 
-Estimated tests: ~35 + one rewritten file.
-Delivery 4B.3.4+ — Additional categories
+Estimated tests: ~30.
+Delivery 4B.3.4 — DICOM migration and volumetric views
+
+Purpose: migrate the existing Volume → DICOM path to the same Unified Import
+contracts and service after the Mesh vertical slice is green.
+
+Files (new):
+
+| Path | Contents |
+|---|---|
+| `src/cranioz/application/importing/handlers/dicom.py` | `DicomImportHandler`, reusing the existing reader/validator/sorter/calibrator |
+| `tests/unit/application/importing/test_dicom_handler.py` | DICOM handler and error translation |
+| `tests/integration/importing/test_import_volume_dicom.py` | synthetic DICOM → service → commit → MPR/3D |
+
+Files (modified):
+
+| Path | Change |
+|---|---|
+| `src/cranioz/application/importing/definitions/categories/volume.toml` | DICOM enabled with `accepted_formats=["dcm"]`, `source_types=["file_collection","directory"]` |
+| `src/cranioz/ui/main_window.py` | remove the DICOM-only `QFileDialog` workflow and handler registration |
+| `src/cranioz/application/scene/commands/scene_commands.py` | remove `ImportDicomSeriesCommand` |
+| `src/cranioz/application/scene/handlers/scene_handlers.py` | remove `ImportDicomSeriesHandler`; keep `ImportObjectHandler` as the commit path |
+| `tests/integration/scene/test_import_dicom.py` | rewrite against the shared pipeline |
+| `tests/integration/ui/test_main_window_import.py` | assert the shared dialog/service path |
+
+Definition of Done:
+
+- DICOM preparation runs through `TaskManager`; no DICOM parsing occurs on the GUI thread.
+- Imported DICOM adds one `Volume` to `DomainObjectStore` and Scene through `ImportObjectCommand`.
+- Classification is `volume/dicom`; provenance and warnings are retained in the active session.
+- The Object List shows the imported Volume with canonical display metadata.
+- MPR and 3D views show the imported Volume after commit.
+- Invalid, cancelled, and partially failing imports leave store and Scene unchanged.
+- No PatientName or PatientID appears in logs, warnings, or stored import metadata.
+- The temporary `MainWindow` DICOM path is removed.
+- Full validation sequence green; baseline recorded in next_steps.md §4.
+
+Estimated tests: ~25 plus one rewritten DICOM integration test.
+
+Delivery 4B.3.5+ — Additional categories
 
 Each category is an incremental delivery following the same pattern: TOML enabled, handler, unit tests, end-to-end test. No change to the dialog or selectors. This is where invariant 35 is validated in practice.
 Category	Notes
@@ -509,12 +584,12 @@ Facial Implants	Mandibular angle, Zygomatic, Paranasal, Mento
 The following behaviors are chosen now so that absence of a dedicated ADR does not silently become the policy:
 Policy	Provisional decision	Recorded as
 Source persistence	External Reference (no copy; ImportMetadata.source_reference stores the file/directory name, never the absolute path)	ImportWarning(code="source_external_reference") on every ImportResult
-DICOM privacy	No PatientName/PatientID in logs, warnings, or ImportMetadata; verified by test	Test in 4B.3.3
-VTI units	Assume mm	ImportWarning(code="unit_assumed_mm")
-VTI orientation	Assume RAS	ImportWarning(code="orientation_assumed_ras"); direction_non_trivial when applicable
+DICOM privacy	No PatientName/PatientID in logs, warnings, or ImportMetadata; verified by test	Test in 4B.3.4
 Classification ownership	StoredObject in DomainObjectStore	4B.3.1 contract
 Classification assignment	Service, from request.context	4B.3.3
 Atomicity	Explicit compensation in ImportObjectHandler	4B.3.3 test
+Session durability	Imported objects and metadata are available for the active session only	Phase 8 persistence work
+View synchronization	Explicit refresh after commit until Scene events are implemented	4B.3.3/4B.3.4 tests
 6. Test strategy
 Layer	Tool	Purpose
 Contracts	pytest	Immutability, equality, defaults
@@ -522,10 +597,13 @@ Definitions	pytest + tmp_path	Loader, schema validation, error messages
 Registry	pytest	Availability, missing handler, diagnostics
 Progress surface	pytest-qt + NoOpTaskManager	Six states, four callbacks
 Dialog	pytest-qt + injected fake registry	Enable/disable, panel transitions, initial_context
-Handlers	pytest + synthetic fixtures	DICOM (_write_synthetic_dcm), VTI (generated)
+Handlers	pytest + synthetic fixtures	STL Mesh in 4B.3.3; DICOM (_write_synthetic_dcm) in 4B.3.4
 Service	pytest + NoOpTaskManager	Validation, cancellation, error translation
 Pipeline (deterministic)	pytest + NoOpTaskManager	End-to-end contract
 Pipeline (real async)	pytest + QtTaskManager	Worker → GUI → commit
+Object Manager	pytest-qt	Display name, classification, metadata through the canonical read record
+Mesh View	pytest-qt + Viewport3DView	Imported STL appears after commit; no direct file parsing by the View
+Volume Views	pytest-qt + MPR/3D	Imported DICOM Volume appears after commit
 Atomicity	pytest + failing Scene	Store/Scene consistency
 Privacy	caplog	No PHI in logs
 7. Validation sequence
@@ -545,10 +623,12 @@ Pre-4B.3	—	2301 passed, 2 skipped
 4B.3.0	~15	~2316
 4B.3.1	~45	~2361
 4B.3.2	~25	~2386
-4B.3.3	~35 + 1 rewritten	~2421
-4B.3.4+	incremental	—
+4B.3.3	~30	~2416
+4B.3.4	~25 + 1 rewritten	~2441
+4B.3.5+	incremental	—
 
-The baseline in next_steps.md §4 is updated only after 4B.3.3 closes the slice.
+The baseline in next_steps.md §4 is updated only after 4B.3.4 closes the
+initial Mesh + DICOM import slice.
 9. Risks and mitigations
 Risk	Mitigation
 DomainObjectStore evolution breaks existing callers	get() unchanged; get_record() additive; add() new kwargs optional; full test suite validates
@@ -557,25 +637,23 @@ EditorContext extension affects LayoutBuilder and Workspace	Add optional field; 
 QFileDialog blocks headless CI	Unit tests mock QFileDialog; integration tests use fixtures
 Cancellation after on_result	Documented; surface disables Cancel in terminal states; test asserts no commit
 TOML loading in tests	loader.load_categories(base_path=...) injection; production uses importlib.resources
-VTI scope conflict	Amendment in 4B.3.3 with validation criteria and assumption policy
-Deprecated command removal	Removal is part of 4B.3.3; no coexistence period
+Unsupported formats advertised	Enable only formats with readers and tests; STL-only initial Scans path
+Temporary DICOM coexistence	Keep the existing DICOM path until 4B.3.4; remove it in the same delivery that lands unified DICOM coverage
 10. Definition of Done — Slice 4B.3
 
 The slice closes when all of the following are true:
 
     Every invariant in §3 is either enforced with named tests or explicitly deferred with recorded justification.
 
-    A user imports a DICOM series through the + button in the Object List; the object appears in the list with its classification.
+    A user imports an STL Mesh through the + button in the Object List; the object appears in the list with its classification and in the 3D Viewport.
 
-    A user imports a VTI file through the same flow.
+    A user imports a DICOM series through the same flow; the object appears in the list and in MPR/3D views.
 
     The Import Application Service rejects invalid requests with typed errors; no partial Scene state is observable.
 
     Atomicity between DomainObjectStore and Scene is demonstrated by a test that forces scene.add to fail.
 
     The dialog contains no category-specific logic; adding a category is a TOML + handler addition.
-
-    medical-imaging-infrastructure.md §2.2 and §10 are amended to record VTI introduction and validation criteria.
 
     ImportDicomSeriesCommand and ImportDicomSeriesHandler are removed; test_import_dicom.py has been rewritten for the new pipeline.
 
@@ -733,6 +811,7 @@ from cranioz.application.importing.contracts import (
 
 @dataclass(frozen=True, kw_only=True)
 class StoredObject:
+    display_name: str
     payload: Any
     classification: ObjectClassification | None = None
     metadata: ImportMetadata | None = None
@@ -746,6 +825,7 @@ class DomainObjectStore:
         object_id: str,
         payload: Any,
         *,
+        display_name: str,
         classification: ObjectClassification | None = None,
         metadata: ImportMetadata | None = None,
     ) -> None: ...
@@ -764,6 +844,7 @@ python
 class ImportObjectCommand(Command):
     scene_id: str
     object_id: ObjectId
+    display_name: str
     payload: Any
     classification: ObjectClassification
     metadata: ImportMetadata
@@ -779,11 +860,12 @@ class ImportObjectHandler:
         self._store.add(
             command.object_id,
             command.payload,
+            display_name=command.display_name,
             classification=command.classification,
             metadata=command.metadata,
         )
         try:
-            self._scene.add(command.object_id)
+            self._scene.add_object(command.object_id)
         except Exception:
             self._store.remove(command.object_id)
             raise
@@ -810,38 +892,28 @@ class ImportCancelled(ImportOperationError): ...
 class ImportStorageError(ImportOperationError): ...
 
 ImportOperationError is deliberately distinct from Python's built-in ImportError. No name collides with a builtin.
-Anexo C — VTI validation criteria (amendment content)
+Anexo C — Initial STL Mesh validation criteria
 
-The medical-imaging-infrastructure.md amendment records:
+The first operational Mesh handler reuses `read_stl` and records:
 
-    Presence: the file yields a vtkImageData with a scalar array. Absence → ImportSourceError.
-
-    Dimensions: all > 0. Otherwise → ImportSourceError.
-
-    Spacing: all > 0. Otherwise → ImportSourceError.
-
-    Origin: all components finite. Otherwise → ImportSourceError.
-
-    Direction: determinant ≠ 0. Otherwise → ImportSourceError.
-
-    Scalar type: int16, uint16, float32, or float64. Otherwise → UnsupportedImportFormat.
-
-    Data–geometry association: the scalar array is the active array; no multi-component ambiguity.
-
-    Units: VTI does not carry units. Assume millimetres; emit ImportWarning(code="unit_assumed_mm").
-
-    Orientation: VTI does not carry LPS/RAS. Assume the direction matrix is already in RAS (CranioZ internal convention); emit ImportWarning(code="orientation_assumed_ras"). If the direction is not approximately identity or a pure rotation, also emit ImportWarning(code="direction_non_trivial").
-
-    Volume compatibility: dimensions, spacing, origin, and direction map to VolumeGeometry without ambiguity.
-
-The amendment states that DICOM series remain the canonical clinical source, and that VTI is an interoperability entry point introduced by Slice 4B.3.
+- Source exists, is readable, and produces at least one triangle.
+- Result is a canonical `Mesh`.
+- Vertex and face arrays satisfy existing `Mesh` invariants.
+- STL carries no unit metadata. The requested/default scale and coordinate
+  frame must be recorded as an explicit import warning when assumptions are
+  made.
+- Empty, malformed, or non-triangular sources translate to
+  `ImportSourceError` or `ImportGeometryError`.
+- Geometric type must equal `mesh` before commit.
+- The committed object retains display name, classification
+  `scans/arches`, import metadata, and warnings for the active session.
 Anexo D — Provisional policy register
 
 These policies are adopted by this slice and must be recorded in next_steps.md §5 as follow-ups requiring dedicated ADRs:
 Topic	Provisional decision	Open ADR
 Source persistence	External Reference; source_reference stores name only, never absolute path	Storage policy ADR
 DICOM privacy	No PHI in logs, warnings, or metadata	Privacy ADR
-VTI units	Assumed mm, warned	Imaging interoperability ADR
-VTI orientation	Assumed RAS, warned	Imaging interoperability ADR
 Atomicity strategy	Explicit compensation in ImportObjectHandler	Command transaction ADR (only if cross-aggregate compensation is formalized)
 Classification persistence	StoredObject in DomainObjectStore	Persistence format ADR (when project serialization is touched)
+Object payload persistence	Active-session only in 4B.3	Project-wide persistence ADR / Phase 8
+View synchronization	Explicit refresh after commit	Scene event and rendering-adapter ADR

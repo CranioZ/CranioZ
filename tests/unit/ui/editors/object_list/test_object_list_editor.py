@@ -7,7 +7,15 @@ from datetime import UTC, datetime, timedelta
 
 import numpy as np
 import pytest
-from PySide6.QtWidgets import QLabel, QLineEdit, QToolButton, QTreeWidget, QWidgetAction
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QLabel,
+    QLineEdit,
+    QMessageBox,
+    QToolButton,
+    QTreeWidget,
+    QWidgetAction,
+)
 from tests.conftest import make_icon_provider, make_theme_service
 
 from cranioz.application.scene.scene_query import InMemorySceneQuery
@@ -176,6 +184,24 @@ def test_editor_activation_refreshes_scene_membership(qtbot) -> None:
 
     assert tree.topLevelItemCount() == 1
     assert tree.topLevelItem(0).child(0).text(0) == "Guide 01"
+
+
+@pytest.mark.qt
+def test_editor_propagates_command_dispatcher_to_object_list(qtbot) -> None:
+    dispatcher = object()
+    editor = ObjectListEditor()
+    editor.initialize(
+        EditorContext(
+            editor_id="editor.object_list",
+            scene_query=InMemorySceneQuery(),
+            domain_object_store=DomainObjectStore(),
+            command_dispatcher=dispatcher,  # type: ignore[arg-type]
+        )
+    )
+    content = editor.content_widget()
+    qtbot.addWidget(content)
+
+    assert content.command_dispatcher() is dispatcher
 
 
 @pytest.mark.qt
@@ -543,3 +569,201 @@ def test_tree_actions_expand_collapse_and_focus(qtbot) -> None:
 
     widget.focus_selected()
     assert widget.selected_object_id() == "object.mesh"
+
+
+@pytest.mark.qt
+def test_object_context_menu_contains_required_actions_and_shortcuts(qtbot) -> None:
+    scene_query = InMemorySceneQuery()
+    store = DomainObjectStore()
+    store.add("object.guide", _NamedObject("Guide 01"))
+    scene_query._add("object.guide", None)
+    theme_service = make_theme_service(ThemeMode.DARK)
+    widget = ObjectListWidget(
+        scene_query=scene_query,
+        domain_object_store=store,
+        icon_provider=make_icon_provider(theme_service),
+        theme_service=theme_service,
+    )
+    qtbot.addWidget(widget)
+
+    tree = widget.tree_widget()
+    assert tree.contextMenuPolicy() == Qt.ContextMenuPolicy.CustomContextMenu
+    menu = widget.context_menu()
+    assert menu is not None
+    assert menu.objectName() == "menu.object_list.context"
+
+    expected_action_ids = (
+        "object_list.object.copy",
+        "object_list.object.paste",
+        "object_list.object.duplicate",
+        "object_list.object.rename",
+        "object_list.object.delete",
+        "object_list.object.create_group",
+        "object_list.object.export",
+        "object_list.object.show_in_explorer",
+        "object_list.object.toggle_visibility",
+        "object_list.object.toggle_lock",
+        "object_list.object.boolean",
+    )
+    menu.aboutToShow.emit()
+    actions = [
+        action
+        for action in menu.actions()
+        if isinstance(action, QWidgetAction)
+    ]
+    assert tuple(action.data() for action in actions) == expected_action_ids
+    assert sum(not isinstance(action, QWidgetAction) for action in menu.actions()) == 4
+    assert all(not action.isEnabled() for action in actions)
+
+    item = tree.topLevelItem(0).child(0)
+    tree.setCurrentItem(item)
+    menu.aboutToShow.emit()
+
+    assert all(action.isEnabled() for action in actions)
+    shortcuts = {
+        action.data(): action.defaultWidget().findChild(QLabel, f"{action.objectName()}.shortcut")
+        for action in actions
+    }
+    assert shortcuts["object_list.object.copy"].text() == "Ctrl+C"
+    assert shortcuts["object_list.object.paste"].text() == "Ctrl+V"
+    assert shortcuts["object_list.object.duplicate"].text() == "Ctrl+D"
+    assert shortcuts["object_list.object.rename"].text() == "Shift+F2"
+    assert shortcuts["object_list.object.delete"].text() == "Del"
+    assert shortcuts["object_list.object.create_group"].text() == "Ctrl+G"
+    assert shortcuts["object_list.object.export"].text() == "Ctrl+E"
+    assert shortcuts["object_list.object.show_in_explorer"].text() == "F11"
+    for action in actions:
+        icon = action.defaultWidget().findChild(QLabel, f"{action.objectName()}.icon")
+        assert icon is not None
+        assert not icon.pixmap().isNull()
+
+
+@pytest.mark.qt
+def test_object_context_menu_uses_visibility_and_lock_labels(qtbot) -> None:
+    scene_query = InMemorySceneQuery()
+    store = DomainObjectStore()
+    store.add(
+        "object.mandible",
+        _PropertyObject(
+            "Mandible",
+            {
+                "visible": False,
+                "manipulation_locked": True,
+            },
+        ),
+    )
+    scene_query._add("object.mandible", None)
+    theme_service = make_theme_service(ThemeMode.DARK)
+    widget = ObjectListWidget(
+        scene_query=scene_query,
+        domain_object_store=store,
+        icon_provider=make_icon_provider(theme_service),
+        theme_service=theme_service,
+    )
+    qtbot.addWidget(widget)
+
+    tree = widget.tree_widget()
+    tree.setCurrentItem(tree.topLevelItem(0).child(0))
+    menu = widget.context_menu()
+    assert menu is not None
+    menu.aboutToShow.emit()
+
+    visibility = menu.findChild(
+        QWidgetAction,
+        "menu.item.object_list.object.toggle_visibility",
+    )
+    lock = menu.findChild(
+        QWidgetAction,
+        "menu.item.object_list.object.toggle_lock",
+    )
+    assert visibility is not None
+    assert lock is not None
+    visibility_label = visibility.defaultWidget().findChild(
+        QLabel,
+        "menu.item.object_list.object.toggle_visibility.label",
+    )
+    lock_label = lock.defaultWidget().findChild(
+        QLabel,
+        "menu.item.object_list.object.toggle_lock.label",
+    )
+    assert visibility_label is not None
+    assert lock_label is not None
+    assert visibility_label.text() == "Show"
+    assert lock_label.text() == "Unlock"
+
+
+@pytest.mark.qt
+def test_context_menu_request_selects_row_and_opens_menu(qtbot, monkeypatch) -> None:
+    scene_query = InMemorySceneQuery()
+    store = DomainObjectStore()
+    store.add("object.guide", _NamedObject("Guide 01"))
+    scene_query._add("object.guide", None)
+    theme_service = make_theme_service(ThemeMode.DARK)
+    widget = ObjectListWidget(
+        scene_query=scene_query,
+        domain_object_store=store,
+        icon_provider=make_icon_provider(theme_service),
+        theme_service=theme_service,
+    )
+    qtbot.addWidget(widget)
+    widget.resize(480, 320)
+    widget.show()
+    qtbot.waitExposed(widget)
+
+    tree = widget.tree_widget()
+    item = tree.topLevelItem(0).child(0)
+    point = tree.visualItemRect(item).center()
+    menu = widget.context_menu()
+    assert menu is not None
+    opened: list[object] = []
+    monkeypatch.setattr(menu, "popup", opened.append)
+
+    tree.customContextMenuRequested.emit(point)
+
+    assert widget.selected_object_id() == "object.guide"
+    assert len(opened) == 1
+
+
+@pytest.mark.qt
+def test_unimplemented_context_action_shows_information_without_mutating_scene(
+    qtbot,
+    monkeypatch,
+) -> None:
+    scene_query = InMemorySceneQuery()
+    store = DomainObjectStore()
+    store.add("object.guide", _NamedObject("Guide 01"))
+    scene_query._add("object.guide", None)
+    theme_service = make_theme_service(ThemeMode.DARK)
+    widget = ObjectListWidget(
+        scene_query=scene_query,
+        domain_object_store=store,
+        icon_provider=make_icon_provider(theme_service),
+        theme_service=theme_service,
+    )
+    qtbot.addWidget(widget)
+
+    tree = widget.tree_widget()
+    tree.setCurrentItem(tree.topLevelItem(0).child(0))
+    menu = widget.context_menu()
+    assert menu is not None
+    menu.aboutToShow.emit()
+    action = menu.findChild(QWidgetAction, "menu.item.object_list.object.duplicate")
+    assert action is not None
+    notices: list[tuple[object, str, str]] = []
+    monkeypatch.setattr(
+        QMessageBox,
+        "information",
+        lambda parent, title, text: notices.append((parent, title, text)),
+    )
+
+    action.trigger()
+
+    assert notices == [
+        (
+            widget,
+            "Duplicate",
+            "This action is not available yet.",
+        )
+    ]
+    assert scene_query.contains("object.guide")
+    assert store.contains("object.guide")

@@ -1,57 +1,60 @@
-# Unified Import Window
+# Unified Import Window — Architectural Specification
 
-**Status:** Architectural Specification  
-**Scope:** Import Interface, Import Definitions, Application Coordination, and Integration with Project, Geometry, Scene, and Object Manager.
+**Document Type:** Architectural Specification  
+**Status:** Revised Specification  
+**Scope:** Import Interface, Definitions, Registry, Application Coordination, and Integration with Project, Geometry, Imaging, Scene, and Object Manager.
 
 ---
 
-## 1. Purpose
+# 1. Purpose
 
 The Unified Import Window provides a centralized interface for importing external data into the active CranioZ project.
 
-It supports multiple import categories, subcategories, and origins through a shared interface, avoiding independent windows for each import type.
+It supports multiple categories, subcategories, and import origins through a shared interface, avoiding independent import windows for different data types.
 
 The architecture separates:
 
-- **Import Interface:** presents the import workflow and collects user input.
-- **Import Definitions:** declare available categories, subcategories, accepted formats, and supported source types.
-- **Import Registry:** discovers definitions and resolves registered import handlers.
-- **Import Application Service:** coordinates import requests and execution.
-- **Import Handlers:** perform category- or format-specific processing.
-- **Geometry:** reads, validates, and processes geometric data.
-- **Scene:** incorporates successfully imported objects and their associated metadata.
-- **Object Manager:** organizes and presents objects from the active Scene.
+- **Import Interface:** Presents the import workflow and collects user input.
+- **Import Definitions:** Declaratively describe available categories, subcategories, formats, origins, and requirements.
+- **Import Registry:** Discovers definitions, validates availability, and resolves registered handlers.
+- **Import Application Service:** Coordinates requests, processing, and Scene integration.
+- **Import Handlers:** Perform format-specific or category-specific interpretation and processing.
+- **Format Readers:** Read and decode source formats when required.
+- **Geometry and Imaging:** Provide specialized processing and validation capabilities.
+- **Scene:** Maintains imported objects, classification, and associated metadata.
+- **Object Manager:** Organizes and presents objects from the active Scene.
 
 The central principle is:
 
-> One shared import window, multiple declarative import definitions, and independent import handlers.
+**One shared import window, multiple declarative import definitions, and independent import handlers.**
 
-The system must support incremental implementation. New categories and subcategories can be introduced without restructuring the main window.
+New categories, subcategories, formats, and origins must be introduced without restructuring the main interface.
 
----
+**Terminology:** Unified Import Window is the canonical component name. Import Interface refers to its architectural role.
 
-## 2. Architectural Responsibilities
+# 2. Architectural Responsibilities
 
 | Component | Responsibility |
 |---|---|
 | Unified Import Window | Presents the import workflow and collects user selections |
 | Import Components | Provide reusable interface elements |
-| Import Definitions | Declare categories, subcategories, accepted formats, and source types |
-| Import Registry | Loads definitions and resolves registered handlers |
+| Import Definitions | Declare categories, formats, origins, source types, and requirements |
+| Import Registry | Discovers definitions, validates availability, and resolves handlers |
 | Import Application Service | Validates and coordinates import operations |
-| Import Handlers | Perform format-specific or category-specific processing |
+| Import Handlers | Interpret and process category-specific or format-specific sources |
+| Format Readers | Read and decode supported source formats |
 | ProjectContext | Identifies the active project |
-| Workspace | Provides the active project context and runtime capabilities |
+| Workspace | Provides active project context and runtime capabilities |
 | ProjectPathResolver | Resolves logical project resources into physical storage locations |
-| Geometry | Reads, validates, and processes geometric data |
-| Scene | Maintains imported objects, classification, and associated metadata |
-| Object Manager | Presents and organizes objects incorporated into the Scene |
+| Geometry | Processes and validates geometric representations |
+| Imaging | Processes and validates image and volumetric representations |
+| Scene | Maintains object membership, classification, and associated metadata |
+| Object Manager | Organizes and presents Scene objects |
+| TaskManager | Executes and monitors asynchronous operations |
 
 The Unified Import Window is an interface component. It must not become an independent project, storage, geometry, or Scene manager.
 
----
-
-## 3. Import Workflow
+# 3. Import Workflow
 
 The standard interaction sequence is:
 
@@ -59,117 +62,126 @@ The standard interaction sequence is:
 
 Example:
 
-**VOLUME → VTI → From File → Archive.vti → Import**
+`SCANS → Arches → From File → arch.stl → Import`
 
 Another example:
 
-**DENTAL IMPLANTS → Pins → From File → pin.stl → Import**
+`VOLUME → DICOM → From File → series_directory/ → Import`
 
-The selected category and subcategory explicitly define the intended clinical classification of the imported data.
+The selected category and subcategory explicitly define the intended clinical classification.
 
-The system must not infer the complete clinical classification solely from the file extension or geometric representation.
+Clinical classification must not be inferred solely from file extensions, source formats, or geometric representations.
 
-The selected import definition determines:
+The selected definition determines:
 
-- Available origins.
+- Available import origins.
 - Accepted source formats.
-- Expected geometric representation.
-- Source selection behavior.
+- Supported source structures.
+- Expected resulting geometric type.
+- Applicable source selection behavior.
 - Associated import handler.
+- Required modules or capabilities.
+- Declarative metadata and tags.
 
-The interface may adapt its selection controls according to these definitions.
+The interface adapts its selection controls according to the operational definition.
 
----
+# 4. Unified Import Window
 
-## 4. Unified Import Window
+The Unified Import Window dynamically presents available import options through a shared structure.
 
-The Unified Import Window is a shared interface that dynamically presents available import options.
+Its conceptual components are:
 
-Its conceptual structure consists of:
+1. Category Selector.
+2. Subcategory Selector.
+3. Origin Selector.
+4. Source Selection Panel.
+5. Import Action Panel.
 
-1. Category Selector
-2. Subcategory Selector
-3. Origin Selector
-4. Source Selection Panel
-5. Import Action Panel
+The main window structure remains independent of specific clinical categories.
 
-The main window structure remains shared across categories.
-
-### 4.1 Reusable Components
+## 4.1. Reusable Components
 
 | Component | Responsibility |
 |---|---|
 | CategorySelector | Displays available import categories |
 | SubcategorySelector | Displays subcategories associated with the selected category |
 | OriginSelector | Displays supported import origins |
-| SourceSelectionPanel | Provides source selection and displays selected sources |
+| SourceSelectionPanel | Selects and presents source files or collections |
 | ImportActionPanel | Presents the import action and its availability |
 
-These components must be reusable and independent of specific clinical categories.
+These components must remain reusable and independent of clinical processing logic.
 
-### 4.2 Source Selection
+## 4.2. Source Selection
 
-The initial implementation supports **From File** as an import origin.
+The initial implementation supports the `From File` origin.
 
-The source selection component must support different source forms according to the selected definition, including:
+Source selection must accommodate different source structures:
 
 - Individual files.
 - Multiple files.
 - Directories.
-- File collections or other compound sources.
+- File collections.
+- Compound sources.
 
 For example, a DICOM series may be represented by a directory containing multiple files rather than a single file.
 
-The selection component must not assume that every import operation corresponds to one file.
+The selection component must not assume that every import operation corresponds to one physical file.
 
 The selected definition determines the applicable selection behavior and file filters.
 
-Additional origins may be introduced later without requiring a new import window.
+Additional origins, such as `Online`, may be introduced without restructuring the main window.
 
----
+# 5. Import Definitions
 
-## 5. Import Definitions
+Categories and subcategories are declared independently of the interface implementation.
 
-Import categories and subcategories must be defined independently of the main interface implementation.
+Definitions describe available import options and their processing requirements.
 
-Definitions describe the available import options and their processing requirements.
+This prevents category-specific conditions from accumulating in the Unified Import Window.
 
-This prevents the main window from accumulating category-specific conditions and interface logic.
+## 5.1. Definition Structure
 
-### 5.1 Definition Structure
-
-Each category has an independent definition.
-
-Proposed structure:
+The proposed organization is:
 
 ```text
 definitions/
     categories/
         volume.toml
+        radiographs.toml
+        scans.toml
+        photographs.toml
+        graphics.toml
         meshes.toml
+        teeth.toml
         dental_implants.toml
-        documents.toml
+        facial_implants.toml
     schema/
         import_category.schema.json
 ```
 
-TOML is the proposed format because it is readable and suitable for declarative configuration.
+TOML is the proposed configuration format because it is readable and suitable for declarative definitions.
 
-### 5.2 Identifiers and Labels
+Each definition must conform to the established schema.
+
+## 5.2. Identifiers and Labels
 
 Each category and subcategory must have a stable identifier.
 
 Rules:
 
-- `id` uses lowercase `snake_case`.
-- IDs are stable and must not depend on displayed text.
-- `label` is intended for presentation.
-- Labels may be localized independently of identifiers.
-- Handler identifiers follow a stable, namespaced convention.
+- IDs use lowercase snake_case.
+- IDs must remain independent of displayed labels.
+- Labels are intended for presentation and localization.
+- Category IDs must be unique among categories.
+- Subcategory IDs must be unique within their parent category.
+- Subcategory IDs must not redundantly repeat the category ID.
+- Handler identifiers use stable, namespaced conventions.
 
-For example:
+Example:
 
 ```toml
+schema_version = 1
+
 id = "dental_implants"
 label = "Dental Implants"
 
@@ -179,11 +191,15 @@ label = "Pins"
 handler = "dental_implants.pins"
 ```
 
-The displayed labels must never be used as programmatic identifiers.
+Displayed labels must never be used as programmatic identifiers.
 
-### 5.3 Example: Volume
+`schema_version` identifies the definition format version, independently of category and handler versions.
+
+## 5.3. Definition Example: Volume
 
 ```toml
+schema_version = 1
+
 id = "volume"
 label = "Volume"
 description = "Volumetric imaging data"
@@ -192,6 +208,7 @@ description = "Volumetric imaging data"
 id = "dicom"
 label = "DICOM"
 handler = "volume.dicom"
+origins = ["from_file"]
 accepted_formats = ["dcm"]
 source_types = ["file_collection", "directory"]
 geometric_type = "scalar_volume"
@@ -201,147 +218,269 @@ enabled = true
 id = "vti"
 label = "VTI"
 handler = "volume.vti"
+origins = ["from_file"]
 accepted_formats = ["vti"]
 source_types = ["file"]
 geometric_type = "scalar_volume"
 enabled = true
 
 [[subcategories]]
-id = "nifti"
-label = "NIfTI"
-handler = "volume.nifti"
-accepted_formats = ["nii", "nii.gz"]
+id = "volume_other"
+label = "VTK, NRRD, NIfTI"
+handler = "volume.other"
+origins = ["from_file"]
+accepted_formats = ["vtk", "nrrd", "nii", "nii.gz"]
 source_types = ["file"]
 geometric_type = "scalar_volume"
 enabled = false
 ```
 
-### 5.4 Example: Dental Implants
+The `volume.other` handler dispatches to the appropriate reader internally.
+
+The interface must not contain format-specific processing logic.
+
+The reader must verify the actual dataset representation. File extensions alone are insufficient to establish compatibility with `scalar_volume`.
+
+## 5.4. Definition Example: Scans
 
 ```toml
+schema_version = 1
+
+id = "scans"
+label = "Scans"
+description = "Surface scans of face and dental arches"
+
+[[subcategories]]
+id = "arches"
+label = "Arches"
+handler = "scans.mesh"
+origins = ["from_file"]
+accepted_formats = ["stl", "obj", "ply"]
+source_types = ["file", "file_collection"]
+geometric_type = "mesh"
+enabled = true
+
+[[subcategories]]
+id = "face_scan"
+label = "Face"
+handler = "scans.mesh"
+origins = ["from_file"]
+accepted_formats = ["stl", "obj", "ply"]
+source_types = ["file", "file_collection"]
+geometric_type = "mesh"
+enabled = true
+
+[[subcategories]]
+id = "face_photogrammetry"
+label = "Face Photogrammetry"
+handler = "scans.photogrammetry"
+origins = ["from_file"]
+accepted_formats = ["obj", "ply"]
+source_types = ["file_collection"]
+geometric_type = "mesh"
+requires = ["module.photogrammetry"]
+enabled = true
+```
+
+`arches` and `face_scan` share the same Handler because their processing behavior is equivalent.
+
+Their clinical classifications and associated tags are supplied through the import context and definition.
+
+## 5.5. Definition Example: Dental Implants
+
+```toml
+schema_version = 1
+
 id = "dental_implants"
 label = "Dental Implants"
 description = "Dental implant components"
 
 [[subcategories]]
-id = "pins"
-label = "Pins"
-handler = "dental_implants.pins"
+id = "implants"
+label = "Dental Implants"
+handler = "dental_implants.implants"
+origins = ["from_file"]
 accepted_formats = ["stl", "obj", "ply"]
 source_types = ["file", "file_collection"]
 geometric_type = "mesh"
-enabled = false
+requires = ["module.dental_implants"]
+enabled = true
 ```
 
-These examples illustrate the proposed structure. The complete catalog will be defined incrementally.
+The `requires` property declares module or capability dependencies.
 
-### 5.5 Definition Properties
+The Registry exposes the option only when all declared dependencies are resolvable.
 
-The principal properties are:
+## 5.6. Definition Properties
 
 | Property | Purpose |
 |---|---|
+| `schema_version` | Identifies the definition schema version |
 | `id` | Stable category or subcategory identifier |
 | `label` | User-facing name |
 | `description` | Optional explanatory text |
-| `handler` | Registered handler identifier |
+| `handler` | Registered Handler identifier |
+| `origins` | Supported import origins |
 | `accepted_formats` | Accepted source formats |
 | `source_types` | Supported source structures |
-| `geometric_type` | Expected resulting geometric representation |
-| `enabled` | Controls intended availability |
+| `geometric_type` | Expected resulting representation |
+| `requires` | Required modules or capabilities |
+| `enabled` | Declarative availability intent |
+| `default_tags` | Optional tags applied during import |
 
-The exact schema may evolve as additional import types are introduced.
+The exact schema may evolve as additional import capabilities are introduced.
 
-### 5.6 Availability and Validation
+## 5.7. Origin versus Source Type
+
+Import Origin and Source Type represent independent concepts.
+
+**Origin** identifies where the content is obtained.
+
+Examples:
+
+- `from_file`
+- `online`
+- `internal_library`
+- `connected_repository`
+
+**Source Type** identifies the physical or logical structure received by the import operation.
+
+Examples:
+
+- `file`
+- `file_collection`
+- `directory`
+- `compound_source`
+
+These properties must remain independent.
+
+For example:
+
+```toml
+origins = ["from_file", "online"]
+source_types = ["file", "file_collection"]
+```
+
+This allows the same import definition to support different origins without confusing the origin with the structure of the imported data.
+
+The initial implementation supports only `from_file`.
+
+## 5.8. Availability and Validation
 
 A definition may exist before its corresponding import functionality is implemented.
 
-The `enabled` property indicates whether an option is intended to be available.
+The `enabled` property expresses declarative intent. It does not establish runtime availability.
 
-An option is available only when:
+An option is operational only when:
 
 1. Its definition is valid.
-2. It is enabled.
-3. Its referenced handler is registered and resolvable.
-4. Its required dependencies are available.
+2. Its schema version is supported.
+3. It is enabled.
+4. All declared dependencies are resolvable.
+5. Its referenced Handler is registered and resolvable.
+6. Its supported origins and source types are valid.
 
-The Import Registry must never return an available option whose handler cannot be resolved.
+The Import Registry must never expose an operational option whose Handler or declared dependencies are unavailable.
 
-Invalid definitions and missing handlers must generate developer-facing diagnostics. Unavailable options must not be exposed as functional import operations.
+Invalid definitions, missing Handlers, and unresolved dependencies must generate developer-facing diagnostics.
 
----
+Unavailable options must not be exposed as functional import operations.
 
-## 6. Import Registry
+The interface consumes only operational options returned by the Registry. It must not independently interpret `enabled` or `requires`.
 
-The Import Registry provides access to available import definitions and their corresponding handlers.
+## 5.9. Handler Resolution and Instantiation
 
-Its responsibilities include:
+The Registry resolves Handler identifiers but does not necessarily instantiate Handler objects.
 
-- Discovering category definitions.
-- Loading and validating definitions.
-- Providing available categories and subcategories.
-- Resolving handlers by stable identifier.
-- Exposing only operational import options.
-- Reporting invalid definitions and unresolved handler references.
+- **Resolution:** Determines whether a Handler identifier is registered and can be produced through a factory or provider.
+- **Instantiation:** Creates the actual Handler instance.
 
-The Registry does not execute imports and does not manage project or Scene state.
+Handlers should be instantiated on demand whenever practical.
 
-### 6.1 Handler Registration
+Instantiation normally occurs when an import operation is executed.
 
-Definitions reference handlers through stable identifiers.
+Configuration strings must not trigger arbitrary dynamic imports.
 
-Handlers are registered explicitly with the Registry.
+## 5.10. Tag Generation
+
+Tags may originate from:
+
+1. Definition-declared `default_tags`.
+2. Handler-produced metadata.
+
+Rules:
+
+- Tags representing predefined classification or organizational attributes should be declared in definitions when possible.
+- Tags depending on information discovered during processing must be produced by the Handler.
+- Both sources may be combined.
+- The Import Application Service merges them consistently.
+- Clinical classification must never be inferred from tags.
+- Tags must not replace the object's classification.
+
+# 6. Import Registry
+
+The Import Registry provides access to operational import definitions and their corresponding Handlers.
+
+Responsibilities:
+
+- Discover category definitions.
+- Load and validate definitions.
+- Validate schema versions.
+- Provide available categories and subcategories.
+- Evaluate declared dependencies.
+- Resolve registered Handlers.
+- Expose only operational import options.
+- Report invalid definitions and unresolved dependencies.
+
+## 6.1. Explicit Handler Registration
+
+Handlers are registered explicitly.
 
 Conceptually:
 
 ```python
 registry.register(
     handler_id="volume.vti",
-    handler=VtiImportHandler(),
+    handler_factory=lambda: VtiImportHandler(),
 )
 ```
 
 The Registry resolves the identifier declared in the definition.
 
-The architecture must not depend on arbitrary dynamic imports derived from configuration strings.
+It must not instantiate every registered Handler during initialization.
 
-Handlers should be initialized on demand whenever practical, avoiding unnecessary initialization of import functionality that is not being used.
-
-A missing handler must:
+A missing Handler must:
 
 - Prevent the corresponding option from becoming available.
-- Produce a developer-facing diagnostic.
+- Generate a developer-facing diagnostic.
 - Avoid exposing implementation details in the clinical interface.
 
-The Registry does not become a second import coordinator.
+The Registry does not execute imports or coordinate import operations.
 
----
-
-## 7. Project and Workspace Integration
+# 7. Project and Workspace Integration
 
 The Unified Import Window operates within the active Workspace.
 
-It obtains project identification through the `ProjectContext` supplied to the Workspace.
+It receives project identification through the `ProjectContext` supplied to the Workspace.
 
 The import system must not access the Project Manager, Project Repository, or Project Storage directly.
 
-The conceptual flow is:
+Conceptual flow:
 
 ```text
 Project Manager
        |
-       | creates
        v
 ProjectContext
        |
        v
 Workspace
        |
-       | provides active context and runtime capabilities
+       | Active context and runtime capabilities
        v
 Unified Import Window
        |
-       | submits ImportRequest
+       | ImportRequest
        v
 Import Application Service
 ```
@@ -351,31 +490,31 @@ The Workspace and application dependency-injection mechanism provide the runtime
 These may include:
 
 - Active ProjectContext.
-- Scene-related application services.
+- Scene application services.
 - Command dispatching.
 - Project resource resolution.
 - Import Registry access.
 - TaskManager integration.
 
-These capabilities are injected into the appropriate application services. They must not be embedded into ProjectContext as a service locator.
+Dependencies must be injected into the appropriate application services.
 
-### 7.1 Project Resource Resolution
+`ProjectContext` must not become a service locator.
+
+## 7.1. Project Resource Resolution
 
 The import system must not construct physical project paths manually.
 
-Whenever project resources need to be resolved, the appropriate infrastructure service, such as `ProjectPathResolver`, must be used.
+Project resources must be resolved through the appropriate infrastructure contracts, including `ProjectPathResolver` when applicable.
 
-The policy for copying, referencing, or otherwise storing imported source data remains subject to a dedicated persistence decision.
+The source-copying, referencing, and persistence policies are addressed separately in Section 15.
 
----
+# 8. Import Contracts
 
-## 8. Import Context, Request, and Result
+The import operation requires explicit contracts for context, request, source, options, and result.
 
-The import operation requires explicit contracts for its context, input, and successful output.
+These contracts must remain independent of the visual implementation.
 
-These concepts have different responsibilities.
-
-### 8.1 ImportContext
+## 8.1. ImportContext
 
 `ImportContext` represents the user's import intent within an active project.
 
@@ -384,6 +523,7 @@ Conceptually:
 ```python
 ImportContext(
     project_id=active_project.project_id,
+    scene_id=active_scene.scene_id,
     category="volume",
     subcategory="vti",
 )
@@ -392,12 +532,55 @@ ImportContext(
 It identifies:
 
 - Target project.
+- Target Scene, when applicable.
 - Import category.
 - Import subcategory.
 
-It does not own project state, provide runtime services, or replace ProjectContext.
+It does not own project state or runtime services and does not replace `ProjectContext`.
 
-### 8.2 ImportRequest
+The contract must include `scene_id` when multiple Scenes are supported.
+
+If the architecture guarantees a single active Scene, omission may be permitted.
+
+The final decision must remain consistent with the Scene architecture.
+
+The Application Service must validate that the target project and Scene remain valid before committing the operation, particularly when execution is asynchronous.
+
+## 8.2. ImportSource
+
+`ImportSource` represents the selected input independently of its physical structure.
+
+It must support:
+
+- Individual files.
+- Multiple files.
+- Directories.
+- File collections.
+- Compound sources.
+
+It must preserve sufficient source identification and information for the selected Handler to interpret the input.
+
+The source structure must be compatible with the selected definition.
+
+## 8.3. ImportOptions
+
+`ImportOptions` contains operation-specific parameters relevant to the selected definition and Handler.
+
+The contract should be immutable and typed whenever practical.
+
+Examples include:
+
+- Coordinate system interpretation.
+- Unit conversion.
+- Image orientation options.
+- Mesh processing options.
+- Format-specific reading parameters.
+
+Validation belongs to the appropriate application or processing boundary.
+
+The options object must not become responsible for executing its own processing or managing application services.
+
+## 8.4. ImportRequest
 
 `ImportRequest` represents a complete import operation submitted to the Import Application Service.
 
@@ -411,55 +594,44 @@ class ImportRequest:
     options: ImportOptions
 ```
 
-Its elements are:
+The request must contain sufficient information to execute the operation independently of the window's visual state.
 
-| Element | Responsibility |
-|---|---|
-| `context` | Identifies project and intended classification |
-| `source` | Identifies the selected source or source collection |
-| `options` | Contains operation-specific import options |
-
-`ImportSource` must support individual files, multiple files, directories, and other supported source structures.
-
-`ImportOptions` contains only parameters relevant to the selected import definition and handler.
-
-The request must carry sufficient information for the application service to execute the operation without depending on the visual state of the window.
-
-### 8.3 ImportResult
+## 8.5. ImportResult
 
 `ImportResult` represents a successfully completed import.
+
+A single request may generate one or multiple Scene objects.
+
+Therefore, the result must support multiple imported objects.
 
 Conceptually:
 
 ```python
 @dataclass(frozen=True)
-class ImportResult:
+class ImportedObject:
     object_id: ObjectId
     geometric_type: GeometricType
     classification: ObjectClassification
     metadata: ImportMetadata
+
+
+@dataclass(frozen=True)
+class ImportResult:
+    imported_objects: tuple[ImportedObject, ...]
     warnings: tuple[ImportWarning, ...]
 ```
 
-It identifies:
+A successful result must represent objects that have been incorporated into the target Scene.
 
-- The created object.
-- Its resulting geometric representation.
-- Its clinical classification.
-- Its import provenance metadata.
-- Non-fatal warnings.
-
-A successful result must represent an object that has been successfully incorporated into the active Scene.
-
-Failed operations must not return a successful ImportResult.
+Failed operations must not return a successful `ImportResult`.
 
 Failures are represented through typed application-level errors.
 
-### 8.4 Import Metadata
+## 8.6. Import Metadata
 
-`ImportMetadata` preserves relevant information about the import operation and its source.
+`ImportMetadata` preserves relevant source and processing information.
 
-The model should accommodate:
+It should accommodate:
 
 - Original source name.
 - Original format.
@@ -469,236 +641,304 @@ The model should accommodate:
 - Units.
 - Coordinate system.
 - Relevant processing information.
+- Other applicable provenance data.
 
-Metadata must preserve the distinction between source information and the resulting object's properties.
+Metadata must distinguish original source properties from resulting object properties.
 
-The exact provenance schema and storage policy may be refined independently.
+The final provenance schema and persistence requirements may evolve independently.
 
----
+# 9. Import Application Service
 
-## 9. Import Application Service
+The Import Application Service coordinates the complete import operation.
 
-The Import Application Service coordinates the import operation.
+Responsibilities:
 
-Its responsibilities include:
+- Receive `ImportRequest`.
+- Validate the request and selected definition.
+- Resolve the appropriate Handler.
+- Receive runtime capabilities through dependency injection.
+- Coordinate source validation and processing.
+- Validate the resulting representation.
+- Merge definition-declared and Handler-produced tags.
+- Coordinate Scene incorporation.
+- Preserve classification and provenance.
+- Manage operation state, progress, and cancellation.
+- Return `ImportResult` or a typed application-level failure.
 
-- Receiving ImportRequest.
-- Validating the request and selected definition.
-- Resolving the appropriate handler.
-- Receiving required runtime capabilities through dependency injection.
-- Coordinating source validation and processing.
-- Coordinating Scene incorporation.
-- Preserving classification and provenance.
-- Managing operation state, progress, and cancellation.
-- Returning ImportResult or a typed application-level failure.
+The service receives runtime capabilities through dependency injection. It does not construct or own the Workspace runtime environment.
 
-The service receives runtime capabilities through dependency injection. It does not provide or construct the Workspace's runtime environment.
+It must remain independent of the visual implementation of the Unified Import Window.
 
-The service is independent of the visual implementation of the Unified Import Window.
+Different Editors and clinical modules may request import operations through the same application-level contract.
 
-Different Editors or clinical modules may request import operations through the same application-level interface.
+Examples:
 
-For example:
+- The 3D Editor requests a Mesh import.
+- The Implant Dentistry module requests a Dental Implant import.
+- An imaging Editor requests a Volume import.
 
-- The 3D Editor may request a Mesh import.
-- The Implant Dentistry module may request a Dental Implant Pin import.
-- An imaging-related Editor may request a Volume import.
+The requesting component may provide an initial import context but must not execute the import independently.
 
-The requesting component may provide an initial import context, but it does not execute the import itself.
+# 10. Import Handlers and Data Processing
 
----
+Import Handlers perform category-specific or format-specific processing.
 
-## 10. Import Handler and Geometry Processing
+Responsibilities:
 
-Import handlers perform category- or format-specific processing.
+- Interpret the selected source.
+- Validate source structure and format.
+- Coordinate the appropriate Format Reader.
+- Apply format-specific interpretation.
+- Invoke the required Geometry or Imaging capabilities.
+- Prepare the resulting domain objects.
+- Produce processing metadata and warnings.
 
-Their responsibilities include:
+The Unified Import Window must never read or parse original files.
 
-- Reading the selected source.
-- Validating source structure and format.
-- Applying format-specific interpretation.
-- Invoking the required Geometry capabilities.
-- Preparing the resulting domain object.
-- Returning processing metadata and warnings.
+## 10.1. Format Readers
 
-Geometry is responsible for reading, validating, and processing geometric data.
+Format Readers are responsible for reading and decoding source formats.
 
-The Unified Import Window must not read or parse original files.
+Examples include:
 
-### 10.1 Geometry Independence
+- STL, OBJ, and PLY readers.
+- DICOM readers.
+- VTI and VTK readers.
+- NRRD and NIfTI readers.
+- Raster image readers.
 
-Geometry remains independent of clinical categories.
+A reader may be implemented internally by a Handler or reused from an existing subsystem.
 
-For example, different clinical categories may use the same geometric representation, such as a 3D Mesh, without requiring Geometry to know whether the object represents an implant, an anatomical structure, or another clinical component.
+The architecture does not require a separate Reader class for every format.
 
-Clinical classification must not be embedded into the geometric representation.
+The responsibility for interpreting the source format must remain distinct from the responsibility for processing the resulting representation.
 
-### 10.2 Expected Geometric Type
+## 10.2. Geometry and Imaging Independence
 
-The `geometric_type` declared in the import definition identifies the expected resulting representation.
+Geometry and Imaging provide specialized processing capabilities.
 
-The Import Application Service must verify that the processed object is compatible with the declared type before incorporation.
+**Geometry** is responsible for geometric representations, including:
+
+- Mesh processing.
+- Geometric validation.
+- Geometric transformations.
+- Relevant geometric data conversion.
+
+**Imaging** is responsible for image and volumetric representations, including:
+
+- Image reading and interpretation.
+- Volumetric data validation.
+- Spatial orientation and image geometry.
+- Relevant image processing.
+
+The exact capabilities depend on the established Geometry and Imaging architecture.
+
+Neither subsystem should become dependent on clinical categories.
+
+For example, Geometry may process a Mesh representing an anatomical structure, dental implant, or facial implant without knowing its clinical classification.
+
+Similarly, Imaging must not determine whether an image represents a panoramic radiograph, cephalometric radiograph, or photograph.
+
+## 10.3. Expected Geometric Type
+
+The `geometric_type` declared in the definition identifies the expected resulting representation.
+
+The Import Application Service must verify compatibility before Scene incorporation.
 
 A mismatch must prevent the import from being committed.
 
 The distinction is:
 
-- `accepted_formats`: describes source formats.
-- `geometric_type`: describes the resulting representation.
-- `category/subcategory`: describes intended clinical classification.
+| Property | Meaning |
+|---|---|
+| `accepted_formats` | Accepted source formats |
+| `source_types` | Supported source structures |
+| `origins` | Supported content origins |
+| `geometric_type` | Expected resulting representation |
+| `category/subcategory` | Intended clinical classification |
 
-A source format does not determine clinical classification.
+A source format must never determine clinical classification.
 
----
+# 11. Classification and Scene Integration
 
-## 11. Classification and Scene Integration
+The selected classification must remain associated with every imported object throughout the operation.
 
-The selected classification must remain associated with the imported object throughout the entire operation.
+`ImportContext` explicitly carries the intended category and subcategory.
 
-The ImportContext explicitly carries the selected category and subcategory.
+The Handler must preserve the import context in the prepared result or provide an equivalent association with the original request.
 
-The import handler must preserve this context in the prepared import result or return an equivalent prepared object that can be associated with the original request.
+Geometry and Imaging must not interpret or modify clinical classification.
 
-Geometry does not interpret or modify clinical classification.
+The Import Application Service coordinates the incorporation of:
 
-The Import Application Service coordinates the incorporation of the processed object and its classification into the active Scene.
+- Geometric or imaging representation.
+- Clinical classification.
+- Associated metadata.
+- Definition-declared tags.
+- Handler-produced tags.
+- Required project resource references.
 
-Conceptually:
+Conceptual flow:
 
 ```text
 ImportRequest
      |
      ├── ImportContext
      |      ├── project_id
+     |      ├── scene_id
      |      ├── category
      |      └── subcategory
      |
-     └── ImportSource
+     ├── ImportSource
+     |
+     └── ImportOptions
             |
             v
-      Import Handler
+      Import Application Service
             |
             v
-      Geometry Processing
+        Import Handler
             |
             v
-      Prepared Import Object
+       Format Reader
             |
-            ├── Geometric Representation
+            v
+    Geometry / Imaging
+            |
+            v
+    Prepared Import Objects
+            |
+            ├── Representation
             ├── Classification
-            └── Import Metadata
+            ├── Tags
+            └── Metadata
                     |
                     v
-              Scene Integration
+            Scene Integration
                     |
                     v
                ImportResult
 ```
 
-The Scene must retain the object and its associated classification and metadata.
+The Scene remains the authoritative representation of object membership and associated domain metadata.
 
-The Object Manager obtains this information through the Scene's established read contracts.
-
-It must not independently reconstruct classification from filenames, file extensions, or geometric representations.
-
-### 11.1 Object Manager Integration
+## 11.1. Object Manager Integration
 
 The Object Manager organizes and presents objects incorporated into the active Scene.
 
 It may expose:
 
-- Geometric representation.
+- Geometric or imaging representation.
 - Clinical classification.
 - Color.
 - Opacity.
 - Tags.
 - Visibility.
+- Other supported object properties.
 
-For example, an imported dental implant component may be represented as a 3D Mesh and classified as a Prosthetic Component.
+For example, an imported dental implant component may be represented as a Mesh and classified as a Prosthetic Component.
 
-The Object Manager presents and organizes these properties but does not parse original import files.
+The Object Manager obtains this information through the Scene's established read contracts.
 
-The Scene remains the authoritative representation of object membership and associated domain metadata. The Object Manager must not maintain a conflicting independent record of imported objects.
+It must not:
 
-### 11.2 Independent Concepts
+- Parse original import files.
+- Independently reconstruct clinical classification.
+- Maintain a conflicting record of Scene objects.
+- Execute import processing.
+
+## 11.2. Independent Concepts
 
 | Concept | Responsibility |
 |---|---|
 | Category | Clinical or functional import classification |
 | Subcategory | More specific classification within a category |
-| Geometric Type | Representation of the resulting geometric object |
-| Tags | Descriptive or organizational metadata |
-| Object Properties | Attributes used to organize or present the object |
+| Geometric Type | Representation of the resulting object |
+| Tags | Descriptive and organizational metadata |
+| Object Properties | Attributes used to organize or present objects |
+| Provenance | Information about source and processing history |
 
-These concepts are independent and must not be conflated.
+These concepts must remain independent.
 
----
+# 12. Atomicity and Failure Handling
 
-## 12. Atomicity and Failure Handling
-
-Import operations must not leave the active Scene in a partially updated state.
+Import operations must not leave the Scene or project storage in an inconsistent partially updated state.
 
 The import operation is treated as an application-level transaction coordinated by the Import Application Service.
 
-### 12.1 Conceptual Execution Stages
+## 12.1. Execution Stages
 
-```text
-Import Request
-      |
-      v
-Validate Definition and Source
-      |
-      v
-Process Geometry
-      |
-      v
-Validate Result
-      |
-      v
-Prepare Object and Metadata
-      |
-      v
-Commit Scene Integration
-      |
-      v
-Import Success
-```
+The conceptual operation consists of three stages.
 
-Processing and validation occur before the object is incorporated into the Scene.
+**1. Preparation**
 
-If any preparation stage fails, no object must be committed.
+- Validate definition and source.
+- Read and decode source data.
+- Process Geometry or Imaging representations.
+- Validate resulting objects.
+- Generate metadata.
+- Prepare temporary resources.
 
-If Scene integration fails, the operation must not leave a partially registered object.
+No Scene objects are committed during this stage.
 
-The commit operation must ensure that object membership and associated classification and metadata are incorporated consistently.
+**2. Commit**
 
-The Object Manager presents the resulting Scene state rather than performing an independent registration transaction.
+- Incorporate objects into the target Scene.
+- Associate classification and metadata.
+- Register required resource references.
+- Ensure consistent Scene membership.
 
-### 12.2 Rollback
+The commit must be atomic from the Scene's perspective.
 
-If a failure occurs before commit, temporary processing resources must be released.
+**3. Finalization**
 
-If a failure occurs during commit, the operation must restore the previous Scene state or use an equivalent transactional mechanism.
+- Confirm required resource persistence.
+- Complete the operation.
+- Release temporary resources.
+- Clean up obsolete temporary data.
 
-The exact transaction and rollback implementation depends on the Scene and persistence architecture and must be defined consistently with their contracts.
+The exact coordination between Scene persistence and project storage must follow their established transaction contracts.
 
-The import system must not silently accept partial success.
+## 12.2. Atomicity versus Reversibility
 
-### 12.3 Error Taxonomy
+Atomicity and reversibility are distinct properties.
+
+- **Atomicity:** The operation either commits fully or has no effect.
+- **Reversibility:** A successfully committed operation can subsequently be undone.
+
+This specification establishes atomicity only.
+
+Reversibility is addressed in Section 16.
+
+## 12.3. Rollback and Resource Cleanup
+
+If preparation fails, no object must be committed to the Scene.
+
+Temporary processing resources must be released.
+
+If commit fails, the operation must restore the previous Scene state or use an equivalent transactional mechanism.
+
+If project resources were created before a failed commit, they must be cleaned up or handled through the established recovery mechanism.
+
+The import system must not leave orphaned resources or silently accept partial success.
+
+The exact transaction and rollback implementation must be consistent with Scene and project persistence architecture.
+
+## 12.4. Error Taxonomy
 
 Import failures must be represented through typed application-level errors.
 
-The conceptual taxonomy includes:
-
 | Error | Meaning |
 |---|---|
-| `ImportDefinitionError` | Invalid or incomplete import definition |
-| `ImportHandlerUnavailable` | Referenced handler is not registered or operational |
-| `ImportSourceNotFound` | Selected source does not exist or cannot be accessed |
-| `ImportSourceError` | Source cannot be read or interpreted |
+| `ImportDefinitionError` | Invalid or incomplete definition |
+| `ImportHandlerUnavailable` | Referenced Handler is not operational |
+| `ImportDependencyUnavailable` | Declared dependency is unavailable |
+| `ImportSourceNotFound` | Selected source does not exist |
+| `ImportSourceError` | Source cannot be accessed or interpreted |
 | `UnsupportedImportFormat` | Source format is not accepted |
 | `ImportGeometryError` | Geometric processing or validation failed |
-| `ImportCompatibilityError` | Result is incompatible with the declared geometric type |
+| `ImportImagingError` | Image or volumetric processing failed |
+| `ImportCompatibilityError` | Result is incompatible with the declared type |
 | `ImportClassificationError` | Classification is invalid or incompatible |
 | `ImportIntegrationError` | Scene incorporation failed |
 | `ImportCancelled` | Operation was cancelled before commit |
@@ -708,39 +948,43 @@ Infrastructure-specific exceptions must be translated at the appropriate applica
 
 The Unified Import Window presents understandable feedback without interpreting low-level infrastructure exceptions.
 
-Detailed diagnostics should remain available to the developer through the application's diagnostic infrastructure.
+Detailed diagnostics remain available through the application's diagnostic infrastructure.
 
----
+# 13. Asynchronous Execution, Progress, and Cancellation
 
-## 13. Asynchronous Execution, Progress, and Cancellation
+Import operations may involve large volumes, extensive file collections, or expensive processing.
 
-Import operations may involve large volumes, extensive file collections, or expensive geometric processing.
+They must not block the user interface.
 
-Such operations must not block the user interface.
+The Import Application Service must support execution through the existing TaskManager.
 
-The Import Application Service must support execution through the existing TaskManager infrastructure.
+Asynchronous execution must be supported from the first functional import Handler rather than introduced only after the import catalog is complete.
 
 The operation should expose:
 
-- Current execution state.
+- Execution state.
 - Progress information when available.
 - User cancellation.
 - Completion result.
 - Typed failure information.
 
-Cancellation is permitted during preparation and processing stages.
+Cancellation is permitted during preparation and processing.
 
-Once the commit stage begins, cancellation must not leave the Scene partially modified. The commit must complete or roll back according to its transactional contract.
+Once commit begins, cancellation must not leave partially modified Scene state.
 
-The import system must reuse the existing TaskManager rather than introduce an independent import-specific task management infrastructure.
+The commit must complete or roll back according to its transactional contract.
 
----
+Expensive operations should occur during preparation, keeping commit operations short whenever practical.
 
-## 14. Multiple Sources and Compound Imports
+If a commit is unavoidably long, cancellation must be deferred until it completes, with appropriate interface feedback.
 
-The import architecture must not assume that one import request corresponds to one physical file.
+The import system must reuse the existing TaskManager rather than introduce independent import-specific task management infrastructure.
 
-`ImportSource` may represent:
+# 14. Multiple Sources and Compound Imports
+
+The architecture must not assume that one ImportRequest corresponds to one physical file or one resulting object.
+
+An ImportSource may represent:
 
 - One file.
 - Multiple files.
@@ -748,17 +992,17 @@ The import architecture must not assume that one import request corresponds to o
 - A compound source.
 - A collection of related resources.
 
-The selected import definition determines which source structures are supported.
+The selected definition determines which source structures are supported.
 
-For example, DICOM import may require a directory or a collection of files representing a series.
+The Handler interprets the selected source structure and determines whether it represents a valid import unit.
 
-The handler is responsible for interpreting the selected source structure and determining whether it represents a valid import unit.
+One request may generate one or multiple Scene objects.
 
 The exact user interaction for selecting and reviewing multiple sources may vary according to the import definition.
 
----
+Batch behavior and partial failure policies require a dedicated decision.
 
-## 15. Data Provenance, Privacy, and Storage
+# 15. Data Provenance, Privacy, and Storage
 
 Clinical imports may contain sensitive patient information.
 
@@ -773,55 +1017,55 @@ The system should distinguish:
 
 DICOM and other patient-related formats require particular attention to identifying information.
 
-The import process must not expose patient-identifying information through diagnostic logs unnecessarily.
+Patient-identifying information must not be unnecessarily exposed through diagnostic logs.
 
-The storage policy must define whether source data is:
+## 15.1. Source Persistence
+
+The storage policy must explicitly define whether source data is:
 
 - Copied into project storage.
 - Referenced from an external location.
 - Transformed into a project-managed representation.
-- Retained according to another explicit policy.
+- Retained according to another defined policy.
 
-Physical storage operations must use the appropriate infrastructure contracts, including ProjectPathResolver when applicable.
+Physical storage operations must use the appropriate infrastructure contracts, including `ProjectPathResolver` when applicable.
 
-The exact source-copying, anonymization, retention, and privacy policies are not established by this specification and require dedicated decisions consistent with the Project Management and LGPD architecture.
+The exact source-copying, anonymization, retention, and privacy policies are not established by this specification.
 
----
+They require dedicated decisions consistent with Project Management, persistence, and LGPD architecture.
 
-## 16. Undo and Redo
+# 16. Undo and Redo
 
-Import operations must remain compatible with the CranioZ application command architecture.
+Import operations must remain compatible with the CranioZ command architecture.
 
 The import operation may be represented by an application command, allowing future integration with undo and redo.
 
-However, reversibility must not be assumed automatically.
+Reversibility must not be assumed automatically.
 
 A dedicated decision must establish:
 
 - Whether imported objects can be removed through undo.
 - How associated metadata and references are restored.
 - How external source files and generated resources are handled.
-- Whether an import involving multiple objects is undone as one operation or several.
+- Whether a multiple-object import is undone as one operation or several.
 
 The import architecture must not introduce an independent undo/redo mechanism.
 
----
-
-## 17. Integration with Clinical Modules and Editors
+# 17. Integration with Clinical Modules and Editors
 
 Clinical modules and Editors may request the Unified Import Window with an initial import context.
 
-For example:
+Example:
 
 ```text
 Implant Dentistry Module
           |
-          | Import Request
+          | Initial import context
           v
 Unified Import Window
           |
           | DENTAL IMPLANTS
-          | PINS
+          | IMPLANTS
           v
 Import Application Service
           |
@@ -831,19 +1075,17 @@ Import Handler
 
 The requesting module establishes the intended initial context.
 
-The Unified Import Window remains responsible for presenting the selection interface and collecting the import request.
+The Unified Import Window presents the selection interface and collects the final import request.
 
-Clinical modules must not implement independent import windows or bypass the application import contracts.
+Clinical modules and Editors must use the shared import contracts rather than implement independent import windows or bypass the application-level import workflow.
 
-The same principle applies to Editors.
+## 17.1. Dependency Direction
 
-### 17.1 Dependency Direction
-
-The Unified Import Window depends on an application-level import contract.
+The Unified Import Window depends on an application-level import contract (interface or port), not on a concrete Import Application Service implementation.
 
 The Import Application Service does not construct, own, or control the window.
 
-The conceptual dependency direction is:
+Conceptual dependency direction:
 
 ```text
 Workspace / Clinical Module
@@ -851,102 +1093,149 @@ Workspace / Clinical Module
           v
 Unified Import Window
           |
-          | invokes application contract
+          | Application Contract
           v
 Import Application Service
           |
           ├── Import Registry
           ├── Import Handlers
           ├── Geometry capabilities
+          ├── Imaging capabilities
           ├── Scene capabilities
+          ├── Project resource services
           └── TaskManager
 ```
 
-The service receives its runtime dependencies through dependency injection.
+The service receives runtime dependencies through dependency injection.
 
-The diagram describes the interaction and dependency direction, not necessarily the concrete object construction sequence.
+The diagram describes interaction and dependency direction, not necessarily the concrete object construction sequence.
 
----
+# 18. Incremental Implementation
 
-## 18. Incremental Implementation
-
-The import architecture must support progressive implementation.
+The architecture must support progressive implementation.
 
 The main window and shared components should be implemented independently of the complete import catalog.
 
-A recommended implementation sequence is:
+The implementation should validate the complete architecture through an initial functional Mesh import before expanding to other data types.
 
 | Stage | Scope |
 |---|---|
 | 1 | Unified Import Window and basic interaction flow |
 | 2 | Reusable interface components |
-| 3 | ImportContext, ImportRequest, and ImportResult contracts |
-| 4 | Import definitions and schema validation |
-| 5 | Import Registry and explicit handler registration |
-| 6 | Initial Volume category |
-| 7 | DICOM and VTI handlers |
-| 8 | Geometry and Scene integration |
-| 9 | Classification and Object Manager presentation |
-| 10 | Asynchronous execution, progress, and cancellation |
-| 11 | Additional categories and handlers as required |
+| 3 | ImportContext, ImportSource, ImportOptions, ImportRequest, and ImportResult contracts |
+| 4 | Definition schema, validation, and dependency evaluation |
+| 5 | Import Registry and explicit Handler registration |
+| 6 | Initial Scans category: Arches, shared Mesh Handler, Geometry and Scene integration |
+| 7 | TaskManager integration, asynchronous execution, progress, and cancellation |
+| 8 | Volume category and DICOM Handler |
+| 9 | Radiographs category |
+| 10 | Photographs category |
+| 11 | Graphics and Meshes categories |
+| 12 | Module-dependent categories: Teeth, Dental Implants, and Facial Implants |
+| 13 | Additional formats and origins, including VTI, VTK, NRRD, NIfTI, and Online |
 
-New categories should normally require new definitions and corresponding handlers, not modifications to the main window.
+The first functional import must validate:
 
-A new handler is required only when import behavior is genuinely distinct. Subcategories that share the same processing behavior may reuse an existing handler.
+- Definition discovery.
+- Registry availability.
+- Handler resolution.
+- Source selection.
+- ImportRequest execution.
+- Geometry processing.
+- Classification preservation.
+- Scene integration.
+- Object Manager presentation.
+- TaskManager execution.
+- Failure handling.
+
+New categories should normally require new definitions and corresponding Handlers, not modifications to the main window.
+
+A new Handler is required only when processing behavior is genuinely distinct.
+
+Subcategories that share equivalent processing behavior should reuse existing Handlers.
 
 The architecture must avoid creating a separate class or window for every subcategory by default.
 
----
-
-## 19. Architectural Invariants
+# 19. Architectural Invariants
 
 The following rules are mandatory:
 
-1. CranioZ uses one shared Unified Import Window.
-2. The window uses reusable interface components and does not implement category-specific processing.
-3. Categories and subcategories are declared independently of the main interface.
-4. Import definitions use stable programmatic identifiers independent of displayed labels.
-5. The Import Registry never exposes an option without a valid definition and resolvable operational handler.
-6. Missing handlers and invalid definitions generate developer-facing diagnostics.
-7. Import definitions declare accepted source formats, supported source structures, and expected geometric types.
-8. Import functionality must be available incrementally.
-9. The initial supported origin is From File.
-10. Source selection must support the source structures required by each definition, including compound sources.
-11. The selected category and subcategory explicitly define the intended import classification.
-12. File extensions must not determine clinical classification.
-13. Project identity is obtained through ProjectContext.
-14. ProjectContext is not a service locator.
-15. The import system must not access Project Manager, Project Repository, or Project Storage directly.
-16. Physical project resources must be resolved through the appropriate infrastructure contracts.
-17. The Unified Import Window depends on an application-level import contract; the Import Application Service does not own or construct the window.
-18. The Import Application Service receives runtime capabilities through dependency injection.
-19. Every operation is represented by an explicit ImportRequest.
-20. Successful operations return an ImportResult representing an object incorporated into the active Scene.
-21. Failed operations must not return a successful ImportResult.
-22. Import handlers perform category- or format-specific processing.
-23. Geometry reads, validates, and processes geometric data independently of clinical classification.
-24. The resulting geometric type must be compatible with the selected import definition.
-25. Classification and provenance must remain associated with the imported object.
-26. Scene integration must incorporate object membership, classification, and associated metadata consistently.
-27. The Object Manager obtains object information through the Scene's established read contracts.
-28. The Object Manager does not parse original import files or independently reconstruct clinical classification.
-29. Import operations must not leave partially incorporated objects in the Scene.
-30. Import execution must not block the user interface.
-31. Long-running operations must integrate with the existing TaskManager.
-32. Cancellation must not leave partially committed Scene state.
-33. Clinical modules and Editors use the shared import application contracts.
-34. Import operations remain compatible with the CranioZ command architecture.
-35. Adding a new category must not require creating a new import window.
+**Interface and definitions**
 
----
+- CranioZ uses one shared Unified Import Window.
+- Interface components are reusable and independent of clinical processing.
+- Categories and subcategories are declared independently of the main interface.
+- Definitions use stable identifiers independent of displayed labels.
+- The interface consumes only operational options exposed by the Registry.
+- The initial supported origin is `from_file`.
+- Origin and Source Type remain independent concepts.
+- Source selection supports the structures required by each definition.
 
-## 20. Pending Architectural Decisions
+**Registry and Handlers**
 
-The following topics require dedicated decisions or coordination with related architecture documents:
+- Definitions must conform to a supported schema version.
+- The Registry never exposes an option without a valid definition, resolvable Handler, and satisfied declared dependencies.
+- Missing Handlers, invalid definitions, and unmet dependencies generate developer-facing diagnostics.
+- Handler registration is explicit.
+- Handler resolution is distinct from instantiation.
+- Handler instantiation may be deferred until execution.
+- Configuration strings must not trigger arbitrary dynamic imports.
+
+**Contracts and application coordination**
+
+- Every import operation is represented by an explicit ImportRequest.
+- ImportContext identifies the target project, Scene when applicable, and intended classification.
+- ProjectContext is not a service locator.
+- The Import Application Service receives runtime capabilities through dependency injection.
+- The Unified Import Window depends on an application-level contract.
+- The Import Application Service does not own or construct the window.
+- Successful operations return an ImportResult representing all incorporated objects.
+- Failed operations must not return a successful ImportResult.
+
+**Processing and classification**
+
+- Import Handlers interpret and process their respective sources.
+- Format reading and geometric processing remain distinct responsibilities.
+- Geometry and Imaging remain independent of clinical classification.
+- The resulting representation must be compatible with the selected definition.
+- File extensions must not determine clinical classification.
+- Classification and provenance must remain associated with imported objects.
+- Definition-declared and Handler-produced tags must be merged consistently.
+- Tags never replace clinical classification.
+
+**Scene and Object Manager**
+
+- Scene is authoritative for object membership and associated domain metadata.
+- Scene integration incorporates representation, classification, and metadata consistently.
+- Object Manager obtains object information through established Scene read contracts.
+- Object Manager does not parse original import files or independently reconstruct classification.
+- Object Manager must not maintain a conflicting record of Scene objects.
+
+**Integrity and execution**
+
+- Import operations must not leave partially incorporated Scene state.
+- Required project resources must not be left inconsistent or orphaned.
+- Import execution must not block the user interface.
+- Long-running operations must integrate with the existing TaskManager.
+- Cancellation must not leave partially committed Scene state.
+- Import operations remain compatible with the command architecture.
+
+**Project and privacy**
+
+- Project identity is obtained through ProjectContext.
+- The import system must not access Project Manager, Project Repository, or Project Storage directly.
+- Physical project resources must be resolved through appropriate infrastructure contracts.
+- Diagnostics and logs must not unnecessarily expose patient-identifying information.
+
+# 20. Pending Architectural Decisions
+
+The following topics require dedicated decisions or coordination with related architecture documents.
 
 | Topic | Required decision |
 |---|---|
-| Import transactions | Concrete commit and rollback mechanism across Scene integration |
+| Scene identity | Whether ImportContext requires scene_id when projects may contain multiple Scenes |
+| Import transactions | Concrete commit and rollback mechanism across Scene and project resources |
+| Concurrency | Behavior when concurrent imports target the same Scene |
 | Source persistence | Copying, referencing, and lifecycle of original source data |
 | DICOM privacy | Anonymization, sensitive metadata, and retention policy |
 | Provenance | Final metadata model and persistence requirements |
@@ -954,69 +1243,127 @@ The following topics require dedicated decisions or coordination with related ar
 | Cancellation | Detailed behavior during processing and commit |
 | Multiple imports | Batch behavior and partial failure policy |
 | Handler distribution | Future extension and plugin registration mechanism |
+| Dependency model | Whether `requires` is the canonical dependency mechanism and how it interacts with `enabled` |
+| Tag generation | Final division between definition-declared and Handler-produced tags |
+| Smile Template | Whether the representation is raster (`scalar_image_2d`) or vector (`vector_graphic`) |
+| Intraoral radiographs | Whether each exposure is an individual file or a `file_collection` |
+| Teeth dependency | Whether Teeth requires the Dental Implants module or a more appropriate capability |
+| Dental implant resources | Whether Resources is user-importable or an internal module asset |
+| VTK datasets | Which VTK dataset types are accepted by each relevant Handler |
 
-These topics must be resolved without weakening the architectural invariants established in this specification.
+These decisions must be resolved without weakening the architectural invariants established in this specification.
 
----
+# 21. Relationship to Other Architecture Documents
 
-## 21. Relationship to Other Architecture Documents
+This specification must be read together with:
 
-This document should be read together with:
+- `domain/project.md` — Project domain representation.
+- `domain/scene.md` — Scene and object membership.
+- Object and Datatype documentation — Geometric and domain object representations.
+- Application documentation — Application services, commands, events, and orchestration.
+- Infrastructure documentation — Storage, resource resolution, and persistence.
+- Workspace documentation — Active project context and runtime capabilities.
+- Geometry documentation — Geometric data processing and validation.
+- Imaging documentation — Image and volumetric data processing, when established.
+- TaskManager documentation — Asynchronous execution and cancellation.
+- Object Manager documentation — Object organization and presentation.
+- ADR documentation — Decisions governing persistence, transactions, concurrency, and data integrity.
 
-1. `domain/project.md` — Project domain representation.
-2. `domain/scene.md` — Scene and object membership.
-3. Object and Datatype documentation — geometric and domain object representations.
-4. Application documentation — application services, commands, events, and orchestration.
-5. Infrastructure documentation — storage, resource resolution, and persistence.
-6. Workspace documentation — active project context and runtime capabilities.
-7. Geometry documentation — geometric data processing and validation.
-8. TaskManager documentation — asynchronous execution and cancellation.
-9. Object Manager documentation — object organization and presentation.
-10. ADR documentation — decisions governing persistence, transactions, concurrency, and data integrity.
+# 22. Architectural Summary
 
----
+The Unified Import Window provides a centralized interface for importing external data into the active CranioZ project.
 
-## 22. Architectural Summary
+Its architecture separates user interaction, declarative definitions, handler discovery, processing, and Scene integration.
 
-The Unified Import Window provides a shared interface for importing external data into the active CranioZ project.
+The Workspace provides the active project context and runtime capabilities. The Unified Import Window collects the user's import intent and submits an ImportRequest through an application-level contract.
 
-Its architecture is based on independent responsibilities:
+Import Definitions declare available categories, subcategories, origins, source structures, expected representations, dependencies, and declarative tags.
 
-```text
-Workspace / Clinical Module
-          |
-          v
-Unified Import Window
-          |
-          | ImportRequest
-          v
-Import Application Service
-          |
-          ├── Import Registry
-          |       |
-          |       └── Import Definitions
-          |
-          ├── Import Handlers
-          |
-          ├── Geometry
-          |
-          ├── Scene
-          |
-          └── TaskManager
-                  |
-                  v
-              ImportResult
+The Import Registry validates definitions, evaluates dependencies, and resolves operational Handlers.
 
-Scene
-  |
-  | object membership, classification,
-  | geometric representation, and metadata
-  v
-Object Manager
-```
+The Import Application Service coordinates execution, validates results, merges metadata and tags, and performs transactional Scene integration.
+
+Import Handlers interpret their sources through appropriate Format Readers and invoke Geometry or Imaging capabilities as required.
+
+The Scene retains the resulting objects, classification, and provenance. The Object Manager organizes and presents the resulting Scene state.
 
 The architectural principle is:
 
-**The Workspace provides the active project context and runtime capabilities. The Unified Import Window collects the user's import intent and submits an ImportRequest. Import Definitions declare available options and requirements. The Import Registry resolves operational handlers. The Import Application Service coordinates execution and transactional Scene integration. Import Handlers process the source through Geometry. The Scene retains the resulting object, classification, and provenance. The Object Manager organizes and presents the resulting Scene state.**
+**One shared interface, declarative import definitions, explicit Handler registration, specialized data processing, and consistent Scene integration.**
 
-This structure provides a stable import interface, preserves clinical classification and data integrity, and allows CranioZ's import capabilities to expand progressively without fragmenting the application into numerous independent windows.
+This structure provides a stable foundation for progressively expanding CranioZ import capabilities without fragmenting the application into independent windows or coupling clinical classification to geometric processing.
+
+---
+
+# Appendix A — Canonical Import Taxonomy
+
+The following taxonomy establishes the proposed import catalog.
+
+Identifiers follow Section 5.2. The implementation order follows Section 18.
+
+## A.1. Categories and Subcategories
+
+| Category ID | Label | Subcategory ID | Label | Geometric Type | Source Types | Handler | Requires |
+|---|---|---|---|---|---|---|---|
+| `volume` | Volume | `dicom` | DICOM | scalar_volume | file_collection, directory | volume.dicom | — |
+| `volume` | Volume | `vti` | VTI | scalar_volume | file | volume.vti | — |
+| `volume` | Volume | `volume_other` | VTK, NRRD, NIfTI | scalar_volume | file | volume.other | — |
+| `radiographs` | Radiographs | `panoramic` | Panoramic | scalar_image_2d | file | radiographs.raster_image | — |
+| `radiographs` | Radiographs | `cephalometric` | Cephalometric | scalar_image_2d | file | radiographs.raster_image | — |
+| `radiographs` | Radiographs | `intraoral` | Intraoral | scalar_image_2d | file, file_collection | radiographs.raster_image | — |
+| `radiographs` | Radiographs | `reconstructed_panoramic` | Reconstructed Panoramic | scalar_image_2d | file | radiographs.reconstructed_image | module.tomography |
+| `radiographs` | Radiographs | `reconstructed_cephalometric` | Reconstructed Cephalometric | scalar_image_2d | file | radiographs.reconstructed_image | module.tomography |
+| `scans` | Scans | `arches` | Arches | mesh | file, file_collection | scans.mesh | — |
+| `scans` | Scans | `face_scan` | Face | mesh | file, file_collection | scans.mesh | — |
+| `scans` | Scans | `face_photogrammetry` | Face Photogrammetry | mesh | file_collection | scans.photogrammetry | module.photogrammetry |
+| `photographs` | Photographs | `face_photographs` | Face Photographs | scalar_image_2d | file, file_collection | photographs.raster_image | — |
+| `photographs` | Photographs | `intraoral_photographs` | Intraoral Photographs | scalar_image_2d | file, file_collection | photographs.raster_image | — |
+| `graphics` | Graphics | `smile_template` | Smile Template | pending | file | graphics.smile_template | — |
+| `meshes` | Meshes | `objects_3d` | 3D Objects | mesh | file, file_collection | meshes.mesh | — |
+| `meshes` | Meshes | `objects_3d_online` | 3D Objects (Online) | mesh | file, file_collection | meshes.mesh | module.online_library |
+| `teeth` | Teeth | `individual` | Individual Teeth | mesh | file, file_collection | teeth.individual | pending |
+| `dental_implants` | Dental Implants | `implants` | Dental Implants | mesh | file, file_collection | dental_implants.implants | module.dental_implants |
+| `dental_implants` | Dental Implants | `resources` | Resources | pending | pending | pending | module.dental_implants |
+| `facial_implants` | Facial Implants | `mandibular_angle` | Mandibular Angle | mesh | file, file_collection | facial_implants.mesh | module.facial_implants |
+| `facial_implants` | Facial Implants | `zygomatic` | Zygomatic | mesh | file, file_collection | facial_implants.mesh | module.facial_implants |
+| `facial_implants` | Facial Implants | `paranasal` | Paranasal | mesh | file, file_collection | facial_implants.mesh | module.facial_implants |
+| `facial_implants` | Facial Implants | `mento` | Mento | mesh | file, file_collection | facial_implants.mesh | module.facial_implants |
+
+**Note:** `origins` are intentionally omitted from this table for readability. The initial catalog uses `from_file`, except `objects_3d_online`, which additionally requires the future `online` origin. Its source types describe the content received after retrieval, not the origin itself.
+
+## A.2. Shared Handlers
+
+The following Handlers are intentionally shared across subcategories with equivalent processing behavior.
+
+| Handler | Subcategories |
+|---|---|
+| `radiographs.raster_image` | panoramic, cephalometric, intraoral |
+| `radiographs.reconstructed_image` | reconstructed_panoramic, reconstructed_cephalometric |
+| `scans.mesh` | arches, face_scan |
+| `photographs.raster_image` | face_photographs, intraoral_photographs |
+| `meshes.mesh` | objects_3d, objects_3d_online |
+| `facial_implants.mesh` | mandibular_angle, zygomatic, paranasal, mento |
+
+Shared Handlers process the source independently of clinical classification. The selected ImportContext and definition provide the appropriate classification and declarative metadata.
+
+## A.3. Implementation Order
+
+| Order | Category | Subcategory | Dependency |
+|---|---|---|---|
+| 1 | scans | arches | — |
+| 2 | volume | dicom | — |
+| 3A | radiographs | panoramic | — |
+| 3B | photographs | face_photographs | — |
+| 4 | meshes | objects_3d | — |
+| Later | radiographs | cephalometric, intraoral | After panoramic |
+| Later | photographs | intraoral_photographs | After face_photographs |
+| Later | graphics | smile_template | After photograph import foundation |
+| Later | scans | face_scan | After arches |
+| Later | volume | vti, volume_other | When appropriate |
+| Later | radiographs | reconstructed_panoramic, reconstructed_cephalometric | module.tomography |
+| Later | scans | face_photogrammetry | module.photogrammetry |
+| Later | teeth | individual | Dependency decision |
+| Later | dental_implants | implants, resources | module.dental_implants |
+| Later | facial_implants | All subcategories | module.facial_implants |
+| Later | meshes | objects_3d_online | module.online_library and online origin |
+

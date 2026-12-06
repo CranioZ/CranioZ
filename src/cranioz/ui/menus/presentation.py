@@ -37,6 +37,7 @@ class _MenuRow(QWidget):
         label: str,
         theme_service: ThemeService,
         icon_provider: IconProvider,
+        show_indicator: bool,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -50,6 +51,8 @@ class _MenuRow(QWidget):
         self._submenu_open = False
         self._checked = False
         self._shortcut_text = ""
+        self._default_label = label
+        self._indicator: QLabel | None = None
 
         tokens = theme_service.tokens()
         self.setObjectName(f"menu.item.{item.id}.row")
@@ -57,11 +60,17 @@ class _MenuRow(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        self._build_layout(item, label, tokens)
+        self._build_layout(item, label, tokens, show_indicator)
         self.setAccessibleName(label)
         self._apply_visual_state()
 
-    def _build_layout(self, item: MenuItemDef, label: str, tokens: ThemeTokens) -> None:
+    def _build_layout(
+        self,
+        item: MenuItemDef,
+        label: str,
+        tokens: ThemeTokens,
+        show_indicator: bool,
+    ) -> None:
         vertical_inset = max(2, tokens.spacing.xs // 2)
         outer_layout = QHBoxLayout(self)
         outer_layout.setContentsMargins(
@@ -86,14 +95,15 @@ class _MenuRow(QWidget):
         )
         layout.setSpacing(tokens.spacing.sm)
 
-        # Check/radio indicators have their own slot so they remain
-        # distinguishable from functional icons.
-        self._indicator = QLabel(self._surface)
-        self._indicator.setObjectName(f"menu.item.{item.id}.indicator")
-        self._indicator.setFixedWidth(tokens.spacing.md)
-        self._indicator.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._indicator.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        layout.addWidget(self._indicator)
+        if show_indicator:
+            # Check/radio indicators have their own slot so they remain
+            # distinguishable from functional icons.
+            self._indicator = QLabel(self._surface)
+            self._indicator.setObjectName(f"menu.item.{item.id}.indicator")
+            self._indicator.setFixedWidth(tokens.spacing.md)
+            self._indicator.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            self._indicator.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+            layout.addWidget(self._indicator)
 
         self._icon_slot = QLabel(self._surface)
         self._icon_slot.setObjectName(f"menu.item.{item.id}.icon")
@@ -128,6 +138,9 @@ class _MenuRow(QWidget):
     def set_state(self, state: MenuActionState) -> None:
         self._checked = state.checked
         self._shortcut_text = state.shortcut or ""
+        label = state.label or self._default_label
+        self._label.setText(label)
+        self.setAccessibleName(label)
         self.setEnabled(state.enabled)
         self._render_icon(IconState.DEFAULT if state.enabled else IconState.DISABLED)
         self._apply_visual_state()
@@ -191,7 +204,8 @@ class _MenuRow(QWidget):
             indicator = "\u2713"
         elif self._item_kind is MenuItemKind.RADIO and self._checked:
             indicator = "\u25cf"
-        self._indicator.setText(indicator)
+        if self._indicator is not None:
+            self._indicator.setText(indicator)
 
         if not self.isEnabled():
             background = "transparent"
@@ -300,25 +314,37 @@ class QtMenuPresenter:
 
         menu.aboutToShow.connect(lambda target=menu: self.refresh(target))
         menu.hovered.connect(lambda action, target=menu: self._on_hovered(target, action))
+        show_indicator = self._uses_indicator(composed.items)
 
         for item in composed.items:
             if item.kind is MenuItemKind.SEPARATOR:
                 menu.addSeparator()
             elif item.kind is MenuItemKind.SECTION:
-                self._add_section(menu, item)
+                self._add_section(menu, item, show_indicator=show_indicator)
             elif item.kind is MenuItemKind.SUBMENU:
-                self._add_submenu(menu, item, path)
+                self._add_submenu(
+                    menu,
+                    item,
+                    path,
+                    show_indicator=show_indicator,
+                )
             else:
-                self._add_action(menu, item)
+                self._add_action(menu, item, show_indicator=show_indicator)
         return menu
 
-    def _add_action(self, menu: QMenu, item: MenuItemDef) -> None:
+    def _add_action(
+        self,
+        menu: QMenu,
+        item: MenuItemDef,
+        *,
+        show_indicator: bool,
+    ) -> None:
         action_id = item.action_id
         if action_id is None:
             raise ValueError(f"action item {item.id!r} has no action_id")
         state = self._action_provider.state(action_id)
         label = self._translate(item.label_key, item.label_source)
-        row = self._make_row(item, label)
+        row = self._make_row(item, label, show_indicator=show_indicator)
         action = QWidgetAction(menu)
         action.setObjectName(f"menu.item.{item.id}")
         action.setText(label)
@@ -333,9 +359,15 @@ class QtMenuPresenter:
         self._bindings[menu].append(_ActionBinding(action=action, row=row, item=item))
         self._row_bindings[menu].append((action, row))
 
-    def _add_section(self, menu: QMenu, item: MenuItemDef) -> None:
+    def _add_section(
+        self,
+        menu: QMenu,
+        item: MenuItemDef,
+        *,
+        show_indicator: bool,
+    ) -> None:
         label = self._translate(item.label_key, item.label_source)
-        row = self._make_row(item, label)
+        row = self._make_row(item, label, show_indicator=show_indicator)
         action = QWidgetAction(menu)
         action.setObjectName(f"menu.item.{item.id}")
         action.setText(label)
@@ -349,6 +381,8 @@ class QtMenuPresenter:
         menu: QMenu,
         item: MenuItemDef,
         path: tuple[str, ...],
+        *,
+        show_indicator: bool,
     ) -> None:
         if item.target_menu_id is not None:
             child = self._build_menu(
@@ -360,7 +394,7 @@ class QtMenuPresenter:
             child = self._build_inline_menu(item, parent=menu, path=path)
 
         label = self._translate(item.label_key, item.label_source)
-        row = self._make_row(item, label)
+        row = self._make_row(item, label, show_indicator=show_indicator)
         action = QWidgetAction(menu)
         action.setObjectName(f"menu.item.{item.id}")
         action.setText(label)
@@ -388,24 +422,44 @@ class QtMenuPresenter:
         self._menus.append(menu)
         menu.aboutToShow.connect(lambda target=menu: self.refresh(target))
         menu.hovered.connect(lambda action, target=menu: self._on_hovered(target, action))
+        show_indicator = self._uses_indicator(item.children)
 
         for child in item.children:
             if child.kind is MenuItemKind.SEPARATOR:
                 menu.addSeparator()
             elif child.kind is MenuItemKind.SECTION:
-                self._add_section(menu, child)
+                self._add_section(menu, child, show_indicator=show_indicator)
             elif child.kind is MenuItemKind.SUBMENU:
-                self._add_submenu(menu, child, path)
+                self._add_submenu(
+                    menu,
+                    child,
+                    path,
+                    show_indicator=show_indicator,
+                )
             else:
-                self._add_action(menu, child)
+                self._add_action(menu, child, show_indicator=show_indicator)
         return menu
 
-    def _make_row(self, item: MenuItemDef, label: str) -> _MenuRow:
+    def _make_row(
+        self,
+        item: MenuItemDef,
+        label: str,
+        *,
+        show_indicator: bool,
+    ) -> _MenuRow:
         return _MenuRow(
             item=item,
             label=label,
             theme_service=self._theme_service,
             icon_provider=self._icon_provider,
+            show_indicator=show_indicator,
+        )
+
+    @staticmethod
+    def _uses_indicator(items: tuple[MenuItemDef, ...]) -> bool:
+        return any(
+            item.kind in (MenuItemKind.CHECKABLE, MenuItemKind.RADIO)
+            for item in items
         )
 
     def _invoke(self, action_id: str) -> None:

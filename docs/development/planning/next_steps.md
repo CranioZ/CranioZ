@@ -3,8 +3,8 @@
 **Document type:** Active execution handoff
 **Status:** Active
 **Active phase:** Phase 4B - Import & Visualization UI
-**Current task:** Slice 4B.3 - Unified Import Dialog (preparation)
-**Next task:** Slice 4B.3 - Delivery 4B.3.0 (shared progress surface and TaskManager binding)
+**Current task:** Slice 4B.3.0 - Shared progress surface and TaskManager binding
+**Next task:** Slice 4B.3.1 - Import contracts, definitions, registry, and StoredObject
 **Last updated:** 2026-12-06
 
 ## 1. Responsibility
@@ -35,6 +35,14 @@ respective ADRs and architecture documents.
   `editor_tab_bar_slice.md` now agree on the Delivery 4 status, the adopted
   Option B (concrete EditorCatalog), and the dialog path
   (`src/cranioz/ui/dialogs/workspace/`).
+- Slice 4B.3 scope has been revised after reconciling the Unified Import
+  Window specification with the current implementation. The first operational
+  import is `scans.arches` using STL/Mesh, followed by migration of the
+  existing DICOM path to `volume.dicom`. VTI and additional categories are
+  deferred.
+- The current import paths remain transitional: DICOM is handled directly by
+  `MainWindow`, STL is a debug command outside the Command System, and the
+  Object List import button emits a signal with no production receiver.
 - The current green full-suite baseline is 2301 passed, 2 skipped, 0 failed,
   with clean `ruff check`, `ruff format --check`, and `mypy src` results.
   Details are recorded in Section 4. Functional product blockers are not
@@ -46,25 +54,50 @@ respective ADRs and architecture documents.
 
 | Order | Work | State | Completion condition |
 |---|---|---|---|
-| 1 | Start Slice 4B.3, Unified Import Dialog | Next | Its slice plan and contracts are ready for implementation |
+| 1 | 4B.3.0 shared progress surface and TaskManager binding | Next | Non-modal progress surface covers running, cancelling, completed, failed, and cancelled states |
+| 2 | 4B.3.1 import contracts, definitions, registry, and StoredObject | Queued | Contracts and TOML registry tests pass; StoredObject carries display name, classification, and provenance without changing `get()` |
+| 3 | 4B.3.2 Unified Import Window | Queued | Dialog produces an immutable `ImportRequest` and contains no category-specific processing |
+| 4 | 4B.3.3 STL Mesh vertical slice | Queued | `scans.arches` imports through the shared service into store + Scene; Object List and 3D Viewport show the object; store/Scene atomicity and cancellation are tested |
+| 5 | 4B.3.4 DICOM migration | Queued | Existing synthetic-DICOM coverage moves to the shared service; MPR and 3D views show the imported Volume |
+| 6 | Begin 4B.4 Object Manager operations | Blocked by 4B.3 | Rename, delete, visibility, lock, grouping, copy/paste/duplicate use canonical metadata and Commands |
 
-### 3.1 Slice 4B.3 preparation
+### 3.1 Slice 4B.3 execution constraints
 
-The next roadmap item is the Unified Import Dialog, as defined in
-`implementation_plan.md` §8.1. The slice plan must be converted from that scope
-and must cover:
+The next roadmap item is the Unified Import Window, as defined in
+`implementation_plan.md` §8.1 and `import_objects_slice.md`. Execution must
+preserve this sequence:
 
-- Import categories and sources.
-- Dialog request/result contracts.
-- Per-category importer boundaries.
-- Scene and DomainObjectStore integration.
-- `TaskManager` progress, cancellation, and error handling.
-- Unit, UI, integration, and regression tests.
+- Shared progress surface before the import dialog.
+- Contracts, definitions, Registry, and canonical object records before any
+  handler.
+- Unified dialog before production wiring.
+- STL/Mesh end-to-end before DICOM migration.
+- DICOM migration before additional categories.
 
-The slice must start with the shared progress surface and the `TaskManager`
-binding required by import discovery. `ImportObjectsDialog` must not be
-implemented before that infrastructure exists (see the dialog architecture
-specification §10 and §15).
+`ImportObjectsDialog` must not be implemented before the shared progress
+surface exists. The dialog returns an immutable request; the Import Application
+Service performs validation, preparation through `TaskManager`, and a short
+GUI-thread commit through the Command System.
+
+The first operational definition must advertise only implemented formats. The
+initial Mesh path may advertise STL only; OBJ and PLY remain unavailable until
+readers and tests exist. VTI is not part of Slice 4B.3.
+
+Object classification must come from the selected category/subcategory, not
+from file extension or `isinstance(payload, Mesh|Volume)`. The Object List must
+consume a canonical read record rather than inspect arbitrary payload
+attributes.
+
+The commit must cover DomainObjectStore and Scene as one logical operation.
+Preparation failures and pre-commit cancellation leave both unchanged; a
+failed Scene addition must compensate the store insertion. Imported objects
+must trigger deterministic Editor, Object Manager, and View refresh after
+commit.
+
+Project-wide serialization of object payloads, classification, provenance,
+and source assets is not delivered by 4B.3. The slice must document that
+imports survive only for the active session until Phase 8 persistence work is
+implemented.
 
 The slice must preserve all Phase 4A imaging checks. Flow mutation,
 WorkflowEngine, PanelRegistry, and layout persistence remain Phase 5 work.
@@ -183,28 +216,25 @@ Option B and dialog-path documentation reconciliation	Resolved 2026-12-06	Sectio
 Duplicate Scene relationships are currently allowed	Deferred technical follow-up	scene.md section 14
 AddObjectToSceneHandler does not validate DomainObjectStore membership	Deferred technical follow-up	scene.md section 7
 RemoveObjectFromProjectCommand and handler are absent	Deferred technical follow-up	ADR-0008 section 2.3
+Existing DICOM and debug-STL import paths bypass the unified workflow	Planned for 4B.3.3 and 4B.3.4	import_objects_slice.md sections 2 and 4
+Object List import signal has no production receiver	Planned for 4B.3.3	ObjectListEditor integration
+Object classification, display name, and provenance are not canonical	Planned for 4B.3.1	StoredObject contract
+Object payload and metadata persistence is incomplete	Deferred to Phase 8	implementation_plan.md sections 8 and 12
+Views do not honor Scene transforms or per-object visibility	Deferred to 4B.3.4 / 4B.4	import_objects_slice.md section 4
+SceneBridge/VTKSceneRenderer remains a placeholder path	Deferred architectural consolidation	scene.md section 51; import_objects_slice.md
 test_scene_query_adapter.py remains a stub	Deferred test follow-up	Infrastructure tests
 Logs Monitor implementation	Deferred, unscheduled	monitor_logs.md
 Phase-level deferrals and their destinations are maintained only in
 implementation_plan.md.
 
 6. References
-Implementation roadmap
-
-Closed Phase 4B slice — Editor Tab Bar
-
-Dialog architecture
-
-Editor contracts
-
-Workspace contracts
-
-Widget catalog
-
-Testing standard
-
-Appearance architecture
-
-Logs Monitor specification
-
-Accepted ADRs
+- `implementation_plan.md`
+- `import_objects_slice.md`
+- `docs/architecture/import_objets/import_objects.md`
+- `docs/architecture/dialogs/dialogs.md`
+- `docs/architecture/scene/scene.md`
+- `docs/architecture/objects/objects.md`
+- `docs/architecture/objects/datatypes.md`
+- `docs/architecture/commands/commands.md`
+- `docs/development/planning/editor_tab_bar_slice.md`
+- Accepted ADRs
