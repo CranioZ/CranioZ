@@ -28,6 +28,8 @@ pytest.importorskip("vtkmodules.qt")
 from tests.conftest import make_icon_provider, make_theme_service
 
 from cranioz.application.scene.scene_query import InMemorySceneQuery
+from cranioz.domain.geometry.coordinate_frame import CoordinateFrame
+from cranioz.domain.geometry.mesh import Mesh
 from cranioz.domain.imaging.image_metadata import (
     ImageMetadata,
     ImageModality,
@@ -93,6 +95,21 @@ def _make_hu_volume() -> Volume:
             import_timestamp=datetime(2026, 1, 1, 12, 0, tzinfo=UTC),
         ),
         volume_id="volume-test-hu",
+    )
+
+
+def _make_mesh(offset: float) -> Mesh:
+    return Mesh(
+        vertices=np.array(
+            [
+                [offset, 0.0, 0.0],
+                [offset + 1.0, 0.0, 0.0],
+                [offset, 1.0, 0.0],
+            ],
+            dtype=np.float32,
+        ),
+        faces=np.array([[0, 1, 2]], dtype=np.uint32),
+        coordinate_frame=CoordinateFrame.identity(),
     )
 
 
@@ -243,3 +260,33 @@ def test_tomography_editor_viewport3d_uses_bone_for_hu_volume(qtbot) -> None:
     viewport = editor.views()[-1]
     assert isinstance(viewport, Viewport3DView)
     assert viewport.preset is get_preset("bone")
+
+
+@pytest.mark.qt
+@pytest.mark.integration
+def test_tomography_editor_shows_all_scene_meshes(qtbot) -> None:
+    mesh_a = _make_mesh(0.0)
+    mesh_b = _make_mesh(2.0)
+    store = DomainObjectStore()
+    store.add("mesh-a", mesh_a)
+    store.add("mesh-b", mesh_b)
+    scene_query = InMemorySceneQuery()
+    scene_query._add("mesh-a", object())
+    scene_query._add("mesh-b", object())
+
+    editor = TomographyEditor()
+    editor.initialize(_make_context(store, scene_query))
+    qtbot.addWidget(editor.content_widget())
+
+    viewport = editor.views()[-1]
+    assert isinstance(viewport, Viewport3DView)
+    assert len(viewport.meshes) == 2
+    assert viewport.meshes[0] is mesh_a
+    assert viewport.meshes[1] is mesh_b
+
+    scene_query._objects.pop("mesh-a")
+    store.remove("mesh-a")
+    editor.refresh_scene()
+
+    assert len(viewport.meshes) == 1
+    assert viewport.meshes[0] is mesh_b

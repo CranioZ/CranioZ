@@ -196,7 +196,7 @@ class _FakeRenderer:
 
 
 @pytest.fixture(autouse=True)
-def _patch_viewport_3d_view(monkeypatch: pytest.MonkeyPatch) -> None:
+def _patch_viewport_3d_view(monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: PLR0915
     """Disable VTK initialization for every test.
 
     The real ``Viewport3DView`` initializes VTK/OpenGL in its
@@ -212,8 +212,8 @@ def _patch_viewport_3d_view(monkeypatch: pytest.MonkeyPatch) -> None:
 
     * ``_ensure_pipeline`` creates a ``_FakeRenderer`` (the real one
       creates a ``vtkRenderer``).
-    * ``set_mesh`` populates ``_mesh`` and ``_mesh_actor`` and adds
-      the actor to the fake renderer.
+    * ``set_mesh`` and ``set_meshes`` populate ``_mesh``, ``_meshes``
+      and ``_mesh_actors`` and add the actors to the fake renderer.
     * ``set_volume`` populates ``_volume``, ``_volume_set``,
       ``_volume_actor`` and ``_preset`` and adds the volume to the
       fake renderer.
@@ -264,6 +264,35 @@ def _patch_viewport_3d_view(monkeypatch: pytest.MonkeyPatch) -> None:
         self._renderer.AddVolume(self._volume_actor)
         self._volume_attached = True
 
+    def _fake_set_meshes(self, meshes: Any) -> None:
+        """Mirror the real mesh reconciliation contract without VTK."""
+        mesh_sequence = tuple(meshes)
+        if any(mesh is None for mesh in mesh_sequence):
+            raise ValueError("Viewport3DView.set_meshes requires non-None Mesh values")
+
+        desired: dict[int, Any] = {}
+        for mesh in mesh_sequence:
+            desired.setdefault(id(mesh), mesh)
+
+        self._ensure_pipeline()
+        current: dict[int, tuple[Any, Any]] = getattr(self, "_mesh_actors", {})
+        for mesh_key, (_, actor) in current.items():
+            if mesh_key not in desired:
+                self._renderer.RemoveActor(actor)
+
+        reconciled: dict[int, tuple[Any, Any]] = {}
+        for mesh_key, mesh in desired.items():
+            if mesh_key in current:
+                reconciled[mesh_key] = current[mesh_key]
+            else:
+                actor = object()
+                self._renderer.AddActor(actor)
+                reconciled[mesh_key] = (mesh, actor)
+
+        self._mesh_actors = reconciled
+        self._meshes = tuple(desired.values())
+        self._mesh = self._meshes[-1] if self._meshes else None
+
     def _fake_set_mesh(self, mesh: Any) -> None:
         """Mirror the real ``set_mesh`` contract without VTK.
 
@@ -274,29 +303,24 @@ def _patch_viewport_3d_view(monkeypatch: pytest.MonkeyPatch) -> None:
            ``ValueError("Viewport3DView.set_mesh requires a non-None Mesh")``.
         2. Ensures the VTK pipeline exists (``_ensure_pipeline``), which
            creates ``self._renderer``.
-        3. Removes the previous mesh actor, adds the new one, and stores
-           ``_mesh_actor`` and ``_mesh``.
+        3. Reconciles the actor collection, retaining unchanged meshes,
+           removing stale meshes, and adding new meshes.
 
         The fake skips the actual ``vtkPolyData``/``vtkActor`` creation
         (no VTK) but mirrors steps 1-3 so that:
 
-        - ``has_mesh`` reflects the same state as production.
+        - ``has_mesh`` and ``meshes`` reflect the same state as production.
         - ``view.renderer`` is not None after the call.
         - ``set_mesh(None)`` raises ``ValueError`` like production.
         """
         if mesh is None:
             raise ValueError("Viewport3DView.set_mesh requires a non-None Mesh")
-        self._mesh = mesh
-        if getattr(self, "_mesh_actor", None) is None:
-            self._mesh_actor = object()
-        # The real set_mesh ensures the pipeline exists before adding
-        # the actor; mirror that so ``view.renderer`` is not None.
-        self._ensure_pipeline()
-        self._renderer.AddActor(self._mesh_actor)
+        _fake_set_meshes(self, (*getattr(self, "_meshes", ()), mesh))
 
     monkeypatch.setattr(Viewport3DView, "_ensure_pipeline", _fake_ensure_pipeline)
     monkeypatch.setattr(Viewport3DView, "set_volume", _fake_set_volume)
     monkeypatch.setattr(Viewport3DView, "set_mesh", _fake_set_mesh)
+    monkeypatch.setattr(Viewport3DView, "set_meshes", _fake_set_meshes)
 
     # Replace the properties so that reads match what the fake writes,
     # regardless of how the original class implements them.
@@ -318,7 +342,7 @@ def _patch_viewport_3d_view(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         Viewport3DView,
         "has_mesh",
-        property(lambda self: getattr(self, "_mesh_actor", None) is not None),
+        property(lambda self: bool(getattr(self, "_mesh_actors", {}))),
     )
     monkeypatch.setattr(
         Viewport3DView,

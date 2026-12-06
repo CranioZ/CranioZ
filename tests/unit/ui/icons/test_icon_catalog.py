@@ -44,7 +44,8 @@ def test_catalog_has_expected_count() -> None:
     # 60 canonical + 6 Professional + 9 shell + 5 window + 1 toggle
     # + 4 L.0.2 additions + 4 Home Page project/flow actions
     # + 5 Area Editor Tab Bar actions + 4 object-list sort actions
-    assert len(_DEFAULT_GLYPHS) == 104
+    # + 4 object-list property actions
+    assert len(_DEFAULT_GLYPHS) == 108
 
 
 def test_svg_catalog_names_have_unicode_fallbacks() -> None:
@@ -87,3 +88,16 @@ def test_object_list_sort_icons_use_editor_assets() -> None:
     assert {
         name: SVG_ICON_ASSETS[name].removeprefix("editors/left/objects/") for name in sort_icons
     } == sort_icons
+
+
+def test_object_list_property_icons_use_editor_assets() -> None:
+    property_icons = {
+        "object_list_lock": "lock.svg",
+        "object_list_unlock": "lock_open.svg",
+        "object_list_visibility_off": "visibility_off.svg",
+        "object_list_visibility_on": "visibility_on.svg",
+    }
+
+    assert {
+        name: SVG_ICON_ASSETS[name].removeprefix("editors/left/objects/") for name in property_icons
+    } == property_icons

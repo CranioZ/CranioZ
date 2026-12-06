@@ -36,9 +36,9 @@ class Viewport3DEditor(Editor):
         self._viewport = Viewport3DView(view_id=VIEWPORT_3D_VIEW_ID)
         self._context: EditorContext | None = None
         self._volume_object_id: str | None = None
-        self._mesh_object_id: str | None = None
+        self._mesh_object_ids: tuple[str, ...] = ()
         self._volume: Volume | None = None
-        self._mesh: Mesh | None = None
+        self._meshes: tuple[Mesh, ...] = ()
 
     # ----- Lifecycle -------------------------------------------------
 
@@ -60,7 +60,7 @@ class Viewport3DEditor(Editor):
         return self._viewport.content_widget()
 
     def refresh_scene(self) -> None:
-        """Reconcile the viewport with the Volume and Mesh present in the Scene."""
+        """Reconcile the viewport with the Volume and Meshes present in the Scene."""
         context = self._context
         if context is None:
             return
@@ -108,27 +108,25 @@ class Viewport3DEditor(Editor):
         store: DomainObjectStore,
         scene_query: SceneQuery,
     ) -> None:
-        resolved = self._resolve_last_mesh(store, scene_query)
-        if resolved is None:
-            if self._mesh is not None:
-                self._viewport.clear_mesh()
-                self._mesh = None
-                self._mesh_object_id = None
-            return
-
-        object_id, mesh = resolved
-        if object_id == self._mesh_object_id and mesh is self._mesh:
+        resolved = self._resolve_meshes(store, scene_query)
+        object_ids = tuple(object_id for object_id, _ in resolved)
+        meshes = tuple(mesh for _, mesh in resolved)
+        if (
+            object_ids == self._mesh_object_ids
+            and len(meshes) == len(self._meshes)
+            and all(mesh is cached for mesh, cached in zip(meshes, self._meshes, strict=True))
+        ):
             return
         try:
-            self._viewport.set_mesh(mesh)
+            self._viewport.set_meshes(meshes)
         except RuntimeError:
             _logger.warning(
-                "VTK is not available; Viewport3DEditor cannot render mesh %s",
-                object_id,
+                "VTK is not available; Viewport3DEditor cannot render %d meshes",
+                len(meshes),
             )
             return
-        self._mesh_object_id = object_id
-        self._mesh = mesh
+        self._mesh_object_ids = object_ids
+        self._meshes = meshes
 
     @staticmethod
     def _resolve_first_volume(
@@ -144,17 +142,18 @@ class Viewport3DEditor(Editor):
         return None
 
     @staticmethod
-    def _resolve_last_mesh(
+    def _resolve_meshes(
         store: DomainObjectStore,
         scene_query: SceneQuery,
-    ) -> tuple[str, Mesh] | None:
-        for object_id in reversed(scene_query.list_objects()):
+    ) -> tuple[tuple[str, Mesh], ...]:
+        resolved: list[tuple[str, Mesh]] = []
+        for object_id in scene_query.list_objects():
             if not store.contains(object_id):
                 continue
             candidate = store.get(object_id)
             if isinstance(candidate, Mesh):
-                return object_id, candidate
-        return None
+                resolved.append((object_id, candidate))
+        return tuple(resolved)
 
     # ----- Lifecycle (dispose) --------------------------------------
 
@@ -162,6 +161,6 @@ class Viewport3DEditor(Editor):
         super().dispose()
         self._context = None
         self._volume_object_id = None
-        self._mesh_object_id = None
+        self._mesh_object_ids = ()
         self._volume = None
-        self._mesh = None
+        self._meshes = ()
