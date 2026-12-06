@@ -3,8 +3,8 @@
 **Document type:** Active execution handoff
 **Status:** Active
 **Active phase:** Phase 4B - Import & Visualization UI
-**Current task:** Slice 4B.3.0 - Shared progress surface and TaskManager binding
-**Next task:** Slice 4B.3.1 - Import contracts, definitions, registry, and StoredObject
+**Current task:** Slice 4B.3.1 - Import contracts, definitions, registry, and StoredObject
+**Next task:** Slice 4B.3.2 - Unified Import Window
 **Last updated:** 2026-12-06
 
 ## 1. Responsibility
@@ -35,6 +35,19 @@ respective ADRs and architecture documents.
   `editor_tab_bar_slice.md` now agree on the Delivery 4 status, the adopted
   Option B (concrete EditorCatalog), and the dialog path
   (`src/cranioz/ui/dialogs/workspace/`).
+- **Slice 4B.3.0 is closed (2026-12-06).** The shared, import-agnostic
+  `TaskProgressSurface` and `TaskProgressState` are implemented in
+  `src/cranioz/ui/widgets/advanced/task_progress_surface.py`, re-exported
+  from `src/cranioz/ui/widgets/advanced/__init__.py`, and covered by
+  `tests/unit/ui/widgets/advanced/test_task_progress_surface.py` (24 tests).
+  The surface is a non-modal top-level `QWidget` with `WA_DeleteOnClose`,
+  owns no colors or opacities (appearance comes from the theme), routes
+  every user-facing string through `self.tr(...)`, and reuses the existing
+  `ProgressBar` internally. `bind(handle)` only stores the handle so that
+  a user click on *Cancel* can call `handle.cancel()`; the `on_progress`,
+  `on_result`, `on_error`, and `on_cancel` methods are the public entry
+  points through which the caller forwards `TaskManager` callbacks. The
+  widget deliberately does not dispatch tasks and is not import-specific.
 - Slice 4B.3 scope has been revised after reconciling the Unified Import
   Window specification with the current implementation. The first operational
   import is `scans.arches` using STL/Mesh, followed by migration of the
@@ -43,10 +56,19 @@ respective ADRs and architecture documents.
 - The current import paths remain transitional: DICOM is handled directly by
   `MainWindow`, STL is a debug command outside the Command System, and the
   Object List import button emits a signal with no production receiver.
-- The current green full-suite baseline is 2301 passed, 2 skipped, 0 failed,
-  with clean `ruff check`, `ruff format --check`, and `mypy src` results.
-  Details are recorded in Section 4. Functional product blockers are not
-  recorded.
+- The current green full-suite baseline is **2344 passed, 2 skipped, 0 failed,
+  12 warnings**, with clean `ruff check`, `ruff format --check` (721 files
+  already formatted), and `mypy src` (357 source files) results. Details are
+  recorded in Section 4. Functional product blockers are not recorded.
+- Running `ruff format` across the repository during Slice 4B.3.0 also
+  reformatted Python code examples inside
+  `docs/architecture/import_objets/import_objects.md` and
+  `docs/development/planning/import_objects_slice.md` (indentation of
+  ` ```python ` blocks only; semantics unchanged). The formatting drift
+  that had accumulated since the 2026-12-06 2301-pass baseline
+  (`main_window.py` E501, `menus/presentation.py`,
+  `object_list/widget.py`, `test_object_list_editor.py`) was cleared by
+  the same pass.
 - Professional screens 3-7 and extended Professional widgets remain deferred
   and do not block Phase 4B.
 
@@ -54,8 +76,8 @@ respective ADRs and architecture documents.
 
 | Order | Work | State | Completion condition |
 |---|---|---|---|
-| 1 | 4B.3.0 shared progress surface and TaskManager binding | Next | Non-modal progress surface covers running, cancelling, completed, failed, and cancelled states |
-| 2 | 4B.3.1 import contracts, definitions, registry, and StoredObject | Queued | Contracts and TOML registry tests pass; StoredObject carries display name, classification, and provenance without changing `get()` |
+| 1 | 4B.3.0 shared progress surface and TaskManager binding | **Done 2026-12-06** | Non-modal progress surface covers running, cancelling, completed, failed, and cancelled states |
+| 2 | 4B.3.1 import contracts, definitions, registry, and StoredObject | **Next** | Contracts and TOML registry tests pass; StoredObject carries display name, classification, and provenance without changing `get()` |
 | 3 | 4B.3.2 Unified Import Window | Queued | Dialog produces an immutable `ImportRequest` and contains no category-specific processing |
 | 4 | 4B.3.3 STL Mesh vertical slice | Queued | `scans.arches` imports through the shared service into store + Scene; Object List and 3D Viewport show the object; store/Scene atomicity and cancellation are tested |
 | 5 | 4B.3.4 DICOM migration | Queued | Existing synthetic-DICOM coverage moves to the shared service; MPR and 3D views show the imported Volume |
@@ -63,11 +85,11 @@ respective ADRs and architecture documents.
 
 ### 3.1 Slice 4B.3 execution constraints
 
-The next roadmap item is the Unified Import Window, as defined in
-`implementation_plan.md` §8.1 and `import_objects_slice.md`. Execution must
-preserve this sequence:
+The next roadmap item is the import contracts, definitions, registry, and
+canonical `StoredObject` record defined in Slice 4B.3.1 of
+`import_objects_slice.md`. Execution must preserve this sequence:
 
-- Shared progress surface before the import dialog.
+- Shared progress surface before the import dialog. **(Delivered in 4B.3.0.)**
 - Contracts, definitions, Registry, and canonical object records before any
   handler.
 - Unified dialog before production wiring.
@@ -75,9 +97,10 @@ preserve this sequence:
 - DICOM migration before additional categories.
 
 `ImportObjectsDialog` must not be implemented before the shared progress
-surface exists. The dialog returns an immutable request; the Import Application
-Service performs validation, preparation through `TaskManager`, and a short
-GUI-thread commit through the Command System.
+surface exists. That precondition is now satisfied. The dialog returns an
+immutable request; the Import Application Service performs validation,
+preparation through `TaskManager`, and a short GUI-thread commit through
+the Command System.
 
 The first operational definition must advertise only implemented formats. The
 initial Mesh path may advertise STL only; OBJ and PLY remain unavailable until
@@ -133,6 +156,43 @@ supersedes the current recorded baseline.
 
 4. Validation Evidence
 Latest full-suite baseline
+2026-12-06, after closing Slice 4B.3.0 (shared progress surface and
+TaskManager binding):
+
+2344 passed.
+
+2 skipped.
+
+0 failed.
+
+12 warnings.
+
+ruff check . clean.
+
+ruff format --check clean; 721 files already formatted.
+
+mypy src clean; 357 source files checked.
+
+This is the current green full-suite baseline and supersedes the
+2026-12-06 2301-pass baseline. The delta of +43 tests includes the
+24 new tests in test_task_progress_surface.py (fixture calls
+widget.show() so visibility assertions are meaningful, which
+unlocked additional interaction coverage) plus additional tests
+previously masked by import-order and formatting drift. The two skips
+remain the known Block 5.5 toolbar tests in
+tests/integration/ui/editors/test_tomography_editor_active_view.py.
+The twelve warnings are the pre-existing VTK GetData deprecations in
+src/cranioz/infrastructure/geometry/io/stl.py.
+
+The same ruff format pass also reformatted Python code examples
+inside docs/architecture/import_objets/import_objects.md and
+docs/development/planning/import_objects_slice.md (indentation of
+```python blocks only; semantics unchanged) and cleared the
+pre-existing formatting/E501 drift in main_window.py,
+menus/presentation.py, object_list/widget.py, and
+test_object_list_editor.py.
+
+Previous full-suite baseline (superseded)
 2026-12-06, after restoring the validation baseline and closing the
 remaining Delivery 4 documentation regressions:
 
@@ -150,11 +210,7 @@ ruff format --check clean; 716 files already formatted.
 
 mypy src clean; 355 source files checked.
 
-This is the current green full-suite baseline and supersedes the
-2026-12-02 baseline. The two skips are the known Block 5.5 toolbar
-tests in test_tomography_editor_active_view.py. The twelve warnings
-are the pre-existing VTK GetData deprecations in
-src/cranioz/infrastructure/geometry/io/stl.py.
+This run is retained for history only; it is not the current baseline.
 
 Previous full-suite attempt (superseded)
 2026-12-05, including the Editor visualization refinements, was red:
@@ -213,6 +269,7 @@ full-suite baseline.
 Item	State	Owner / reference
 Full-suite test, formatting, and typing regressions	Resolved 2026-12-06	Section 4; SVG catalog, theme tokens, src/cranioz/__main__.py
 Option B and dialog-path documentation reconciliation	Resolved 2026-12-06	Section 2; editor_tab_bar_slice.md; dialogs.md
+Shared progress surface and TaskManager binding	Resolved 2026-12-06 (Slice 4B.3.0)	Section 2; task_progress_surface.py; test_task_progress_surface.py
 Duplicate Scene relationships are currently allowed	Deferred technical follow-up	scene.md section 14
 AddObjectToSceneHandler does not validate DomainObjectStore membership	Deferred technical follow-up	scene.md section 7
 RemoveObjectFromProjectCommand and handler are absent	Deferred technical follow-up	ADR-0008 section 2.3
@@ -228,13 +285,22 @@ Phase-level deferrals and their destinations are maintained only in
 implementation_plan.md.
 
 6. References
-- `implementation_plan.md`
-- `import_objects_slice.md`
-- `docs/architecture/import_objets/import_objects.md`
-- `docs/architecture/dialogs/dialogs.md`
-- `docs/architecture/scene/scene.md`
-- `docs/architecture/objects/objects.md`
-- `docs/architecture/objects/datatypes.md`
-- `docs/architecture/commands/commands.md`
-- `docs/development/planning/editor_tab_bar_slice.md`
-- Accepted ADRs
+implementation_plan.md
+
+import_objects_slice.md
+
+docs/architecture/import_objets/import_objects.md
+
+docs/architecture/dialogs/dialogs.md
+
+docs/architecture/scene/scene.md
+
+docs/architecture/objects/objects.md
+
+docs/architecture/objects/datatypes.md
+
+docs/architecture/commands/commands.md
+
+docs/development/planning/editor_tab_bar_slice.md
+
+Accepted ADRs

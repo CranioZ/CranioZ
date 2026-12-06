@@ -606,11 +606,7 @@ def test_object_context_menu_contains_required_actions_and_shortcuts(qtbot) -> N
         "object_list.object.boolean",
     )
     menu.aboutToShow.emit()
-    actions = [
-        action
-        for action in menu.actions()
-        if isinstance(action, QWidgetAction)
-    ]
+    actions = [action for action in menu.actions() if isinstance(action, QWidgetAction)]
     assert tuple(action.data() for action in actions) == expected_action_ids
     assert sum(not isinstance(action, QWidgetAction) for action in menu.actions()) == 4
     assert all(not action.isEnabled() for action in actions)
