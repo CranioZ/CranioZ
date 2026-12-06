@@ -3,9 +3,9 @@
 **Document type:** Active execution handoff
 **Status:** Active
 **Active phase:** Phase 4B - Import & Visualization UI
-**Current task:** Close Delivery 4
+**Current task:** Restore the validation baseline and close Delivery 4
 **Next task:** Slice 4B.3 - Unified Import Dialog
-**Last updated:** 2026-12-03
+**Last updated:** 2026-12-05
 
 ## 1. Responsibility
 
@@ -24,9 +24,15 @@ respective ADRs and architecture documents.
 - Workspace/Editor integration, the Editor Tab Bar, maximization, duplicate
   splits, EditorCatalog, selection dialogs, AddEditorDialog, and the Area `+`
   integration are implemented.
-- Delivery 4 is not closed because a new full-suite baseline and the remaining
-  Delivery 4 documentation reconciliation are pending.
-- No implementation blocker is currently recorded.
+- Integrated Editor refinements now include a canonical Scene-connected
+  standalone 3D viewport, an Object List with display properties and responsive
+  compact/expanded layouts, and double-click expansion of an MPR or 3D view to
+  fill the tomography Editor, restoring the previous 2x2 layout on the second
+  double-click.
+- Delivery 4 is not closed because the current full suite is red and the
+  remaining Delivery 4 documentation reconciliation is pending.
+- The current full-suite attempt has 3 failing tests, 46 files requiring Ruff
+  formatting, and 1 mypy error. Functional product blockers are not recorded.
 - Professional screens 3-7 and extended Professional widgets remain deferred
   and do not block Phase 4B.
 
@@ -34,10 +40,11 @@ respective ADRs and architecture documents.
 
 | Order | Work | State | Completion condition |
 |---|---|---|---|
-| 1 | Run the complete validation suite | Ready | Ruff, formatting, mypy, and the full pytest suite pass |
-| 2 | Reconcile Delivery 4 documentation | Ready | Slice decision and path references match the implemented Option B design |
-| 3 | Close Delivery 4 | Blocked by 1-2 | Verified results and documentation are recorded |
-| 4 | Start Slice 4B.3, Unified Import Dialog | Next | Its slice plan and contracts are ready for implementation |
+| 1 | Fix the current validation regressions | Ready | The 3 failing tests, Ruff formatting, and mypy error are resolved |
+| 2 | Run the complete validation suite | Blocked by 1 | Ruff, formatting, mypy, and the full pytest suite pass |
+| 3 | Reconcile Delivery 4 documentation | Ready | Slice decision and path references match the implemented Option B design |
+| 4 | Close Delivery 4 | Blocked by 2-3 | Verified results and documentation are recorded |
+| 5 | Start Slice 4B.3, Unified Import Dialog | Next | Its slice plan and contracts are ready for implementation |
 
 ### 3.1 Full validation
 
@@ -50,8 +57,27 @@ Run from the repository root:
 .venv\Scripts\python.exe -m pytest -q
 ```
 
-If a check fails, fix the relevant code or test, then rerun the complete
-sequence. Do not describe focused validation as a full-suite baseline.
+The 2026-12-05 attempt is not green:
+
+- pytest: 2298 passed, 3 failed, 2 skipped.
+- `ruff check .`: clean.
+- `ruff format --check`: 46 files would be reformatted.
+- `mypy src`: 1 error in `src/cranioz/__main__.py`.
+
+The pytest failures are:
+
+- `test_catalog_assets_are_source_recolorable`: at least one registered SVG
+  asset uses a literal fill instead of `currentColor`.
+- `test_toolbar_and_popover_opacity_are_theme_invariant` and
+  `test_top_bar_opacity_is_subtle_but_visible`: the dark top-bar opacity is
+  `0.27`, while the accepted tests require the theme-invariant value `0.85`.
+
+The mypy error reports that `QCoreApplication` has no `setWindowIcon` attribute
+at the window-icon initialization in `src/cranioz/__main__.py`.
+
+If a check fails, fix the relevant source, test, or contract, then rerun the
+complete sequence. Do not describe focused validation or a red run as a green
+full-suite baseline.
 
 On success:
 
@@ -102,7 +128,22 @@ WorkflowEngine, PanelRegistry, and layout persistence remain Phase 5 work.
 
 ## 4. Validation Evidence
 
-### Last full-suite baseline
+### Latest full-suite attempt
+
+2026-12-05, including the recent Editor visualization refinements:
+
+- 2298 passed.
+- 3 failed.
+- 2 skipped.
+- 12 warnings.
+- `ruff check .` clean.
+- `ruff format --check` not clean; 46 files would be reformatted.
+- `mypy src` not clean; 1 error.
+
+This run replaces the previous test count as the latest execution evidence, but
+it is not a green baseline.
+
+### Last green full-suite baseline
 
 2026-12-02, before the dialog foundation:
 
@@ -130,6 +171,7 @@ not replace the pending full-suite baseline.
 
 | Item | State | Owner / reference |
 |---|---|---|
+| Full-suite test, formatting, and typing regressions | Ready | Section 3.1; SVG catalog, theme tokens, `src/cranioz/__main__.py` |
 | Option B and dialog-path documentation reconciliation | Ready | Section 3.2; `editor_tab_bar_slice.md`; `dialogs.md` |
 | Duplicate Scene relationships are currently allowed | Deferred technical follow-up | `scene.md` section 14 |
 | `AddObjectToSceneHandler` does not validate DomainObjectStore membership | Deferred technical follow-up | `scene.md` section 7 |

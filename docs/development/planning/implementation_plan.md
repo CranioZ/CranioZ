@@ -3,7 +3,7 @@
 **Document type:** Authoritative implementation roadmap
 **Status:** Living document
 **Scope:** Phased implementation of CranioZ, from foundation to release
-**Last updated:** 2026-12-03
+**Last updated:** 2026-12-05
 
 ## 1. Purpose and Authority
 
@@ -112,13 +112,19 @@ The Workspace/Editor portion of Phase 4B has delivered Editor attach/detach,
 Area stack management, the Editor Tab Bar, active-state synchronization,
 workspace and Editor maximization, duplicate splits, and sizing refinements.
 The EditorCatalog, shared selection dialog, AddEditorDialog, and Area `+`
-integration are implemented. Delivery closure still requires a new full-suite
-validation baseline and documentation reconciliation.
+integration are implemented. Editor integration also now includes a canonical
+Scene-connected standalone 3D viewport, Object List display properties with
+responsive compact/expanded layouts, and double-click expansion of an MPR or 3D
+view to fill the tomography Editor while preserving the previous 2x2 layout.
+Delivery closure still requires restoration of a green full-suite baseline and
+documentation reconciliation.
 
-The last recorded full-suite baseline before that dialog work is from
+The last green full-suite baseline before that dialog work is from
 2026-12-02: 2123 passed, 2 skipped, with clean `ruff` and `mypy` results.
-Later focused validations are current evidence but do not replace a full-suite
-baseline. The immediate queue and latest evidence live in `next_steps.md`.
+The latest full-suite attempt on 2026-12-05 completed with 2298 passed, 3 failed,
+and 2 skipped. It also found 46 files requiring Ruff formatting and one mypy
+error. This is current evidence but not a green baseline. The immediate queue,
+failure details, and validation evidence live in `next_steps.md`.
 
 The remaining Professional screens and their extended widgets are deferred and
 do not block Phase 4B or Phase 5.
@@ -245,11 +251,11 @@ visualization workflows without regressing Phase 4A.
 
 | Slice | Scope | Status |
 |---|---|---|
-| 4B.1 Workspace/Editor integration | Attach/detach, tabs, stack, maximize, split, sizing | Complete |
-| 4B.2 Editor catalog and selection | EditorCatalog, shared selection dialog, AddEditorDialog, Area `+` | Implemented; closure pending |
+| 4B.1 Workspace/Editor integration | Attach/detach, tabs, stack, maximize, split, sizing, Scene-connected 3D viewport, responsive Object List, active-view expansion | Complete in slice scope; suite re-verification pending |
+| 4B.2 Editor catalog and selection | EditorCatalog, shared selection dialog, AddEditorDialog, Area `+` | Implemented; closure blocked by validation and documentation |
 | 4B.3 Unified Import Dialog | ImportManager, categories, sources, preview, per-category importers | Planned |
 | 4B.4 Resource management | Preview, metadata, selection, Scene/project ownership | Planned |
-| 4B.5 Viewer layouts | 1x1, 2x2, 3x3, editable grids, panoramic/ATM layouts | Planned |
+| 4B.5 Viewer layouts | 1x1, 2x2, 3x3, editable grids, panoramic/ATM layouts | In progress; 2x2/active-view toggle delivered |
 | 4B.6 Visualization tools | 2D and 3D measurement, navigation, ROI, LUT, preset tools | Planned |
 | 4B.7 Clinical visualization | HU transfer functions, orientation badges, status, lifecycle | Planned |
 
@@ -271,7 +277,8 @@ selection and preview; Scene and DomainObjectStore integration; and
 - UI text and appearance use the i18n and theme infrastructure.
 - The full validation suite and documentation satisfy the Definition of Done.
 
-**Status:** In progress. Delivery 4 closure is the current milestone.
+**Status:** In progress. Delivery 4 closure is the current milestone and is
+blocked by the current test, formatting, typing, and documentation work.
 
 ## 9. Phase 5 - Clinical Flows & Panel Registry
 
