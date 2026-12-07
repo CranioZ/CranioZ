@@ -1,0 +1,114 @@
+"""Tree widget for selecting import categories and subcategories.
+
+This component consumes only the available categories and subcategories
+provided by `ImportRegistry`. It does not evaluate business rules
+(such as `enabled` or `requires`) on its own.
+"""
+
+from __future__ import annotations
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QHeaderView, QTreeWidget, QTreeWidgetItem, QWidget
+
+from cranioz.application.importing.contracts import CategoryId, SubcategoryId
+from cranioz.application.importing.registry import ImportRegistry
+from cranioz.infrastructure.i18n.translation_service import TranslationService
+
+_CAT_ID_ROLE = Qt.ItemDataRole.UserRole
+_SUB_ID_ROLE = Qt.ItemDataRole.UserRole + 1
+
+
+class ImportCategoryTree(QTreeWidget):
+    """Displays importable categories and subcategories."""
+
+    # Emits (category_id, subcategory_id) or (None, None) if nothing is selected
+    selection_changed = Signal(object, object)
+
+    def __init__(
+        self,
+        registry: ImportRegistry,
+        translation_service: TranslationService | None = None,
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self._registry = registry
+        self._tr_service = translation_service
+
+        self.setHeaderHidden(True)
+        self.header().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        self.setSelectionMode(QTreeWidget.SelectionMode.SingleSelection)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+
+        self.itemSelectionChanged.connect(self._on_selection_changed)
+        self._populate()
+
+    def _populate(self) -> None:
+        """Populates the tree with categories and subcategories."""
+        self.clear()
+        for category in self._registry.categories():
+            cat_item = QTreeWidgetItem(self)
+            cat_item.setText(0, self._tr(f"import_dialog.categories.{category.id}", category.label))
+            cat_item.setData(0, _CAT_ID_ROLE, category.id)
+            cat_item.setFlags(cat_item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
+
+            for sub in self._registry.available_subcategories(category.id):
+                sub_item = QTreeWidgetItem(cat_item)
+                sub_item.setText(
+                    0,
+                    self._tr(
+                        f"import_dialog.subcategories.{category.id}.{sub.id}",
+                        sub.label,
+                    ),
+                )
+                sub_item.setData(0, _CAT_ID_ROLE, category.id)
+                sub_item.setData(0, _SUB_ID_ROLE, sub.id)
+
+            cat_item.setExpanded(True)
+
+    def _on_selection_changed(self) -> None:
+        items = self.selectedItems()
+        if not items:
+            self.selection_changed.emit(None, None)
+            return
+
+        item = items[0]
+        cat_id = item.data(0, _CAT_ID_ROLE)
+        sub_id = item.data(0, _SUB_ID_ROLE)
+
+        if sub_id is not None:
+            self.selection_changed.emit(CategoryId(cat_id), SubcategoryId(sub_id))
+        else:
+            self.selection_changed.emit(None, None)
+
+    def _tr(self, key: str, source: str) -> str:
+        if self._tr_service is None:
+            return source
+        return self._tr_service.tr(key, source)
+
+    def retranslate_ui(self) -> None:
+        """Updates texts while preserving the current selection."""
+        selected = self.selectedItems()
+        sel_cat = selected[0].data(0, _CAT_ID_ROLE) if selected else None
+        sel_sub = selected[0].data(0, _SUB_ID_ROLE) if selected else None
+
+        self._populate()
+
+        # Restores the previous selection if it still exists
+        if sel_cat and sel_sub:
+            self._restore_selection(sel_cat, sel_sub)
+
+    def _restore_selection(self, cat_id: str, sub_id: str) -> None:
+        for i in range(self.topLevelItemCount()):
+            cat_item = self.topLevelItem(i)
+            if cat_item is None or cat_item.data(0, _CAT_ID_ROLE) != cat_id:
+                continue
+            for j in range(cat_item.childCount()):
+                sub_item = cat_item.child(j)
+                if sub_item is not None and sub_item.data(0, _SUB_ID_ROLE) == sub_id:
+                    self.setCurrentItem(sub_item)
+                    return
+
+    def reset_selection(self) -> None:
+        """Clears the current selection."""
+        self.clearSelection()
+        self.selection_changed.emit(None, None)

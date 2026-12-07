@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 
 from PySide6.QtCore import QEvent, Qt
-from PySide6.QtGui import QFontDatabase, QTextOption
+from PySide6.QtGui import QFont, QFontDatabase, QTextOption
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -60,6 +60,19 @@ class LogsDialog(QDialog):
         self._tab_buttons: dict[str, QPushButton] = {}
         self._watermark = 0
 
+        self._configure_window(icon_provider)
+        content = self._build_main_area()
+        button_layout = self._build_controls_bar()
+
+        root_layout = QVBoxLayout(self)
+        root_layout.setContentsMargins(12, 12, 12, 12)
+        root_layout.setSpacing(8)
+        root_layout.addWidget(content, 1)
+        root_layout.addLayout(button_layout)
+
+        self._bind_events_and_load()
+
+    def _configure_window(self, icon_provider: IconProvider | None) -> None:
         self.setObjectName("cranioz.logs_dialog")
         self.setWindowTitle("CranioZ \u2014 Logs Monitor")
         self.setWindowModality(Qt.WindowModality.NonModal)
@@ -69,11 +82,13 @@ class LogsDialog(QDialog):
         if icon_provider is not None:
             self.setWindowIcon(icon_provider.icon("window_maximize"))
 
+    def _build_main_area(self) -> QWidget:
         content = QWidget(self)
         self._tab_nav = QWidget(content)
         self._tab_nav.setObjectName("cranioz.logs_dialog.tab_nav")
         self._tab_nav.setMinimumWidth(180)
         self._tab_nav.setMaximumWidth(220)
+
         nav_layout = QVBoxLayout(self._tab_nav)
         nav_layout.setContentsMargins(0, 0, 0, 0)
         nav_layout.setSpacing(4)
@@ -86,27 +101,7 @@ class LogsDialog(QDialog):
 
         fixed_font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
         for index, tab in enumerate(TAB_NAMES):
-            button = QPushButton(self._tr(_tab_key(tab), tab), self._tab_nav)
-            button.setObjectName(f"cranioz.logs_dialog.tab.{_object_slug(tab)}")
-            button.setProperty("role", "logs-tab")
-            button.setCheckable(True)
-            button.setSizePolicy(
-                QSizePolicy.Policy.Expanding,
-                QSizePolicy.Policy.Fixed,
-            )
-            self._tab_group.addButton(button, index)
-            nav_layout.addWidget(button)
-            self._tab_buttons[tab] = button
-
-            editor = QPlainTextEdit(self._pages)
-            editor.setObjectName(f"cranioz.logs_dialog.editor.{_object_slug(tab)}")
-            editor.setReadOnly(True)
-            editor.setUndoRedoEnabled(False)
-            editor.setWordWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
-            editor.setMaximumBlockCount(LOG_BUFFER_CAPACITY)
-            editor.setFont(fixed_font)
-            self._editors[tab] = editor
-            self._pages.addWidget(editor)
+            self._add_tab_and_editor(index, tab, nav_layout, fixed_font)
 
         nav_layout.addStretch(1)
         self._tab_group.idClicked.connect(self._on_tab_clicked)
@@ -118,7 +113,38 @@ class LogsDialog(QDialog):
         content_layout.setSpacing(8)
         content_layout.addWidget(self._tab_nav)
         content_layout.addWidget(self._pages, 1)
+        return content
 
+    def _add_tab_and_editor(
+        self,
+        index: int,
+        tab: str,
+        nav_layout: QVBoxLayout,
+        fixed_font: QFont,
+    ) -> None:
+        button = QPushButton(self._tr(_tab_key(tab), tab), self._tab_nav)
+        button.setObjectName(f"cranioz.logs_dialog.tab.{_object_slug(tab)}")
+        button.setProperty("role", "logs-tab")
+        button.setCheckable(True)
+        button.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Fixed,
+        )
+        self._tab_group.addButton(button, index)
+        nav_layout.addWidget(button)
+        self._tab_buttons[tab] = button
+
+        editor = QPlainTextEdit(self._pages)
+        editor.setObjectName(f"cranioz.logs_dialog.editor.{_object_slug(tab)}")
+        editor.setReadOnly(True)
+        editor.setUndoRedoEnabled(False)
+        editor.setWordWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
+        editor.setMaximumBlockCount(LOG_BUFFER_CAPACITY)
+        editor.setFont(fixed_font)
+        self._editors[tab] = editor
+        self._pages.addWidget(editor)
+
+    def _build_controls_bar(self) -> QHBoxLayout:
         self._word_wrap_checkbox = QCheckBox(self)
         self._word_wrap_checkbox.setObjectName("cranioz.logs_dialog.word_wrap")
         self._word_wrap_checkbox.setChecked(_WORD_WRAP_DEFAULT)
@@ -139,13 +165,9 @@ class LogsDialog(QDialog):
         button_layout.addWidget(self._word_wrap_checkbox)
         button_layout.addWidget(self._copy_button)
         button_layout.addWidget(self._exit_button)
+        return button_layout
 
-        root_layout = QVBoxLayout(self)
-        root_layout.setContentsMargins(12, 12, 12, 12)
-        root_layout.setSpacing(8)
-        root_layout.addWidget(content, 1)
-        root_layout.addLayout(button_layout)
-
+    def _bind_events_and_load(self) -> None:
         self._set_word_wrap(self._word_wrap_checkbox.isChecked())
         self._handler.record_logged.connect(
             self._on_record,

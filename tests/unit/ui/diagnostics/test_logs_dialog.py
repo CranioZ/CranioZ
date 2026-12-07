@@ -119,8 +119,7 @@ def test_word_wrap_checkbox_controls_all_editors(qtbot: QtBot) -> None:
     QTest.mouseClick(checkbox, Qt.MouseButton.LeftButton)
 
     assert all(
-        dialog.editor(tab).lineWrapMode() is QPlainTextEdit.LineWrapMode.NoWrap
-        for tab in TAB_NAMES
+        dialog.editor(tab).lineWrapMode() is QPlainTextEdit.LineWrapMode.NoWrap for tab in TAB_NAMES
     )
 
     QTest.mouseClick(checkbox, Qt.MouseButton.LeftButton)

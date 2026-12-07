@@ -609,7 +609,12 @@ def test_lifecycle_logs_project_ids_without_patient_metadata(
             project_name="Sensitive project name",
             patient_display_name="Sensitive patient name",
         )
-        manager.open_project(_ACTOR, ProjectId("p-001"), workflow_id="orthognathic")
+        manager.open_project(
+            _ACTOR,
+            ProjectId("p-001"),
+            workflow_id="orthognathic",
+            workflow_config={},
+        )
         manager.close_project(_ACTOR, ProjectId("p-001"))
         manager.delete_project(_ACTOR, ProjectId("p-001"))
 
