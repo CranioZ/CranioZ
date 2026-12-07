@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections import defaultdict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -66,6 +67,8 @@ from cranioz.ui.theme.service import ThemeService
 
 if TYPE_CHECKING:
     from cranioz.application.commands.dispatcher import CommandDispatcher
+
+_logger = logging.getLogger(__name__)
 
 _OBJECT_ID_ROLE = int(Qt.ItemDataRole.UserRole)
 _VISIBILITY_ROLE = _OBJECT_ID_ROLE + 1
@@ -476,6 +479,7 @@ class ObjectListWidget(QWidget):
         """Rebuild the list from the current Scene membership."""
         selected_id = self.selected_object_id()
         self._render(selected_id)
+        _logger.debug("Object Manager refreshed: object_count=%d", len(self._items_by_object_id))
 
     def selected_object_id(self) -> str | None:
         item = self._tree.currentItem()
@@ -512,6 +516,7 @@ class ObjectListWidget(QWidget):
         if self._sort_mode is mode:
             return
         self._sort_mode = mode
+        _logger.info("Object Manager sort changed: mode=%s", mode.value)
         for action_mode, action in self._fallback_sort_actions.items():
             action.setChecked(action_mode is mode)
         self._render(self.selected_object_id())
@@ -599,6 +604,7 @@ class ObjectListWidget(QWidget):
         return header
 
     def _request_import(self) -> None:
+        _logger.info("Object Manager import requested")
         self.import_requested.emit()
 
     def _make_tool_button(
@@ -1005,8 +1011,14 @@ class ObjectListWidget(QWidget):
         return value if isinstance(value, bool) else None
 
     def _invoke_context_action(self, action: ObjectContextAction) -> None:
-        if self.selected_object_id() is None:
+        object_id = self.selected_object_id()
+        if object_id is None:
             return
+        _logger.info(
+            "Object Manager action requested: action_id=%s object_id=%s",
+            action.action_id,
+            object_id,
+        )
         QMessageBox.information(
             self,
             self._context_action_label(action),

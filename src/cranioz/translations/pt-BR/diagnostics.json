@@ -13,7 +13,15 @@
       "message": "Sair",
       "description": "Monitor de logs: ocultar a janela de diagnóstico."
     },
+    "word_wrap": {
+      "message": "Quebra automática da linha",
+      "description": "Monitor de logs: quebrar linhas longas conforme a largura disponível."
+    },
     "tab": {
+      "all_logs": {
+        "message": "Todos os logs",
+        "description": "Monitor de logs: todos os registros da aplicação."
+      },
       "boot": {
         "message": "Inicialização",
         "description": "Monitor de logs: inicialização da aplicação."

@@ -86,6 +86,7 @@ class DicomSeriesReader:
         path = Path(path).expanduser()
         if not path.is_dir():
             raise DicomSeriesReaderError(f"path is not a directory: {path}")
+        _logger.info("DICOM import started: source=%s", path)
 
         files = self._collect_files(path)
         if not files:
@@ -145,6 +146,13 @@ class DicomSeriesReader:
         )
 
         report = self._build_success_report(files, slices, validation, volume)
+        _logger.info(
+            "DICOM series assembled: source=%s files=%d slices=%d volume_id=%s",
+            path,
+            len(files),
+            len(slices),
+            volume.volume_id,
+        )
 
         return volume, report
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime
 
 from PySide6.QtCore import QSize, Qt, Signal
@@ -25,6 +26,8 @@ from cranioz.infrastructure.i18n import tr
 from cranioz.ui.home.widgets.home_top_bar import HomeTopBar
 from cranioz.ui.icons.provider import IconProvider
 
+_logger = logging.getLogger(__name__)
+
 
 class ProjectManagementPage(QWidget):
     """Present projects and request bulk management operations."""
@@ -40,6 +43,7 @@ class ProjectManagementPage(QWidget):
     settings_requested = Signal()
     minimize_requested = Signal()
     maximize_requested = Signal()
+    toggle_maximized_requested = Signal()
     close_requested = Signal()
 
     def __init__(
@@ -78,6 +82,7 @@ class ProjectManagementPage(QWidget):
 
         self._connect_signals()
         self.refresh()
+        _logger.info("Project management page initialized")
 
     # ----- Public API ------------------------------------------------
 
@@ -254,6 +259,7 @@ class ProjectManagementPage(QWidget):
         self._top_bar.settings_requested.connect(self.settings_requested)
         self._top_bar.minimize_requested.connect(self.minimize_requested)
         self._top_bar.maximize_requested.connect(self.maximize_requested)
+        self._top_bar.toggle_maximized_requested.connect(self.toggle_maximized_requested)
         self._top_bar.close_requested.connect(self.close_requested)
 
     # ----- Internals -------------------------------------------------
@@ -294,6 +300,7 @@ class ProjectManagementPage(QWidget):
     def _show_search(self) -> None:
         self._search_edit.setVisible(True)
         self._search_edit.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        _logger.info("Project management search opened")
 
     def _toggle_select_all(self) -> None:
         select = len(self.selected_project_ids()) != self._table.rowCount()
@@ -307,6 +314,7 @@ class ProjectManagementPage(QWidget):
         finally:
             self._table.blockSignals(False)
         self._sync_actions()
+        _logger.info("Project management selection changed: select_all=%s", select)
 
     def _sync_actions(self) -> None:
         selected_count = len(self.selected_project_ids())
@@ -328,11 +336,13 @@ class ProjectManagementPage(QWidget):
     def _emit_remove(self) -> None:
         project_ids = self.selected_project_ids()
         if project_ids:
+            _logger.info("Project management remove requested: count=%d", len(project_ids))
             self.remove_projects_requested.emit(project_ids)
 
     def _emit_export(self) -> None:
         project_ids = self.selected_project_ids()
         if project_ids:
+            _logger.info("Project management export requested: count=%d", len(project_ids))
             self.export_projects_requested.emit(project_ids)
 
     def _set_button_icon(self, button: QPushButton, icon_name: str) -> None:

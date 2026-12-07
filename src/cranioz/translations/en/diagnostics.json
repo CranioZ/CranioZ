@@ -13,7 +13,15 @@
       "message": "Exit",
       "description": "Logs Monitor: hide the diagnostic window."
     },
+    "word_wrap": {
+      "message": "Word wrap",
+      "description": "Logs Monitor: wrap long log lines to the available width."
+    },
     "tab": {
+      "all_logs": {
+        "message": "All Logs",
+        "description": "Logs Monitor tab: every application log record."
+      },
       "boot": {
         "message": "Boot",
         "description": "Logs Monitor tab: application bootstrap."

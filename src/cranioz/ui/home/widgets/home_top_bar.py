@@ -1,8 +1,9 @@
 """HomeTopBar — the top bar of the Home Page.
 
 Displays the menu icon, the CranioZ wordmark, the logs/help/settings
-icons, and the window controls. Every control emits a signal; nothing
-here executes an operation.
+icons, and the window controls. Double-clicking a non-button area
+emits a maximize/restore request. Every control emits a signal;
+nothing here executes an operation.
 
 The ☰ button toggles the CommunitySidebar. It does not emit a
 generic "menu requested"; the sidebar is the only thing it
@@ -25,6 +26,7 @@ and the code easier to read. Behavior is unchanged.
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -49,6 +51,7 @@ class HomeTopBar(QWidget):
     # Window controls (Block 5.6.1)
     minimize_requested = Signal()
     maximize_requested = Signal()
+    toggle_maximized_requested = Signal()
     close_requested = Signal()
 
     def __init__(
@@ -78,6 +81,14 @@ class HomeTopBar(QWidget):
             self._close_button,
         ) = self._build_window_controls()
         self._build_layout()
+
+    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:  # noqa: N802
+        child = self.childAt(event.position().toPoint())
+        if event.button() == Qt.MouseButton.LeftButton and not isinstance(child, QPushButton):
+            self.toggle_maximized_requested.emit()
+            event.accept()
+            return
+        super().mouseDoubleClickEvent(event)
 
     # ----- Widget builders -----------------------------------------
 

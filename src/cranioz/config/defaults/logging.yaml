@@ -15,3 +15,11 @@ handlers:
 root:
   level: INFO
   handlers: [console]
+
+loggers:
+  # The developer Logs Monitor captures DEBUG records from CranioZ while
+  # the console handler above continues to show INFO and above.
+  cranioz:
+    level: DEBUG
+    handlers: []
+    propagate: true

@@ -26,6 +26,7 @@ Coverage:
 
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -594,3 +595,28 @@ def test_is_open_false_after_close() -> None:
     manager.open_project(_ACTOR, ProjectId("p-001"))
     manager.close_project(_ACTOR, ProjectId("p-001"))
     assert manager.is_open(ProjectId("p-001")) is False
+
+
+def test_lifecycle_logs_project_ids_without_patient_metadata(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    manager, _, _ = _make_manager()
+
+    with caplog.at_level(logging.INFO, logger="cranioz.application.project.manager"):
+        _create(
+            manager,
+            "p-001",
+            project_name="Sensitive project name",
+            patient_display_name="Sensitive patient name",
+        )
+        manager.open_project(_ACTOR, ProjectId("p-001"), workflow_id="orthognathic")
+        manager.close_project(_ACTOR, ProjectId("p-001"))
+        manager.delete_project(_ACTOR, ProjectId("p-001"))
+
+    messages = "\n".join(record.getMessage() for record in caplog.records)
+    assert "Project created: project_id=p-001" in messages
+    assert "Project opened: project_id=p-001 workflow=orthognathic" in messages
+    assert "Project closed: project_id=p-001" in messages
+    assert "Project deleted: project_id=p-001" in messages
+    assert "Sensitive project name" not in messages
+    assert "Sensitive patient name" not in messages

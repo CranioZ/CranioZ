@@ -500,6 +500,34 @@ def test_double_click_workspace_top_bar_toggles_window_maximized(
     assert calls == ["maximized", "normal"]
 
 
+def test_double_click_home_top_bar_toggles_window_maximized(
+    window: MainWindow,
+    qtbot: QtBot,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    state = {"maximized": False}
+    calls: list[str] = []
+    monkeypatch.setattr(MainWindow, "isMaximized", lambda _self: state["maximized"])
+    monkeypatch.setattr(MainWindow, "isFullScreen", lambda _self: False)
+
+    def show_maximized(_self: MainWindow) -> None:
+        state["maximized"] = True
+        calls.append("maximized")
+
+    def show_normal(_self: MainWindow) -> None:
+        state["maximized"] = False
+        calls.append("normal")
+
+    monkeypatch.setattr(MainWindow, "showMaximized", show_maximized)
+    monkeypatch.setattr(MainWindow, "showNormal", show_normal)
+
+    top_bar = window.home()._top_bar_widget()  # noqa: SLF001
+    qtbot.mouseDClick(top_bar, Qt.MouseButton.LeftButton)
+    qtbot.mouseDClick(top_bar, Qt.MouseButton.LeftButton)
+
+    assert calls == ["maximized", "normal"]
+
+
 def test_window_control_icon_and_tooltip_follow_display_state(
     window: MainWindow,
     monkeypatch: pytest.MonkeyPatch,

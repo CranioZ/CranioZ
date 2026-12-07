@@ -65,6 +65,7 @@ class FilesystemSceneProvider:
         self._projects_root = Path(projects_root)
         self._current_project_id: ProjectId | None = None
         self._current_scene: Scene | None = None
+        _logger.info("Scene provider initialized: projects_root=%s", self._projects_root)
 
     # ----- SceneProvider --------------------------------------------
 
@@ -109,10 +110,22 @@ class FilesystemSceneProvider:
                 self._current_project_id.value,
             )
             self._current_scene = Scene(scene_id=_DEFAULT_SCENE_ID)
+            _logger.info(
+                "Empty Scene created: project_id=%s scene_id=%s",
+                self._current_project_id.value,
+                self._current_scene.scene_id,
+            )
             return self._current_scene
 
         scene = read_scene_file(scene_path, project_id=self._current_project_id)
         self._current_scene = scene
+        _logger.info(
+            "Scene loaded: project_id=%s scene_id=%s objects=%d revision=%d",
+            self._current_project_id.value,
+            scene.scene_id,
+            len(scene),
+            scene.revision,
+        )
         return scene
 
     # ----- ScenePersistence -----------------------------------------
@@ -141,6 +154,13 @@ class FilesystemSceneProvider:
             project_id=self._current_project_id,
         )
         self._current_scene = scene
+        _logger.info(
+            "Scene saved: project_id=%s scene_id=%s objects=%d revision=%d",
+            self._current_project_id.value,
+            scene.scene_id,
+            len(scene),
+            scene.revision,
+        )
 
     # ----- Lifecycle -------------------------------------------------
 
@@ -162,6 +182,7 @@ class FilesystemSceneProvider:
             return
         self._current_project_id = project_id
         self._current_scene = None
+        _logger.info("Scene provider bound to project: project_id=%s", project_id.value)
 
     def clear(self) -> None:
         """Release the current project and invalidate the cache.
@@ -171,6 +192,7 @@ class FilesystemSceneProvider:
         """
         self._current_project_id = None
         self._current_scene = None
+        _logger.info("Scene provider cleared")
 
     # ----- Introspection (for tests and the MainWindow) -------------
 

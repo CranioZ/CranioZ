@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import logging
+
+import pytest
 from pytestqt.qtbot import QtBot
 from tests.conftest import make_icon_provider, make_theme_service
 
@@ -103,6 +106,24 @@ def test_refresh_reflects_new_projects(qtbot: QtBot) -> None:
     _seed(manager, "p-001", "Alpha")
     page.refresh()
     assert page._project_table_widget().row_count() == 1
+
+
+def test_selection_changes_are_emitted_to_the_home_logger(
+    qtbot: QtBot,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    page, _, manager = _make_page()
+    qtbot.addWidget(page)
+    _seed(manager, "p-001", "Alpha")
+    page.refresh()
+
+    with caplog.at_level(logging.INFO, logger="cranioz.ui.home.home_page"):
+        page._project_table_widget()._table.selectRow(0)
+        _select_flow(page)
+
+    messages = "\n".join(record.getMessage() for record in caplog.records)
+    assert "Home Page project selection changed: project_id=p-001" in messages
+    assert "Home Page flow selection changed: flow_id=orthognathic" in messages
 
 
 # ----- Signal forwarding -------------------------------------------

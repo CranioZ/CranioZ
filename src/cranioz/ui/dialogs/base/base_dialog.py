@@ -23,6 +23,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from cranioz.ui.icons.svg import default_svg_icons_root
+
 TRequest = TypeVar("TRequest")
 
 
@@ -34,7 +36,9 @@ class BaseDialog(QDialog, Generic[TRequest]):
     A rejected dialog always exposes ``None`` through ``request()``.
 
     The initial implementation uses native window decoration and WindowModal
-    modality. Styling is supplied by the application-wide theme.
+    modality. Dialogs use the packaged expand icon by default, and callers may
+    provide a different window icon. Styling is supplied by the application-wide
+    theme.
     """
 
     def __init__(
@@ -51,8 +55,10 @@ class BaseDialog(QDialog, Generic[TRequest]):
         self.setWindowModality(window_modality)
         self.setSizeGripEnabled(True)
         self.setAccessibleName(title)
-        if window_icon is not None:
-            self.set_window_icon(window_icon)
+        if window_icon is None:
+            default_icon_path = default_svg_icons_root() / "main_window" / "expand.svg"
+            window_icon = QIcon(str(default_icon_path))
+        self.set_window_icon(window_icon)
 
         if window_modality is Qt.WindowModality.NonModal:
             self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)

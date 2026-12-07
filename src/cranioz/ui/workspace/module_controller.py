@@ -73,6 +73,7 @@ class WorkspaceModuleController:
         if first_available is None:
             self._workspace.load_spec(self._fallback_spec)
             self._segment.set_selected(None)
+            _logger.info("Workspace module selection: no available module; using fallback")
             return None
 
         self.activate(first_available)
@@ -98,6 +99,7 @@ class WorkspaceModuleController:
 
         self._active_module_id = module_id
         self._segment.set_selected(module_id)
+        _logger.info("Workspace module activated: module_id=%s", module_id)
         return True
 
     @property

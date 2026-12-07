@@ -19,6 +19,7 @@ from PySide6.QtCore import QObject, Signal
 
 LOG_BUFFER_CAPACITY = 5_000
 
+TAB_ALL = "All Logs"
 TAB_BOOT = "Boot"
 TAB_HOME = "Home Page"
 TAB_WORKSPACE = "Workspace"
@@ -32,6 +33,8 @@ TAB_SEGMENTATION = "Segmentation"
 TAB_GENERAL = "General"
 
 TAB_NAMES: tuple[str, ...] = (
+    TAB_ALL,
+    TAB_GENERAL,
     TAB_BOOT,
     TAB_HOME,
     TAB_WORKSPACE,
@@ -42,28 +45,34 @@ TAB_NAMES: tuple[str, ...] = (
     TAB_IMPORT,
     TAB_TOMOGRAPHY,
     TAB_SEGMENTATION,
-    TAB_GENERAL,
 )
 
-# The Workspace prefix is handled separately because area_snapshot
-# redirects a subset of its records to the Areas tab.
+# Workspace-wide records use the Workspace tab. Area-specific loggers
+# always use the Areas tab, and area_snapshot redirects Workspace
+# snapshots to the same tab.
 TAB_ROUTES: tuple[tuple[str, str], ...] = (
     ("cranioz.__main__", TAB_BOOT),
     ("cranioz.config", TAB_BOOT),
     ("cranioz.ui.home", TAB_HOME),
+    ("cranioz.ui.workspace.areas", TAB_AREAS),
     ("cranioz.ui.workspace", TAB_WORKSPACE),
-    ("cranioz.ui.workspace", TAB_AREAS),
     ("cranioz.application.scene", TAB_SCENE),
     ("cranioz.domain.scene", TAB_SCENE),
+    ("cranioz.infrastructure.scene", TAB_SCENE),
     ("cranioz.application.project", TAB_PROJECT),
+    ("cranioz.infrastructure.project", TAB_PROJECT),
     ("cranioz.application.object_manager", TAB_OBJECT_MANAGER),
     ("cranioz.editors.builtin.object_list", TAB_OBJECT_MANAGER),
-    ("cranioz.application.import", TAB_IMPORT),
+    ("cranioz.application.importing", TAB_IMPORT),
+    ("cranioz.infrastructure.imaging.dicom", TAB_IMPORT),
     ("cranioz.editors.builtin.tomography", TAB_TOMOGRAPHY),
-    ("cranioz.application.segmentation", TAB_SEGMENTATION),
+    ("cranioz.editors.views", TAB_TOMOGRAPHY),
+    ("cranioz.infrastructure.visualization", TAB_TOMOGRAPHY),
+    ("cranioz.modules.builtin.segmentation", TAB_SEGMENTATION),
 )
 
 _WORKSPACE_LOGGER_PREFIX = "cranioz.ui.workspace"
+_AREAS_LOGGER_PREFIX = "cranioz.ui.workspace.areas"
 _logger = logging.getLogger(__name__)
 
 
@@ -139,6 +148,7 @@ class QtLogHandler(QObject, logging.Handler):
                     operation_id=operation_id,
                 )
                 self._buffers[tab].append(entry)
+                self._buffers[TAB_ALL].append(entry)
 
             if inconsistent_logger is not None:
                 _logger.warning(
@@ -168,6 +178,9 @@ class QtLogHandler(QObject, logging.Handler):
                 self._area_snapshot_warned_loggers.add(record.name)
                 inconsistent_logger = record.name
             return TAB_GENERAL, inconsistent_logger
+
+        if _matches_prefix(record.name, _AREAS_LOGGER_PREFIX):
+            return TAB_AREAS, None
 
         if _matches_prefix(record.name, _WORKSPACE_LOGGER_PREFIX):
             return (TAB_AREAS if area_snapshot else TAB_WORKSPACE), None

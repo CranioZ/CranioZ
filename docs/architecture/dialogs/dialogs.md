@@ -285,12 +285,11 @@ shell. Individual dialogs must not introduce custom decoration independently.
 Concrete dialogs must not implement their own drag, close, or decoration
 behavior.
 
-Every dialog may receive an optional `QIcon` through `BaseDialog`. The caller
-resolves the logical icon name through the shared icon provider and passes the
-resulting icon to the shell. The shell applies it with `setWindowIcon()` while
-native decoration is in use. If a custom in-window header is approved later,
-the same icon slot is rendered in that header rather than reproduced by each
-dialog.
+Every dialog uses the packaged expand icon by default. A caller may provide a
+different `QIcon` through `BaseDialog`; it replaces the default icon. The shell
+applies the resolved icon with `setWindowIcon()` while native decoration is in
+use. If a custom in-window header is approved later, the same icon slot is
+rendered in that header rather than reproduced by each dialog.
 
 ---
 

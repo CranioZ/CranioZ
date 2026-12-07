@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from PySide6.QtCore import Qt
 from pytestqt.qtbot import QtBot
 from tests.conftest import make_icon_provider, make_theme_service
 
@@ -81,6 +82,28 @@ def test_maximize_button_emits_signal(qtbot: QtBot, bar: HomeTopBar) -> None:
 def test_close_button_emits_signal(qtbot: QtBot, bar: HomeTopBar) -> None:
     with qtbot.waitSignal(bar.close_requested, timeout=1000):
         bar._close_button.click()  # noqa: SLF001
+
+
+@pytest.mark.qt
+def test_double_click_emits_toggle_maximized_signal(
+    qtbot: QtBot,
+    bar: HomeTopBar,
+) -> None:
+    with qtbot.waitSignal(bar.toggle_maximized_requested, timeout=1000):
+        qtbot.mouseDClick(bar, Qt.MouseButton.LeftButton)
+
+
+@pytest.mark.qt
+def test_double_click_on_window_button_does_not_emit_toggle_maximized(
+    qtbot: QtBot,
+    bar: HomeTopBar,
+) -> None:
+    emitted: list[None] = []
+    bar.toggle_maximized_requested.connect(lambda: emitted.append(None))
+
+    qtbot.mouseDClick(bar._maximize_button, Qt.MouseButton.LeftButton)  # noqa: SLF001
+
+    assert emitted == []
 
 
 @pytest.mark.qt

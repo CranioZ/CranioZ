@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from cranioz.ui.diagnostics.qt_log_handler import (
+    TAB_ALL,
     TAB_AREAS,
     TAB_BOOT,
     TAB_GENERAL,
@@ -57,14 +58,20 @@ def _record(
         ("cranioz.config.loader", TAB_BOOT),
         ("cranioz.ui.home.home_page", TAB_HOME),
         ("cranioz.ui.workspace.workspace", TAB_WORKSPACE),
+        ("cranioz.ui.workspace.areas.area_editor_controller", TAB_AREAS),
         ("cranioz.application.scene.handlers", TAB_SCENE),
         ("cranioz.domain.scene.scene", TAB_SCENE),
+        ("cranioz.infrastructure.scene.filesystem_scene_provider", TAB_SCENE),
         ("cranioz.application.project.manager", TAB_PROJECT),
+        ("cranioz.infrastructure.project.filesystem_project_repository", TAB_PROJECT),
         ("cranioz.application.object_manager.service", TAB_OBJECT_MANAGER),
         ("cranioz.editors.builtin.object_list.widget", TAB_OBJECT_MANAGER),
-        ("cranioz.application.import.service", TAB_IMPORT),
+        ("cranioz.application.importing.registry", TAB_IMPORT),
+        ("cranioz.infrastructure.imaging.dicom.dicom_series_reader", TAB_IMPORT),
         ("cranioz.editors.builtin.tomography.editor", TAB_TOMOGRAPHY),
-        ("cranioz.application.segmentation.service", TAB_SEGMENTATION),
+        ("cranioz.editors.views.mpr_viewer.view", TAB_TOMOGRAPHY),
+        ("cranioz.editors.views.viewport_3d.view", TAB_TOMOGRAPHY),
+        ("cranioz.modules.builtin.segmentation.module", TAB_SEGMENTATION),
         ("cranioz.unknown", TAB_GENERAL),
     ],
 )
@@ -103,6 +110,18 @@ def test_workspace_area_snapshot_routes_to_areas() -> None:
     assert not handler.snapshot().entries[TAB_WORKSPACE]
 
 
+def test_all_logs_buffer_contains_every_record_in_sequence_order() -> None:
+    handler = QtLogHandler()
+
+    handler.handle(_record("cranioz.__main__", message="boot"))
+    handler.handle(_record("cranioz.application.project.manager", message="project"))
+    handler.handle(_record("cranioz.unknown", message="general"))
+
+    entries = handler.snapshot().entries[TAB_ALL]
+    assert [entry.message for entry in entries] == ["boot", "project", "general"]
+    assert [entry.tab for entry in entries] == [TAB_BOOT, TAB_PROJECT, TAB_GENERAL]
+
+
 def test_inconsistent_area_snapshot_warns_once_per_logger(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -128,7 +147,7 @@ def test_entry_preserves_timestamp_level_and_operation_id() -> None:
 
     handler.handle(
         _record(
-            "cranioz.application.import.service",
+            "cranioz.application.importing.registry",
             level=logging.WARNING,
             message="first line\nsecond line",
             operation_id="op-42",
@@ -166,6 +185,11 @@ def test_buffer_overflow_discards_oldest_records() -> None:
     entries = handler.snapshot().entries[TAB_PROJECT]
     assert [entry.message for entry in entries] == ["2", "3", "4"]
     assert [entry.sequence for entry in entries] == [3, 4, 5]
+    assert [entry.message for entry in handler.snapshot().entries[TAB_ALL]] == [
+        "2",
+        "3",
+        "4",
+    ]
 
 
 def test_snapshot_contains_every_tab_and_sequence_watermark() -> None:
@@ -189,6 +213,12 @@ def test_concurrent_records_have_unique_monotonic_sequences() -> None:
         tuple(executor.map(emit, range(1_000)))
 
     snapshot = handler.snapshot()
-    sequences = [entry.sequence for entries in snapshot.entries.values() for entry in entries]
+    sequences = [
+        entry.sequence
+        for tab, entries in snapshot.entries.items()
+        if tab != TAB_ALL
+        for entry in entries
+    ]
     assert snapshot.watermark == 1_000
     assert sorted(sequences) == list(range(1, 1_001))
+    assert [entry.sequence for entry in snapshot.entries[TAB_ALL]] == list(range(1, 1_001))

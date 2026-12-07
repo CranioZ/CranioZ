@@ -43,6 +43,11 @@ class ImportRegistry:
         self._categories = categories
         self._handlers = dict(handlers)
         self._validate_and_index()
+        _logger.info(
+            "Import registry ready: categories=%d available_subcategories=%d",
+            len(self._by_category),
+            sum(len(subcategories) for subcategories in self._available.values()),
+        )
 
     def _validate_and_index(self) -> None:
         self._by_category: dict[str, ImportCategoryDefinition] = {}

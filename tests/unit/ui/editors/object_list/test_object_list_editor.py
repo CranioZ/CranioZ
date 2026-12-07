@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -104,6 +105,29 @@ def test_object_list_editor_lists_scene_objects(qtbot) -> None:
     ]
     assert group.isExpanded()
     assert content.findChild(QLabel, "object_list.count") is None
+
+
+@pytest.mark.qt
+def test_editor_lifecycle_is_logged_to_the_object_manager_namespace(
+    qtbot,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    editor = ObjectListEditor()
+
+    with caplog.at_level(
+        logging.INFO,
+        logger="cranioz.editors.builtin.object_list.editor",
+    ):
+        editor.initialize(_context(InMemorySceneQuery(), DomainObjectStore()))
+        content = editor.content_widget()
+        qtbot.addWidget(content)
+        editor.activate()
+        editor.dispose()
+
+    messages = "\n".join(record.getMessage() for record in caplog.records)
+    assert "Object Manager editor initialized" in messages
+    assert "Object Manager editor activated" in messages
+    assert "Object Manager editor disposed" in messages
 
 
 @pytest.mark.qt

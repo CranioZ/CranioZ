@@ -400,6 +400,7 @@ class MainWindow(QMainWindow):
         home.contribute_requested.connect(self._on_contribute_requested)
         home.minimize_requested.connect(self.showMinimized)
         home.maximize_requested.connect(self._on_window_maximize_requested)
+        home.toggle_maximized_requested.connect(self._toggle_window_maximized)
         home.close_requested.connect(self.close)
 
     def _connect_project_management_signals(self) -> None:
@@ -414,6 +415,7 @@ class MainWindow(QMainWindow):
         page.settings_requested.connect(self._on_settings_requested)
         page.minimize_requested.connect(self.showMinimized)
         page.maximize_requested.connect(self._on_window_maximize_requested)
+        page.toggle_maximized_requested.connect(self._toggle_window_maximized)
         page.close_requested.connect(self.close)
 
     # ----- Async flow loading (Sprint K) -----------------------------
@@ -515,6 +517,11 @@ class MainWindow(QMainWindow):
         self._register_dicom_import_handler()
         self._start_autosave_timer()
         self._update_window_control_state()
+        _logger.info(
+            "Workspace project session opened: project_id=%s flow_id=%s",
+            project_id.value,
+            flow_id,
+        )
 
     def _create_workspace(self, context: ProjectContext) -> Workspace:
         scene_query = None
@@ -800,6 +807,7 @@ class MainWindow(QMainWindow):
         if self._scene_persistence is not None:
             self._scene_persistence.clear()
         self._last_saved_revision = None
+        _logger.info("Workspace project session closed")
 
     def _register_dicom_import_handler(self) -> None:
         if self._command_bus is None:
@@ -1037,6 +1045,7 @@ class MainWindow(QMainWindow):
         self._management_return_widget = self._stack.currentWidget()
         self._project_management.refresh()
         self._stack.setCurrentWidget(self._project_management)
+        _logger.info("Project management page opened")
 
     def _on_project_management_back_requested(self) -> None:
         target = self._management_return_widget
@@ -1050,6 +1059,7 @@ class MainWindow(QMainWindow):
             return
 
         count = len(project_ids)
+        _logger.info("Project removal requested: count=%d", count)
         reply = QMessageBox.question(
             self,
             self._tr(
@@ -1088,6 +1098,8 @@ class MainWindow(QMainWindow):
                 ),
                 "\n".join(failures),
             )
+        else:
+            _logger.info("Projects removed: count=%d", count)
 
     def _on_export_projects_requested(self, _project_ids: object) -> None:
         self._show_future_feature(
