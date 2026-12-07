@@ -24,5 +24,20 @@
   },
   "current_items": {
     "title": { "message": "Current items in the project:", "description": "Label: current items in the project." }
+  },
+  "source": {
+    "no_selection": { "message": "Select a category and subcategory to choose the data source.", "description": "Empty state in the source panel." },
+    "pick_file": { "message": "Choose file...", "description": "Button: pick single file." },
+    "pick_files": { "message": "Choose files...", "description": "Button: pick multiple files." },
+    "pick_directory": { "message": "Choose folder...", "description": "Button: pick directory." },
+    "pick_compound": { "message": "Select compound source...", "description": "Button: pick compound source (disabled)." },
+    "nothing_selected": { "message": "No item selected.", "description": "Source panel: nothing selected." },
+    "files_selected": { "message": "{count} file(s) selected.", "description": "Source panel: multiple files selected." },
+    "preview_unavailable": { "message": "Preview not available in this version.", "description": "Source panel preview placeholder." },
+    "compound_unsupported": { "message": "Compound sources are not supported yet.", "description": "Source panel: compound structure." }
+  },
+  "validation": {
+    "no_category": { "message": "Select a category and a subcategory.", "description": "Validation: missing category/subcategory." },
+    "no_source": { "message": "Select the source of the data.", "description": "Validation: missing source." }
   }
 }
