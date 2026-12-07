@@ -154,6 +154,7 @@ from cranioz.modules.core.registry import (  # noqa: E402
 )
 
 # --- UI: Icons, Main Window, Theme, Tools ---
+from cranioz.ui.diagnostics import QtLogHandler  # noqa: E402
 from cranioz.ui.icons import (  # noqa: E402
     SvgIconProvider,
     UnicodeIconProvider,
@@ -353,6 +354,17 @@ def _build_translation_service(config: Config) -> CatalogTranslationService:
     return service
 
 
+def _shutdown_qt_log_handler(
+    handler: QtLogHandler,
+    task_manager: QtTaskManager | None,
+) -> None:
+    """Detach the diagnostic handler before stopping the Qt task system."""
+    logging.getLogger().removeHandler(handler)
+    if task_manager is not None:
+        task_manager.shutdown()
+    handler.close()
+
+
 # ----- Main ----------------------------------------------------------
 
 
@@ -360,6 +372,8 @@ def main() -> int:
     config = ConfigurationLoader().load()
     translation_service = _build_translation_service(config)
     _configure_logging(config)
+    qt_log_handler = QtLogHandler()
+    logging.getLogger().addHandler(qt_log_handler)
     _logger.info("CranioZ %s starting", __version__)
 
     app = QApplication.instance()
@@ -397,6 +411,7 @@ def main() -> int:
                 detail=exc,
             ),
         )
+        _shutdown_qt_log_handler(qt_log_handler, None)
         return 1
     _logger.info("Projects root: %s", app_paths.projects_root)
 
@@ -472,13 +487,14 @@ def main() -> int:
         domain_object_store=domain_object_store,
         translation_service=translation_service,
         editor_context_extras=editor_context_extras,
+        qt_log_handler=qt_log_handler,
     )
     window.show()
 
     _logger.info("Boot complete; MainWindow shown (actor=%r)", actor)
     exit_code = app.exec()
     _logger.info("Qt event loop exited; shutting down TaskManager")
-    task_manager.shutdown()
+    _shutdown_qt_log_handler(qt_log_handler, task_manager)
     return exit_code
 
 

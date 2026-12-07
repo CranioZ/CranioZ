@@ -40,6 +40,7 @@ from cranioz.editors.core.editor.editor_metadata import VIEWPORT_3D_EDITOR_ID
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
 from cranioz.infrastructure.i18n.translation_service import TranslationService
 from cranioz.infrastructure.scene.scene_query_adapter import SceneQueryAdapter
+from cranioz.ui.diagnostics.logs_dialog import LogsDialog
 from cranioz.ui.home.home_page import HomePage
 from cranioz.ui.home.project_management_page import ProjectManagementPage
 from cranioz.ui.icons.provider import IconProvider
@@ -80,6 +81,7 @@ if TYPE_CHECKING:
     from cranioz.application.tasks.base import TaskManager
     from cranioz.application.telemetry.base import TelemetrySink
     from cranioz.domain.scene.domain_object_store import DomainObjectStore
+    from cranioz.ui.diagnostics.qt_log_handler import QtLogHandler
 
 _logger = logging.getLogger(__name__)
 
@@ -156,6 +158,7 @@ class MainWindow(QMainWindow):
     _workspace: Workspace | None
     _workspace_module_controller: WorkspaceModuleController | None
     _management_return_widget: QWidget | None
+    _logs_dialog: LogsDialog | None
 
     def __init__(
         self,
@@ -169,6 +172,7 @@ class MainWindow(QMainWindow):
         theme_service: ThemeService,
         icon_provider: IconProvider,
         translation_service: TranslationService | None = None,
+        qt_log_handler: QtLogHandler | None = None,
         task_manager: TaskManager | None = None,
         telemetry: TelemetrySink | None = None,
         command_dispatcher: CommandDispatcher | None = None,
@@ -191,6 +195,7 @@ class MainWindow(QMainWindow):
         self._theme_service = theme_service
         self._icon_provider = icon_provider
         self._translation_service = translation_service
+        self._qt_log_handler = qt_log_handler
         self._task_manager = task_manager
         self._telemetry = telemetry
         self._command_dispatcher = command_dispatcher
@@ -206,6 +211,7 @@ class MainWindow(QMainWindow):
 
         self._current_project_id = self._workspace = self._workspace_module_controller = None
         self._management_return_widget = None
+        self._logs_dialog = None
         self._debug_mesh = os.environ.get("CRANIOZ_DEBUG_MESH") == "1"
 
         self.setWindowFlags(
@@ -1119,11 +1125,21 @@ class MainWindow(QMainWindow):
         )
 
     def _on_logs_requested(self) -> None:
-        self._show_future_feature(
-            "homepage.top_bar.logs",
-            "Logs",
-            "monitor_logs.md",
-        )
+        handler = self._qt_log_handler
+        if handler is None:
+            return
+
+        if self._logs_dialog is None:
+            self._logs_dialog = LogsDialog(
+                handler,
+                translation_service=self._translation_service,
+                icon_provider=self._icon_provider,
+                parent=self,
+            )
+
+        self._logs_dialog.show()
+        self._logs_dialog.raise_()
+        self._logs_dialog.activateWindow()
 
     def _on_community_requested(self) -> None:
         self._show_future_feature(

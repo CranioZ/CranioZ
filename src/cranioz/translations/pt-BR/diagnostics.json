@@ -1,0 +1,63 @@
+{
+  "_metadata": {
+    "module": "diagnostics",
+    "language": "pt-BR",
+    "format_version": 1
+  },
+  "logs": {
+    "copy": {
+      "message": "Copiar log",
+      "description": "Monitor de logs: copiar a aba ativa."
+    },
+    "exit": {
+      "message": "Sair",
+      "description": "Monitor de logs: ocultar a janela de diagnóstico."
+    },
+    "tab": {
+      "boot": {
+        "message": "Inicialização",
+        "description": "Monitor de logs: inicialização da aplicação."
+      },
+      "home_page": {
+        "message": "Página inicial",
+        "description": "Monitor de logs: página inicial."
+      },
+      "workspace": {
+        "message": "Workspace",
+        "description": "Monitor de logs: Workspace."
+      },
+      "areas": {
+        "message": "Áreas",
+        "description": "Monitor de logs: layouts de Áreas aplicados."
+      },
+      "scene": {
+        "message": "Cena",
+        "description": "Monitor de logs: cena."
+      },
+      "project": {
+        "message": "Projeto",
+        "description": "Monitor de logs: projeto."
+      },
+      "object_manager": {
+        "message": "Gerenciador de objetos",
+        "description": "Monitor de logs: gerenciador de objetos."
+      },
+      "import": {
+        "message": "Importação",
+        "description": "Monitor de logs: operações de importação."
+      },
+      "tomography": {
+        "message": "Tomografia",
+        "description": "Monitor de logs: tomografia."
+      },
+      "segmentation": {
+        "message": "Segmentação",
+        "description": "Monitor de logs: reservado para segmentação."
+      },
+      "general": {
+        "message": "Geral",
+        "description": "Monitor de logs: registros sem rota específica."
+      }
+    }
+  }
+}

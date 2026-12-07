@@ -1,0 +1,63 @@
+{
+  "_metadata": {
+    "module": "diagnostics",
+    "language": "en",
+    "format_version": 1
+  },
+  "logs": {
+    "copy": {
+      "message": "Copy Log",
+      "description": "Logs Monitor: copy the active tab."
+    },
+    "exit": {
+      "message": "Exit",
+      "description": "Logs Monitor: hide the diagnostic window."
+    },
+    "tab": {
+      "boot": {
+        "message": "Boot",
+        "description": "Logs Monitor tab: application bootstrap."
+      },
+      "home_page": {
+        "message": "Home Page",
+        "description": "Logs Monitor tab: Home Page."
+      },
+      "workspace": {
+        "message": "Workspace",
+        "description": "Logs Monitor tab: Workspace."
+      },
+      "areas": {
+        "message": "Areas",
+        "description": "Logs Monitor tab: applied Area layouts."
+      },
+      "scene": {
+        "message": "Scene",
+        "description": "Logs Monitor tab: Scene."
+      },
+      "project": {
+        "message": "Project",
+        "description": "Logs Monitor tab: Project."
+      },
+      "object_manager": {
+        "message": "Object Manager",
+        "description": "Logs Monitor tab: Object Manager."
+      },
+      "import": {
+        "message": "Import",
+        "description": "Logs Monitor tab: import operations."
+      },
+      "tomography": {
+        "message": "Tomography",
+        "description": "Logs Monitor tab: Tomography."
+      },
+      "segmentation": {
+        "message": "Segmentation",
+        "description": "Logs Monitor tab: reserved for segmentation."
+      },
+      "general": {
+        "message": "General",
+        "description": "Logs Monitor tab: unmatched records."
+      }
+    }
+  }
+}

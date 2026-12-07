@@ -51,6 +51,7 @@ from cranioz.domain.project.project_id import ProjectId
 from cranioz.editors.builtin.tomography.editor import TomographyEditor
 from cranioz.editors.core.editor.editor_catalog import EditorCatalog
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
+from cranioz.ui.diagnostics.qt_log_handler import QtLogHandler
 from cranioz.ui.main_window import MainWindow, WindowDragFilter
 from cranioz.ui.theme.tokens import ThemeMode
 from cranioz.ui.tools.builtin.log_tool import LogTool
@@ -100,6 +101,7 @@ def window(
 
     theme_service = make_theme_service(ThemeMode.DARK)
     icon_provider = make_icon_provider(theme_service)
+    log_handler = QtLogHandler()
 
     w = MainWindow(
         catalog=catalog,
@@ -110,6 +112,7 @@ def window(
         tool_registry=tool_registry,
         theme_service=theme_service,
         icon_provider=icon_provider,
+        qt_log_handler=log_handler,
     )
     qtbot.addWidget(
         w,
@@ -330,7 +333,6 @@ def test_open_missing_project_shows_error(
         ("manage_flows_requested", "Manage flows"),
         ("settings_requested", "Settings"),
         ("help_requested", "Help"),
-        ("logs_requested", "Logs"),
         ("community_requested", "Community"),
         ("library_requested", "Object library"),
         ("news_requested", "News"),
@@ -356,6 +358,28 @@ def test_placeholder_shows_information(
 
     assert len(calls) == 1
     assert calls[0][0] == expected_title
+
+
+def test_logs_requested_opens_and_reuses_monitor(
+    qtbot: QtBot,
+    window: MainWindow,
+) -> None:
+    window.show()
+    qtbot.wait(10)
+
+    window.home().logs_requested.emit()
+    qtbot.wait(10)
+
+    dialog = window._logs_dialog  # noqa: SLF001
+    assert dialog is not None
+    assert dialog.isVisible()
+
+    dialog.hide()
+    window.home().logs_requested.emit()
+    qtbot.wait(10)
+
+    assert window._logs_dialog is dialog  # noqa: SLF001
+    assert dialog.isVisible()
 
 
 def test_manage_projects_opens_project_management_page(
