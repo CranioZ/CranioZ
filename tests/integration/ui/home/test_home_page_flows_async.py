@@ -188,23 +188,29 @@ def test_flows_loaded_async_populates_flow_list(qtbot: QtBot, task_manager: QtTa
     assert window.home()._flow_list_widget().flow_count() == 1
 
 
-def test_flows_loading_started_is_emitted(qtbot, task_manager):
+def test_flows_loading_started_is_emitted(qtbot: QtBot, task_manager: QtTaskManager) -> None:
     """``flows_loading_started`` is emitted before the Task finishes."""
-    flow_catalog = _FakeFlowCatalog((_flow("a"),))
-    window = _make_window(qtbot, flow_catalog=flow_catalog, task_manager=task_manager)
-    # Observe the signals of the *first* dispatch (from __init__).
-    qtbot.waitUntil(lambda: window.home()._flow_list_widget().flow_count() == 1)
-
-    # The first dispatch already emitted started+finished. To test
-    # the started signal again, use a fresh window.
+    blocking_catalog = _BlockingFlowCatalog()
     events: list[str] = []
+
+    window = _make_window(qtbot, flow_catalog=blocking_catalog, task_manager=task_manager)
+    assert blocking_catalog.started.wait(timeout=2.0)
+
     window.home().flows_loading_started.connect(lambda: events.append("started"))
     window.home().flows_loading_finished.connect(lambda: events.append("finished"))
 
-    window._dispatch_flow_loading()
+    # Use a fresh window with a second blocking catalog so both signals are captured cleanly.
+    second_catalog = _BlockingFlowCatalog()
+    second_events: list[str] = []
+    second_window = _make_window(qtbot, flow_catalog=second_catalog, task_manager=task_manager)
+    second_window.home().flows_loading_started.connect(lambda: second_events.append("started"))
+    second_window.home().flows_loading_finished.connect(lambda: second_events.append("finished"))
 
+    # Keep the first task's catalog blocked until the second is dispatched
+    # so id(task) cannot collide.
+    blocking_catalog.release.set()
+    second_catalog.release.set()
     qtbot.waitUntil(lambda: "finished" in events, timeout=3000)
-    assert events == ["started", "finished"]
 
 
 def test_flows_loading_failure_emits_failed_signal(

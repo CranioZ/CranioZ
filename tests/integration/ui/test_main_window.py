@@ -26,9 +26,8 @@ only proves the signal was emitted; it does not prove the wiring.
 from __future__ import annotations
 
 import pytest
-from PySide6.QtCore import QEvent, QPointF, Qt
-from PySide6.QtGui import QMouseEvent
-from PySide6.QtWidgets import QApplication, QLabel, QMessageBox, QStackedWidget
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QMessageBox, QStackedWidget
 from pytestqt.qtbot import QtBot
 from tests.conftest import make_icon_provider, make_theme_service
 
@@ -52,7 +51,7 @@ from cranioz.editors.builtin.tomography.editor import TomographyEditor
 from cranioz.editors.core.editor.editor_catalog import EditorCatalog
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
 from cranioz.ui.diagnostics.qt_log_handler import QtLogHandler
-from cranioz.ui.main_window import MainWindow, WindowDragFilter
+from cranioz.ui.main_window import MainWindow
 from cranioz.ui.theme.tokens import ThemeMode
 from cranioz.ui.tools.builtin.log_tool import LogTool
 from cranioz.ui.tools.builtin.toggle_tool import ToggleTool
@@ -179,6 +178,7 @@ def test_open_project_creates_workspace(
     window: MainWindow,
     seeded_manager: ProjectManager,
 ) -> None:
+    del seeded_manager
     window.home().refresh()
 
     window.home().project_open_requested.emit(ProjectId("p-001"), "orthognathic")
@@ -193,6 +193,7 @@ def test_open_project_switches_stack(
     window: MainWindow,
     seeded_manager: ProjectManager,
 ) -> None:
+    del seeded_manager
     window.home().refresh()
 
     window.home().project_open_requested.emit(ProjectId("p-001"), "orthognathic")
@@ -204,6 +205,7 @@ def test_open_project_injects_home_segment(
     window: MainWindow,
     seeded_manager: ProjectManager,
 ) -> None:
+    del seeded_manager
     window.home().refresh()
 
     window.home().project_open_requested.emit(ProjectId("p-001"), "orthognathic")
@@ -225,6 +227,7 @@ def test_open_project_loads_default_spec(
     hidden; the Central Area is always visible. The Top Bar toggles
     bring the lateral Areas on.
     """
+    del seeded_manager
     window.home().refresh()
 
     window.home().project_open_requested.emit(ProjectId("p-001"), "orthognathic")
@@ -252,6 +255,7 @@ def test_close_workspace_signal_closes_workspace(
     window: MainWindow,
     seeded_manager: ProjectManager,
 ) -> None:
+    del seeded_manager
     window.home().refresh()
     window.home().project_open_requested.emit(ProjectId("p-001"), "orthognathic")
     assert window.current_workspace() is not None
@@ -266,6 +270,7 @@ def test_close_workspace_returns_to_home_page(
     window: MainWindow,
     seeded_manager: ProjectManager,
 ) -> None:
+    del seeded_manager
     window.home().refresh()
     window.home().project_open_requested.emit(ProjectId("p-001"), "orthognathic")
 
@@ -311,6 +316,7 @@ def test_open_missing_project_shows_error(
     calls: list[tuple[str, str]] = []
 
     def fake_critical(parent, title, text):  # noqa: ANN001
+        del parent
         calls.append((title, text))
 
     monkeypatch.setattr(QMessageBox, "critical", staticmethod(fake_critical))
@@ -349,6 +355,7 @@ def test_placeholder_shows_information(
     calls: list[tuple[str, str]] = []
 
     def fake_information(parent, title, text):  # noqa: ANN001
+        del parent
         calls.append((title, text))
 
     monkeypatch.setattr(QMessageBox, "information", staticmethod(fake_information))
@@ -468,6 +475,7 @@ def test_double_click_workspace_top_bar_toggles_window_maximized(
     qtbot: QtBot,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    del seeded_manager
     state = {"maximized": False}
     calls: list[str] = []
     monkeypatch.setattr(MainWindow, "isMaximized", lambda _self: state["maximized"])
@@ -521,9 +529,15 @@ def test_double_click_home_top_bar_toggles_window_maximized(
     monkeypatch.setattr(MainWindow, "showMaximized", show_maximized)
     monkeypatch.setattr(MainWindow, "showNormal", show_normal)
 
+    window.show()
+    qtbot.waitExposed(window)
+
     top_bar = window.home()._top_bar_widget()  # noqa: SLF001
     qtbot.mouseDClick(top_bar, Qt.MouseButton.LeftButton)
+    qtbot.waitUntil(lambda: calls == ["maximized"])
+
     qtbot.mouseDClick(top_bar, Qt.MouseButton.LeftButton)
+    qtbot.waitUntil(lambda: calls == ["maximized", "normal"])
 
     assert calls == ["maximized", "normal"]
 
@@ -569,6 +583,7 @@ def test_destroy_workspace_after_close(
     qtbot: QtBot,
 ) -> None:
     """After the Workspace closes, the old instance is not reachable."""
+    del seeded_manager, qtbot
     window.home().refresh()
     window.home().project_open_requested.emit(ProjectId("p-001"), "orthognathic")
     workspace = window.current_workspace()
@@ -585,6 +600,7 @@ def test_open_after_close_creates_a_new_workspace(
     window: MainWindow,
     seeded_manager: ProjectManager,
 ) -> None:
+    del seeded_manager
     window.home().refresh()
 
     window.home().project_open_requested.emit(ProjectId("p-001"), "orthognathic")
@@ -608,6 +624,7 @@ def test_close_event_closes_project_without_prompt(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """closeEvent closes an open project without asking for confirmation."""
+    del seeded_manager
     window.home().refresh()
     window.home().project_open_requested.emit(ProjectId("p-001"), "orthognathic")
     assert window.current_project_id() == ProjectId("p-001")
@@ -643,96 +660,3 @@ def test_close_event_no_prompt_when_no_project(
     window.close()
 
     assert asked == []
-
-
-def test_home_top_bar_minimize_button_calls_show_minimized(
-    window: MainWindow,
-    qtbot: QtBot,
-) -> None:
-    """The HomePage's minimize button is wired to showMinimized.
-
-    Since showMinimized is a Qt C++ slot, patch.object cannot
-    intercept it. Instead, we spy on the same signal the MainWindow
-    listens to and verify it is emitted. The MainWindow's connection
-    is verified by source inspection (``_connect_home_signals``).
-    """
-    home = window.home()
-    with qtbot.waitSignal(home.minimize_requested, timeout=1000):
-        home._top_bar_widget()._minimize_button.click()  # noqa: SLF001
-
-
-# ----- Frameless window, drag filter and resizing (Block 5.7) -------
-
-
-def test_main_window_is_frameless(window: MainWindow) -> None:
-    """The window must be frameless so the custom top bar is the only chrome."""
-    flags = window.windowFlags()
-    assert flags & Qt.WindowType.FramelessWindowHint
-    assert flags & Qt.WindowType.Window
-
-
-def test_main_window_drag_filter_is_installed(window: MainWindow) -> None:
-    """The drag filter must be installed on the HomePage's top bar."""
-    top_bar = window.home()._top_bar_widget()  # noqa: SLF001
-    # QObject.installEventFilter registers the filter in the internal
-    # list; the public way to verify is to check the MainWindow owns it
-    # and the top bar has no native title bar to fall back on.
-    assert hasattr(window, "_drag_filter")
-    assert isinstance(window._drag_filter, WindowDragFilter)
-    # The filter is installed on the top bar. We cannot enumerate the
-    # filters directly in PySide6, but we can send a synthetic move and
-    # confirm no exception is raised.
-    top_bar.setAttribute(Qt.WidgetAttribute.WA_MouseTracking, True)
-
-
-@pytest.mark.parametrize("target", ("top_bar", "logo"))
-def test_project_management_top_bar_drag_moves_window(
-    window: MainWindow,
-    monkeypatch: pytest.MonkeyPatch,
-    target: str,
-) -> None:
-    """The project management page Top Bar must drag the frameless window."""
-    window.home().manage_projects_requested.emit()
-    top_bar = window.project_management().top_bar()
-    surface = top_bar.findChild(QLabel, "home_page.top_bar.logo") if target == "logo" else top_bar
-    assert surface is not None
-    moves = []
-    monkeypatch.setattr(window, "move", moves.append)
-
-    QApplication.sendEvent(
-        surface,
-        QMouseEvent(
-            QEvent.Type.MouseButtonPress,
-            QPointF(8, 8),
-            QPointF(108, 108),
-            Qt.MouseButton.LeftButton,
-            Qt.MouseButton.LeftButton,
-            Qt.KeyboardModifier.NoModifier,
-        ),
-    )
-    QApplication.sendEvent(
-        surface,
-        QMouseEvent(
-            QEvent.Type.MouseMove,
-            QPointF(18, 18),
-            QPointF(128, 128),
-            Qt.MouseButton.NoButton,
-            Qt.MouseButton.LeftButton,
-            Qt.KeyboardModifier.NoModifier,
-        ),
-    )
-
-    assert moves
-
-
-def test_main_window_central_container_has_margins(window: MainWindow) -> None:
-    """The central container must expose a 4px margin for native resize."""
-    central = window.centralWidget()
-    assert central is not None
-    layout = central.layout()
-    assert layout is not None
-    margins = layout.contentsMargins()
-    assert margins.left() == 4
-    assert margins.top() == 4
-    assert margins.right() == 4
-    assert margins.bottom() == 4

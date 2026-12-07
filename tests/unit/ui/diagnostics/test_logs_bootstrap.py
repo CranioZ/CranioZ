@@ -57,9 +57,7 @@ def test_application_debug_record_reaches_the_root_monitor_handler() -> None:
         root_logger.removeHandler(handler)
 
     messages = [
-        entry.message
-        for entries in handler.snapshot().entries.values()
-        for entry in entries
+        entry.message for entries in handler.snapshot().entries.values() for entry in entries
     ]
     assert "component debug record" in messages
     handler.close()
