@@ -1,0 +1,233 @@
+"""Unit tests for ImportApplicationService (Slice 4B.3.3).
+
+Lives in tests/unit/application/importing/ so the local conftest.py
+supplies `fake_registry` and `noop_task_manager`. Uses a fake handler,
+the shared fake registry, and the NoOpTaskManager (synchronous and
+deterministic).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from cranioz.application.commands.base import Command
+from cranioz.application.importing.contracts import (
+    GeometricType,
+    ImportContext,
+    ImportMetadata,
+    ImportOptions,
+    ImportOrigin,
+    ImportRequest,
+    ImportSource,
+    SourceStructure,
+)
+from cranioz.application.importing.errors import (
+    ImportCompatibilityError,
+    ImportOperationError,
+    ImportSourceError,
+    UnsupportedImportFormat,
+)
+from cranioz.application.importing.handler import PreparedImportObject
+from cranioz.application.importing.registry import ImportRegistry
+from cranioz.application.importing.service import ImportApplicationService
+from cranioz.application.scene.commands.scene_commands import ImportObjectCommand
+from cranioz.application.tasks.base import CancelToken
+from cranioz.application.tasks.noop_task_manager import NoOpTaskManager
+from cranioz.domain.scene.object_classification import ObjectClassification
+
+
+class _RecordingDispatcher:
+    """A CommandDispatcher that records every dispatched command."""
+
+    def __init__(self) -> None:
+        self.commands: list[Command] = []
+
+    def dispatch(self, command: Command) -> Any:
+        self.commands.append(command)
+        return None
+
+
+@dataclass
+class _FakeHandler:
+    """A handler that returns a fixed PreparedImportObject."""
+
+    prepared: PreparedImportObject
+
+    def process(
+        self,
+        request: ImportRequest,
+        progress: Callable[[float], None],
+        cancel_token: CancelToken,
+    ) -> PreparedImportObject:
+        cancel_token.raise_if_cancelled()
+        return self.prepared
+
+
+class _BoomHandler:
+    """A handler that raises a non-import exception."""
+
+    def process(
+        self,
+        request: ImportRequest,
+        progress: Callable[[float], None],
+        cancel_token: CancelToken,
+    ) -> PreparedImportObject:
+        raise RuntimeError("boom")
+
+
+def _install_handler(
+    registry: ImportRegistry,
+    handler: _FakeHandler | _BoomHandler,
+) -> None:
+    """Replace the fake registry's handler for scans.arches.
+
+    ImportRegistry is a pure in-memory structure whose handlers are
+    supplied at construction; tests that need a specific handler
+    overwrite the map entry directly.
+    """
+    registry._handlers["handler.scans.arches"] = handler
+
+
+def _request(path: Path) -> ImportRequest:
+    return ImportRequest(
+        context=ImportContext(project_id="p1", category="scans", subcategory="arches"),
+        source=ImportSource(
+            origin=ImportOrigin.FROM_FILE,
+            structure=SourceStructure.FILE,
+            paths=(path,),
+        ),
+        options=ImportOptions(),
+    )
+
+
+def _prepared(
+    path: Path,
+    geometric_type: GeometricType = GeometricType.MESH,
+) -> PreparedImportObject:
+    return PreparedImportObject(
+        payload=object(),
+        geometric_type=geometric_type,
+        metadata=ImportMetadata(
+            source_name=path.name,
+            source_format="stl",
+            source_reference=str(path),
+            imported_at=datetime(2026, 12, 7),
+        ),
+    )
+
+
+@pytest.fixture
+def stl_file(tmp_path: Path) -> Path:
+    path = tmp_path / "arch.stl"
+    path.write_bytes(b"solid arch\nendsolid arch\n")
+    return path
+
+
+def _service(
+    fake_registry: ImportRegistry,
+    noop_task_manager: NoOpTaskManager,
+    dispatch_command: _RecordingDispatcher,
+) -> ImportApplicationService:
+    return ImportApplicationService(
+        registry=fake_registry,
+        task_manager=noop_task_manager,
+        dispatch_command=dispatch_command,
+        scene_id="scene-1",
+    )
+
+
+def test_submit_commits_and_returns_result(
+    fake_registry: ImportRegistry,
+    noop_task_manager: NoOpTaskManager,
+    stl_file: Path,
+) -> None:
+    prepared = _prepared(stl_file)
+    _install_handler(fake_registry, _FakeHandler(prepared))
+    dispatcher = _RecordingDispatcher()
+    service = _service(fake_registry, noop_task_manager, dispatcher)
+    results: list = []
+
+    service.submit(_request(stl_file), on_result=results.append)
+
+    assert len(results) == 1
+    assert results[0].geometric_type is GeometricType.MESH
+    assert results[0].classification == ObjectClassification(category="scans", subcategory="arches")
+    assert len(dispatcher.commands) == 1
+    command = dispatcher.commands[0]
+    assert isinstance(command, ImportObjectCommand)
+    assert command.scene_id == "scene-1"
+    assert command.display_name == "arch.stl"
+    assert command.is_reversible is False
+
+
+def test_geometric_type_mismatch_is_compatibility_error(
+    fake_registry: ImportRegistry,
+    noop_task_manager: NoOpTaskManager,
+    stl_file: Path,
+) -> None:
+    prepared = _prepared(stl_file, geometric_type=GeometricType.SCALAR_VOLUME)
+    _install_handler(fake_registry, _FakeHandler(prepared))
+    service = _service(fake_registry, noop_task_manager, _RecordingDispatcher())
+    errors: list = []
+
+    service.submit(_request(stl_file), on_error=errors.append)
+
+    assert len(errors) == 1
+    assert isinstance(errors[0], ImportCompatibilityError)
+
+
+def test_missing_source_raises_source_error(
+    fake_registry: ImportRegistry,
+    noop_task_manager: NoOpTaskManager,
+    tmp_path: Path,
+) -> None:
+    prepared = _prepared(tmp_path / "missing.stl")
+    _install_handler(fake_registry, _FakeHandler(prepared))
+    service = _service(fake_registry, noop_task_manager, _RecordingDispatcher())
+    errors: list = []
+
+    service.submit(_request(tmp_path / "missing.stl"), on_error=errors.append)
+
+    assert len(errors) == 1
+    assert isinstance(errors[0], ImportSourceError)
+
+
+def test_unsupported_format_raises_unsupported_error(
+    fake_registry: ImportRegistry,
+    noop_task_manager: NoOpTaskManager,
+    tmp_path: Path,
+) -> None:
+    obj_file = tmp_path / "arch.obj"
+    obj_file.write_bytes(b"v 0 0 0\n")
+    prepared = _prepared(obj_file)
+    _install_handler(fake_registry, _FakeHandler(prepared))
+    service = _service(fake_registry, noop_task_manager, _RecordingDispatcher())
+    errors: list = []
+
+    service.submit(_request(obj_file), on_error=errors.append)
+
+    assert len(errors) == 1
+    assert isinstance(errors[0], UnsupportedImportFormat)
+
+
+def test_unexpected_error_is_wrapped_as_operation_error(
+    fake_registry: ImportRegistry,
+    noop_task_manager: NoOpTaskManager,
+    stl_file: Path,
+) -> None:
+    """A handler that raises a non-import exception surfaces as ImportOperationError."""
+    _install_handler(fake_registry, _BoomHandler())
+    service = _service(fake_registry, noop_task_manager, _RecordingDispatcher())
+    errors: list = []
+
+    service.submit(_request(stl_file), on_error=errors.append)
+
+    assert len(errors) == 1
+    assert isinstance(errors[0], ImportOperationError)
+    assert "boom" in str(errors[0])

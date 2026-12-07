@@ -434,17 +434,29 @@ requirements.
 
 The current green full-suite baseline is recorded in the active
 execution handoff (`Next Steps.txt` §4) and supersedes the previous
-2026-12-02 baseline. As of 2026-12-06:
+2026-12-06 baseline. As of 2026-12-07, after closing Slice 4B.3.2
+(Unified Import Window):
 
-- 2301 passed, 2 skipped, 0 failed, 12 warnings.
-- `ruff check .` clean.
-- `ruff format --check` clean (716 files already formatted).
-- `mypy src` clean (355 source files checked).
+- 2484 passed, 2 skipped, 0 failed, 12 warnings.
+- `ruff check .` clean (2 auto-fixes, 0 remaining).
+- `ruff format` clean (758 files left unchanged).
+- `mypy src` clean (376 source files checked).
 
 The two skips are the known Block 5.5 toolbar tests in
 `test_tomography_editor_active_view.py`. The twelve warnings are the
 pre-existing VTK `GetData` deprecations in
 `src/cranioz/infrastructure/geometry/io/stl.py`.
+
+This slice (Editor Tab Bar) is closed and did not change after
+2026-12-06; the 2026-12-07 baseline is the current authoritative
+evidence and supersedes the 2301-pass baseline recorded here for
+Delivery 4 closure. The editor-specific evidence below remains
+historically valid and is not superseded by later deliveries.
+
+The 2026-12-06 baseline (2301 passed, 2 skipped, 0 failed, 12
+warnings; `ruff check .` clean; `ruff format --check` clean, 716 files
+already formatted; `mypy src` clean, 355 source files) was the
+baseline at the moment this slice closed. It is retained for history.
 
 The 2026-12-05 full-suite attempt (2298 passed, 3 failed, 2 skipped,
 46 files requiring Ruff formatting, 1 mypy error in
@@ -463,7 +475,8 @@ theme, Workspace, MainWindow, and architecture regression coverage;
 45 targeted MainWindow and Scene persistence tests passed; 208
 integration UI tests passed with 2 skipped; Ruff, formatting, and
 `mypy src` passed for the affected scope. These focused results are
-now subsumed by the 2026-12-06 green full-suite baseline.
+now subsumed by the successive green full-suite baselines and
+ultimately by the 2026-12-07 baseline recorded above.
 
 ---
 
