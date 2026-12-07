@@ -47,6 +47,7 @@ Non-goals:
 
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime
 
 import pytest
@@ -617,6 +618,72 @@ def test_workspace_propagates_scene_query_to_editor(
     context = editors[0]._context  # type: ignore[attr-defined]
     assert context is not None
     assert context.scene_query is scene_query
+
+
+def test_applied_layout_emits_one_info_and_one_debug_per_area(
+    qtbot: QtBot,
+    workspace: Workspace,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    workspace.resize(1000, 700)
+    workspace.show()
+    qtbot.wait(20)
+    workspace.load_spec(
+        _spec(
+            _area("area.left", Placement.LEFT, "editor.object_list"),
+            _area("area.central", Placement.CENTRAL, "editor.patient"),
+            _area("area.bottom", Placement.BOTTOM, "editor.console"),
+        )
+    )
+    qtbot.wait(100)
+    caplog.set_level(logging.DEBUG, logger="cranioz.ui.workspace.workspace")
+    caplog.clear()
+
+    workspace._apply_default_splitter_sizes()  # noqa: SLF001
+
+    snapshot_records = [
+        record for record in caplog.records if getattr(record, "area_snapshot", False)
+    ]
+    info_records = [record for record in snapshot_records if record.levelno == logging.INFO]
+    debug_records = [record for record in snapshot_records if record.levelno == logging.DEBUG]
+    assert len(info_records) == 1
+    assert len(debug_records) == len(workspace.areas())
+    sequences = {getattr(record, "layout_sequence", None) for record in snapshot_records}
+    assert len(sequences) == 1
+    assert None not in sequences
+    assert all("editor." not in record.getMessage() for record in snapshot_records)
+
+
+def test_vertical_size_calculation_is_debug_diagnostics(
+    qtbot: QtBot,
+    workspace: Workspace,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    workspace.resize(1000, 700)
+    workspace.show()
+    qtbot.wait(20)
+    workspace.load_spec(
+        _spec(
+            _area("area.central", Placement.CENTRAL, "editor.patient"),
+            _area("area.bottom", Placement.BOTTOM, "editor.console"),
+        )
+    )
+    qtbot.wait(100)
+    vertical_splitter = next(
+        splitter
+        for splitter in workspace._layout_renderer._split_widgets.values()  # noqa: SLF001
+        if splitter.orientation() == Qt.Orientation.Vertical
+    )
+    caplog.set_level(logging.DEBUG, logger="cranioz.ui.workspace.workspace")
+    caplog.clear()
+
+    workspace._compute_vertical_sizes(vertical_splitter, workspace.height())  # noqa: SLF001
+
+    records = [
+        record for record in caplog.records if record.getMessage().startswith("Vertical splitter")
+    ]
+    assert len(records) == 1
+    assert records[0].levelno == logging.DEBUG
 
 
 # ----- Delivery 3: expand via the Tab Bar ---------------------------

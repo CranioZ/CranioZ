@@ -205,6 +205,7 @@ class Workspace(QWidget):
         self._layout_update_timer.setInterval(self._LAYOUT_DEBOUNCE_MS)
         self._layout_update_timer.timeout.connect(self._apply_default_splitter_sizes)
         self._is_applying_sizes: bool = False
+        self._layout_snapshot_sequence = 0
 
         self._root_layout = QVBoxLayout(self)
         self._root_layout.setContentsMargins(0, 0, 0, 0)
@@ -615,9 +616,53 @@ class Workspace(QWidget):
                     if sizes is not None:
                         splitter.setSizes(sizes)
                         splitter.updateGeometry()
+            self._log_applied_layout_snapshot(total_w, total_h)
         finally:
             self._is_applying_sizes = False
         QTimer.singleShot(0, self._reposition_overlays)
+
+    def _log_applied_layout_snapshot(self, total_w: int, total_h: int) -> None:
+        """Record the layout structure after splitter sizes are applied."""
+        if self._build_result is None:
+            return
+
+        self._layout_snapshot_sequence += 1
+        layout_sequence = self._layout_snapshot_sequence
+        areas = self._build_result.areas
+        visible_count = sum(1 for area in areas if area.visible)
+        snapshot_extra = {
+            "area_snapshot": True,
+            "layout_sequence": layout_sequence,
+        }
+
+        _logger.info(
+            "Workspace layout applied: sequence=%d area_count=%d visible_areas=%d size=%dx%d",
+            layout_sequence,
+            len(areas),
+            visible_count,
+            total_w,
+            total_h,
+            extra=snapshot_extra,
+        )
+        for area in areas:
+            widget = self._layout_renderer.cached_area_widget(area.area_id)
+            width = widget.width() if widget is not None else 0
+            height = widget.height() if widget is not None else 0
+            layout_spec = area.editor_layout_spec
+            layout_shape = type(layout_spec).__name__ if layout_spec is not None else "none"
+            _logger.debug(
+                "Area layout applied: sequence=%d area=%s placement=%s visible=%s "
+                "size=%dx%d editor_count=%d layout_shape=%s",
+                layout_sequence,
+                area.area_id,
+                area.placement.value,
+                area.visible,
+                width,
+                height,
+                area.editor_count(),
+                layout_shape,
+                extra=snapshot_extra,
+            )
 
     def _compute_horizontal_sizes(
         self, splitter: QSplitter, total_w: int, min_central: int
@@ -699,9 +744,8 @@ class Workspace(QWidget):
         if "bottom" in placements:
             sizes[placements.index("bottom")] = bottom_px
         sizes[0] = max(top_px, 0)
-        _logger.info(
-            "DEBUG: Vertical splitter (count=%d, base_h=%d). "
-            "placements=%s, visible=%s -> setSizes(%s)",
+        _logger.debug(
+            "Vertical splitter (count=%d, base_h=%d). placements=%s, visible=%s -> setSizes(%s)",
             count,
             base_h,
             placements,

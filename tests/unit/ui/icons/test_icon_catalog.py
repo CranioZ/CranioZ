@@ -62,6 +62,10 @@ def test_drag_icon_uses_button_asset() -> None:
     assert SVG_ICON_ASSETS["drag"] == "buttons/drag.svg"
 
 
+def test_logs_icon_uses_logs_asset() -> None:
+    assert SVG_ICON_ASSETS["logs"] == "home_page/top_bar/logs.svg"
+
+
 def test_professional_icons_use_editor_assets() -> None:
     professional_icons = {
         "professional_profile",
