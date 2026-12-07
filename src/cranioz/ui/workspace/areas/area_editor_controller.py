@@ -130,6 +130,19 @@ class AreaEditorController:
             return
 
         self._sync_spec(target)
+        if source is None:
+            _logger.info(
+                "AreaEditorController: attached editor_id=%r to area_id=%r",
+                editor.editor_id,
+                area_id,
+            )
+        else:
+            _logger.info(
+                "AreaEditorController: moved editor_id=%r from area_id=%r to area_id=%r",
+                editor.editor_id,
+                source.area_id,
+                area_id,
+            )
 
     def attach_by_id(self, editor_id: str, area_id: str, **kwargs: Any) -> Editor:
         """Create an Editor via EditorRegistry and attach it.
@@ -167,6 +180,11 @@ class AreaEditorController:
             return None
 
         self._sync_spec(area)
+        _logger.info(
+            "AreaEditorController: detached editor_id=%r from area_id=%r",
+            editor_id,
+            area_id,
+        )
         return removed
 
     def move(self, editor_id: str, from_area_id: str, to_area_id: str) -> Editor | None:
@@ -203,6 +221,12 @@ class AreaEditorController:
 
         self._sync_spec(source)
         self._sync_spec(target)
+        _logger.info(
+            "AreaEditorController: moved editor_id=%r from area_id=%r to area_id=%r",
+            editor_id,
+            from_area_id,
+            to_area_id,
+        )
         return editor
 
     def split_with_duplicate(
@@ -242,6 +266,12 @@ class AreaEditorController:
         except Exception:
             area.remove_editor(duplicate.editor_id)
             raise
+        _logger.info(
+            "AreaEditorController: duplicated editor_id=%r as %r in area_id=%r",
+            source_editor_id,
+            duplicate.editor_id,
+            area_id,
+        )
         return area.editors()
 
     # ----- Internals ------------------------------------------------

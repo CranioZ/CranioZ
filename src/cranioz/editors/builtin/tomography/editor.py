@@ -81,6 +81,11 @@ class TomographyEditor(Editor):
 
     def initialize(self, context: EditorContext) -> None:
         self._context = context
+        _logger.info("Tomography editor initialized: editor_id=%s", self.editor_id)
+
+    def activate(self) -> None:
+        _logger.info("Tomography editor activated: editor_id=%s", self.editor_id)
+        self.refresh_scene()
 
     def _ensure_renderer(self) -> ViewLayoutRenderer:
         if self._view_layout_renderer is not None:
@@ -264,6 +269,11 @@ class TomographyEditor(Editor):
         """Reconcile the tomography and 3D Views with the current Scene."""
         self._try_apply_volume()
         self._try_apply_mesh()
+        _logger.debug(
+            "Tomography scene synchronized: volume_applied=%s mesh_count=%d",
+            self._volume_applied,
+            len(self._meshes),
+        )
 
     def _try_apply_volume(self) -> None:
         if self._volume_applied:
@@ -352,15 +362,18 @@ class TomographyEditor(Editor):
     # ----- Volume preset ---------------------------------------------
 
     def set_volume_preset(self, name: str) -> None:
+        _logger.info("Tomography volume preset changed: preset=%s", name)
         self._viewport.set_preset(name)
 
     def reload_volume(self) -> None:
+        _logger.info("Tomography volume reload requested: editor_id=%s", self.editor_id)
         self._volume_applied = False
         self.refresh_scene()
 
     # ----- Lifecycle (dispose) --------------------------------------
 
     def dispose(self) -> None:
+        _logger.info("Tomography editor disposed: editor_id=%s", self.editor_id)
         if self._content is None:
             return
         super().dispose()

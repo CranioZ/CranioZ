@@ -55,6 +55,11 @@ class AddObjectToSceneHandler:
 
     def handle(self, command: AddObjectToSceneCommand) -> None:
         self._scene.add_object(command.object_id)
+        _logger.info(
+            "Scene object added: scene_id=%s object_id=%s",
+            self._scene.scene_id,
+            command.object_id,
+        )
 
 
 class RemoveObjectFromSceneHandler:
@@ -63,6 +68,11 @@ class RemoveObjectFromSceneHandler:
 
     def handle(self, command: RemoveObjectFromSceneCommand) -> None:
         self._scene.remove_object(command.object_id)
+        _logger.info(
+            "Scene object removed: scene_id=%s object_id=%s",
+            self._scene.scene_id,
+            command.object_id,
+        )
 
 
 class SetParentHandler:
@@ -71,6 +81,12 @@ class SetParentHandler:
 
     def handle(self, command: SetParentCommand) -> None:
         self._scene.set_parent(command.child_id, command.parent_id)
+        _logger.info(
+            "Scene parent changed: scene_id=%s child_id=%s parent_id=%s",
+            self._scene.scene_id,
+            command.child_id,
+            command.parent_id,
+        )
 
 
 class TransformObjectHandler:
@@ -79,6 +95,11 @@ class TransformObjectHandler:
 
     def handle(self, command: TransformObjectCommand) -> None:
         self._scene.set_transform(command.object_id, command.transform)
+        _logger.info(
+            "Scene object transformed: scene_id=%s object_id=%s",
+            self._scene.scene_id,
+            command.object_id,
+        )
 
 
 class AddRelationshipHandler:
@@ -87,6 +108,12 @@ class AddRelationshipHandler:
 
     def handle(self, command: AddRelationshipCommand) -> None:
         self._scene.add_relationship(command.relationship)
+        _logger.info(
+            "Scene relationship added: scene_id=%s source_id=%s target_id=%s",
+            self._scene.scene_id,
+            command.relationship.source_id,
+            command.relationship.target_id,
+        )
 
 
 class ImportDicomSeriesHandler:
@@ -162,3 +189,8 @@ class ImportObjectHandler:
         except Exception:
             self._store.remove(command.object_id)
             raise
+        _logger.info(
+            "Imported object committed: scene_id=%s object_id=%s",
+            self._scene.scene_id,
+            command.object_id,
+        )

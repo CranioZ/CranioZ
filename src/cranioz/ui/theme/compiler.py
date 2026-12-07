@@ -446,6 +446,36 @@ QPushButton[role="editor-tab"]:focus {{
     border-color: {c.border_focus};
 }}
 
+/* Logs Monitor: stacked, left-aligned navigation with horizontal labels. */
+QPushButton[role="logs-tab"] {{
+    background-color: transparent;
+    color: {c.text_secondary};
+    border: {b.width_default}px solid transparent;
+    border-radius: {b.radius_control}px;
+    min-height: 32px;
+    max-height: 32px;
+    padding: 0 {s.sm}px;
+    text-align: left;
+    font-size: {t.size_caption}pt;
+    font-weight: {t.weight_medium};
+}}
+
+QPushButton[role="logs-tab"]:hover {{
+    background-color: {c.background_elevated};
+    color: {c.text_primary};
+    border-color: {c.border_default};
+}}
+
+QPushButton[role="logs-tab"]:checked {{
+    background-color: {c.interactive_default};
+    color: {c.text_inverse};
+    border-color: {c.interactive_default};
+}}
+
+QPushButton[role="logs-tab"]:focus {{
+    border-color: {c.border_focus};
+}}
+
 QPushButton[role="editor-action"] {{
     background-color: transparent;
     color: {c.text_secondary};

@@ -54,6 +54,8 @@ Sprint K scope:
 
 from __future__ import annotations
 
+import logging
+
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -72,6 +74,8 @@ from cranioz.ui.home.widgets.project_table import ProjectTable
 from cranioz.ui.home.widgets.start_button import StartButton
 from cranioz.ui.icons.provider import IconProvider
 
+_logger = logging.getLogger(__name__)
+
 
 class HomePage(QWidget):
     """Entry point of the main_window."""
@@ -85,6 +89,7 @@ class HomePage(QWidget):
     # Window controls (Block 5.6.1)
     minimize_requested = Signal()
     maximize_requested = Signal()
+    toggle_maximized_requested = Signal()
     close_requested = Signal()
 
     # ----- Community sidebar -----------------------------------------
@@ -182,6 +187,7 @@ class HomePage(QWidget):
 
         # CommunitySidebar is hidden by default. The ☰ button toggles it.
         self._sidebar.setVisible(False)
+        _logger.info("Home Page initialized")
 
     # ----- Public API -----------------------------------------------
 
@@ -197,6 +203,7 @@ class HomePage(QWidget):
         the `MainWindow` through `_dispatch_flow_loading()`.
         """
         self._project_table.refresh()
+        _logger.info("Home Page projects refreshed: count=%d", self._project_table.row_count())
 
     def selected_project_id(self) -> ProjectId | None:
         return self._selected_project_id
@@ -219,6 +226,7 @@ class HomePage(QWidget):
         tb.settings_requested.connect(self.settings_requested)
         tb.minimize_requested.connect(self.minimize_requested)
         tb.maximize_requested.connect(self.maximize_requested)
+        tb.toggle_maximized_requested.connect(self.toggle_maximized_requested)
         tb.close_requested.connect(self.close_requested)
 
         sb = self._sidebar
@@ -250,11 +258,19 @@ class HomePage(QWidget):
         explicitly instead of a stale id.
         """
         self._selected_project_id = project_id
+        _logger.info(
+            "Home Page project selection changed: project_id=%s",
+            project_id.value if project_id is not None else "none",
+        )
         self.project_selected.emit(project_id)
         self._sync_start_button()
 
     def _on_flow_selected(self, flow_id: object) -> None:
         self._selected_flow_id = flow_id if isinstance(flow_id, str) else None
+        _logger.info(
+            "Home Page flow selection changed: flow_id=%s",
+            self._selected_flow_id or "none",
+        )
         self.flow_selected.emit(self._selected_flow_id)
         self._sync_start_button()
 
@@ -265,10 +281,19 @@ class HomePage(QWidget):
     def _on_start_requested(self) -> None:
         if self._selected_project_id is None or self._selected_flow_id is None:
             return  # defensive; button should not be enabled
+        _logger.info(
+            "Home Page project open requested: project_id=%s flow_id=%s",
+            self._selected_project_id.value,
+            self._selected_flow_id,
+        )
         self.project_open_requested.emit(self._selected_project_id, self._selected_flow_id)
 
     def _on_toggle_sidebar(self) -> None:
         self._sidebar.setVisible(not self._sidebar.isVisible())
+        _logger.info(
+            "Home Page community sidebar visibility changed: visible=%s",
+            self._sidebar.isVisible(),
+        )
 
     # ----- Convenience for tests ------------------------------------
 

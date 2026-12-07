@@ -57,6 +57,7 @@ Page").
 
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime
 from typing import Any
 
@@ -86,6 +87,8 @@ from cranioz.domain.project.project_id import ProjectId
 from cranioz.domain.project.project_metadata import ProjectMetadata
 from cranioz.domain.project.project_status import ProjectStatus
 
+_logger = logging.getLogger(__name__)
+
 
 class ProjectManager:
     """Single authority for the project lifecycle."""
@@ -100,6 +103,7 @@ class ProjectManager:
         self._event_bus = event_bus
         self._access_policy = access_policy
         self._active_contexts: dict[ProjectId, ProjectContext] = {}
+        _logger.info("Project manager initialized")
 
     # ----- Create ----------------------------------------------------
 
@@ -141,6 +145,7 @@ class ProjectManager:
 
         self._repository.create(project)
         self._event_bus.publish(ProjectCreated(project_id=project.project_id, metadata=metadata))
+        _logger.info("Project created: project_id=%s", project.project_id.value)
         return project
 
     # ----- Open ------------------------------------------------------
@@ -171,6 +176,7 @@ class ProjectManager:
 
         existing = self._active_contexts.get(project_id)
         if existing is not None:
+            _logger.debug("Project already open: project_id=%s", project_id.value)
             return existing
 
         project = self._repository.get(project_id)
@@ -191,6 +197,11 @@ class ProjectManager:
         self._active_contexts[project_id] = context
 
         self._event_bus.publish(ProjectOpened(project_id=project_id, context=context))
+        _logger.info(
+            "Project opened: project_id=%s workflow=%s",
+            project_id.value,
+            workflow_id or "none",
+        )
         return context
 
     # ----- Update ----------------------------------------------------
@@ -215,6 +226,7 @@ class ProjectManager:
                 metadata=project.metadata,
             )
         )
+        _logger.info("Project updated: project_id=%s", project.project_id.value)
 
     # ----- Close -----------------------------------------------------
 
@@ -237,6 +249,7 @@ class ProjectManager:
         self._event_bus.publish(ProjectClosing(project_id=project_id))
         del self._active_contexts[project_id]
         self._event_bus.publish(ProjectClosed(project_id=project_id))
+        _logger.info("Project closed: project_id=%s", project_id.value)
 
     # ----- Delete ----------------------------------------------------
 
@@ -262,6 +275,7 @@ class ProjectManager:
 
         self._repository.delete(project_id)
         self._event_bus.publish(ProjectDeleted(project_id=project_id))
+        _logger.info("Project deleted: project_id=%s", project_id.value)
 
     # ----- Active context --------------------------------------------
 

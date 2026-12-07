@@ -50,6 +50,14 @@ def test_shell_defaults(qtbot) -> None:
     assert dialog.request() is None
 
 
+def test_shell_uses_expand_icon_by_default(qtbot) -> None:
+    dialog = BaseDialog[object]("Default icon")
+    qtbot.addWidget(dialog)
+
+    assert dialog.windowIcon().isNull() is False
+    assert dialog.windowIcon().pixmap(16, 16).isNull() is False
+
+
 def test_window_icon_can_be_set_and_cleared(qtbot) -> None:
     pixmap = QPixmap(16, 16)
     pixmap.fill(Qt.GlobalColor.red)

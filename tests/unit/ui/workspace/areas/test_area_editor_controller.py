@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 import pytest
 from tests.fixtures.editors.test_editor import DummyEditor
 
@@ -76,6 +78,26 @@ def test_attach_adds_editor_and_sets_flat_spec(
     assert area.contains("editor.a")
     assert area.editor_layout_spec is not None
     assert area.editor_layout_spec.type is LayoutType.LEAF
+
+
+def test_area_operations_are_logged_to_the_areas_namespace(
+    manager: AreaManager,
+    controller: AreaEditorController,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    area = _area()
+    manager.register(area)
+
+    with caplog.at_level(
+        logging.INFO,
+        logger="cranioz.ui.workspace.areas.area_editor_controller",
+    ):
+        controller.attach(DummyEditor(editor_id="editor.a"), "area.central")
+        controller.detach("editor.a", "area.central")
+
+    messages = "\n".join(record.getMessage() for record in caplog.records)
+    assert "attached editor_id='editor.a' to area_id='area.central'" in messages
+    assert "detached editor_id='editor.a' from area_id='area.central'" in messages
 
 
 def test_attach_does_not_dispose_or_initialize(

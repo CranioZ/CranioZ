@@ -1,5 +1,6 @@
 """Tests for ImportObjectHandler compensation."""
 
+import logging
 from datetime import UTC, datetime
 from unittest.mock import Mock
 
@@ -45,6 +46,23 @@ def test_success_adds_to_store_and_scene() -> None:
     handler.handle(_command())
     assert store.contains("scans.arches.abc")
     assert scene.contains("scans.arches.abc")
+
+
+def test_success_logs_the_committed_object(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    store = DomainObjectStore()
+    scene = Scene()
+    handler = ImportObjectHandler(scene, store)
+
+    with caplog.at_level(logging.INFO, logger="cranioz.application.scene.handlers.scene_handlers"):
+        handler.handle(_command())
+
+    assert any(
+        "Imported object committed: scene_id=scene.default "
+        "object_id=scans.arches.abc" in record.getMessage()
+        for record in caplog.records
+    )
 
 
 def test_scene_failure_compensates_store() -> None:
