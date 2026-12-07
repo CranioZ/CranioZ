@@ -209,11 +209,46 @@ class ImportSourcePanel(QWidget):
 
     def retranslate_ui(self) -> None:
         """Atualiza os textos sem perder a seleção atual."""
-        self._set_empty_state()
-        if self._definition is not None:
-            # Reaplica o estado atual para atualizar labels e botão
-            current_def = self._definition
-            current_paths = self._selected_paths
-            self.set_definition(current_def)
-            self._selected_paths = current_paths
-            self._update_selection_label()
+        self._empty_label.setText(
+            self._tr(
+                "import_dialog.source.no_selection",
+                "Selecione uma categoria e subcategoria para escolher a origem dos dados.",
+            )
+        )
+
+        if self._definition is None:
+            self._selection_label.setText(
+                self._tr("import_dialog.source.nothing_selected", "Nenhum item selecionado.")
+            )
+            return
+
+        self._preview_placeholder.setText(
+            self._tr(
+                "import_dialog.source.preview_unavailable", "Preview não disponível nesta versão."
+            )
+        )
+
+        if self._definition.source_structure == SourceStructure.FILE:
+            self._pick_button.setText(
+                self._tr("import_dialog.source.pick_file", "Escolher arquivo...")
+            )
+        elif self._definition.source_structure == SourceStructure.FILES:
+            self._pick_button.setText(
+                self._tr("import_dialog.source.pick_files", "Escolher arquivos...")
+            )
+        elif self._definition.source_structure == SourceStructure.DIRECTORY:
+            self._pick_button.setText(
+                self._tr("import_dialog.source.pick_directory", "Escolher pasta...")
+            )
+        else:  # SourceStructure.COMPOUND
+            self._pick_button.setText(
+                self._tr("import_dialog.source.pick_compound", "Selecionar origem composta...")
+            )
+            self._preview_placeholder.setText(
+                self._tr(
+                    "import_dialog.source.compound_unsupported",
+                    "Estrutura composta ainda não suportada.",
+                )
+            )
+
+        self._update_selection_label()
