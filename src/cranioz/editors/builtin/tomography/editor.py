@@ -5,13 +5,19 @@ grid: Axial (top-left), Coronal (top-right), Sagittal (bottom-left),
 and 3D (bottom-right).
 
 The Editor receives an ``EditorContext`` at ``initialize``. It resolves
-the first ``Volume`` and every ``Mesh`` from the Scene and passes them
+the active ``Volume`` and every ``Mesh`` from the Scene and passes them
 to the Views. The 3D View can display both simultaneously.
 
-The "first" object is a placeholder: when the ``CommandExecutor``
-publishes ``SceneObjectAdded`` events (ADR-0007), the Editor will
-subscribe and react to specific volumes. Until then, the Editor
-resolves on ``activate`` and ``content_widget``.
+The "active" Volume is the most recently added one in the Scene (Slice
+4B.3.4). The Editor has no notion of selection yet; that belongs to
+Slice 4B.4. Until then, a newly imported Volume becomes visible on the
+next ``refresh_scene()`` without requiring ``reload_volume()``.
+
+The Editor tracks the identity of the applied Volume via
+``_applied_volume_id`` (a ``Volume.volume_id`` string). Reapplying the
+same Volume is a no-op; applying a different one replaces it. This is
+the "Scene-driven reconcile" mandated by the View synchronization
+invariant (import_objects.md §11).
 
 Block 5.5 note: Editor-level Toolbars are temporarily disabled to
 reduce visual noise in the prototype. ``toolbar_specs()`` returns
@@ -72,7 +78,7 @@ class TomographyEditor(Editor):
         self._view_layout_renderer: ViewLayoutRenderer | None = None
         self._content: QWidget | None = None
         self._context: EditorContext | None = None
-        self._volume_applied = False
+        self._applied_volume_id: str | None = None
         self._mesh_object_ids: tuple[str, ...] = ()
         self._meshes: tuple[Mesh, ...] = ()
         self._editor_toolbars: list[Toolbar] = []
@@ -270,14 +276,12 @@ class TomographyEditor(Editor):
         self._try_apply_volume()
         self._try_apply_mesh()
         _logger.debug(
-            "Tomography scene synchronized: volume_applied=%s mesh_count=%d",
-            self._volume_applied,
+            "Tomography scene synchronized: applied_volume_id=%s mesh_count=%d",
+            self._applied_volume_id,
             len(self._meshes),
         )
 
     def _try_apply_volume(self) -> None:
-        if self._volume_applied:
-            return
         context = self._context
         if context is None:
             return
@@ -286,9 +290,11 @@ class TomographyEditor(Editor):
         if store is None or scene_query is None:
             return
 
-        volume = self._resolve_first_volume(store, scene_query)
+        volume = self._resolve_active_volume(store, scene_query)
         if volume is None:
             return
+        if volume.volume_id == self._applied_volume_id:
+            return  # this Volume is already applied
 
         try:
             self._axial.set_volume(volume)
@@ -301,7 +307,7 @@ class TomographyEditor(Editor):
                 self.editor_id,
             )
             return
-        self._volume_applied = True
+        self._applied_volume_id = volume.volume_id
 
     def _try_apply_mesh(self) -> None:
         context = self._context
@@ -333,17 +339,25 @@ class TomographyEditor(Editor):
         self._meshes = meshes
 
     @staticmethod
-    def _resolve_first_volume(
+    def _resolve_active_volume(
         store: DomainObjectStore,
         scene_query: Any,
     ) -> Volume | None:
+        """Return the most recently added Volume in the Scene.
+
+        The Editor has no notion of selection (that belongs to Slice
+        4B.4). Until selection exists, the newly imported Volume is
+        the last one in ``scene_query.list_objects()``. This makes
+        "import a Volume" visible without manual ``reload_volume()``.
+        """
+        last: Volume | None = None
         for object_id in scene_query.list_objects():
             if not store.contains(object_id):
                 continue
             candidate = store.get(object_id)
             if isinstance(candidate, Volume):
-                return candidate
-        return None
+                last = candidate
+        return last
 
     @staticmethod
     def _resolve_meshes(
@@ -367,7 +381,7 @@ class TomographyEditor(Editor):
 
     def reload_volume(self) -> None:
         _logger.info("Tomography volume reload requested: editor_id=%s", self.editor_id)
-        self._volume_applied = False
+        self._applied_volume_id = None
         self.refresh_scene()
 
     # ----- Lifecycle (dispose) --------------------------------------
@@ -386,6 +400,6 @@ class TomographyEditor(Editor):
         self._content = None
         self._view_layout_renderer = None
         self._context = None
-        self._volume_applied = False
+        self._applied_volume_id = None
         self._mesh_object_ids = ()
         self._meshes = ()

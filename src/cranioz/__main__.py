@@ -72,6 +72,7 @@ from cranioz.application.flows.catalog import FlowCatalog  # noqa: E402
 from cranioz.application.importing.contracts import HandlerId  # noqa: E402
 from cranioz.application.importing.definitions.loader import load_categories  # noqa: E402
 from cranioz.application.importing.handlers.mesh import MeshImportHandler  # noqa: E402
+from cranioz.application.importing.handlers.volume import VolumeImportHandler  # noqa: E402
 from cranioz.application.importing.registry import ImportRegistry  # noqa: E402
 from cranioz.application.professional import (  # noqa: E402
     ProfessionalService,
@@ -246,12 +247,16 @@ def _build_shared_services(
 def _build_import_registry() -> ImportRegistry:
     """Load packaged import definitions and register the shared handlers.
 
-    Handlers are explicit (import_objects.md Â§6.1). Only ``scans.mesh``
-    is operational in this slice; DICOM migrates in 4B.3.4.
+    Handlers are explicit (import_objects.md §6.1). ``scans.mesh`` and
+    ``volume.dicom`` are operational; the remaining categories stay
+    disabled until their readers exist.
     """
     return ImportRegistry(
         categories=load_categories(),
-        handlers={HandlerId("scans.mesh"): MeshImportHandler()},
+        handlers={
+            HandlerId("scans.mesh"): MeshImportHandler(),
+            HandlerId("volume.dicom"): VolumeImportHandler(),
+        },
     )
 
 

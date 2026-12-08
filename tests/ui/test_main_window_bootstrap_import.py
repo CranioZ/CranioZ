@@ -5,6 +5,10 @@ adds only the import-specific wiring: an injected ImportRegistry plus
 the scene_provider / command_dispatcher / task_manager the per-project
 ImportApplicationService needs. Verifies that the service is built when
 a project opens, carries the active scene_id, and is dropped on close.
+
+Slice 4B.3.4 extends the bootstrap check to ``volume.dicom``: the
+production ``_build_import_registry`` must register the Volume handler
+so the registry exposes ``volume.dicom`` at runtime.
 """
 
 from __future__ import annotations
@@ -16,6 +20,7 @@ from PySide6.QtWidgets import QStackedWidget
 from pytestqt.qtbot import QtBot
 from tests.conftest import make_icon_provider, make_theme_service
 
+from cranioz.__main__ import _build_import_registry
 from cranioz.application.commands.executor import CommandExecutor
 from cranioz.application.commands.in_memory_bus import InMemoryCommandBus
 from cranioz.application.commands.stack import InMemoryCommandStack
@@ -24,6 +29,7 @@ from cranioz.application.event_bus import EventBus
 from cranioz.application.importing.contracts import HandlerId
 from cranioz.application.importing.definitions.loader import load_categories
 from cranioz.application.importing.handlers.mesh import MeshImportHandler
+from cranioz.application.importing.handlers.volume import VolumeImportHandler
 from cranioz.application.importing.registry import ImportRegistry
 from cranioz.application.project.access_policy import (
     AllowAllProjectAccessPolicy,
@@ -60,7 +66,10 @@ _ACTOR = "test"
 def import_registry() -> ImportRegistry:
     return ImportRegistry(
         categories=load_categories(),
-        handlers={HandlerId("scans.mesh"): MeshImportHandler()},
+        handlers={
+            HandlerId("scans.mesh"): MeshImportHandler(),
+            HandlerId("volume.dicom"): VolumeImportHandler(),
+        },
     )
 
 
@@ -208,3 +217,11 @@ def test_import_service_is_dropped_when_project_closes(
 
     assert seeded_window.import_service() is None
     assert seeded_window.current_project_id() is None
+
+
+def test_build_import_registry_exposes_volume_dicom() -> None:
+    """Production bootstrap registers ``volume.dicom`` (Slice 4B.3.4)."""
+    registry = _build_import_registry()
+    available = registry.available_subcategories("volume")
+    assert any(sub.id == "dicom" for sub in available)
+    assert isinstance(registry.handler_for("volume", "dicom"), VolumeImportHandler)

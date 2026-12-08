@@ -8,18 +8,21 @@ Each Handler:
 
 For the first version, the Handlers receive the Scene directly. A
 future version will use a SceneRepository (Project-scoped).
+
+The legacy ``ImportDicomSeriesHandler`` was removed in Slice 4B.3.4.
+DICOM imports now flow through the unified
+``ImportApplicationService`` and the shared ``volume.dicom`` handler,
+committing via ``ImportObjectHandler`` (import_objects.md §18).
 """
 
 from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from pathlib import Path
 
 from cranioz.application.scene.commands.scene_commands import (
     AddObjectToSceneCommand,
     AddRelationshipCommand,
-    ImportDicomSeriesCommand,
     ImportObjectCommand,
     RemoveObjectFromSceneCommand,
     SetParentCommand,
@@ -27,10 +30,6 @@ from cranioz.application.scene.commands.scene_commands import (
 )
 from cranioz.domain.scene.domain_object_store import DomainObjectStore
 from cranioz.domain.scene.scene import Scene
-from cranioz.infrastructure.imaging.dicom.dicom_series_reader import (
-    DicomSeriesReader,
-    DicomSeriesReaderError,
-)
 
 _logger = logging.getLogger(__name__)
 
@@ -113,52 +112,6 @@ class AddRelationshipHandler:
             self._scene.scene_id,
             command.relationship.source_id,
             command.relationship.target_id,
-        )
-
-
-class ImportDicomSeriesHandler:
-    """Import a DICOM series and add the resulting Volume to the Scene.
-
-    The handler:
-    1. Uses `DicomSeriesReader` to load, validate, sort, calibrate,
-       and assemble the series into a `Volume`.
-    2. Registers the `Volume` in the `DomainObjectStore`.
-    3. Adds the `Volume` ID to the `Scene`.
-
-    The handler does NOT publish events. The `CommandExecutor` is
-    responsible for publishing post-commit events (ADR-0007 §2.4).
-
-    The handler does NOT open a transaction. The executor does.
-    """
-
-    def __init__(
-        self,
-        scene: Scene,
-        object_store: DomainObjectStore,
-        reader: DicomSeriesReader | None = None,
-    ) -> None:
-        self._scene = scene
-        self._object_store = object_store
-        self._reader = reader if reader is not None else DicomSeriesReader()
-
-    def handle(self, command: ImportDicomSeriesCommand) -> None:
-        path = Path(command.path)
-        try:
-            volume, report = self._reader.read(path)
-        except DicomSeriesReaderError as exc:
-            raise RuntimeError(f"cannot import_objets DICOM series from {path}: {exc}") from exc
-
-        if not report.success:
-            raise RuntimeError(f"DICOM import_objets failed for {path}: {report.summary()}")
-
-        self._object_store.add(command.object_id, volume)
-        self._scene.add_object(command.object_id)
-
-        _logger.info(
-            "Imported DICOM series from %s as %s: %s",
-            path,
-            command.object_id,
-            report.summary(),
         )
 
 

@@ -4,9 +4,9 @@ label = "Volume"
 [[subcategory]]
 id = "dicom"
 label = "DICOM"
-enabled = false
-handler = "dicom_volume"
+enabled = true
+handler = "volume.dicom"
 geometric_type = "scalar_volume"
 accepted_formats = ["dcm"]
 source_structure = "directory"
-source_types = ["file_collection", "directory"]
+source_types = ["directory"]
