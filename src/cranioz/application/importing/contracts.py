@@ -10,13 +10,18 @@ is a domain concept, not an application one.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
-from typing import NewType
+from typing import TYPE_CHECKING, NewType, Protocol
 
 from cranioz.domain.scene.object_classification import ObjectClassification
+
+if TYPE_CHECKING:
+    from cranioz.application.importing.errors import ImportOperationError
+    from cranioz.application.tasks.base import TaskHandle
 
 CategoryId = NewType("CategoryId", str)
 SubcategoryId = NewType("SubcategoryId", str)
@@ -118,6 +123,26 @@ class ImportResult:
     warnings: tuple[ImportWarning, ...] = ()
 
 
+class ImportServicePort(Protocol):
+    """Application-level port for submitting a unified import.
+
+    The Unified Import Window and the Editors depend on this port,
+    not on the concrete ``ImportApplicationService``
+    (import_objects.md §17.1). ``ImportApplicationService`` satisfies
+    it structurally.
+    """
+
+    def submit(
+        self,
+        request: ImportRequest,
+        *,
+        on_progress: Callable[[float], None] | None = None,
+        on_result: Callable[[ImportResult], None] | None = None,
+        on_error: Callable[[ImportOperationError], None] | None = None,
+        on_cancel: Callable[[], None] | None = None,
+    ) -> TaskHandle: ...
+
+
 ImportOperationResult = ImportResult
 
 __all__ = [
@@ -131,6 +156,7 @@ __all__ = [
     "ImportOrigin",
     "ImportRequest",
     "ImportResult",
+    "ImportServicePort",
     "ImportSource",
     "ImportWarning",
     "ObjectClassification",

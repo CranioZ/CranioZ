@@ -24,6 +24,10 @@ Responsibilities:
   SceneQuery, EventSubscription, TranslationService, and IconProvider
   to the Editors it hosts (ADR-0011, ADR-0012, ADR-0007, ADR-0013,
   Sprint B, Sprint F).
+- Receive and forward the ImportRegistry and the ImportServicePort
+  so that Editors (notably the Object Manager) can open the Unified
+  Import Window and submit an ``ImportRequest`` without depending on
+  the concrete ``ImportApplicationService`` (import_objects.md §17.1).
 - Apply the default percentage-based sizes to the splitters (Block
   5.5). Left = 20%, Right = 25%, Bottom = 20%, Central = fill. The
   Central Area never drops below the Top Bar's dynamic minimum
@@ -74,6 +78,13 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QResizeEvent, QShowEvent
 from PySide6.QtWidgets import QDialog, QMessageBox, QSizePolicy, QSplitter, QVBoxLayout, QWidget
 
+from cranioz.application.importing.contracts import (
+    ImportServicePort,
+)
+from cranioz.application.importing.contracts import (
+    ProjectId as ImportProjectId,
+)
+from cranioz.application.importing.registry import ImportRegistry
 from cranioz.application.project.context import ProjectContext
 from cranioz.editors.core.editor.base_editor import Editor
 from cranioz.editors.core.editor.editor_catalog import EditorCatalog
@@ -155,6 +166,8 @@ class Workspace(QWidget):
         icon_provider: IconProvider,
         translation_service: TranslationService | None = None,
         editor_context_extras: dict[str, Any] | None = None,
+        import_registry: ImportRegistry | None = None,
+        import_service: ImportServicePort | None = None,
         debug_colors: bool = False,
         parent: QWidget | None = None,
     ) -> None:
@@ -183,14 +196,20 @@ class Workspace(QWidget):
         self._icon_provider = icon_provider
         self._translation_service = translation_service
         self._editor_context_extras = dict(editor_context_extras or {})
+        self._import_registry = import_registry
+        self._import_service = import_service
         self._debug_colors = debug_colors
 
-        self._layout_builder = LayoutBuilder(editor_registry, editor_catalog)
+        self._init_layout_and_overlays()
+
+    def _init_layout_and_overlays(self) -> None:
+        """Initialize layout engine, debounce timer, and workspace overlays."""
+        self._layout_builder = LayoutBuilder(self._editor_registry, self._editor_catalog)
         self._layout_renderer = LayoutRenderer(
-            tool_registry,
-            theme_service,
-            icon_provider=icon_provider,
-            debug_colors=debug_colors,
+            self._tool_registry,
+            self._theme_service,
+            icon_provider=self._icon_provider,
+            debug_colors=self._debug_colors,
             on_splitter_moved=self._reposition_overlays,
         )
         self._overlay_manager = OverlayManager()
@@ -221,7 +240,7 @@ class Workspace(QWidget):
         self._maximized_editor_layout.setSpacing(0)
         self._maximized_editor_overlay.hide()
 
-        if debug_colors:
+        if self._debug_colors:
             self.setStyleSheet("QWidget#workspace { background-color: #ffffff; }")
             self._top_overlay.widget().setStyleSheet(
                 "QFrame#top_overlay { background-color: #fadbd8; border: 1px solid #e74c3c; }"
@@ -254,6 +273,9 @@ class Workspace(QWidget):
                 "theme_service": self._theme_service,
                 "icon_provider": self._icon_provider,
                 "tool_registry": self._tool_registry,
+                "import_registry": self._import_registry,
+                "import_service": self._import_service,
+                "project_id": ImportProjectId(self._project_context.project_id.value),
             },
         )
 
@@ -459,6 +481,15 @@ class Workspace(QWidget):
             widget.set_expand_handler(make_expand_handler(area, widget))
             widget.set_split_handler(make_split_handler(area, widget))
 
+            # Connect the Editors' ``import_completed`` signal (when
+            # present) to the Scene-wide refresh so that imports started
+            # from an Editor are reflected in every Scene-driven Editor
+            # (Object List, 3D Viewport, Tomography 3D).
+            for editor in area.editors():
+                import_completed = getattr(editor, "import_completed", None)
+                if import_completed is not None and hasattr(import_completed, "connect"):
+                    import_completed.connect(self.refresh_scene_editors)
+
     def _request_editor_for_area(
         self,
         area: Area,
@@ -547,6 +578,9 @@ class Workspace(QWidget):
             task_manager=self._task_manager,
             event_subscription=self._event_subscription,
             tool_registry=self._tool_registry,
+            import_registry=self._import_registry,
+            import_service=self._import_service,
+            project_id=ImportProjectId(self._project_context.project_id.value),
             domain_object_store=self._domain_object_store,
             scene_query=self._scene_query,
             translation_service=self._translation_service,

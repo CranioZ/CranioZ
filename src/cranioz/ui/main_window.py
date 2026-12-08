@@ -497,6 +497,9 @@ class MainWindow(QMainWindow):
                 self._scene_persistence.set_project(project_id)
             if self._scene_provider is not None:
                 self._last_saved_revision = self._scene_provider.get_scene().revision
+            # Build the per-project import service before the Workspace so
+            # the Workspace can inject it into every EditorContext.
+            self._build_import_service()
             workspace = self._create_workspace(context)
         except Exception as exc:
             _logger.exception("Workspace creation failed for project %s; rolling back", project_id)
@@ -511,6 +514,7 @@ class MainWindow(QMainWindow):
             )
             if self._scene_persistence is not None:
                 self._scene_persistence.clear()
+            self._import_service = None
             self._last_saved_revision = None
             self._manager.close_project(self._actor, project_id)
             return
@@ -520,7 +524,6 @@ class MainWindow(QMainWindow):
         self._workspace = workspace
         self._current_project_id = project_id
         self._register_dicom_import_handler()
-        self._build_import_service()
         self._start_autosave_timer()
         self._update_window_control_state()
         _logger.info(
@@ -549,6 +552,8 @@ class MainWindow(QMainWindow):
             domain_object_store=self._domain_object_store,
             translation_service=self._translation_service,
             editor_context_extras=self._editor_context_extras,
+            import_registry=self._import_registry,
+            import_service=self._import_service,
         )
 
         home_segment = HomeSegment(self._icon_provider)
