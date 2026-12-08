@@ -15,10 +15,6 @@ from datetime import UTC, datetime
 import pytest
 from pytestqt.qtbot import QtBot
 
-# Local Imports (tests)
-from tests.conftest import make_icon_provider, make_theme_service
-from tests.fixtures.editors.test_editor import DummyEditor
-
 # Local Imports (cranioz.*)
 from cranioz.application.commands.executor import CommandExecutor
 from cranioz.application.commands.in_memory_bus import InMemoryCommandBus
@@ -50,6 +46,10 @@ from cranioz.ui.workspace.specs.area_spec import AreaSpec
 from cranioz.ui.workspace.specs.editor_layout_spec import EditorLayoutSpec
 from cranioz.ui.workspace.specs.module_ui_spec import ModuleUISpec
 from cranioz.ui.workspace.workspace import Workspace
+
+# Local Imports (tests)
+from tests.conftest import make_icon_provider, make_theme_service
+from tests.fixtures.editors.test_editor import DummyEditor
 
 
 @pytest.mark.qt

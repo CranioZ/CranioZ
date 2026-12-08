@@ -29,7 +29,6 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QMessageBox, QStackedWidget
 from pytestqt.qtbot import QtBot
-from tests.conftest import make_icon_provider, make_theme_service
 
 from cranioz.application.event_bus import EventBus
 from cranioz.application.project.access_policy import (
@@ -59,6 +58,7 @@ from cranioz.ui.tools.registry.tool_registry import ToolRegistry
 from cranioz.ui.workspace.areas.placement import Placement
 from cranioz.ui.workspace.structure import HomeSegment
 from cranioz.ui.workspace.structure.modules_segment import ModulesSegment
+from tests.conftest import make_icon_provider, make_theme_service
 
 _ACTOR = "test"
 
