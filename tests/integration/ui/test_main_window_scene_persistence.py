@@ -7,7 +7,6 @@ from pathlib import Path
 import pytest
 from PySide6.QtWidgets import QMessageBox
 from pytestqt.qtbot import QtBot
-from tests.conftest import make_icon_provider, make_theme_service
 
 from cranioz.application.event_bus import EventBus
 from cranioz.application.project.access_policy import (
@@ -40,6 +39,7 @@ from cranioz.ui.workspace.workspace_spec import (
     PLACEHOLDER_EDITOR_CLASS,
     PLACEHOLDER_EDITOR_ID,
 )
+from tests.conftest import make_icon_provider, make_theme_service
 
 _ACTOR = "test-actor"
 _P1 = ProjectId("p-001")

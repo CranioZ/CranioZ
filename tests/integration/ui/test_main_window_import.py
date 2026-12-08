@@ -28,7 +28,6 @@ pytest.importorskip("vtkmodules.qt")
 
 from pydicom.dataset import Dataset, FileMetaDataset
 from pydicom.uid import ExplicitVRLittleEndian, generate_uid
-from tests.conftest import make_icon_provider, make_theme_service
 
 from cranioz.application.commands.executor import CommandExecutor
 from cranioz.application.commands.in_memory_bus import InMemoryCommandBus
@@ -71,6 +70,7 @@ from cranioz.ui.workspace.workspace_spec import (
     PLACEHOLDER_EDITOR_CLASS,
     PLACEHOLDER_EDITOR_ID,
 )
+from tests.conftest import make_icon_provider, make_theme_service
 
 
 def _write_synthetic_dcm(

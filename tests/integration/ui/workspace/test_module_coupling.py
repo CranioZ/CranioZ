@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-from tests.conftest import make_icon_provider, make_theme_service
 
 from cranioz.application.event_bus import EventBus
 from cranioz.application.flows.catalog import FlowCatalog
@@ -44,6 +43,7 @@ from cranioz.ui.workspace.workspace_spec import (
     PLACEHOLDER_EDITOR_CLASS,
     PLACEHOLDER_EDITOR_ID,
 )
+from tests.conftest import make_icon_provider, make_theme_service
 
 
 def _module_spec(
