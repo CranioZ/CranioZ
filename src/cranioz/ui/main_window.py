@@ -23,6 +23,8 @@ from PySide6.QtWidgets import (
 from cranioz.application.commands.base import CommandDispatchError
 from cranioz.application.flows.catalog import FlowCatalog
 from cranioz.application.flows.definition import FlowDefinition
+from cranioz.application.importing.registry import ImportRegistry
+from cranioz.application.importing.service import ImportApplicationService
 from cranioz.application.project.catalog import ProjectCatalog
 from cranioz.application.project.context import ProjectContext
 from cranioz.application.project.errors import ProjectError
@@ -183,6 +185,7 @@ class MainWindow(QMainWindow):
         domain_object_store: DomainObjectStore | None = None,
         editor_context_extras: dict[str, Any] | None = None,
         workspace_module_specs: Mapping[str, ModuleUISpec] | None = None,
+        import_registry: ImportRegistry | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -201,6 +204,8 @@ class MainWindow(QMainWindow):
         self._command_dispatcher = command_dispatcher
         self._command_bus = command_bus
         self._flow_catalog = flow_catalog
+        self._import_registry = import_registry
+        self._import_service: ImportApplicationService | None = None
         self._configure_scene_services(
             scene_provider,
             scene_persistence,
@@ -515,6 +520,7 @@ class MainWindow(QMainWindow):
         self._workspace = workspace
         self._current_project_id = project_id
         self._register_dicom_import_handler()
+        self._build_import_service()
         self._start_autosave_timer()
         self._update_window_control_state()
         _logger.info(
@@ -796,6 +802,7 @@ class MainWindow(QMainWindow):
         self._save_scene_if_dirty("project close")
         self._manager.close_project(self._actor, self._current_project_id)
         self._unregister_dicom_import_handler()
+        self._import_service = None
         if self._workspace_module_controller is not None:
             self._workspace_module_controller.dispose()
             self._workspace_module_controller = None
@@ -825,6 +832,28 @@ class MainWindow(QMainWindow):
         if self._command_bus is None:
             return
         self._command_bus.unregister(ImportDicomSeriesCommand)
+
+    def _build_import_service(self) -> None:
+        """Build the per-project ImportApplicationService.
+
+        The Scene only exists after ``set_project``, so the service is
+        constructed here rather than at boot. The registry is shared
+        across projects; the service captures the active ``scene_id``.
+        """
+        if self._import_registry is None:
+            return
+        if self._scene_provider is None or self._command_dispatcher is None:
+            return
+        if self._task_manager is None:
+            return
+        scene_id = self._scene_provider.get_scene().scene_id
+        self._import_service = ImportApplicationService(
+            registry=self._import_registry,
+            task_manager=self._task_manager,
+            dispatch_command=self._command_dispatcher,
+            scene_id=scene_id,
+        )
+        _logger.info("Import service ready: scene_id=%s", scene_id)
 
     def _on_import_dicom_clicked(self) -> None:
         if self._workspace is None:
@@ -1227,6 +1256,12 @@ class MainWindow(QMainWindow):
 
     def current_project_id(self) -> ProjectId | None:
         return self._current_project_id
+
+    def import_registry(self) -> ImportRegistry | None:
+        return self._import_registry
+
+    def import_service(self) -> ImportApplicationService | None:
+        return self._import_service
 
 
 # ----- Task definition (module-level for picklability) --------------

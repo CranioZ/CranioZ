@@ -52,7 +52,7 @@ QSurfaceFormat.setDefaultFormat(_fmt)
 # =====================================================================
 # Local Imports (cranioz.*)
 # =====================================================================
-# The `# noqa: E402` comments are required: these imports intentionally
+# The E402 suppression comments are required: these imports intentionally
 # appear after the QSurfaceFormat configuration above, which must run
 # before any Qt object is created. Do not move them above that block.
 
@@ -67,6 +67,12 @@ from cranioz.application.commands.transaction import (  # noqa: E402
 from cranioz.application.event_bus import EventBus  # noqa: E402
 from cranioz.application.events import EventBusAdapter  # noqa: E402
 from cranioz.application.flows.catalog import FlowCatalog  # noqa: E402
+
+# --- Importing ---
+from cranioz.application.importing.contracts import HandlerId  # noqa: E402
+from cranioz.application.importing.definitions.loader import load_categories  # noqa: E402
+from cranioz.application.importing.handlers.mesh import MeshImportHandler  # noqa: E402
+from cranioz.application.importing.registry import ImportRegistry  # noqa: E402
 from cranioz.application.professional import (  # noqa: E402
     ProfessionalService,
     UpdateProfessionalProfileCommand,
@@ -237,6 +243,18 @@ def _build_shared_services(
     )
 
 
+def _build_import_registry() -> ImportRegistry:
+    """Load packaged import definitions and register the shared handlers.
+
+    Handlers are explicit (import_objects.md Â§6.1). Only ``scans.mesh``
+    is operational in this slice; DICOM migrates in 4B.3.4.
+    """
+    return ImportRegistry(
+        categories=load_categories(),
+        handlers={HandlerId("scans.mesh"): MeshImportHandler()},
+    )
+
+
 def _build_project_subsystem(
     app_paths: AppPathResolver,
     event_bus: EventBus,
@@ -263,6 +281,17 @@ def _build_project_subsystem(
         access_policy=AllowAllProjectAccessPolicy(),
     )
     return catalog, manager
+
+
+def _build_scene_subsystem(
+    app_paths: AppPathResolver,
+) -> tuple[FilesystemSceneProvider, DomainObjectStore]:
+    """Build the Scene provider and the DomainObjectStore."""
+    scene_provider = FilesystemSceneProvider(projects_root=app_paths.projects_root)
+    domain_object_store = DomainObjectStore()
+    _logger.debug("SceneProvider initialized: %r", scene_provider)
+    _logger.debug("DomainObjectStore initialized: %r", domain_object_store)
+    return scene_provider, domain_object_store
 
 
 def _build_ui_registries() -> tuple[EditorRegistry, ToolRegistry]:
@@ -428,14 +457,15 @@ def main() -> int:
         _module_registry,
     ) = _build_shared_services(event_bus)
 
+    # ----- Import subsystem ------------------------------------------
+    import_registry = _build_import_registry()
+    _logger.debug("Import registry initialized: %r", import_registry)
+
     # ----- Project subsystem -----------------------------------------
     catalog, manager = _build_project_subsystem(app_paths, event_bus)
 
     # ----- Scene -----------------------------------------------------
-    scene_provider = FilesystemSceneProvider(projects_root=app_paths.projects_root)
-    domain_object_store = DomainObjectStore()
-    _logger.debug("SceneProvider initialized: %r", scene_provider)
-    _logger.debug("DomainObjectStore initialized: %r", domain_object_store)
+    scene_provider, domain_object_store = _build_scene_subsystem(app_paths)
 
     # ----- User settings (readable/writable, distinct from config) ---
     settings = FilesystemSettingsService(
@@ -488,6 +518,7 @@ def main() -> int:
         translation_service=translation_service,
         editor_context_extras=editor_context_extras,
         qt_log_handler=qt_log_handler,
+        import_registry=import_registry,
     )
     window.show()
 
