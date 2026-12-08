@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 from PySide6.QtCore import QEvent, QObject, QPoint, Qt, QTimer
 from PySide6.QtGui import QCloseEvent, QIcon, QMouseEvent
 from PySide6.QtWidgets import (
+    QDialog,
     QFileDialog,
     QMainWindow,
     QMessageBox,
@@ -20,21 +21,22 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from cranioz.application.commands.base import CommandDispatchError
 from cranioz.application.flows.catalog import FlowCatalog
 from cranioz.application.flows.definition import FlowDefinition
+from cranioz.application.importing.contracts import (
+    ImportResult,
+)
+from cranioz.application.importing.contracts import (
+    ProjectId as ImportProjectId,
+)
 from cranioz.application.importing.registry import ImportRegistry
 from cranioz.application.importing.service import ImportApplicationService
 from cranioz.application.project.catalog import ProjectCatalog
 from cranioz.application.project.context import ProjectContext
 from cranioz.application.project.errors import ProjectError
 from cranioz.application.project.manager import ProjectManager
-from cranioz.application.scene.commands.scene_commands import (
-    ImportDicomSeriesCommand,
-)
-from cranioz.application.scene.handlers.scene_handlers import (
-    ImportDicomSeriesHandler,
-)
+from cranioz.application.scene.commands.scene_commands import ImportObjectCommand
+from cranioz.application.scene.handlers.scene_handlers import ImportObjectHandler
 from cranioz.application.tasks.base import CancelToken
 from cranioz.domain.project.project_id import ProjectId
 from cranioz.editors.core.editor.editor_catalog import EditorCatalog
@@ -43,12 +45,14 @@ from cranioz.editors.core.editor.editor_registry import EditorRegistry
 from cranioz.infrastructure.i18n.translation_service import TranslationService
 from cranioz.infrastructure.scene.scene_query_adapter import SceneQueryAdapter
 from cranioz.ui.diagnostics.logs_dialog import LogsDialog
+from cranioz.ui.dialogs.system.import_objects_dialog import ImportObjectsDialog
 from cranioz.ui.home.home_page import HomePage
 from cranioz.ui.home.project_management_page import ProjectManagementPage
 from cranioz.ui.icons.provider import IconProvider
 from cranioz.ui.icons.svg import app_icon
 from cranioz.ui.theme.service import ThemeService
 from cranioz.ui.tools.registry.tool_registry import ToolRegistry
+from cranioz.ui.widgets.advanced.task_progress_surface import TaskProgressSurface
 from cranioz.ui.workspace.areas.placement import Placement
 from cranioz.ui.workspace.module_controller import (
     WorkspaceModule,
@@ -523,7 +527,6 @@ class MainWindow(QMainWindow):
         self._stack.setCurrentWidget(workspace)
         self._workspace = workspace
         self._current_project_id = project_id
-        self._register_dicom_import_handler()
         self._start_autosave_timer()
         self._update_window_control_state()
         _logger.info(
@@ -636,7 +639,7 @@ class MainWindow(QMainWindow):
         home.new_project_requested.connect(self._on_new_project_requested)
         home.open_project_requested.connect(self._on_manage_projects_requested)
         home.close_project_requested.connect(self._on_home_clicked)
-        home.import_files_requested.connect(self._on_import_dicom_clicked)
+        home.import_files_requested.connect(self._on_import_files_clicked)
         home.import_stl_debug_requested.connect(self._on_import_stl_debug_clicked)
 
         modules.add_module_requested.connect(self._on_manage_flows_requested)
@@ -806,7 +809,11 @@ class MainWindow(QMainWindow):
         self._stop_autosave_timer()
         self._save_scene_if_dirty("project close")
         self._manager.close_project(self._actor, self._current_project_id)
-        self._unregister_dicom_import_handler()
+        # The ImportObjectHandler holds references to the project's Scene
+        # and DomainObjectStore; unregister it before the project is
+        # discarded so no stale dispatch can reach them.
+        if self._command_bus is not None:
+            self._command_bus.unregister(ImportObjectCommand)
         self._import_service = None
         if self._workspace_module_controller is not None:
             self._workspace_module_controller.dispose()
@@ -821,128 +828,79 @@ class MainWindow(QMainWindow):
         self._last_saved_revision = None
         _logger.info("Workspace project session closed")
 
-    def _register_dicom_import_handler(self) -> None:
-        if self._command_bus is None:
-            return
-        if self._scene_provider is None or self._domain_object_store is None:
-            return
-
-        handler = ImportDicomSeriesHandler(
-            scene=self._scene_provider.get_scene(),
-            object_store=self._domain_object_store,
-        )
-        self._command_bus.register(ImportDicomSeriesCommand, handler)
-
-    def _unregister_dicom_import_handler(self) -> None:
-        if self._command_bus is None:
-            return
-        self._command_bus.unregister(ImportDicomSeriesCommand)
-
     def _build_import_service(self) -> None:
-        """Build the per-project ImportApplicationService.
-
-        The Scene only exists after ``set_project``, so the service is
-        constructed here rather than at boot. The registry is shared
-        across projects; the service captures the active ``scene_id``.
-        """
         if self._import_registry is None:
             return
         if self._scene_provider is None or self._command_dispatcher is None:
             return
         if self._task_manager is None:
             return
-        scene_id = self._scene_provider.get_scene().scene_id
+        scene = self._scene_provider.get_scene()
+        if self._command_bus is not None and self._domain_object_store is not None:
+            self._command_bus.register(
+                ImportObjectCommand,
+                ImportObjectHandler(scene=scene, store=self._domain_object_store),
+            )
         self._import_service = ImportApplicationService(
             registry=self._import_registry,
             task_manager=self._task_manager,
             dispatch_command=self._command_dispatcher,
-            scene_id=scene_id,
-        )
-        _logger.info("Import service ready: scene_id=%s", scene_id)
-
-    def _on_import_dicom_clicked(self) -> None:
-        if self._workspace is None:
-            return
-
-        if self._command_dispatcher is None:
-            QMessageBox.critical(
-                self,
-                self._tr(
-                    "workspace.dialog.dicom_import_failed",
-                    "Failed to import_objets DICOM",
-                ),
-                self._tr(
-                    "workspace.dialog.command_dispatcher_unavailable",
-                    "Command dispatcher is not available.",
-                ),
-            )
-            return
-
-        if not self._ensure_dicom_import_handler():
-            return
-
-        path = QFileDialog.getExistingDirectory(
-            self,
-            self._tr("workspace.dialog.select_dicom_folder", "Select folder with DICOM"),
-            "",
-            QFileDialog.Option.ShowDirsOnly,
-        )
-        if not path:
-            return
-
-        scene = self._scene_provider.get_scene() if self._scene_provider else None
-        if scene is None:
-            QMessageBox.critical(
-                self,
-                self._tr(
-                    "workspace.dialog.dicom_import_failed",
-                    "Failed to import_objets DICOM",
-                ),
-                self._tr(
-                    "workspace.dialog.scene_provider_unavailable",
-                    "The Scene provider is not available.",
-                ),
-            )
-            return
-
-        object_id = f"volume-{uuid.uuid4().hex[:8]}"
-        command = ImportDicomSeriesCommand.new(
             scene_id=scene.scene_id,
-            path=path,
-            object_id=object_id,
         )
+        _logger.info("Import service ready: scene_id=%s", scene.scene_id)
 
-        try:
-            self._command_dispatcher.dispatch(command)
-        except Exception as exc:
-            if isinstance(exc, CommandDispatchError):
-                _logger.exception("DICOM import_objets failed for %s", path)
-                QMessageBox.critical(
-                    self,
-                    self._tr(
-                        "workspace.dialog.dicom_import_failed",
-                        "Failed to import_objets DICOM",
-                    ),
-                    str(exc),
-                )
-            else:
-                _logger.exception("unexpected error importing DICOM from %s", path)
-                QMessageBox.critical(
-                    self,
-                    self._tr(
-                        "workspace.dialog.dicom_import_failed",
-                        "Failed to import_objets DICOM",
-                    ),
-                    self._tr(
-                        "workspace.dialog.unexpected_error",
-                        "Unexpected error: {detail}",
-                        detail=str(exc),
-                    ),
-                )
+    def _on_import_files_clicked(self) -> None:
+        """Open the Unified Import Window and submit via the import service."""
+        service = self._import_service
+        registry = self._import_registry
+        if service is None or registry is None:
+            QMessageBox.information(
+                self,
+                self._tr("workspace.dialog.import_unavailable", "Import unavailable"),
+                self._tr(
+                    "workspace.dialog.import_unavailable_detail",
+                    "Open a project before importing files.",
+                ),
+            )
+            return
+        project_id = self._current_project_id
+        if project_id is None:
+            return
+        application_project_id = ImportProjectId(project_id.value)
+
+        dialog = ImportObjectsDialog(
+            project_id=application_project_id,
+            registry=registry,
+            translation_service=self._translation_service,
+            parent=self,
+        )
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        request = dialog.request()
+        if request is None:
             return
 
-        self._workspace.reload_volume()
-        _logger.info("Imported DICOM series from %s as %s", path, object_id)
+        surface = TaskProgressSurface(parent=self)
+        surface.reset()
+        surface.show()
+
+        handle = service.submit(
+            request,
+            on_progress=surface.on_progress,
+            on_result=self._on_import_result,
+            on_error=surface.on_error,
+            on_cancel=surface.on_cancel,
+        )
+        surface.bind(handle)
+
+    def _on_import_result(self, result: ImportResult) -> None:
+        """Refresh every Scene-driven Editor after a successful import."""
+        if self._workspace is not None:
+            self._workspace.refresh_scene_editors()
+        _logger.info(
+            "Import completed via MainWindow: object_id=%s",
+            result.object_id,
+        )
 
     def _on_import_stl_debug_clicked(self) -> None:
         from cranioz.domain.geometry.coordinate_frame import (  # noqa: PLC0415
@@ -1039,34 +997,7 @@ class MainWindow(QMainWindow):
             mesh.face_count,
         )
 
-    def _ensure_dicom_import_handler(self) -> bool:
-        if self._command_bus is None:
-            return False
-
-        if self._command_bus.can_dispatch(ImportDicomSeriesCommand):
-            return True
-
-        if self._scene_provider is None or self._domain_object_store is None:
-            QMessageBox.critical(
-                self,
-                self._tr("workspace.dialog.dicom_import_failed", "Failed to import_objets DICOM"),
-                self._tr(
-                    "workspace.dialog.scene_unavailable",
-                    "The Scene or the DomainObjectStore is not available. "
-                    "Open a project before importing DICOM.",
-                ),
-            )
-            return False
-
-        handler = ImportDicomSeriesHandler(
-            scene=self._scene_provider.get_scene(),
-            object_store=self._domain_object_store,
-        )
-        self._command_bus.register(ImportDicomSeriesCommand, handler)
-        return True
-
     # ----- HomePage action handlers (placeholders) -------------------
-    # (idênticos ao original; omitidos por brevidade — NÃO MUDAM)
 
     def _on_new_project_requested(self) -> None:
         self._show_future_feature(

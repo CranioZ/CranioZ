@@ -19,6 +19,7 @@ import pytest
 from cranioz.application.commands.base import Command
 from cranioz.application.importing.contracts import (
     GeometricType,
+    HandlerId,
     ImportContext,
     ImportMetadata,
     ImportOptions,
@@ -26,6 +27,10 @@ from cranioz.application.importing.contracts import (
     ImportRequest,
     ImportSource,
     SourceStructure,
+)
+from cranioz.application.importing.definitions.model import (
+    ImportCategoryDefinition,
+    ImportSubcategoryDefinition,
 )
 from cranioz.application.importing.errors import (
     ImportCompatibilityError,
@@ -119,6 +124,30 @@ def _prepared(
             source_reference=str(path),
             imported_at=datetime(2026, 12, 7),
         ),
+    )
+
+
+def _volume_registry(handler: _FakeHandler) -> ImportRegistry:
+    """Local registry with a volume.dicom definition for directory tests."""
+    return ImportRegistry(
+        categories=(
+            ImportCategoryDefinition(
+                id="volume",
+                label="Volume",
+                subcategories=(
+                    ImportSubcategoryDefinition(
+                        id="dicom",
+                        label="DICOM",
+                        enabled=True,
+                        handler=HandlerId("volume.dicom"),
+                        geometric_type=GeometricType.SCALAR_VOLUME,
+                        accepted_formats=("dcm",),
+                        source_structure=SourceStructure.DIRECTORY,
+                    ),
+                ),
+            ),
+        ),
+        handlers={HandlerId("volume.dicom"): handler},
     )
 
 
@@ -231,3 +260,74 @@ def test_unexpected_error_is_wrapped_as_operation_error(
     assert len(errors) == 1
     assert isinstance(errors[0], ImportOperationError)
     assert "boom" in str(errors[0])
+
+
+def test_directory_source_is_accepted(
+    noop_task_manager: NoOpTaskManager,
+    tmp_path: Path,
+) -> None:
+    """Slice 4B.3.4: a directory source is validated structurally.
+
+    ``volume.dicom`` declares ``source_structure=directory`` and
+    ``accepted_formats=("dcm",)``. A directory has no suffix, so the
+    old suffix-based validation would reject it unconditionally.
+    """
+    prepared = _prepared(tmp_path, geometric_type=GeometricType.SCALAR_VOLUME)
+    dispatcher = _RecordingDispatcher()
+    service = ImportApplicationService(
+        registry=_volume_registry(_FakeHandler(prepared)),
+        task_manager=noop_task_manager,
+        dispatch_command=dispatcher,
+        scene_id="scene-1",
+    )
+    request = ImportRequest(
+        context=ImportContext(project_id="p1", category="volume", subcategory="dicom"),
+        source=ImportSource(
+            origin=ImportOrigin.FROM_FILE,
+            structure=SourceStructure.DIRECTORY,
+            paths=(tmp_path,),
+        ),
+        options=ImportOptions(),
+    )
+    results: list = []
+
+    service.submit(request, on_result=results.append)
+
+    assert len(results) == 1
+    assert results[0].geometric_type is GeometricType.SCALAR_VOLUME
+    assert len(dispatcher.commands) == 1
+    assert dispatcher.commands[0].classification == ObjectClassification(
+        category="volume", subcategory="dicom"
+    )
+
+
+def test_directory_source_rejects_file(
+    noop_task_manager: NoOpTaskManager,
+    tmp_path: Path,
+) -> None:
+    """A directory source declared as such must reject a file path."""
+    prepared = _prepared(tmp_path, geometric_type=GeometricType.SCALAR_VOLUME)
+    service = ImportApplicationService(
+        registry=_volume_registry(_FakeHandler(prepared)),
+        task_manager=noop_task_manager,
+        dispatch_command=_RecordingDispatcher(),
+        scene_id="scene-1",
+    )
+    file_path = tmp_path / "x.dcm"
+    file_path.write_bytes(b"")
+    request = ImportRequest(
+        context=ImportContext(project_id="p1", category="volume", subcategory="dicom"),
+        source=ImportSource(
+            origin=ImportOrigin.FROM_FILE,
+            structure=SourceStructure.DIRECTORY,
+            paths=(file_path,),
+        ),
+        options=ImportOptions(),
+    )
+    errors: list = []
+
+    service.submit(request, on_error=errors.append)
+
+    assert len(errors) == 1
+    assert isinstance(errors[0], ImportSourceError)
+    assert "not a directory" in str(errors[0])

@@ -2,6 +2,12 @@
 
 Every persistent mutation of the Scene goes through a Command
 (ADR-0007). The handlers are in `scene_handlers.py`.
+
+The legacy ``ImportDicomSeriesCommand`` (Volume → DICOM via the
+command bus) was removed in Slice 4B.3.4. DICOM imports now flow
+through the unified ``ImportApplicationService`` and the shared
+``volume.dicom`` handler, committing via ``ImportObjectCommand``
+(import_objects.md §18).
 """
 
 from __future__ import annotations
@@ -52,32 +58,6 @@ class TransformObjectCommand(Command):
 class AddRelationshipCommand(Command):
     scene_id: str
     relationship: SpatialRelationship
-
-
-@dataclass(frozen=True, kw_only=True)
-class ImportDicomSeriesCommand(Command):
-    """Import a DICOM series from a folder into the Scene.
-
-    The handler uses `DicomSeriesReader` (from
-    `infrastructure/imaging/dicom/`) to load, validate, sort,
-    calibrate, and assemble the series into a `Volume`.
-
-    The `object_id` is the stable identifier under which the Volume
-    is registered in the `DomainObjectStore`. The caller is
-    responsible for generating a unique ID.
-    """
-
-    scene_id: str
-    path: str
-    object_id: str
-
-    def __post_init__(self) -> None:
-        if not self.scene_id:
-            raise ValueError("scene_id must not be empty")
-        if not self.path:
-            raise ValueError("path must not be empty")
-        if not self.object_id:
-            raise ValueError("object_id must not be empty")
 
 
 @dataclass(frozen=True, kw_only=True)

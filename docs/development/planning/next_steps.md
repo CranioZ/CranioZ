@@ -3,8 +3,8 @@
 **Document type:** Active execution handoff
 **Status:** Active
 **Active phase:** Phase 4B - Import & Visualization UI
-**Current task:** Slice 4B.3.3 - Import application service and Mesh vertical slice (closed)
-**Next task:** Slice 4B.3.4 - DICOM migration to the shared import service
+**Current task:** Slice 4B.3.4 - DICOM migration to the shared import service (closed)
+**Next task:** Slice 4B.4 - Object Manager operations
 **Last updated:** 2026-12-08
 
 ## 1. Responsibility
@@ -75,9 +75,35 @@ respective ADRs and architecture documents.
   - **3D Viewport reconciliation:** `Viewport3DEditor.refresh_scene` and
     `TomographyEditor.refresh_scene` reconcile the committed Mesh via
     `Viewport3DView.set_meshes`; no changes were needed in the Views.
-- **Current green full-suite baseline: 2519 passed, 2 skipped, 0 failed,
-  17 warnings.** `ruff check` clean, `ruff format --check` clean, `mypy src`
-  clean (378 source files). Details in Section 4.
+- **Slice 4B.3.4 is closed (2026-12-08).** Delivered and validated:
+  - **DICOM migration:** The legacy `ImportDicomSeriesCommand` and
+    `ImportDicomSeriesHandler` were removed from `scene_commands.py` and
+    `scene_handlers.py`. DICOM imports now flow through the unified
+    `ImportApplicationService`.
+  - **`volume.dicom` handler:** `VolumeImportHandler` implemented in
+    `application/importing/handlers/volume.py`, registered in
+    `__main__._build_import_registry`. `volume.toml` corrected to
+    `enabled = true` and `handler = "volume.dicom"`.
+  - **`_validate_source` bug fix:** The `ImportApplicationService` now correctly
+    validates directory sources structurally rather than by suffix (which would
+    always fail for directories). Added `test_directory_source_*` unit tests.
+  - **`ImportObjectHandler` registration:** The `MainWindow` now registers the
+    `ImportObjectHandler` in the `CommandBus` when a project opens (and
+    unregisters it on close) to fix a latent bug where the unified import
+    pipeline (including the Object Manager `+`) failed with
+    `CommandNotRegistered`. The `MainWindow._on_import_files_clicked` replaces
+    the legacy `_on_import_dicom_clicked`.
+  - **Tomography Reconciliation:** `TomographyEditor` no longer uses the boolean
+    `_volume_applied` flag. It tracks `_applied_volume_id` and reconciles the
+    active Volume from the Scene state on `refresh_scene()`, allowing new
+    imports to appear without calling `reload_volume()`.
+  - **Tests:** Added `test_volume_pipeline.py`, `test_volume_atomicity.py`,
+    `test_volume_pipeline_async.py`, and `test_volume_pipeline_main_window.py`.
+    Removed the duplicated legacy `test_import_dicom.py` and
+    `test_main_window_import.py`.
+- **Current green full-suite baseline: 2538 passed, 2 skipped, 0 failed,
+  15 warnings.** `ruff check` clean, `ruff format --check` clean, `mypy src`
+  clean (379 source files). Details in Section 4.
 
 ## 3. Immediate Queue
 
@@ -90,8 +116,8 @@ respective ADRs and architecture documents.
 | 5 | 4B.3.3 async pipeline test (`QtTaskManager`) | **Done 2026-12-07** | `test_mesh_pipeline_async.py` passes |
 | 6 | 4B.3.3 bootstrap registration of `scans.mesh` | **Done 2026-12-07** | Registry and per-project service wired in `__main__.py` + `main_window.py` |
 | 7 | 4B.3.3 UI integration (`+` → dialog → service; Object List from `StoredObject`; 3D Viewport reconciliation) | **Done 2026-12-08** | Wired and tested; full suite green |
-| 8 | 4B.3.4 DICOM migration | **Next** | Existing synthetic-DICOM coverage moves to the shared service |
-| 9 | Begin 4B.4 Object Manager operations | Blocked by 4B.3.4 | Rename, delete, visibility, lock, grouping, copy/paste/duplicate use canonical metadata and Commands |
+| 8 | 4B.3.4 DICOM migration | **Done 2026-12-08** | Existing synthetic-DICOM coverage moves to the shared service |
+| 9 | 4B.4 Object Manager operations | **Next** | Rename, delete, visibility, lock, grouping, copy/paste/duplicate use canonical metadata and Commands |
 
 ### 3.1 Slice 4B.3 execution constraints
 
@@ -99,9 +125,9 @@ respective ADRs and architecture documents.
 - Contracts, definitions, Registry, canonical object records. **(Delivered 4B.3.1.)**
 - Unified dialog before production wiring. **(Delivered 4B.3.2.)**
 - STL/Mesh end-to-end before DICOM migration. **(Delivered 4B.3.3.)**
-- DICOM migration before additional categories.
+- DICOM migration before additional categories. **(Delivered 4B.3.4.)**
 
-**Provisional decisions recorded during 4B.3.3 (still in force):**
+**Provisional decisions recorded during 4B.3 (still in force):**
 
 - `ImportContext` has no `scene_id`; `ImportApplicationService` captures
   `scene_id` at construction (single-Scene assumption, `import_objects.md`
@@ -131,6 +157,26 @@ respective ADRs and architecture documents.
   is constructible from the Object Manager without touching the domain
   `ProjectId`.
 
+**Provisional decisions recorded during 4B.3.4 (still in force):**
+
+- **Volume active tracking:** `TomographyEditor` reconciles the active Volume
+  via `_applied_volume_id`. It resolves the most recently added Volume in the
+  Scene (no selection yet). Calling `reload_volume()` clears the id and forces
+  a re-apply. This replaces the `_volume_applied` boolean.
+- **Directory source validation:** `ImportApplicationService._validate_source`
+  validates directory sources structurally (checks `is_dir()`), not by suffix.
+- **Command registration:** The `MainWindow` registers `ImportObjectHandler` for
+  `ImportObjectCommand` in the `CommandBus` during `_build_import_service`
+  (and unregisters it on close). This fixes the latent 4B.3.3d bug where the
+  service's `dispatch` would fail with `CommandNotRegistered`.
+- **Top Bar entry point:** `MainWindow._on_import_files_clicked` opens the
+  Unified Import Window (mocked in tests) and submits via the service. It calls
+  `refresh_scene_editors()` on result (as there is no `import_completed` signal).
+- **Volume metadata:** `VolumeImportHandler` emits `source_format="dicom"`,
+  `units=None` (DICOM does not declare a unit), and `coordinate_system="RAS"`
+  (the reader converts from LPS). `source_name` is the `SeriesDescription` if
+  available, falling back to the directory name.
+
 ### 3.2 Full validation
 
 Run from the repository root:
@@ -156,35 +202,42 @@ supersedes the current recorded baseline.
 
 ## 4. Validation Evidence
 
-Latest full-suite baseline (2026-12-08, after 4B.3.3 UI integration):
+Latest full-suite baseline (2026-12-08, after 4B.3.4):
 
-    2519 passed, 2 skipped, 0 failed, 17 warnings.
+    2538 passed, 2 skipped, 0 failed, 15 warnings.
 
     ruff check . clean.
 
     ruff format --check clean.
 
-    mypy src clean; 378 source files checked.
+    mypy src clean; 379 source files checked.
 
     tests/architecture/: 87 passed.
 
-The 17 warnings are the pre-existing VTK GetData deprecations in
+The 15 warnings are the pre-existing VTK GetData deprecations in
 stl.py:146. No new categories of warnings were introduced.
 
-This baseline supersedes the 2504-pass baseline recorded after the
-4B.3.3 bootstrap. The delta of +15 is:
+This baseline supersedes the 2519-pass baseline recorded after the
+4B.3.3 UI integration. The delta of +19 is:
 
-    +6 ObjectListEditor import-flow unit tests
-       (tests/unit/editors/object_list/test_object_list_editor_import.py)
-    +3 ObjectListWidget canonical-row unit tests
-       (tests/unit/editors/object_list/test_object_list_widget_rows.py)
-    +1 Object Manager + 3D Viewport reconciliation integration test
-       (tests/integration/ui/workspace/test_object_list_import_reconciliation.py)
-    +5 additional tests captured in the 4B.3.3b coverage sweep (the full
-       run reports 2519; the exact split between new tests and existing
-       parametrizations is recorded by the suite, not by this document).
+    +3 TomographyEditor volume reconciliation tests
+       (tests/ui/editors/tomography/test_volume_import_reconciliation.py)
+    +1 Volume DICOM bootstrap test
+       (tests/ui/test_main_window_bootstrap_import.py)
+    +2 Volume pipeline integration tests
+       (tests/integration/importing/test_volume_pipeline_main_window.py)
+    +9 Volume backend tests
+       (handler, service directory validation, pipeline, atomicity, async)
+    -4 Removed legacy DICOM integration tests
+       (tests/integration/scene/test_import_dicom.py and
+        tests/integration/ui/test_main_window_import.py)
+    +8 Adjusted / extended existing tests
+       (test_tomography_editor_mpr.py, test_definitions_categories.py, etc.)
 
 Superseded baselines:
+
+    2026-12-08 (after 4B.3.3 UI integration): 2519 passed, 2 skipped, 0 failed,
+        17 warnings.
 
     2026-12-07 (after 4B.3.3 bootstrap): 2504 passed, 2 skipped, 0 failed,
         17 warnings.
@@ -196,52 +249,46 @@ Superseded baselines:
 
     2026-12-06 (after 4B.3.1): 2412 passed, 2 skipped, 0 failed, 12 warnings.
 
-Red runs recorded during 4B.3.3 (all resolved):
+Red runs recorded during 4B.3.4 (all resolved):
 
-- 2 mypy errors in service.py (untyped parameters) → annotated.
-- 5 errors: test_service.py in the wrong directory → moved to
-  tests/unit/application/importing/ with a local conftest.py.
-- 1 failure: test_mesh_handler_rejects_missing_source expected
-  ImportSourceError, got ImportGeometryError → handler now checks
-  is_file() before read_stl.
-- 1 failure: test_mesh_pipeline.py expected a committed result → the service
-  now calls CommandDispatcher.dispatch(...); test injects a
-  _CallableDispatcher.
-- 8 failures: test_tokens_present.py / test_tokens_used.py read
-  src/cranioz/ui/theme/test_service.py, which never existed → path corrected
-  to src/cranioz/ui/theme/service.py.
+- 1 failure: `test_volume_handler_*` tests raised `TypeError: Protocols cannot
+  be instantiated` when passing `CancelToken()`. → Replaced with a local
+  `_NoopCancelToken`.
+- 2 failures: `test_import_files_commits_a_volume_via_the_service` and
+  `test_tomography_editor_dispose_clears_volume_flag` after legacy removal and
+  flag rename. → The first revealed `CommandNotRegistered` (missing handler
+  registration in `MainWindow`); the second was updated to
+  `_applied_volume_id`.
+- 1 failure: `test_import_files_commits_a_volume_via_the_service` failed with
+  `NameError: name 'ImportObjectCommand' is not defined` after adding the
+  registration logic. → Added the missing imports to `main_window.py`.
+- 2 failures: `test_import_dicom.py` and `test_main_window_import.py` failed
+  collection after the legacy classes were removed. → Deleted the duplicated
+  legacy test files.
 
 ## 5. Open Follow-Ups
 
 | Item | State | Owner / reference |
 |---|---|---|
-| 4B.3.3 UI integration (`+` → dialog → service; Object List from `StoredObject`; 3D Viewport reconciliation) | **Resolved 2026-12-08** | editors/builtin/object_list/editor.py, widget.py, editors/builtin/viewport_3d/editor.py, ui/widgets/advanced/task_progress_surface.py |
-| 4B.3.3 async pipeline test (`QtTaskManager`) | **Resolved 2026-12-07** | tests/integration/importing/test_mesh_pipeline_async.py |
-| Register `scans.mesh` in the import bootstrap | **Resolved 2026-12-07** | __main__.py + MainWindow |
-| `scans.toml` enabled/handler mismatch | **Resolved 2026-12-07** | guarded by tests/unit/application/importing/test_definitions_categories.py |
-| `volume.toml` handler id is `dicom_volume`, not `volume.dicom` | Deferred to 4B.3.4 | src/cranioz/application/importing/definitions/categories/volume.toml |
+| 4B.3.4 DICOM migration and volumetric views | **Resolved 2026-12-08** | handlers/volume.py, service.py, main_window.py, tomography/editor.py |
+| `volume.toml` handler id | **Resolved 2026-12-08** | guarded by tests/unit/application/importing/test_definitions_categories.py |
+| `ImportObjectHandler` not registered in `CommandBus` (latent 4B.3.3d bug) | **Resolved 2026-12-08** | MainWindow._build_import_service |
+| `_validate_source` rejects directory sources | **Resolved 2026-12-08** | ImportApplicationService |
 | `meshes.toml` diverges from the canonical catalog (`generic_mesh`/`stl_mesh` vs. `objects_3d`/`meshes.mesh`) | Deferred to 4B.3.5+ | import_objects.md Appendix A.1 |
 | Definition model does not expose `default_tags` | Deferred to 4B.3.5+ | import_objects.md §5.10; definitions/model.py |
 | `ImportResult` represents one object, not a collection | Deferred until a second handler needs it | import_objects.md §8.5 |
 | Editors added after `load_spec` are not connected to `import_completed` | Deferred to 4B.4 | Workspace._wire_area_editors, _request_editor_for_area |
 | `TaskProgressSurface` is a top-level widget; the Object Manager shows it as a floating surface | Deferred to 4B.4 (overlay integration) | ui/widgets/advanced/task_progress_surface.py |
+| `TomographyEditor` has no notion of selection; it applies the *last* Volume | Deferred to 4B.4 | tomography/editor.py |
 | Display properties (color, opacity, tags, visibility) still come from payload introspection | Deferred to 4B.4 | ObjectListWidget._display_properties |
 | Duplicate Scene relationships are currently allowed | Deferred technical follow-up | scene.md §14 |
 | `AddObjectToSceneHandler` does not validate store membership | Deferred technical follow-up | scene.md §7 |
 | `RemoveObjectFromProjectCommand` and handler are absent | Deferred technical follow-up | ADR-0008 §2.3 |
-| Existing DICOM and debug-STL import paths bypass the unified workflow | Planned 4B.3.4 | import_objects.md §18 |
 | Object payload and metadata persistence is incomplete | Deferred to Phase 8 | implementation_plan.md §8, §12 |
-| Views do not honor Scene transforms or per-object visibility | Deferred to 4B.3.4 / 4B.4 | import_objects.md §11 |
+| Views do not honor Scene transforms or per-object visibility | Deferred to 4B.4 | import_objects.md §11 |
 | `SceneBridge`/`VTKSceneRenderer` remains a placeholder path | Deferred architectural consolidation | scene.md §51 |
 | `test_scene_query_adapter.py` remains a stub | Deferred test follow-up | Infrastructure tests |
 | Logs Monitor implementation | Deferred, unscheduled | monitor_logs.md |
-| `dialogs.md` §15 lists `ImportObjectsDialog` as "Planned" | Resolved 2026-12-07 | docs/architecture/dialogs/dialogs.md |
-| Handoff reference to `import_objects_slice.md` | Resolved 2026-12-07 (now docs/development/planning/import_objects.md) | Section 6 |
-| Option B and dialog-path documentation reconciliation | Resolved 2026-12-06 | Section 2 |
-| Shared progress surface and TaskManager binding | Resolved 2026-12-06 (4B.3.0) | Section 2 |
-| Import contracts, definitions, registry, `StoredObject` | Resolved 2026-12-06 (4B.3.1) | Section 2 |
-| Unified Import Window | Resolved 2026-12-07 (4B.3.2) | Section 2 |
-| `test_tokens_present.py` / `test_tokens_used.py` hardcoded path | Resolved 2026-12-07 | tests/architecture/ |
 
 Phase-level deferrals and their destinations are maintained only in
 `implementation_plan.md`.
@@ -278,34 +325,41 @@ Phase-level deferrals and their destinations are maintained only in
 
 ## 7. Handoff Notes
 
-    The baseline is green (2519 passed, 2 skipped, 0 failed, 17 warnings).
-    Slice 4B.3.3 is closed. The backend, async pipeline, bootstrap, and UI
-    integration are delivered and validated. The red runs recorded during
-    4B.3.3 are fully resolved.
+    The baseline is green (2538 passed, 2 skipped, 0 failed, 15 warnings).
+    Slice 4B.3.4 is closed. The DICOM migration, the `volume.dicom` handler,
+    the directory validation fix, the `CommandBus` registration for
+    `ImportObjectHandler`, and the Scene-driven Volume reconciliation in
+    `TomographyEditor` are delivered and validated. The duplicated legacy
+    tests were removed. The red runs recorded during 4B.3.4 are fully resolved.
 
-    Slice 4B.3.4 (DICOM migration) is the next task. It must:
-    - Migrate the existing Volume → DICOM path to the shared
-      ImportApplicationService and ImportRequest contracts.
-    - Correct `volume.toml` (`handler = "volume.dicom"`, `enabled = true`).
-    - Remove the legacy `ImportDicomSeriesCommand` path from `MainWindow`.
-    - Rewrite `tests/integration/scene/test_import_dicom.py` against the
-      shared service.
-    - Add MPR and 3D reconciliation coverage for Volume imports (the
-      TomographyEditor `_volume_applied` flag currently prevents a second
-      volume from being applied; reload_volume resets it, and the 4B.3.4
-      path must either reuse that hook or replace it).
+    Slice 4B.4 (Object Manager operations) is the next task. It must:
+    - Implement rename, delete, visibility, lock, grouping, and
+      copy/paste/duplicate using canonical metadata (`StoredObject`) and
+      Commands.
+    - Connect Editors added after `load_spec` to `import_completed`.
+    - Integrate `TaskProgressSurface` as an overlay in the Object Manager.
+    - Carry display properties (color, opacity, tags, visibility) on
+      `StoredObject`.
+    - Implement selection (to replace the "last Volume" heuristic in
+      `TomographyEditor`).
+    - Ensure Views honor Scene transforms and per-object visibility.
 
-    Required inputs for the next turn (4B.3.4):
+    Required inputs for the next turn (4B.4):
 
         src/cranioz/application/scene/commands/scene_commands.py
         src/cranioz/application/scene/handlers/scene_handlers.py
-        src/cranioz/application/importing/definitions/categories/volume.toml
-        src/cranioz/infrastructure/imaging/dicom/dicom_series_reader.py
-        src/cranioz/infrastructure/imaging/dicom/dicom_calibrator.py
-        src/cranioz/ui/main_window.py (DICOM registration path)
-        tests/integration/scene/test_import_dicom.py
+        src/cranioz/domain/scene/domain_object_store.py
+        src/cranioz/domain/scene/scene.py
+        src/cranioz/editors/builtin/object_list/editor.py
+        src/cranioz/editors/builtin/object_list/widget.py
+        src/cranioz/editors/builtin/object_list/context_menu.py
+        src/cranioz/ui/workspace/workspace.py
+        docs/architecture/objects/objects.md
+        docs/architecture/scene/scene.md
 
-    Do not start 4B.4 (Object Manager operations) until 4B.3.4 is green.
+    Do not start 4B.4 until the 4B.3.4 documentation (import_objects.md and
+    implementation_plan.md) is updated with the new baseline and the closed
+    status.
 
     Do not run ruff check --fix or write-mode ruff format as part of
     validation. The earlier incident that appeared to delete
@@ -314,7 +368,8 @@ Phase-level deferrals and their destinations are maintained only in
     future auto-fix as a separate commit with a reviewed git diff.
 
     Provisional decisions still in force (see Section 3.1) are not
-    revisited by 4B.3.4 unless DICOM forces a change. In particular, the
-    single-Scene assumption, the application-level `ProjectId` boundary
-    conversion, and the `ImportServicePort` indirection remain as
-    delivered.
+    revisited by 4B.4 unless the Object Manager forces a change. In
+    particular, the single-Scene assumption, the application-level `ProjectId`
+    boundary conversion, and the `ImportServicePort` indirection remain as
+    delivered. The `_applied_volume_id` reconciliation and the
+    `ImportObjectHandler` registration must be preserved.

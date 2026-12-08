@@ -38,6 +38,7 @@ from cranioz.application.importing.contracts import (
     ImportResult,
     ImportSource,
     ObjectId,
+    SourceStructure,
 )
 from cranioz.application.importing.definitions.model import (
     ImportSubcategoryDefinition,
@@ -155,6 +156,20 @@ class _ImportTask:
             )
         if not source.paths:
             raise ImportSourceError("source has no paths")
+
+        # Directory sources are validated structurally, not by suffix:
+        # ``accepted_formats`` describes the files *inside* the directory,
+        # and the handler's reader enforces them. Validating ``path.suffix``
+        # on a directory would always fail because directories have no
+        # suffix (Slice 4B.3.4).
+        if source.structure is SourceStructure.DIRECTORY:
+            for path in source.paths:
+                if not path.is_dir():
+                    raise ImportSourceError(f"source path is not a directory: {path}")
+                if not path.is_dir():
+                    raise ImportSourceError(f"source path is not a directory: {path}")
+            return
+
         accepted = {_normalize_format(fmt) for fmt in definition.accepted_formats}
         for path in source.paths:
             if not path.exists():

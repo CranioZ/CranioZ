@@ -1,23 +1,23 @@
-"""Integration test: import_objets DICOM via MainWindow.
+"""Integration test: import a Volume through MainWindow (Slice 4B.3.4).
 
-Covers the full path from the Top Bar's "Importar arquivos" action to
-the ``Volume`` being registered in the ``DomainObjectStore`` and the
-``Scene``, and the registration/unregistration of the
-``ImportDicomSeriesHandler`` in the ``CommandBus`` across the project
-lifecycle.
+Replaces the legacy ``test_import_dicom.py`` (which exercised the
+``ImportDicomSeriesCommand`` directly). This version drives the full
+production path:
 
-The MainWindow registers the handler when a project is opened (inside
-``_on_project_open_requested``) and unregisters it when the project
-closes (inside ``_on_home_clicked``, triggered by the Top Bar's
-``close_workspace_requested`` signal). This mirrors the production
-boot path, where the handler is not loaded during the boot critical
-path (Application Startup §3.1, §3.4, §4.1).
+    Top Bar "Import files" → ImportObjectsDialog (mocked) →
+    ImportApplicationService.submit(...) → VolumeImportHandler →
+    ImportObjectCommand → ImportObjectHandler → DomainObjectStore + Scene
+
+The per-project ``ImportApplicationService`` is built by
+``MainWindow._build_import_service`` when a project opens and dropped
+when it closes (see ``test_main_window_bootstrap_import.py`` for the
+lifecycle assertions). This test only covers the import flow itself.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pytest
@@ -28,6 +28,7 @@ pytest.importorskip("vtkmodules.qt")
 
 from pydicom.dataset import Dataset, FileMetaDataset
 from pydicom.uid import ExplicitVRLittleEndian, generate_uid
+from PySide6.QtWidgets import QDialog
 
 from cranioz.application.commands.executor import CommandExecutor
 from cranioz.application.commands.in_memory_bus import InMemoryCommandBus
@@ -36,6 +37,21 @@ from cranioz.application.commands.transaction import (
     InMemoryTransactionManager,
 )
 from cranioz.application.event_bus import EventBus
+from cranioz.application.importing.contracts import (
+    HandlerId,
+    ImportContext,
+    ImportOptions,
+    ImportOrigin,
+    ImportRequest,
+    ImportSource,
+    SourceStructure,
+)
+from cranioz.application.importing.contracts import (
+    ProjectId as ImportProjectId,
+)
+from cranioz.application.importing.definitions.loader import load_categories
+from cranioz.application.importing.handlers.volume import VolumeImportHandler
+from cranioz.application.importing.registry import ImportRegistry
 from cranioz.application.project.access_policy import (
     AllowAllProjectAccessPolicy,
 )
@@ -49,10 +65,8 @@ from cranioz.application.project.index_synchronizer import (
     SynchronizedProjectIndex,
 )
 from cranioz.application.project.manager import ProjectManager
-from cranioz.application.scene.commands.scene_commands import (
-    ImportDicomSeriesCommand,
-)
 from cranioz.application.scene.scene_provider import InMemorySceneProvider
+from cranioz.application.tasks.noop_task_manager import NoOpTaskManager
 from cranioz.domain.imaging.volume import Volume
 from cranioz.domain.patient.value_objects.patient_id import PatientId
 from cranioz.domain.project.project_id import ProjectId
@@ -65,7 +79,6 @@ from cranioz.ui.theme.tokens import ThemeMode
 from cranioz.ui.tools.builtin.log_tool import LogTool
 from cranioz.ui.tools.builtin.toggle_tool import ToggleTool
 from cranioz.ui.tools.registry.tool_registry import ToolRegistry
-from cranioz.ui.workspace.structure import HomeSegment
 from cranioz.ui.workspace.workspace_spec import (
     PLACEHOLDER_EDITOR_CLASS,
     PLACEHOLDER_EDITOR_ID,
@@ -81,6 +94,7 @@ def _write_synthetic_dcm(
     *,
     rows: int = 4,
     cols: int = 4,
+    series_description: str | None = None,
 ) -> None:
     """Write a single synthetic axial DICOM slice with full geometry.
 
@@ -124,6 +138,8 @@ def _write_synthetic_dcm(
     ds.SOPInstanceUID = file_meta.MediaStorageSOPInstanceUID
     ds.SOPClassUID = file_meta.MediaStorageSOPClassUID
     ds.InstanceNumber = instance_number
+    if series_description is not None:
+        ds.SeriesDescription = series_description
 
     # Pixel data.
     pixel_data = np.zeros((rows, cols), dtype=np.int16) + instance_number
@@ -133,21 +149,13 @@ def _write_synthetic_dcm(
 
 @pytest.fixture
 def window(qtbot) -> MainWindow:
-    """Fresh MainWindow with in-memory repositories and a SceneProvider.
+    """Fresh MainWindow wired for the unified import service.
 
-    The ``CommandBus`` starts empty. The ``ImportDicomSeriesHandler``
-    is registered by ``MainWindow._on_project_open_requested``, after
-    the Workspace is created. This mirrors the production boot path:
-    the handler must not be loaded during the boot critical path.
-
-    The catalog is built through the composition-root wiring
-    (ADR-0016): repository → ProjectIndexSynchronizer →
-    InMemoryProjectIndex → SynchronizedProjectIndex → ProjectCatalog.
-    ``ProjectCatalog(repository=...)`` is the pre-ADR-0016 API and is
-    no longer valid. The order is deliberate: ``synchronizer.start()``
-    must run before ``manager.create_project(...)`` so the
-    ``ProjectCreated`` event reaches the synchronizer and the index is
-    populated before the catalog is first read.
+    The per-project ``ImportApplicationService`` is built by
+    ``_on_project_open_requested`` (after ``_build_import_service``).
+    ``NoOpTaskManager`` makes ``submit`` synchronous and deterministic
+    for the test. The registry carries ``volume.dicom`` so the dialog
+    would expose it.
     """
     repository = InMemoryProjectRepository()
     event_bus = EventBus()
@@ -190,6 +198,11 @@ def window(qtbot) -> MainWindow:
         transaction_manager=InMemoryTransactionManager(),
     )
 
+    import_registry = ImportRegistry(
+        categories=load_categories(),
+        handlers={HandlerId("volume.dicom"): VolumeImportHandler()},
+    )
+
     theme_service = make_theme_service(ThemeMode.DARK)
     icon_provider = make_icon_provider(theme_service)
 
@@ -206,6 +219,8 @@ def window(qtbot) -> MainWindow:
         command_bus=command_bus,
         scene_provider=scene_provider,
         domain_object_store=domain_object_store,
+        task_manager=NoOpTaskManager(),
+        import_registry=import_registry,
     )
     qtbot.addWidget(window)
     return window
@@ -213,80 +228,110 @@ def window(qtbot) -> MainWindow:
 
 @pytest.mark.qt
 @pytest.mark.integration
-def test_import_dicom_adds_volume_to_scene(
+def test_import_files_commits_a_volume_via_the_service(
     qtbot,
     window: MainWindow,
     tmp_path: Path,
 ) -> None:
-    """The 'Importar arquivos' action dispatches the Command, which
-    loads a series and adds it to the Scene as a ``Volume``."""
-    # Arrange: open a project (the Workspace exists).
+    """The 'Import files' action commits a Volume through the service.
+
+    Covers the full production path with the real
+    ``ImportApplicationService``, ``VolumeImportHandler``, and
+    ``ImportObjectHandler``. The dialog is mocked at the boundary so
+    the test focuses on the wiring between the MainWindow, the
+    service, and the store + Scene.
+    """
+    # Arrange: open a project so the per-project service exists.
     window.home().refresh()
     window.home().project_open_requested.emit(ProjectId("p-001"), "orthognathic")
     qtbot.wait(50)
     workspace = window.current_workspace()
     assert workspace is not None
 
-    # The handler must be registered by _on_project_open_requested.
-    assert window._command_bus is not None
-    assert window._command_bus.can_dispatch(ImportDicomSeriesCommand)
+    service = window.import_service()
+    assert service is not None, "the per-project import service must be built"
 
-    # Create a synthetic DICOM folder.
+    # Build a synthetic DICOM folder.
     series_uid = "1.2.3.4.5"
     for i in range(3):
-        _write_synthetic_dcm(tmp_path / f"slice_{i:03d}.dcm", series_uid, i, float(i))
+        _write_synthetic_dcm(
+            tmp_path / f"slice_{i:03d}.dcm",
+            series_uid,
+            i,
+            float(i),
+            series_description="Mandible CBCT",
+        )
 
-    # Mock QFileDialog to return the temp folder.
-    with patch(
-        "cranioz.ui.main_window.QFileDialog.getExistingDirectory",
-        return_value=str(tmp_path),
+    # The request the dialog would produce.
+    request = ImportRequest(
+        context=ImportContext(
+            project_id=ImportProjectId("p-001"),
+            category="volume",
+            subcategory="dicom",
+        ),
+        source=ImportSource(
+            origin=ImportOrigin.FROM_FILE,
+            structure=SourceStructure.DIRECTORY,
+            paths=(tmp_path,),
+        ),
+        options=ImportOptions(),
+    )
+
+    # Mock the dialog to return our request on Accepted.
+    fake_dialog = MagicMock()
+    fake_dialog.exec.return_value = QDialog.DialogCode.Accepted
+    fake_dialog.request.return_value = request
+
+    # Collect any error surfaced by the import so the test fails with
+    # the real cause instead of a bare ``assert 0 == 1``.
+    errors: list[BaseException] = []
+
+    with (
+        patch(
+            "cranioz.ui.main_window.ImportObjectsDialog",
+            return_value=fake_dialog,
+        ),
+        patch(
+            "cranioz.ui.main_window.TaskProgressSurface.on_error",
+            side_effect=errors.append,
+        ),
     ):
-        window._on_import_dicom_clicked()
+        window._on_import_files_clicked()  # noqa: SLF001
 
-    # Assert: the Scene now contains a volume.
-    scene = window._scene_provider.get_scene()
+    assert errors == [], f"import failed: {errors}"
+
+    # NoOpTaskManager is synchronous: the commit already happened.
+    scene = window._scene_provider.get_scene()  # noqa: SLF001
     ids = scene.list_objects()
     assert len(ids) == 1
     object_id = ids[0]
-    assert object_id.startswith("volume-")
 
-    # Assert: the DomainObjectStore has the Volume (not VolumeData).
-    assert window._domain_object_store is not None
-    assert window._domain_object_store.contains(object_id)
-    stored = window._domain_object_store.get(object_id)
+    store = window._domain_object_store  # noqa: SLF001
+    assert store is not None
+    assert store.contains(object_id)
+    stored = store.get(object_id)
     assert isinstance(stored, Volume)
     assert stored.metadata.series_instance_uid == series_uid
+
+    record = store.get_record(object_id)
+    assert record.classification.category == "volume"
+    assert record.classification.subcategory == "dicom"
+    assert record.display_name == "Mandible CBCT"
 
 
 @pytest.mark.qt
 @pytest.mark.integration
-def test_dicom_import_handler_unregistered_on_close_workspace(
+def test_import_files_with_no_open_project_is_a_noop(
     qtbot,
     window: MainWindow,
 ) -> None:
-    """Closing the project must unregister the DICOM import_objets handler.
+    """Without an open project, the action does not raise or import."""
+    # No project opened, so the per-project service is None.
+    assert window.import_service() is None
 
-    The handler references the project's Scene and DomainObjectStore,
-    which become invalid after the project closes. Leaving it
-    registered would keep stale references alive and allow stale
-    dispatches.
+    # Opening the dialog would require a ProjectId, so the handler
+    # must short-circuit before constructing it.
+    window._on_import_files_clicked()  # noqa: SLF001
 
-    The 'close workspace' path is the Top Bar's ``HomeSegment``:
-    emitting ``close_workspace_requested`` is the architectural
-    equivalent of the old "Home" button click.
-    """
-    window.home().refresh()
-    window.home().project_open_requested.emit(ProjectId("p-001"), "orthognathic")
-    qtbot.wait(50)
-    assert window._command_bus is not None
-    assert window._command_bus.can_dispatch(ImportDicomSeriesCommand)
-
-    workspace = window.current_workspace()
-    assert workspace is not None
-    home_segment = workspace.top_overlay().left_segment().findChild(HomeSegment)
-    assert home_segment is not None
-
-    home_segment.close_workspace_requested.emit()
-
-    assert window.current_workspace() is None
-    assert window._command_bus.can_dispatch(ImportDicomSeriesCommand) is False
+    scene = window._scene_provider.get_scene()  # noqa: SLF001
+    assert scene.list_objects() == ()

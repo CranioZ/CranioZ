@@ -217,8 +217,8 @@ def test_tomography_editor_dispose_clears_volume_flag(qtbot) -> None:
 
     editor.dispose()
 
-    # The Views were disposed; the Editor must reset its internal flag.
-    assert editor._volume_applied is False  # noqa: SLF001
+    # The Views were disposed; the Editor must reset its applied id.
+    assert editor._applied_volume_id is None  # noqa: SLF001
 
 
 @pytest.mark.qt

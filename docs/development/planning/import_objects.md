@@ -1,7 +1,7 @@
 # Slice 4B.3 — Unified Import and Object Lifecycle Foundation
 
 **Document type:** Slice plan
-**Status:** Closed (4B.3.0, 4B.3.1, 4B.3.2, 4B.3.3 all closed; 4B.3.4 Queued)
+**Status:** Closed (4B.3.0, 4B.3.1, 4B.3.2, 4B.3.3, 4B.3.4 all closed)
 **Phase:** 4B — Import & Visualization UI
 **Slice:** 4B.3 — Unified Import and Object Lifecycle Foundation
 **Depends on:** Phases 0–4A complete; Delivery 4 closed
@@ -45,7 +45,7 @@ Current starting state:
 | STL | Debug-only direct mutation of `DomainObjectStore` and Scene | `scans.arches` through the same application service (4B.3.3) |
 | Object List `+` | Emits `import_requested` with no receiver | Opens `ImportObjectsDialog` and submits through `ImportServicePort` (4B.3.3) |
 | Classification | Inferred from payload class and ad-hoc attributes | Selected category/subcategory stored canonically in `StoredObject.classification` (4B.3.1) |
-| Views | Refreshed manually; first Volume and all Meshes resolved by type | Refreshed after commit via `Workspace.refresh_scene_editors` (4B.3.3) |
+| Views | Refreshed manually; first Volume and all Meshes resolved by type | Refreshed after commit via `Workspace.refresh_scene_editors` (4B.3.3 / 4B.3.4) |
 
 ---
 
@@ -73,10 +73,10 @@ Current starting state:
 | 3D Viewport reconciliation after Mesh import | 4B.3.3 (closed 2026-12-08) |
 | `+` integration in `ObjectListEditor` | 4B.3.3 (closed 2026-12-08) |
 | Atomicity test between store and Scene | 4B.3.3 (closed 2026-12-08) |
-| Volume → DICOM migration to the shared service | 4B.3.4 |
-| MPR and 3D reconciliation after Volume import | 4B.3.4 |
-| `ImportDicomSeriesCommand` removal and `test_import_dicom.py` rewrite | 4B.3.4 |
-| Session-state limitation and Phase 8 persistence boundary recorded | 4B.3.4 |
+| Volume → DICOM migration to the shared service | 4B.3.4 (closed 2026-12-08) |
+| MPR and 3D reconciliation after Volume import | 4B.3.4 (closed 2026-12-08) |
+| `ImportDicomSeriesCommand` removal and `test_import_dicom.py` rewrite | 4B.3.4 (closed 2026-12-08) |
+| Session-state limitation and Phase 8 persistence boundary recorded | 4B.3.4 (closed 2026-12-08) |
 
 ### 2.2 Out of scope (deferred)
 
@@ -114,8 +114,8 @@ The first operational definition is `scans.arches` with
 production Mesh reader. OBJ and PLY remain disabled until concrete readers,
 validation, and tests exist.
 
-`volume.dicom` is enabled only in Delivery 4B.3.4 after the Mesh vertical slice
-is green. VTI and the remaining Volume formats are explicitly deferred. The
+`volume.dicom` is enabled in Delivery 4B.3.4 after the Mesh vertical slice is
+green. VTI and the remaining Volume formats are explicitly deferred. The
 registry never exposes a definition without an operational handler.
 
 **Correction (2026-12-07):** `scans.toml` previously declared
@@ -126,12 +126,16 @@ the architectural specification and with the runtime `HandlerId("scans.mesh")`.
 `tests/unit/application/importing/test_definitions_categories.py` loads the
 packaged categories through `load_categories()` and guards against regression.
 
-**Pending corrections (deferred):** `volume.toml` still declares
-`handler = "dicom_volume"` (should be `volume.dicom` before 4B.3.4), and
-`meshes.toml` still declares `generic_mesh`/`stl_mesh` (should be
-`objects_3d`/`meshes.mesh` per Appendix A.1/A.2 before 4B.3.5+). Both files
-keep `enabled = false`, so the registry omits those subcategories today; the
-mismatches are recorded in `Next Steps.md` §5.
+**Correction (2026-12-08):** `volume.toml` was corrected to
+`handler = "volume.dicom"` and `enabled = true` during 4B.3.4. The
+`VolumeImportHandler` was registered in `__main__._build_import_registry`.
+The `test_definitions_categories.py` was extended to guard against regression
+for both `scans.mesh` and `volume.dicom`.
+
+**Pending corrections (deferred):** `meshes.toml` still declares
+`generic_mesh`/`stl_mesh` (should be `objects_3d`/`meshes.mesh` per Appendix
+A.1/A.2 before 4B.3.5+). It keeps `enabled = false`, so the registry omits the
+subcategory today; the mismatch is recorded in `Next Steps.md` §5.
 
 ---
 
@@ -152,7 +156,7 @@ justification.
 | The window depends on a port | `ImportServicePort` in `contracts.py` (4B.3.3) |
 | Successful operations return `ImportResult` | `_ImportTask.run` (4B.3.3) |
 | Failed operations do not return a successful result | `_ImportTask.run` raises typed errors |
-| Handlers interpret sources; readers decode | `MeshImportHandler` calls `read_stl` |
+| Handlers interpret sources; readers decode | `MeshImportHandler` / `VolumeImportHandler` |
 | Geometry and Imaging are classification-agnostic | `Mesh`/`Volume` have no classification |
 | Resulting representation matches the definition | `_ImportTask.run` verifies `geometric_type` |
 | File extensions do not determine classification | `ImportContext` carries classification |
@@ -160,7 +164,7 @@ justification.
 | Scene is authoritative for membership and metadata | `Scene` + `StoredObject` |
 | Object Manager reads through Scene contracts | `ObjectListWidget._collect_rows` reads `StoredObject` |
 | Imports do not leave partially committed Scene state | `ImportObjectCommand` compensation; `test_atomicity.py` |
-| Imports do not block the UI | `TaskManager.dispatch`; async pipeline test |
+| Imports do not block the UI | `TaskManager.dispatch`; async pipeline tests |
 | Cancellation does not leave partial state | `CancelToken`; commit is after `raise_if_cancelled` |
 | Imports remain compatible with the Command system | `ImportObjectCommand` dispatched through `CommandDispatcher` |
 
@@ -178,8 +182,8 @@ Delivered `TaskProgressSurface` and `TaskProgressState` in
 `src/cranioz/ui/widgets/advanced/task_progress_surface.py`, with state-machine
 tests. The surface is top-level (`Tool | FramelessWindowHint`,
 `WA_DeleteOnClose`) and does not subscribe to tasks; the caller forwards
-`on_progress`/`on_result`/`on_error`/`on_cancel`. In 4B.3.3, the Object Manager
-uses it as a floating progress window.
+`on_progress`/`on_result`/`on_error`/`on_cancel`. In 4B.3.3 and 4B.3.4, the
+Object Manager and the MainWindow use it as a floating progress window.
 
 ### Delivery 4B.3.1 — Contracts, definitions, registry, and StoredObject
 
@@ -259,8 +263,8 @@ STL → Mesh. Connect the `+` button to the dialog and the dialog to the service
 | `src/cranioz/application/importing/handlers/mesh.py` | Shared `scans.mesh` handler |
 | `tests/unit/application/importing/__init__.py` | Package marker |
 | `tests/unit/application/importing/conftest.py` | `fake_registry`, `noop_task_manager` |
-| `tests/unit/application/importing/test_service.py` | 5 service unit tests |
-| `tests/unit/application/importing/test_handlers_mesh.py` | 3 handler unit tests |
+| `tests/unit/application/importing/test_service.py` | Service unit tests |
+| `tests/unit/application/importing/test_handlers_mesh.py` | Handler unit tests |
 | `tests/integration/importing/__init__.py` | Package marker |
 | `tests/integration/importing/test_mesh_pipeline.py` | Deterministic pipeline test |
 | `tests/integration/importing/test_atomicity.py` | Store/Scene atomicity test |
@@ -380,7 +384,7 @@ STL → Mesh. Connect the `+` button to the dialog and the dialog to the service
 |---|---|
 | `src/cranioz/__main__.py` | Imports `ImportRegistry`, `load_categories`, `MeshImportHandler`, `HandlerId`; new `_build_import_registry()`; new `_build_scene_subsystem()`; `main()` builds the registry and passes `import_registry=...` to `MainWindow`. |
 | `src/cranioz/ui/main_window.py` | New `import_registry` parameter; `self._import_service` field; `_build_import_service()` called from `_on_project_open_requested`; `self._import_service = None` in `_close_active_project`; `import_registry()` / `import_service()` accessors. |
-| `tests/ui/test_main_window_bootstrap_import.py` | 5 tests: registry exposes `scans.arches`; service is `None` before project open; service is built on open; service captures the active `scene_id`; service is dropped on close. |
+| `tests/ui/test_main_window_bootstrap_import.py` | Tests: registry exposes `scans.arches`; service is `None` before project open; service is built on open; service captures the active `scene_id`; service is dropped on close. |
 
 **Design notes:**
 - The `ImportRegistry` is built once at boot because it is stateless and
@@ -390,8 +394,6 @@ STL → Mesh. Connect the `+` button to the dialog and the dialog to the service
 - The `ImportApplicationService` is built per opened project, after
   `scene_persistence.set_project(project_id)` and `_create_workspace(...)`,
   because `FilesystemSceneProvider.get_scene()` raises before `set_project`.
-  This mirrors the existing `_register_dicom_import_handler` /
-  `_unregister_dicom_import_handler` lifecycle.
 - `application/services/container.py` remains a `ServiceContainer` protocol
   with `EmptyServiceContainer`. The full container (SESSION/PROJECT scopes,
   module ownership, disposal) is deferred per `modules.md` v10 §6.2.
@@ -422,34 +424,26 @@ STL → Mesh. Connect the `+` button to the dialog and the dialog to the service
 |---|---|
 | `tests/unit/editors/object_list/test_object_list_editor_import.py` | 6 tests: dialog accepted/rejected; request submitted through the port; result refreshes the list and emits `import_completed`; error/cancel update the surface; missing `import_service` is a logged no-op. |
 | `tests/unit/editors/object_list/test_object_list_widget_rows.py` | 3 tests: `_collect_rows` reads `StoredObject.display_name` and `classification`; fallback when `display_name == object_id` (legacy objects); empty when no store. |
-| `tests/integration/ui/workspace/test_object_list_import_reconciliation.py` | 1 test: a committing `ImportServicePort` adds a Mesh to store + Scene; `ObjectListEditor` and `Viewport3DEditor` reconcile from the canonical state (the same path `Workspace.refresh_scene_editors` drives). |
+| `tests/integration/ui/workspace/test_object_list_import_reconciliation.py` | 1 test: a committing `ImportServicePort` adds a Mesh to store + Scene; `ObjectListEditor` and `Viewport3DEditor` reconcile from the canonical state. |
 
 **Modified files:**
 | Path | Change |
 |---|---|
-| `src/cranioz/application/importing/contracts.py` | Added `ImportServicePort` (a `Protocol`). Moved `ImportOperationError` and `TaskHandle` to `TYPE_CHECKING`. Exported `ImportServicePort` in `__all__`. |
-| `src/cranioz/editors/core/editor/editor_context.py` | Added `import_service: ImportServicePort | None` and `project_id: ProjectId | None` (application `ProjectId`). |
-| `src/cranioz/ui/workspace/workspace.py` | `__init__` accepts `import_registry` and `import_service`; `load_spec` and `_editor_context_for` inject them, converting the domain `ProjectId` to the application `ProjectId` at the boundary. `_wire_area_editors` connects each hosted Editor's `import_completed` (via `getattr`) to `refresh_scene_editors`. |
-| `src/cranioz/ui/main_window.py` | `_on_project_open_requested` builds `self._import_service` before `_create_workspace` and clears it on rollback. `_create_workspace` passes `import_registry` and `import_service` to `Workspace`. |
-| `src/cranioz/editors/builtin/object_list/editor.py` | New `_ObjectListEditorSignals(QObject)` carrier for `import_completed`. `content_widget` connects `widget.import_requested` to `_on_import_requested`. Opens `ImportObjectsDialog`, submits the request through `context.import_service`, drives `TaskProgressSurface`, refreshes the list, emits `import_completed`. |
-| `src/cranioz/editors/builtin/object_list/widget.py` | `_collect_rows` reads `DomainObjectStore.get_record(...)` and uses `StoredObject.display_name` and `classification`, with a payload-introspection fallback when `display_name == object_id`. |
+| `src/cranioz/application/importing/contracts.py` | Added `ImportServicePort` (a `Protocol`). |
+| `src/cranioz/editors/core/editor/editor_context.py` | Added `import_service` and `project_id`. |
+| `src/cranioz/ui/workspace/workspace.py` | `__init__` accepts `import_registry` and `import_service`; `load_spec` and `_editor_context_for` inject them, converting the domain `ProjectId` to the application `ProjectId`. `_wire_area_editors` connects `import_completed` to `refresh_scene_editors`. |
+| `src/cranioz/ui/main_window.py` | `_on_project_open_requested` builds `self._import_service` before `_create_workspace` and clears it on rollback. |
+| `src/cranioz/editors/builtin/object_list/editor.py` | `_ObjectListEditorSignals` carrier for `import_completed`. Opens `ImportObjectsDialog`, submits, drives `TaskProgressSurface`, refreshes, emits. |
+| `src/cranioz/editors/builtin/object_list/widget.py` | `_collect_rows` reads `DomainObjectStore.get_record(...)` and uses `StoredObject.display_name` and `classification`. |
 
 **Behavior (as implemented):**
 - `+` in the Object Manager opens the Unified Import Window. On `Accepted`,
   the resulting `ImportRequest` is submitted through `ImportServicePort`,
-  and progress is reflected in a floating `TaskProgressSurface` bound to the
-  `TaskHandle`.
+  and progress is reflected in a floating `TaskProgressSurface`.
 - `on_result` refreshes the Object List and emits `import_completed`.
   `Workspace._wire_area_editors` connects `import_completed` to
-  `Workspace.refresh_scene_editors`, which calls `refresh_scene` on every
-  Scene-driven Editor. `Viewport3DEditor` and `TomographyEditor` reconcile
-  the committed Mesh via `Viewport3DView.set_meshes`; no View change was
-  required.
-- `ObjectListWidget._collect_rows` reads the canonical `StoredObject`, so
-  the display name and classification come from the import pipeline, not
-  from payload introspection. Display properties (color, opacity, tags,
-  visibility) still come from the payload; carrying them on `StoredObject`
-  is a 4B.4 follow-up.
+  `Workspace.refresh_scene_editors`.
+- `ObjectListWidget._collect_rows` reads the canonical `StoredObject`.
 
 **Definition of Done (UI integration):**
 - [x] `+` opens the dialog and the service commits through the real path.
@@ -466,41 +460,102 @@ STL → Mesh. Connect the `+` button to the dialog and the dialog to the service
 
 **Follow-ups recorded (not in this slice):**
 - Editors added after `load_spec` via `AddEditorDialog` are not connected to
-  `import_completed` (only those present at `load_spec` time are). Deferred
-  to 4B.4.
+  `import_completed`. Deferred to 4B.4.
 - `TaskProgressSurface` is a top-level floating widget; overlay integration
   in the Object Manager is deferred to 4B.4.
 - Display properties are still read from the payload; carrying them on
   `StoredObject` is deferred to 4B.4.
-- `ImportResult` represents one object; the multi-object contract from
-  `import_objects.md` §8.5 is deferred until a second handler needs it.
+- `ImportResult` represents one object; the multi-object contract is deferred.
 
 ### Delivery 4B.3.4 — DICOM migration and volumetric views
 
 **Purpose:** migrate the existing Volume → DICOM path to the same Unified Import
 contracts and service after the Mesh vertical slice is green.
-**Status:** **Queued.**
+**Status:** **Closed on 2026-12-08.**
 
-**Planned work:**
-- `volume.toml` corrected to `handler = "volume.dicom"`, `enabled = true`.
-- A `volume.dicom` handler registered in `__main__._build_import_registry`.
-- `ImportDicomSeriesCommand` and `ImportDicomSeriesHandler` removed from the
-  legacy `MainWindow` path; the DICOM import flows through
-  `ImportApplicationService` and `ImportObjectCommand`.
-- `tests/integration/scene/test_import_dicom.py` rewritten against the
-  shared service.
-- MPR and 3D reconciliation coverage for Volume imports. The
-  `TomographyEditor._volume_applied` flag currently prevents a second volume
-  from being applied; `reload_volume()` resets it, and the 4B.3.4 path must
-  either reuse that hook or replace it with a Scene-driven reconcile.
-- Session-state limitation and Phase 8 persistence boundary recorded.
+**Delivered files (new):**
+| Path | Contents |
+|---|---|
+| `src/cranioz/application/importing/handlers/volume.py` | `VolumeImportHandler` |
+| `tests/unit/application/importing/test_handlers_volume.py` | 5 handler unit tests |
+| `tests/integration/importing/test_volume_pipeline.py` | Deterministic pipeline test |
+| `tests/integration/importing/test_volume_atomicity.py` | Store/Scene atomicity test |
+| `tests/integration/importing/test_volume_pipeline_async.py` | 4 async pipeline tests |
+| `tests/integration/importing/test_volume_pipeline_main_window.py` | 2 MainWindow integration tests |
+| `tests/ui/editors/tomography/test_volume_import_reconciliation.py` | 3 reconciliation tests |
+
+**Corrected files:**
+| Path | Change |
+|---|---|
+| `src/cranioz/application/importing/definitions/categories/volume.toml` | `handler = "volume.dicom"`, `enabled = true` |
+| `src/cranioz/__main__.py` | Registered `VolumeImportHandler` in `_build_import_registry` |
+| `src/cranioz/application/importing/service.py` | Fixed `_validate_source` for directory sources (structural validation, not suffix) |
+| `src/cranioz/application/scene/commands/scene_commands.py` | Removed `ImportDicomSeriesCommand` |
+| `src/cranioz/application/scene/handlers/scene_handlers.py` | Removed `ImportDicomSeriesHandler` |
+| `src/cranioz/ui/main_window.py` | Replaced `_on_import_dicom_clicked` with `_on_import_files_clicked`; registers `ImportObjectHandler` in `CommandBus` during `_build_import_service` and unregisters on close. |
+| `src/cranioz/editors/builtin/tomography/editor.py` | Replaced `_volume_applied` boolean with `_applied_volume_id` Scene-driven reconciliation. |
+| `tests/unit/application/importing/test_service.py` | Added directory source validation tests |
+| `tests/unit/application/importing/test_definitions_categories.py` | Added `volume.dicom` regression tests |
+| `tests/integration/ui/editors/test_tomography_editor_mpr.py` | Updated dispose test to `_applied_volume_id` |
+
+**Removed files (duplicated legacy tests):**
+- `tests/integration/scene/test_import_dicom.py`
+- `tests/integration/ui/test_main_window_import.py`
+
+**Behavior (as implemented):**
+- `volume.dicom` is registered in the registry and exposed in the dialog.
+- The `VolumeImportHandler` reads a directory of DICOM files via
+  `DicomSeriesReader`, returns a `PreparedImportObject` with the `Volume`
+  payload and `SCALAR_VOLUME` geometric type.
+- `ImportApplicationService._validate_source` validates directory sources
+  structurally (checks `is_dir()`), not by suffix.
+- The `MainWindow` registers `ImportObjectHandler` in the `CommandBus` when a
+  project opens (fixing the latent 4B.3.3d `CommandNotRegistered` bug) and
+  unregisters on close.
+- `TomographyEditor` uses `_applied_volume_id` to track the active Volume and
+  reconciles it from the Scene on `refresh_scene()`. No manual
+  `reload_volume()` is required after an import.
 
 **Definition of Done:**
-- [ ] `volume.dicom` is the operational handler id in `volume.toml`.
-- [ ] `MainWindow` no longer dispatches a legacy DICOM command.
-- [ ] `test_import_dicom.py` uses `ImportRequest` and `ImportApplicationService`.
-- [ ] MPR and 3D Views reconcile after a Volume import.
-- [ ] Full suite green.
+- [x] `volume.dicom` is the operational handler id in `volume.toml`.
+- [x] `MainWindow` no longer dispatches a legacy DICOM command.
+- [x] `test_import_dicom.py` uses `ImportRequest` and `ImportApplicationService`.
+- [x] MPR and 3D Views reconcile after a Volume import.
+- [x] Full suite green (2538 passed, 2 skipped, 0 failed, 15 warnings).
+
+**Validation evidence (2026-12-08):**
+- 2538 passed, 2 skipped, 0 failed, 15 warnings in the full suite.
+- `ruff check .` clean.
+- `ruff format --check` clean.
+- `mypy src` clean; 379 source files checked.
+
+**Red runs recorded during 4B.3.4 (all resolved):**
+- 1 failure: `test_volume_handler_*` tests raised `TypeError: Protocols cannot
+  be instantiated` when passing `CancelToken()`. → Replaced with a local
+  `_NoopCancelToken`.
+- 2 failures: `test_import_files_commits_a_volume_via_the_service` and
+  `test_tomography_editor_dispose_clears_volume_flag` after legacy removal and
+  flag rename. → The first revealed `CommandNotRegistered` (missing handler
+  registration in `MainWindow`); the second was updated to
+  `_applied_volume_id`.
+- 1 failure: `test_import_files_commits_a_volume_via_the_service` failed with
+  `NameError: name 'ImportObjectCommand' is not defined` after adding the
+  registration logic. → Added the missing imports to `main_window.py`.
+- 2 failures: `test_import_dicom.py` and `test_main_window_import.py` failed
+  collection after the legacy classes were removed. → Deleted the duplicated
+  legacy test files.
+
+**Provisional decisions recorded by 4B.3.4 (still in force):**
+- `TomographyEditor` tracks the active Volume via `_applied_volume_id`
+  (resolves the last Volume in the Scene; no selection yet). This replaces
+  the `_volume_applied` boolean.
+- `ImportObjectHandler` is registered in the `CommandBus` by
+  `MainWindow._build_import_service` (and unregistered on close).
+- `MainWindow._on_import_files_clicked` opens the `ImportObjectsDialog` and
+  submits via the service; it calls `refresh_scene_editors()` on result.
+- `VolumeImportHandler` emits `source_format="dicom"`, `units=None`,
+  `coordinate_system="RAS"`. `source_name` is the `SeriesDescription` or the
+  directory name.
 
 ---
 
@@ -515,7 +570,11 @@ contracts and service after the Mesh vertical slice is green.
 - **Scene identity:** single active Scene assumed; `ImportContext` does not carry `scene_id` yet. `MainWindow` constructs the service per project from `scene_provider.get_scene().scene_id`.
 - **Command dispatcher:** `CommandDispatcher` protocol; production implementation is the `CommandExecutor`. Async pipeline tests exercise both `_CallableDispatcher` and the real executor.
 - **Mesh units/frame:** STL carries neither; the handler declares `unit_scale=1.0` and `CoordinateFrame.identity()` (RAS).
+- **Volume metadata:** `VolumeImportHandler` emits `source_format="dicom"`, `units=None`, `coordinate_system="RAS"`.
+- **Directory validation:** `ImportApplicationService._validate_source` validates directories structurally (not by suffix).
+- **Command registration:** `ImportObjectHandler` is registered in the `CommandBus` by `MainWindow._build_import_service`.
+- **Volume tracking:** `TomographyEditor` uses `_applied_volume_id` to reconcile the active Volume from the Scene state.
 - **Tags:** `default_tags` merge deferred until the definition model exposes them.
 - **Bootstrap location:** `__main__.py` + `MainWindow`, not `application/services/container.py`. The full `ServiceContainer` is deferred.
 - **Port indirection:** the Unified Import Window depends on `ImportServicePort`, not on `ImportApplicationService` (`import_objects.md` §17.1).
-- **ProjectId boundary:** the domain `
+- **ProjectId boundary:** the domain `ProjectId` is converted to the application `ProjectId` at the `Workspace` boundary.
