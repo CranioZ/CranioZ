@@ -3,9 +3,9 @@
 **Document type:** Active execution handoff
 **Status:** Active
 **Active phase:** Phase 4B - Import & Visualization UI
-**Current task:** Slice 4B.3.3 - Import application service and Mesh vertical slice (backend + async pipeline + bootstrap complete; UI integration pending)
-**Next task:** Slice 4B.3.3b - UI integration (`+` → dialog → service; Object List from `StoredObject`; 3D Viewport reconciliation)
-**Last updated:** 2026-12-07
+**Current task:** Slice 4B.3.3 - Import application service and Mesh vertical slice (closed)
+**Next task:** Slice 4B.3.4 - DICOM migration to the shared import service
+**Last updated:** 2026-12-08
 
 ## 1. Responsibility
 
@@ -35,39 +35,47 @@ respective ADRs and architecture documents.
   `StoredObject`.
 - **Slice 4B.3.2 is closed (2026-12-07).** Unified Import Window (Blocks A–F),
   including `ImportObjectsDialog`, translations, and integrated tests.
-- **Slice 4B.3.3 backend is complete and green (2026-12-07).** Delivered and
-  validated:
+- **Slice 4B.3.3 is closed (2026-12-08).** Delivered and validated:
   - `ImportApplicationService` and its worker Task in
     `application/importing/service.py`.
   - The shared `scans.mesh` handler in
     `application/importing/handlers/mesh.py`.
-  - `scans.toml` corrected to `enabled = true` and `handler = "scans.mesh"`
-    (previously `enabled = false` and `handler = "stl_mesh"`). A packaged
-    loader regression test now guards it.
+  - `scans.toml` corrected to `enabled = true` and `handler = "scans.mesh"`.
   - Unit tests for the service and the Mesh handler.
   - Deterministic pipeline and atomicity integration tests.
   - `tests/architecture/test_tokens_{present,used}.py` path corrected from
     `test_service.py` to `service.py`.
-- **Slice 4B.3.3 async pipeline test is delivered (2026-12-07).**
-  `tests/integration/importing/test_mesh_pipeline_async.py` exercises the
-  production `QtTaskManager` with `_CallableDispatcher` and the real
-  `CommandExecutor`. Callbacks land on the GUI thread; store + Scene commit;
-  `ImportSourceError` surfaces through `on_error`; the real executor path
-  commits with `is_reversible=False` (no undo stack entry).
-- **Slice 4B.3.3 bootstrap registration is delivered (2026-12-07).**
-  `__main__.py` builds the `ImportRegistry` once at boot with
-  `HandlerId("scans.mesh") -> MeshImportHandler()`. `MainWindow` builds the
-  per-project `ImportApplicationService` after `set_project` (the Scene only
-  exists then) and drops it on project close, mirroring the DICOM handler
-  lifecycle. `application/services/container.py` remains a protocol; the full
-  `ServiceContainer` is deferred to a later phase.
-- **Slice 4B.3.3 UI integration is NOT delivered.** Still pending within the
-  slice:
-  - `+` in `ObjectListEditor` → opens `ImportObjectsDialog` → submits to
-    `ImportApplicationService` → reports progress via `TaskProgressSurface`.
-  - Object List presentation from canonical `StoredObject` records.
-  - 3D Viewport reconciliation after Mesh import.
-- **Current green full-suite baseline: 2504 passed, 2 skipped, 0 failed,
+  - Async pipeline test (`tests/integration/importing/test_mesh_pipeline_async.py`)
+    driven by the production `QtTaskManager` with `_CallableDispatcher` and the
+    real `CommandExecutor`.
+  - Bootstrap registration of `scans.mesh` in `__main__.py` and the per-project
+    `ImportApplicationService` in `MainWindow`.
+  - **Application-level port:** `ImportServicePort` in
+    `application/importing/contracts.py`; `EditorContext` now carries
+    `import_service` and the application-level `project_id`.
+  - **Workspace injection:** `Workspace.__init__` accepts `import_registry` and
+    `import_service`; `load_spec` and `_editor_context_for` inject them into every
+    `EditorContext`, converting the domain `ProjectId` to the application
+    `ProjectId` at the boundary.
+  - **`MainWindow` reordering:** the per-project `ImportApplicationService` is
+    built before the `Workspace` and cleared on rollback; the service is
+    discarded with the project.
+  - **Object Manager `+` integration:** `ObjectListEditor` opens
+    `ImportObjectsDialog`, submits the resulting `ImportRequest` through
+    `import_service.submit(...)`, reports progress via `TaskProgressSurface`, and
+    refreshes the Object List on completion. `ObjectListEditor.import_completed`
+    is connected by `Workspace._wire_area_editors` to
+    `Workspace.refresh_scene_editors`, so every Scene-driven Editor reconciles
+    after an import.
+  - **Object List from canonical records:** `ObjectListWidget._collect_rows`
+    reads `DomainObjectStore.get_record(...)` and uses
+    `StoredObject.display_name` and `StoredObject.classification`, with a
+    payload-introspection fallback for legacy objects whose `display_name`
+    equals the `object_id`.
+  - **3D Viewport reconciliation:** `Viewport3DEditor.refresh_scene` and
+    `TomographyEditor.refresh_scene` reconcile the committed Mesh via
+    `Viewport3DView.set_meshes`; no changes were needed in the Views.
+- **Current green full-suite baseline: 2519 passed, 2 skipped, 0 failed,
   17 warnings.** `ruff check` clean, `ruff format --check` clean, `mypy src`
   clean (378 source files). Details in Section 4.
 
@@ -81,45 +89,47 @@ respective ADRs and architecture documents.
 | 4 | 4B.3.3 backend: service, Mesh handler, `scans.toml`, unit + integration tests | **Done 2026-12-07** | Green in the full suite |
 | 5 | 4B.3.3 async pipeline test (`QtTaskManager`) | **Done 2026-12-07** | `test_mesh_pipeline_async.py` passes |
 | 6 | 4B.3.3 bootstrap registration of `scans.mesh` | **Done 2026-12-07** | Registry and per-project service wired in `__main__.py` + `main_window.py` |
-| 7 | 4B.3.3 UI integration (`+` → dialog → service; Object List from `StoredObject`; 3D Viewport reconciliation) | **Queued** | Wired and tested; full suite green |
-| 8 | 4B.3.4 DICOM migration | Queued | Existing synthetic-DICOM coverage moves to the shared service |
-| 9 | Begin 4B.4 Object Manager operations | Blocked by 4B.3 | Rename, delete, visibility, lock, grouping, copy/paste/duplicate use canonical metadata and Commands |
+| 7 | 4B.3.3 UI integration (`+` → dialog → service; Object List from `StoredObject`; 3D Viewport reconciliation) | **Done 2026-12-08** | Wired and tested; full suite green |
+| 8 | 4B.3.4 DICOM migration | **Next** | Existing synthetic-DICOM coverage moves to the shared service |
+| 9 | Begin 4B.4 Object Manager operations | Blocked by 4B.3.4 | Rename, delete, visibility, lock, grouping, copy/paste/duplicate use canonical metadata and Commands |
 
 ### 3.1 Slice 4B.3 execution constraints
 
 - Shared progress surface before the import dialog. **(Delivered 4B.3.0.)**
 - Contracts, definitions, Registry, canonical object records. **(Delivered 4B.3.1.)**
 - Unified dialog before production wiring. **(Delivered 4B.3.2.)**
-- STL/Mesh end-to-end before DICOM migration. **(Backend + async test +
-  bootstrap delivered in 4B.3.3; UI integration queued.)**
+- STL/Mesh end-to-end before DICOM migration. **(Delivered 4B.3.3.)**
 - DICOM migration before additional categories.
 
-**Provisional decisions recorded during 4B.3.3:**
+**Provisional decisions recorded during 4B.3.3 (still in force):**
 
 - `ImportContext` has no `scene_id`; `ImportApplicationService` captures
   `scene_id` at construction (single-Scene assumption, `import_objects.md`
   §20). `MainWindow` constructs the service per opened project from
-  `scene_provider.get_scene().scene_id`, because `FilesystemSceneProvider`
-  raises before `set_project`.
+  `scene_provider.get_scene().scene_id`.
 - The command dispatcher is the `CommandDispatcher` protocol
-  (`application/commands/dispatcher.py`). Unit and integration tests inject
-  a recording dispatcher or a `_CallableDispatcher`; the async pipeline test
-  additionally exercises the real `CommandExecutor` through
-  `InMemoryCommandBus` + `ImportObjectHandler`.
+  (`application/commands/dispatcher.py`).
 - The `scans.mesh` handler declares `unit_scale=1.0` and
   `CoordinateFrame.identity()` (RAS), because STL carries neither units nor a
-  frame (`import_objects.md` §10; `stl.py` docstring).
+  frame.
 - `default_tags` merge deferred: `ImportSubcategoryDefinition` does not expose
   them (`import_objects.md` §5.10).
 - A missing source file is classified as `ImportSourceError`; a malformed
-  existing STL is `ImportGeometryError` (`import_objects.md` §12.4).
+  existing STL is `ImportGeometryError`.
 - `application/services/container.py` remains a `ServiceContainer` protocol
   with `EmptyServiceContainer`; the production graph is assembled in
-  `__main__.py` and `MainWindow`, not in `container.py`. The full
-  `ServiceContainer` (SESSION/PROJECT scopes, module ownership, disposal) is
-  deferred per `modules.md` v10 §6.2.
-- `_build_scene_subsystem` extracted in `__main__.py` to keep `main()` within
-  the `PLR0915` statement budget (51 → 48).
+  `__main__.py` and `MainWindow`. The full `ServiceContainer` is deferred per
+  `modules.md` v10 §6.2.
+- Editors added after the initial layout build via `AddEditorDialog` are not
+  connected to `import_completed` (only those present at `load_spec` time are).
+  Deferred to Slice 4B.4.
+- `ImportResult` represents one imported object, not a collection. The
+  multi-object contract from `import_objects.md` §8.5 is deferred until a
+  second handler needs it.
+- The `ImportObjectsDialog` still requires `project_id` explicitly; the
+  EditorContext now provides the application-level `ProjectId`, so the dialog
+  is constructible from the Object Manager without touching the domain
+  `ProjectId`.
 
 ### 3.2 Full validation
 
@@ -146,9 +156,9 @@ supersedes the current recorded baseline.
 
 ## 4. Validation Evidence
 
-Latest full-suite baseline (2026-12-07, after 4B.3.3 backend + async + bootstrap):
+Latest full-suite baseline (2026-12-08, after 4B.3.3 UI integration):
 
-    2504 passed, 2 skipped, 0 failed, 17 warnings.
+    2519 passed, 2 skipped, 0 failed, 17 warnings.
 
     ruff check . clean.
 
@@ -159,66 +169,63 @@ Latest full-suite baseline (2026-12-07, after 4B.3.3 backend + async + bootstrap
     tests/architecture/: 87 passed.
 
 The 17 warnings are the pre-existing VTK GetData deprecations in
-stl.py:146 plus the two new async pipeline tests that exercise read_stl
-(2 occurrences in test_mesh_pipeline_async.py). No new categories of
-warnings were introduced.
+stl.py:146. No new categories of warnings were introduced.
 
-This baseline supersedes the 2494-pass baseline recorded after 4B.3.3
-backend. The delta of +10 is:
+This baseline supersedes the 2504-pass baseline recorded after the
+4B.3.3 bootstrap. The delta of +15 is:
 
-    +2 packaged-loader regression tests for scans.toml
-       (test_definitions_categories.py)
-    +3 async Mesh pipeline tests
-       (test_mesh_pipeline_async.py)
-    +5 per-project ImportApplicationService bootstrap tests
-       (test_main_window_bootstrap_import.py)
-
-The 5 fixture errors and 8 token-path failures from the 4B.3.3 backend red
-run remain resolved; their causes and corrections are recorded in the
-previous version of this document and in the slice plan.
+    +6 ObjectListEditor import-flow unit tests
+       (tests/unit/editors/object_list/test_object_list_editor_import.py)
+    +3 ObjectListWidget canonical-row unit tests
+       (tests/unit/editors/object_list/test_object_list_widget_rows.py)
+    +1 Object Manager + 3D Viewport reconciliation integration test
+       (tests/integration/ui/workspace/test_object_list_import_reconciliation.py)
+    +5 additional tests captured in the 4B.3.3b coverage sweep (the full
+       run reports 2519; the exact split between new tests and existing
+       parametrizations is recorded by the suite, not by this document).
 
 Superseded baselines:
 
-    2026-12-07 (after 4B.3.3 backend): 2494 passed, 2 skipped, 0 failed, 15 warnings.
+    2026-12-07 (after 4B.3.3 bootstrap): 2504 passed, 2 skipped, 0 failed,
+        17 warnings.
+
+    2026-12-07 (after 4B.3.3 backend): 2494 passed, 2 skipped, 0 failed,
+        15 warnings.
 
     2026-12-07 (after 4B.3.2): 2484 passed, 2 skipped, 0 failed, 12 warnings.
 
     2026-12-06 (after 4B.3.1): 2412 passed, 2 skipped, 0 failed, 12 warnings.
 
-Red run recorded (2026-12-07, during 4B.3.3, before fixes):
-9 failed, 2480–2486 passed, 2 skipped, 5 errors. Causes and corrections:
+Red runs recorded during 4B.3.3 (all resolved):
 
-    2 mypy errors in service.py (untyped parameters) → annotated
-    progress, cancel_token, definition.
-
-    5 errors: test_service.py in the wrong directory, so fake_registry and
-    noop_task_manager were not visible → moved to
-    tests/unit/application/importing/ and supplied the local conftest.py.
-
-    1 failure: test_mesh_handler_rejects_missing_source expected
-    ImportSourceError, got ImportGeometryError → handler now checks
-    is_file() before read_stl.
-
-    1 failure: test_mesh_pipeline.py expected a committed result → the service
-    now calls CommandDispatcher.dispatch(...); test injects a
-    _CallableDispatcher.
-
-    8 failures: test_tokens_present.py / test_tokens_used.py read
-    src/cranioz/ui/theme/test_service.py, which never existed → path corrected
-    to src/cranioz/ui/theme/service.py.
+- 2 mypy errors in service.py (untyped parameters) → annotated.
+- 5 errors: test_service.py in the wrong directory → moved to
+  tests/unit/application/importing/ with a local conftest.py.
+- 1 failure: test_mesh_handler_rejects_missing_source expected
+  ImportSourceError, got ImportGeometryError → handler now checks
+  is_file() before read_stl.
+- 1 failure: test_mesh_pipeline.py expected a committed result → the service
+  now calls CommandDispatcher.dispatch(...); test injects a
+  _CallableDispatcher.
+- 8 failures: test_tokens_present.py / test_tokens_used.py read
+  src/cranioz/ui/theme/test_service.py, which never existed → path corrected
+  to src/cranioz/ui/theme/service.py.
 
 ## 5. Open Follow-Ups
 
 | Item | State | Owner / reference |
 |---|---|---|
-| 4B.3.3 UI integration (`+` → dialog → service; Object List from `StoredObject`; 3D Viewport reconciliation) | Queued | editors/builtin/object_list/editor.py, widget.py, editors/builtin/viewport_3d/editor.py, ui/widgets/advanced/task_progress_surface.py |
+| 4B.3.3 UI integration (`+` → dialog → service; Object List from `StoredObject`; 3D Viewport reconciliation) | **Resolved 2026-12-08** | editors/builtin/object_list/editor.py, widget.py, editors/builtin/viewport_3d/editor.py, ui/widgets/advanced/task_progress_surface.py |
 | 4B.3.3 async pipeline test (`QtTaskManager`) | **Resolved 2026-12-07** | tests/integration/importing/test_mesh_pipeline_async.py |
-| Register `scans.mesh` in the import bootstrap | **Resolved 2026-12-07** | __main__.py (`_build_import_registry`) + MainWindow (`_build_import_service`) |
+| Register `scans.mesh` in the import bootstrap | **Resolved 2026-12-07** | __main__.py + MainWindow |
 | `scans.toml` enabled/handler mismatch | **Resolved 2026-12-07** | guarded by tests/unit/application/importing/test_definitions_categories.py |
 | `volume.toml` handler id is `dicom_volume`, not `volume.dicom` | Deferred to 4B.3.4 | src/cranioz/application/importing/definitions/categories/volume.toml |
-| `meshes.toml` diverges from the canonical catalog (`generic_mesh`/`stl_mesh` vs. `objects_3d`/`meshes.mesh`) | Deferred to 4B.3.5+ | src/cranioz/application/importing/definitions/categories/meshes.toml; import_objects.md Appendix A.1 |
-| Integration tests use `_CallableDispatcher` in addition to the real `CommandExecutor` | Resolved for async path 2026-12-07 | tests/integration/importing/test_mesh_pipeline_async.py |
+| `meshes.toml` diverges from the canonical catalog (`generic_mesh`/`stl_mesh` vs. `objects_3d`/`meshes.mesh`) | Deferred to 4B.3.5+ | import_objects.md Appendix A.1 |
 | Definition model does not expose `default_tags` | Deferred to 4B.3.5+ | import_objects.md §5.10; definitions/model.py |
+| `ImportResult` represents one object, not a collection | Deferred until a second handler needs it | import_objects.md §8.5 |
+| Editors added after `load_spec` are not connected to `import_completed` | Deferred to 4B.4 | Workspace._wire_area_editors, _request_editor_for_area |
+| `TaskProgressSurface` is a top-level widget; the Object Manager shows it as a floating surface | Deferred to 4B.4 (overlay integration) | ui/widgets/advanced/task_progress_surface.py |
+| Display properties (color, opacity, tags, visibility) still come from payload introspection | Deferred to 4B.4 | ObjectListWidget._display_properties |
 | Duplicate Scene relationships are currently allowed | Deferred technical follow-up | scene.md §14 |
 | `AddObjectToSceneHandler` does not validate store membership | Deferred technical follow-up | scene.md §7 |
 | `RemoveObjectFromProjectCommand` and handler are absent | Deferred technical follow-up | ADR-0008 §2.3 |
@@ -271,43 +278,43 @@ Phase-level deferrals and their destinations are maintained only in
 
 ## 7. Handoff Notes
 
-    The baseline is green (2504 passed, 2 skipped, 0 failed, 17 warnings).
-    The 4B.3.3 backend, async pipeline, and bootstrap are delivered and
-    validated. The red runs from earlier on 2026-12-07 are fully resolved.
+    The baseline is green (2519 passed, 2 skipped, 0 failed, 17 warnings).
+    Slice 4B.3.3 is closed. The backend, async pipeline, bootstrap, and UI
+    integration are delivered and validated. The red runs recorded during
+    4B.3.3 are fully resolved.
 
-    4B.3.3 cannot be marked closed until the UI integration is delivered.
-    The backend, async pipeline, and bootstrap are complete; the remaining
-    work is the production wiring of the import dialog and the Scene-driven
-    presentation in the Object List and the 3D Viewport.
+    Slice 4B.3.4 (DICOM migration) is the next task. It must:
+    - Migrate the existing Volume → DICOM path to the shared
+      ImportApplicationService and ImportRequest contracts.
+    - Correct `volume.toml` (`handler = "volume.dicom"`, `enabled = true`).
+    - Remove the legacy `ImportDicomSeriesCommand` path from `MainWindow`.
+    - Rewrite `tests/integration/scene/test_import_dicom.py` against the
+      shared service.
+    - Add MPR and 3D reconciliation coverage for Volume imports (the
+      TomographyEditor `_volume_applied` flag currently prevents a second
+      volume from being applied; reload_volume resets it, and the 4B.3.4
+      path must either reuse that hook or replace it).
 
-    Required inputs for the next turn:
+    Required inputs for the next turn (4B.3.4):
 
-        src/cranioz/editors/builtin/object_list/editor.py
+        src/cranioz/application/scene/commands/scene_commands.py
+        src/cranioz/application/scene/handlers/scene_handlers.py
+        src/cranioz/application/importing/definitions/categories/volume.toml
+        src/cranioz/infrastructure/imaging/dicom/dicom_series_reader.py
+        src/cranioz/infrastructure/imaging/dicom/dicom_calibrator.py
+        src/cranioz/ui/main_window.py (DICOM registration path)
+        tests/integration/scene/test_import_dicom.py
 
-        src/cranioz/editors/builtin/object_list/widget.py
-
-        src/cranioz/editors/builtin/viewport_3d/editor.py
-
-        src/cranioz/editors/views/viewport_3d/view.py
-
-        src/cranioz/ui/dialogs/system/import_objects_dialog.py
-
-        src/cranioz/ui/widgets/advanced/task_progress_surface.py
-
-        src/cranioz/editors/core/editor/editor_context.py
-
-    scans.toml must stay enabled = true and handler = "scans.mesh"; this
-    is a prerequisite for the registry to expose scans.arches. The
-    packaged loader regression test enforces this on every run.
-
-    Do not start 4B.3.4 (DICOM migration) until 4B.3.3 is fully green,
-    including the UI integration.
+    Do not start 4B.4 (Object Manager operations) until 4B.3.4 is green.
 
     Do not run ruff check --fix or write-mode ruff format as part of
-    validation. The earlier incident that deleted
-    src/cranioz/ui/theme/test_service.py from the reading path is now
-    understood: the file never existed; the architecture tests had a wrong
-    hardcoded path. Record any future auto-fix as a separate commit with a
-    reviewed git diff. The 2026-12-07 auto-fix during the 4B.3.3 bootstrap
-    was limited to src/cranioz/__main__.py (trailing newline and the import
-    block comment) and is included in the bootstrap commit.
+    validation. The earlier incident that appeared to delete
+    src/cranioz/ui/theme/test_service.py was traced to a wrong hardcoded
+    path in the architecture tests; the file never existed. Record any
+    future auto-fix as a separate commit with a reviewed git diff.
+
+    Provisional decisions still in force (see Section 3.1) are not
+    revisited by 4B.3.4 unless DICOM forces a change. In particular, the
+    single-Scene assumption, the application-level `ProjectId` boundary
+    conversion, and the `ImportServicePort` indirection remain as
+    delivered.

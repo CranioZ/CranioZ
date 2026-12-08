@@ -3,7 +3,7 @@
 **Document type:** Authoritative implementation roadmap
 **Status:** Living document
 **Scope:** Phased implementation of CranioZ, from foundation to release
-**Last updated:** 2026-12-06
+**Last updated:** 2026-12-08
 
 ## 1. Purpose and Authority
 
@@ -70,9 +70,9 @@ approve immediate integration.
 
 The primary dependency sequence is:
 
-```text
+
 0 -> 1 -> 2 -> 3 -> 4A -> 4B -> 5 -> 6 -> 7 -> 8 -> 9 -> 10
-```
+
 
 Phase 4A is a hard gate for imaging UI expansion. Phase 5 integration may begin
 only against stable module and workspace contracts. Scientific validation must
@@ -119,28 +119,38 @@ responsive compact/expanded layouts, and double-click expansion of an MPR or 3D
 view to fill the tomography Editor while preserving the previous 2x2 layout.
 The Delivery 4 closure record and the slice document are reconciled.
 
-The current green full-suite baseline is from 2026-12-06:
+Slice 4B.3 (Unified Import and Object Lifecycle Foundation) is complete in
+slice scope. It delivered the application import contracts, declarative
+definitions, Import Registry, Import Application Service, canonical
+`StoredObject` metadata, transactional incorporation into `DomainObjectStore`
+and `Scene`, `TaskManager` progress/cancellation, the shared
+`ImportObjectsDialog`, and the end-to-end Scans → Arches → STL → Mesh vertical
+slice. The Object Manager `+` opens the dialog and submits the resulting
+`ImportRequest` through `ImportServicePort`; the Object List reads from the
+canonical `StoredObject`; the 3D Viewport and the Tomography Editor reconcile
+after the import through `Workspace.refresh_scene_editors`. The existing DICOM
+workflow remains on its legacy path and migrates in Slice 4B.3.4.
 
-2301 passed, 2 skipped, 0 failed, 12 warnings.
+The current green full-suite baseline is from 2026-12-08:
+
+2519 passed, 2 skipped, 0 failed, 17 warnings.
 
 ruff check . clean.
 
-ruff format --check clean (716 files already formatted).
+ruff format --check clean (774 files already formatted).
 
-mypy src clean (355 source files checked).
+mypy src clean (378 source files checked).
 
 The two skips are the known Block 5.5 toolbar tests in
-test_tomography_editor_active_view.py. The twelve warnings are the
+test_tomography_editor_active_view.py. The seventeen warnings are the
 pre-existing VTK GetData deprecations in
 src/cranioz/infrastructure/geometry/io/stl.py.
 
-This baseline supersedes the 2026-12-02 baseline (2123 passed, 2 skipped) and
-the 2026-12-05 full-suite attempt (2298 passed, 3 failed, 2 skipped, 46 files
-requiring Ruff formatting, 1 mypy error). The 2026-12-05 failures were
-unrelated SVG currentColor and top-bar opacity regressions plus one
-QCoreApplication.setWindowIcon typing error; they were resolved on
-2026-12-06. The immediate queue, failure history, and validation evidence live
-in the active execution handoff.
+This baseline supersedes the 2026-12-07 baseline (2504 passed, 2 skipped) that
+followed the 4B.3.3 bootstrap, the 2026-12-07 baseline (2494 passed, 2 skipped)
+that followed the 4B.3.3 backend, and the 2026-12-06 baseline (2301 passed,
+2 skipped, 12 warnings). The immediate queue, failure history, and validation
+evidence live in the active execution handoff.
 
 The remaining Professional screens and their extended widgets are deferred and
 do not block Phase 4B or Phase 5.
@@ -272,34 +282,36 @@ visualization workflows without regressing Phase 4A.
 Slice	Scope	Status
 4B.1 Workspace/Editor integration	Attach/detach, tabs, stack, maximize, split, sizing, Scene-connected 3D viewport, responsive Object List, active-view expansion	Complete 2026-12-02
 4B.2 Editor catalog and selection	EditorCatalog, shared selection dialog, AddEditorDialog, Area +	Complete 2026-12-03; closure recorded 2026-12-06
-4B.3 Unified import and object lifecycle foundation	Import contracts/definitions/registry/service, StoredObject classification and provenance, atomic import commit, shared progress surface, Mesh/STL first, DICOM migration second, Object Manager/read-model and View reconciliation	Planned; next
+4B.3 Unified import and object lifecycle foundation	Import contracts/definitions/registry/service, StoredObject classification and provenance, atomic import commit, shared progress surface, Mesh/STL first, DICOM migration second, Object Manager/read-model and View reconciliation	Complete 2026-12-08; UI integration closed
 4B.4 Object Manager operations and resource management	Rename, delete, visibility, manipulation lock, grouping, preview, metadata, selection, Scene/project ownership	Planned; depends on 4B.3
 4B.5 Viewer layouts	1x1, 2x2, 3x3, editable grids, panoramic/ATM layouts	In progress; 2x2/active-view toggle delivered
 4B.6 Visualization tools	2D and 3D measurement, navigation, ROI, LUT, preset tools	Planned
 4B.7 Clinical visualization	HU transfer functions, orientation badges, status, lifecycle	Planned
-The Unified Import slice is the first planned work after Delivery 4 closes.
-It includes the application import contracts, declarative definitions, Import
-Registry, Import Application Service, canonical StoredObject metadata,
-transactional incorporation into DomainObjectStore and Scene, TaskManager
-progress/cancellation, and one shared ImportObjectsDialog. The initial
-operational path is `scans.arches` with the existing STL reader, followed by
-migration of the existing DICOM path to `volume.dicom`. This order validates
-the complete architecture with Mesh first, as required by the Unified Import
-Window specification, and reuses the already Scene-connected 3D viewport.
+The Unified Import slice is complete in its current scope. It delivered the
+application import contracts, declarative definitions, Import Registry,
+Import Application Service, canonical `StoredObject` metadata, transactional
+incorporation into `DomainObjectStore` and `Scene`, TaskManager
+progress/cancellation, the shared `ImportObjectsDialog`, and the end-to-end
+`scans.arches` vertical slice using the existing STL reader. The remaining
+DICOM migration to `volume.dicom` is scheduled as Slice 4B.3.4 and is part of
+the same milestone; it is tracked in the active execution handoff and in the
+slice plan.
 
-The slice must also establish the read model required by the Object Manager and
-the refresh path required by views. Imported objects must appear in the Object
-List with stable classification/metadata and in the appropriate MPR/3D views.
-The current DICOM-only MainWindow path and the debug-only STL path are
-transitional and must converge on one application workflow. The dialog resides
-under `src/cranioz/ui/dialogs/system/` and depends only on public application
-contracts.
+The slice established the read model required by the Object Manager and the
+refresh path required by views. Imported objects appear in the Object List with
+stable classification and metadata, and the 3D Viewport and the Tomography
+Editor reconcile through `Workspace.refresh_scene_editors`. The Object Manager
+`+` opens the dialog and submits through `ImportServicePort`; the Object List
+reads from the canonical `StoredObject`. The existing DICOM-only MainWindow path
+and the debug-only STL path remain transitional and are addressed by 4B.3.4.
+The dialog resides under `src/cranioz/ui/dialogs/system/` and depends only on
+public application contracts.
 
 Additional categories and formats are incremental deliveries. VTI, OBJ, PLY,
 radiographs, photographs, graphics, and implant categories are not part of the
 first operational slice. Project-wide persistence of object payloads,
-classification, provenance, and assets remains Phase 8; Slice 4B.3 must record
-that current limitation explicitly and must not claim cross-session durability.
+classification, provenance, and assets remains Phase 8; Slice 4B.3 records that
+current limitation explicitly and does not claim cross-session durability.
 
 8.2 Exit Criteria
 Phase 4A geometry and rendering regressions remain green.
@@ -326,8 +338,8 @@ UI text and appearance use the i18n and theme infrastructure.
 
 The full validation suite and documentation satisfy the Definition of Done.
 
-Status: In progress. Slice 4B.3 (Unified Import and Object Lifecycle
-Foundation) is the current milestone.
+Status: In progress. Slice 4B.3 is complete in its current scope; Slice 4B.3.4
+(DICOM migration) is the next milestone.
 
 9. Phase 5 - Clinical Flows & Panel Registry
 Goal: Execute clinical workflows and compose Areas from registered panels.
@@ -552,7 +564,7 @@ Explicit Scene Save button	UX backlog; Scene autosave covers the current use cas
 Project-wide autosave, journal, backup rotation, crash recovery	Phase 8
 Oblique-direction imaging validation	Phase 7
 Advanced geometry revisions, deduplication, booleans, welding	Future geometry work
-VTI, OBJ, PLY, radiograph, photograph, and additional-category importers	Incremental import backlog after Slice 4B.3
+VTI, OBJ, PLY, radiograph, photograph, and additional-category importers	Incremental import backlog after Slice 4B.3.4
 General AI and Node infrastructure	Phase 10
 Startup optimization and lazy imports	Future maintenance
 application/event_bus.py package move	Future refactoring
