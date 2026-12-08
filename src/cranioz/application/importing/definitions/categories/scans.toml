@@ -4,8 +4,8 @@ label = "Scans"
 [[subcategory]]
 id = "arches"
 label = "Arches"
-enabled = false
-handler = "stl_mesh"
+enabled = true
+handler = "scans.mesh"
 geometric_type = "mesh"
 accepted_formats = ["stl"]
 source_structure = "file"
