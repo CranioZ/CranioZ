@@ -44,7 +44,7 @@ from PySide6.QtWidgets import (
 from cranioz.application.scene.scene_query import SceneQuery
 from cranioz.domain.geometry.mesh import Mesh
 from cranioz.domain.imaging.volume import Volume
-from cranioz.domain.scene.domain_object_store import DomainObjectStore
+from cranioz.domain.scene.domain_object_store import DomainObjectStore, StoredObject
 from cranioz.editors.builtin.object_list.context_menu import (
     CONTEXT_ACTIONS_BY_ID,
     OBJECT_CONTEXT_MENU,
@@ -1039,14 +1039,20 @@ class ObjectListWidget(QWidget):
         for scene_index, object_id in enumerate(self._scene_query.list_objects()):
             if not self._domain_object_store.contains(object_id):
                 continue
-            payload = self._domain_object_store.get(object_id)
-            kind_key = self._kind_key(payload)
+            record = self._domain_object_store.get_record(object_id)
+            payload = record.payload
+            kind_key = self._kind_key(record)
+            display_name = (
+                record.display_name
+                if record.display_name and record.display_name != object_id
+                else self._display_name(object_id, payload)
+            )
             rows.append(
                 _ObjectRow(
                     object_id=object_id,
-                    display_name=self._display_name(object_id, payload),
+                    display_name=display_name,
                     kind_key=kind_key,
-                    kind_label=self._kind_label(kind_key, payload),
+                    kind_label=self._kind_label(kind_key, record),
                     scene_index=scene_index,
                     created_at=self._created_at(payload),
                     properties=self._display_properties(
@@ -1322,21 +1328,37 @@ class ObjectListWidget(QWidget):
             return None
 
     @staticmethod
-    def _kind_key(payload: Any) -> str:
-        if isinstance(payload, Volume):
+    def _kind_key(record: StoredObject) -> str:
+        classification = record.classification
+        if classification is not None:
+            return classification.subcategory or classification.category
+        if isinstance(record.payload, Volume):
             return "volume"
-        if isinstance(payload, Mesh):
+        if isinstance(record.payload, Mesh):
             return "mesh"
         return "object"
 
-    def _kind_label(self, kind_key: str, payload: Any) -> str:
-        if kind_key == "volume":
-            return self._tr("object_list.type.volume", "Volume")
-        if kind_key == "mesh":
-            return self._tr("object_list.type.mesh", "Mesh")
-        if payload is not None and type(payload) is not str:
-            return type(payload).__name__
-        return self._tr("object_list.type.object", "Object")
+    def _kind_label(self, kind_key: str, record: StoredObject) -> str:
+        classification = record.classification
+        label: str
+        if classification is not None:
+            category = classification.category
+            subcategory = classification.subcategory
+            if category == "scans" and subcategory == "arches":
+                label = self._tr("object_list.type.scans_arches", "Arches")
+            elif category == "volume" and subcategory == "dicom":
+                label = self._tr("object_list.type.volume_dicom", "DICOM Volume")
+            else:
+                label = f"{category}.{subcategory}"
+        elif kind_key == "volume":
+            label = self._tr("object_list.type.volume", "Volume")
+        elif kind_key == "mesh":
+            label = self._tr("object_list.type.mesh", "Mesh")
+        elif record.payload is not None and type(record.payload) is not str:
+            label = type(record.payload).__name__
+        else:
+            label = self._tr("object_list.type.object", "Object")
+        return label
 
     def _group_label(self, kind_key: str) -> str:
         if kind_key == "volume":
