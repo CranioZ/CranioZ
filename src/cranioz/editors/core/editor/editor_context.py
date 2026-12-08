@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from cranioz.application.commands.dispatcher import CommandDispatcher
     from cranioz.application.events.base import EventSubscription
+    from cranioz.application.importing.contracts import ImportServicePort, ProjectId
     from cranioz.application.importing.registry import ImportRegistry
     from cranioz.application.scene.scene_query import SceneQuery
     from cranioz.application.tasks.base import TaskManager
@@ -54,6 +55,8 @@ class EditorContext:
     event_subscription: EventSubscription | None = None
     tool_registry: ToolRegistry | None = None
     import_registry: ImportRegistry | None = None
+    import_service: ImportServicePort | None = None
+    project_id: ProjectId | None = None
 
     # --- Domain Layer ---
     domain_object_store: DomainObjectStore | None = None
