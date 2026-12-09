@@ -321,6 +321,29 @@ class TomographyEditor(Editor):
         resolved = self._resolve_meshes(store, scene_query)
         object_ids = tuple(object_id for object_id, _ in resolved)
         meshes = tuple(mesh for _, mesh in resolved)
+        scene_ids = scene_query.list_objects()
+        ignored_ids = tuple(object_id for object_id in scene_ids if object_id not in object_ids)
+        _logger.debug(
+            "Tomography mesh resolve: scene_count=%d scene_ids=%s resolved_count=%d "
+            "resolved_ids=%s ignored_ids=%s mesh_ids=%s",
+            len(scene_ids),
+            scene_ids,
+            len(object_ids),
+            object_ids,
+            ignored_ids,
+            tuple(id(mesh) for mesh in meshes),
+        )
+        for object_id, mesh in resolved:
+            record = store.get_record(object_id)
+            _logger.debug(
+                "Tomography mesh object: object_id=%s display_name=%s mesh_id=%s "
+                "vertices=%d faces=%d",
+                object_id,
+                record.display_name,
+                id(mesh),
+                mesh.vertex_count,
+                mesh.face_count,
+            )
         if (
             object_ids == self._mesh_object_ids
             and len(meshes) == len(self._meshes)
@@ -328,7 +351,7 @@ class TomographyEditor(Editor):
         ):
             return
         try:
-            self._viewport.set_meshes(meshes)
+            self._viewport.set_meshes(meshes, object_ids=object_ids)
         except RuntimeError:
             _logger.warning(
                 "VTK is not available; Viewport3DView cannot render %d meshes",

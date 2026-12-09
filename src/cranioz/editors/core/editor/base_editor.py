@@ -54,9 +54,15 @@ class _EditorSignals(QObject):
     active". The signal type is ``object`` because ``Signal(str)``
     rejects ``None`` in PySide6; the documented contract is
     ``str | None`` (see ``Editor.set_active_view``).
+
+    ``toggle_expansion_requested`` carries the Editor id when content
+    requests that its host toggle the Editor's expanded presentation.
+    The host decides what expansion means; this contract only requests
+    the state change.
     """
 
     active_view_changed = Signal(object)  # payload: str | None
+    toggle_expansion_requested = Signal(str)
 
 
 class Editor(ABC):
@@ -76,6 +82,7 @@ class Editor(ABC):
         self.active_view_id = None
         self._signals = _EditorSignals()
         self.active_view_changed = self._signals.active_view_changed
+        self.toggle_expansion_requested = self._signals.toggle_expansion_requested
 
     # Lifecycle -----------------------------------------------------
 

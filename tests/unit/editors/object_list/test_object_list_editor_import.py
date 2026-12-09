@@ -215,8 +215,7 @@ def test_import_result_refreshes_and_emits_import_completed(monkeypatch, qtbot, 
 
     assert completed_events == [None]
     refresh_spy.assert_called_once()
-    assert editor._progress_surface is not None
-    assert editor._progress_surface.state().value == "completed"
+    assert editor._progress_surface is None
 
 
 def test_import_error_marks_surface_failed(monkeypatch, qtbot, tmp_path: Path):

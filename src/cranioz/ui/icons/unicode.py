@@ -126,6 +126,11 @@ _DEFAULT_GLYPHS: Final[dict[str, str]] = {
     "object_list_show_hide": "👁",
     "object_list_lock_unlock": "🔒",
     "object_list_boolean": "◐",
+    # Unified Import Window actions.
+    "import_object_collapse_all": "⌃",
+    "import_object_expand_all": "⌄",
+    "import_object_more": "⋮",
+    "import_object_search": "⌕",
     # 6.9 System (4)
     "settings": "⚙",
     "help": "?",

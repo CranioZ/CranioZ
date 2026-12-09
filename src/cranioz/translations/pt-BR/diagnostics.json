@@ -58,6 +58,10 @@
         "message": "Tomografia",
         "description": "Monitor de logs: tomografia."
       },
+      "views": {
+        "message": "Visualizações",
+        "description": "Monitor de logs: implementações de visualização, incluindo MPR e 3D."
+      },
       "segmentation": {
         "message": "Segmentação",
         "description": "Monitor de logs: reservado para segmentação."

@@ -26,7 +26,8 @@ only proves the signal was emitted; it does not prove the wiring.
 from __future__ import annotations
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QMessageBox, QStackedWidget
 from pytestqt.qtbot import QtBot
 
@@ -169,6 +170,70 @@ def test_window_has_expected_title(window: MainWindow) -> None:
 
 def test_window_uses_application_icon(window: MainWindow) -> None:
     assert window.windowIcon().isNull() is False
+
+
+def test_window_starts_maximized_by_default(window: MainWindow) -> None:
+    assert window.windowState() & Qt.WindowState.WindowMaximized
+
+
+def test_resize_cursor_clears_when_pointer_enters_content(
+    window: MainWindow,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(MainWindow, "isMaximized", lambda _self: False)
+    monkeypatch.setattr(MainWindow, "isFullScreen", lambda _self: False)
+    monkeypatch.setattr(MainWindow, "isActiveWindow", lambda _self: True)
+
+    window._update_resize_cursor(QPoint(0, window.height() // 2))  # noqa: SLF001
+    assert window.cursor().shape() == Qt.CursorShape.SizeHorCursor
+
+    move = QMouseEvent(
+        QEvent.Type.MouseMove,
+        QPointF(window.width() // 2, window.height() // 2),
+        QPointF(window.width() // 2, window.height() // 2),
+        Qt.MouseButton.NoButton,
+        Qt.MouseButton.NoButton,
+        Qt.KeyboardModifier.NoModifier,
+    )
+    window._resize_cursor_filter.eventFilter(  # noqa: SLF001
+        window._central_container,  # noqa: SLF001
+        move,
+    )
+
+    assert window.cursor().shape() == Qt.CursorShape.ArrowCursor
+
+
+def test_resize_cursor_is_cleared_when_window_is_maximized(
+    window: MainWindow,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(MainWindow, "isMaximized", lambda _self: False)
+    monkeypatch.setattr(MainWindow, "isFullScreen", lambda _self: False)
+    monkeypatch.setattr(MainWindow, "isActiveWindow", lambda _self: True)
+    edge = QPoint(window.width() // 2, window.height() - 1)
+
+    window._update_resize_cursor(edge)  # noqa: SLF001
+    assert window.cursor().shape() == Qt.CursorShape.SizeVerCursor
+
+    monkeypatch.setattr(MainWindow, "isMaximized", lambda _self: True)
+    window._update_resize_cursor(edge)  # noqa: SLF001
+
+    assert window.cursor().shape() == Qt.CursorShape.ArrowCursor
+
+
+def test_resize_cursor_is_not_used_while_window_is_inactive(
+    window: MainWindow,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(MainWindow, "isMaximized", lambda _self: False)
+    monkeypatch.setattr(MainWindow, "isFullScreen", lambda _self: False)
+    monkeypatch.setattr(MainWindow, "isActiveWindow", lambda _self: False)
+
+    window._update_resize_cursor(  # noqa: SLF001
+        QPoint(window.width() // 2, window.height() - 1)
+    )
+
+    assert window.cursor().shape() == Qt.CursorShape.ArrowCursor
 
 
 # ----- Open project -------------------------------------------------

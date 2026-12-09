@@ -8,7 +8,8 @@ from datetime import UTC, datetime, timedelta
 
 import numpy as np
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
@@ -247,6 +248,63 @@ def test_double_click_emits_object_id(qtbot) -> None:
         tree.itemDoubleClicked.emit(item, 0)
 
     assert emitted.args == ["object.guide"]
+
+
+@pytest.mark.qt
+def test_double_click_on_empty_tree_area_requests_editor_expansion(qtbot) -> None:
+    scene_query = InMemorySceneQuery()
+    store = DomainObjectStore()
+    store.add("object.guide", _NamedObject("Guide 01"))
+    scene_query._add("object.guide", None)
+    editor = ObjectListEditor()
+    editor.initialize(_context(scene_query, store))
+    content = editor.content_widget()
+    qtbot.addWidget(content)
+    content.resize(480, 360)
+    content.show()
+    qtbot.waitExposed(content)
+    tree = content.tree_widget()
+    blank_position = tree.viewport().rect().bottomRight() - QPoint(8, 8)
+    assert tree.itemAt(blank_position) is None
+
+    with qtbot.waitSignal(editor.toggle_expansion_requested) as emitted:
+        QTest.mouseDClick(
+            tree.viewport(),
+            Qt.MouseButton.LeftButton,
+            pos=blank_position,
+        )
+
+    assert emitted.args == [editor.editor_id]
+
+
+@pytest.mark.qt
+def test_double_click_on_tree_entries_does_not_request_editor_expansion(qtbot) -> None:
+    scene_query = InMemorySceneQuery()
+    store = DomainObjectStore()
+    store.add("object.guide", _NamedObject("Guide 01"))
+    scene_query._add("object.guide", None)
+    editor = ObjectListEditor()
+    editor.initialize(_context(scene_query, store))
+    content = editor.content_widget()
+    qtbot.addWidget(content)
+    content.resize(480, 360)
+    content.show()
+    qtbot.waitExposed(content)
+    tree = content.tree_widget()
+    group = tree.topLevelItem(0)
+    assert group is not None
+    item = group.child(0)
+    assert item is not None
+
+    for tree_item in (group, item):
+        position = tree.visualItemRect(tree_item).center()
+        assert tree.itemAt(position) is not None
+        with qtbot.assertNotEmitted(editor.toggle_expansion_requested):
+            QTest.mouseDClick(
+                tree.viewport(),
+                Qt.MouseButton.LeftButton,
+                pos=position,
+            )
 
 
 @pytest.mark.qt

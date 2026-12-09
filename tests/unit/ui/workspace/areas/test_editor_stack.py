@@ -199,6 +199,25 @@ def test_tab_bar_emits_add_expand_and_close_signals(qtbot, editors):
     assert close_signal.args == ["editor.a"]
 
 
+def test_editor_expansion_request_toggles_stack(qtbot, editors):
+    stack = EditorStack(editors, EditorStackOrientation.BOTTOM)
+    qtbot.addWidget(stack)
+    stack_expansions = []
+    stack.expand_toggled.connect(stack_expansions.append)
+
+    with qtbot.waitSignal(stack.expand_toggled, timeout=500):
+        editors[0].toggle_expansion_requested.emit(editors[0].editor_id)
+
+    assert stack_expansions == ["editor.a"]
+    assert stack._switcher.is_expanded("editor.a")
+
+    with qtbot.waitSignal(stack.expand_toggled, timeout=500):
+        editors[0].toggle_expansion_requested.emit(editors[0].editor_id)
+
+    assert stack_expansions == ["editor.a", "editor.a"]
+    assert not stack._switcher.is_expanded("editor.a")
+
+
 def test_tab_bar_exposes_only_add_and_split_actions(qtbot, editors):
     stack = EditorStack(editors, EditorStackOrientation.BOTTOM)
     qtbot.addWidget(stack)

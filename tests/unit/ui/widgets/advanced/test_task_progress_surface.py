@@ -18,7 +18,7 @@ from typing import Any
 
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QPushButton
 
 from cranioz.application.tasks.base import (
     CancelToken,
@@ -120,8 +120,14 @@ def test_initial_state_is_idle(surface: TaskProgressSurface) -> None:
         is not None
     )
     assert surface._cancel_button.isHidden()
-    assert surface._dismiss_button.isHidden()
     assert surface._message_label.isHidden()
+
+
+def test_no_dismiss_button_is_created(surface: TaskProgressSurface) -> None:
+    assert (
+        surface.findChild(QPushButton, "cranioz.task_progress_surface.dismiss")
+        is None
+    )
 
 
 def test_object_name_and_delete_on_close(surface: TaskProgressSurface) -> None:
@@ -142,7 +148,6 @@ def test_progress_transitions_to_running(surface: TaskProgressSurface) -> None:
     assert surface._progress_bar.indeterminate is False
     assert surface._cancel_button.isVisible()
     assert surface._cancel_button.isEnabled()
-    assert surface._dismiss_button.isHidden()
 
 
 def test_negative_progress_is_indeterminate(surface: TaskProgressSurface) -> None:
@@ -166,14 +171,13 @@ def test_progress_after_indeterminate_returns_to_deterministic(
 # ---------------------------------------------------------------------------
 
 
-def test_on_result_completes(surface: TaskProgressSurface) -> None:
+def test_on_result_completes_and_closes(surface: TaskProgressSurface) -> None:
     surface.on_progress(40.0)
     surface.on_result(object())
     assert surface.state() is TaskProgressState.COMPLETED
     assert surface.property("state") == "completed"
     assert surface._cancel_button.isHidden()
-    assert surface._dismiss_button.isVisible()
-    assert surface._dismiss_button.isEnabled()
+    assert surface.isHidden()
 
 
 def test_on_error_fails_and_shows_message(surface: TaskProgressSurface) -> None:
@@ -183,16 +187,16 @@ def test_on_error_fails_and_shows_message(surface: TaskProgressSurface) -> None:
     assert surface.property("state") == "failed"
     assert "boom" in surface._message_label.text()
     assert surface._message_label.isVisible()
+    assert surface.isVisible()
     assert surface._cancel_button.isHidden()
-    assert surface._dismiss_button.isVisible()
 
 
 def test_on_cancel_from_running(surface: TaskProgressSurface) -> None:
     surface.on_progress(10.0)
     surface.on_cancel()
     assert surface.state() is TaskProgressState.CANCELLED
+    assert surface.isVisible()
     assert surface._cancel_button.isHidden()
-    assert surface._dismiss_button.isVisible()
 
 
 def test_on_cancel_from_cancelling(surface: TaskProgressSurface) -> None:
@@ -295,7 +299,7 @@ def test_error_after_cancel_is_ignored(surface: TaskProgressSurface) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Reset and dismiss
+# Reset
 # ---------------------------------------------------------------------------
 
 
@@ -309,21 +313,6 @@ def test_reset_returns_to_idle(surface: TaskProgressSurface) -> None:
     assert surface._message_label.text() == ""
     assert surface._message_label.isHidden()
     assert surface._cancel_button.isHidden()
-    assert surface._dismiss_button.isHidden()
-
-
-def test_dismiss_emits_signal(surface: TaskProgressSurface, qtbot: Any) -> None:
-    surface.on_progress(10.0)
-    surface.on_result(object())
-    with qtbot.waitSignal(surface.dismissed, timeout=1000):
-        surface._dismiss_button.click()
-
-
-def test_dismiss_is_noop_outside_terminal(surface: TaskProgressSurface) -> None:
-    emitted: list[None] = []
-    surface.dismissed.connect(lambda: emitted.append(None))
-    surface._on_dismiss_clicked()
-    assert emitted == []
 
 
 # ---------------------------------------------------------------------------

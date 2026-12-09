@@ -118,7 +118,7 @@ class Viewport3DEditor(Editor):
         ):
             return
         try:
-            self._viewport.set_meshes(meshes)
+            self._viewport.set_meshes(meshes, object_ids=object_ids)
         except RuntimeError:
             _logger.warning(
                 "VTK is not available; Viewport3DEditor cannot render %d meshes",

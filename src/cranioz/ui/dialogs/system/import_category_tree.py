@@ -7,7 +7,7 @@ provided by `ImportRegistry`. It does not evaluate business rules
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QModelIndex, Qt, Signal
 from PySide6.QtWidgets import QHeaderView, QTreeWidget, QTreeWidgetItem, QWidget
 
 from cranioz.application.importing.contracts import CategoryId, SubcategoryId
@@ -33,6 +33,7 @@ class ImportCategoryTree(QTreeWidget):
         super().__init__(parent)
         self._registry = registry
         self._tr_service = translation_service
+        self._filter_text = ""
 
         self.setHeaderHidden(True)
         self.header().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
@@ -41,6 +42,49 @@ class ImportCategoryTree(QTreeWidget):
 
         self.itemSelectionChanged.connect(self._on_selection_changed)
         self._populate()
+
+    def expand_all(self) -> None:
+        """Expands every top-level category."""
+        for index in range(self.topLevelItemCount()):
+            item = self.topLevelItem(index)
+            if item is not None:
+                item.setExpanded(True)
+
+    def collapse_all(self) -> None:
+        """Collapses every top-level category."""
+        for index in range(self.topLevelItemCount()):
+            item = self.topLevelItem(index)
+            if item is not None:
+                item.setExpanded(False)
+
+    def filter_items(self, text: str) -> None:
+        """Filters categories and subcategories by their displayed labels."""
+        self._filter_text = text
+        query = text.strip().casefold()
+
+        for index in range(self.topLevelItemCount()):
+            cat_item = self.topLevelItem(index)
+            if cat_item is None:
+                continue
+
+            category_matches = bool(query) and query in cat_item.text(0).casefold()
+            visible_child = False
+            for child_index in range(cat_item.childCount()):
+                sub_item = cat_item.child(child_index)
+                if sub_item is None:
+                    continue
+                sub_matches = not query or category_matches or query in sub_item.text(0).casefold()
+                sub_item.setHidden(not sub_matches)
+                visible_child = visible_child or sub_matches
+
+            category_visible = not query or category_matches or visible_child
+            cat_item.setHidden(not category_visible)
+            if query and category_visible:
+                cat_item.setExpanded(True)
+
+        current = self.currentItem()
+        if current is not None and current.isHidden():
+            self.reset_selection()
 
     def _populate(self) -> None:
         """Populates the tree with categories and subcategories."""
@@ -96,6 +140,7 @@ class ImportCategoryTree(QTreeWidget):
         # Restores the previous selection if it still exists
         if sel_cat and sel_sub:
             self._restore_selection(sel_cat, sel_sub)
+        self.filter_items(self._filter_text)
 
     def _restore_selection(self, cat_id: str, sub_id: str) -> None:
         for i in range(self.topLevelItemCount()):
@@ -110,5 +155,6 @@ class ImportCategoryTree(QTreeWidget):
 
     def reset_selection(self) -> None:
         """Clears the current selection."""
+        self.setCurrentIndex(QModelIndex())
         self.clearSelection()
         self.selection_changed.emit(None, None)

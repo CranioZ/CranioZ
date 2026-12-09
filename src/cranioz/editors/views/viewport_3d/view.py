@@ -29,6 +29,8 @@ See ADR-0013 §2.3, scene.md §24, scene.md §27 (presentation state).
 from __future__ import annotations
 
 import contextlib
+import logging
+import zlib
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
@@ -67,6 +69,17 @@ if TYPE_CHECKING:
 
 _DEFAULT_PRESET = "bone"
 _CBCT_PRESET = "cbct"
+_MESH_OPACITY = 0.75
+_MESH_COLORS = (
+    (0.20, 0.55, 0.95),
+    (0.95, 0.55, 0.20),
+    (0.30, 0.80, 0.45),
+    (0.70, 0.45, 0.95),
+    (0.95, 0.80, 0.25),
+    (0.20, 0.80, 0.85),
+)
+
+_logger = logging.getLogger(__name__)
 
 
 class Viewport3DView(View):
@@ -85,7 +98,7 @@ class Viewport3DView(View):
         self._volume_property: vtkVolumeProperty | None = None
         self._volume_attached = False
         self._outline_actor: vtkActor | None = None
-        self._mesh_actors: dict[int, tuple[Mesh, vtkActor]] = {}
+        self._mesh_actors: dict[str, tuple[Mesh, vtkActor]] = {}
         self._meshes: tuple[Mesh, ...] = ()
         self._window: float = self._preset.default_window
         self._level: float = self._preset.default_level
@@ -202,6 +215,14 @@ class Viewport3DView(View):
             render_window = interactor.GetRenderWindow()  # type: ignore[no-untyped-call]
             if render_window is not None:
                 render_window.Render()
+            _logger.debug(
+                "Viewport3D frame rendered: view_id=%s mesh_actor_count=%d "
+                "renderer_actor_count=%d bounds=%s",
+                self.view_id,
+                len(self._mesh_actors),
+                renderer.GetActors().GetNumberOfItems(),
+                self._current_bounds(),
+            )
         except RuntimeError:
             return
 
@@ -232,7 +253,7 @@ class Viewport3DView(View):
         camera.SetViewUp(0, 0, 1)
         camera.SetClippingRange(diagonal * 0.1, diagonal * 5.0)
         camera.SetParallelProjection(True)
-        camera.SetParallelScale(max(width, height) * 0.7)
+        renderer.ResetCamera()
         renderer.ResetCameraClippingRange()
 
     def _current_bounds(self) -> tuple[float, ...] | None:
@@ -267,11 +288,37 @@ class Viewport3DView(View):
             raise ValueError("Viewport3DView.set_mesh requires a non-None Mesh")
         self.set_meshes((*self._meshes, mesh))
 
-    def set_meshes(self, meshes: Iterable[Mesh]) -> None:
-        """Reconcile the viewport with exactly the supplied mesh collection."""
+    def set_meshes(
+        self,
+        meshes: Iterable[Mesh],
+        *,
+        object_ids: Iterable[str] | None = None,
+    ) -> None:
+        """Reconcile the viewport with exactly the supplied mesh collection.
+
+        ``object_ids`` preserves Scene identity when available. Without
+        it, the View falls back to the payload identity for compatibility.
+        """
         mesh_sequence = tuple(meshes)
         if any(mesh is None for mesh in mesh_sequence):
             raise ValueError("Viewport3DView.set_meshes requires non-None Mesh values")
+
+        if object_ids is None:
+            mesh_keys = tuple(f"mesh-{id(mesh)}" for mesh in mesh_sequence)
+        else:
+            mesh_keys = tuple(object_ids)
+            if len(mesh_keys) != len(mesh_sequence):
+                raise ValueError("object_ids must match the number of meshes")
+            if len(set(mesh_keys)) != len(mesh_keys):
+                raise ValueError("object_ids must be unique")
+
+        _logger.debug(
+            "Viewport3D mesh input: view_id=%s count=%d object_ids=%s mesh_ids=%s",
+            self.view_id,
+            len(mesh_sequence),
+            mesh_keys,
+            tuple(id(mesh) for mesh in mesh_sequence),
+        )
 
         self._ensure_pipeline()
         self._ensure_interactor_in_layout()
@@ -280,13 +327,15 @@ class Viewport3DView(View):
         if renderer is None:
             raise RuntimeError("Viewport3DView pipeline was not initialized correctly")
 
-        desired: dict[int, Mesh] = {}
-        for mesh in mesh_sequence:
-            desired.setdefault(id(mesh), mesh)
+        desired = dict(zip(mesh_keys, mesh_sequence, strict=True))
+        mesh_colors = _mesh_colors(tuple(desired))
 
         current = self._mesh_actors
         added_actors = {
-            mesh_key: self._build_mesh_actor(mesh)
+            mesh_key: self._build_mesh_actor(
+                mesh,
+                color=mesh_colors[mesh_key],
+            )
             for mesh_key, mesh in desired.items()
             if mesh_key not in current
         }
@@ -304,6 +353,33 @@ class Viewport3DView(View):
         }
         self._meshes = tuple(desired.values())
         self._mesh = self._meshes[-1] if self._meshes else None
+
+        for mesh_key, (mesh, actor) in self._mesh_actors.items():
+            actor.GetProperty().SetColor(*mesh_colors[mesh_key])
+            actor.GetProperty().SetOpacity(_MESH_OPACITY)
+            if mesh_key not in added_actors:
+                continue
+            _logger.debug(
+                "Viewport3D mesh actor added: view_id=%s object_id=%s mesh_id=%s "
+                "actor_id=%s bounds=%s",
+                self.view_id,
+                mesh_key,
+                id(mesh),
+                id(actor),
+                actor.GetBounds(),
+            )
+        _logger.debug(
+            "Viewport3D mesh reconciled: view_id=%s current=%d desired=%d "
+            "added=%d retained=%d removed=%d actor_count=%d renderer_actor_count=%d",
+            self.view_id,
+            len(current),
+            len(desired),
+            len(added_actors),
+            len(desired) - len(added_actors),
+            len(removed_keys),
+            len(self._mesh_actors),
+            renderer.GetActors().GetNumberOfItems(),
+        )
 
         if changed:
             interactor = self._interactor
@@ -532,14 +608,19 @@ class Viewport3DView(View):
         return actor
 
     @staticmethod
-    def _build_mesh_actor(mesh: Mesh) -> vtkActor:
+    def _build_mesh_actor(
+        mesh: Mesh,
+        *,
+        color: tuple[float, float, float],
+    ) -> vtkActor:
         """Build a VTK actor for one canonical mesh."""
         mapper = vtkPolyDataMapper()
         mapper.SetInputData(mesh_to_polydata(mesh))
 
         actor = vtkActor()
         actor.SetMapper(mapper)
-        actor.GetProperty().SetColor(0.85, 0.85, 0.85)
+        actor.GetProperty().SetColor(*color)
+        actor.GetProperty().SetOpacity(_MESH_OPACITY)
         actor.GetProperty().SetEdgeVisibility(False)
         return actor
 
@@ -618,3 +699,16 @@ class Viewport3DView(View):
         #         visibility_mode=ToolbarVisibilityMode.ACTIVE_ONLY,
         #     )
         # ]
+
+
+def _mesh_colors(mesh_keys: Iterable[str]) -> dict[str, tuple[float, float, float]]:
+    """Assign distinct palette colors to the active set of Scene objects."""
+    used_indexes: set[int] = set()
+    colors: dict[str, tuple[float, float, float]] = {}
+    for mesh_key in mesh_keys:
+        index = zlib.crc32(mesh_key.encode("utf-8")) % len(_MESH_COLORS)
+        while index in used_indexes and len(used_indexes) < len(_MESH_COLORS):
+            index = (index + 1) % len(_MESH_COLORS)
+        used_indexes.add(index)
+        colors[mesh_key] = _MESH_COLORS[index]
+    return colors

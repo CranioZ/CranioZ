@@ -214,6 +214,33 @@ def test_qss_contains_border_radius() -> None:
     assert f"border-radius: {DARK_TOKENS.borders.radius_control}px" in styles.qss
 
 
+def test_qss_uses_caption_font_for_import_category_filter() -> None:
+    compiler = ThemeCompiler()
+    selector = "QLineEdit#cranioz\\.import_dialog\\.category_filter"
+
+    for tokens in (DARK_TOKENS, LIGHT_TOKENS):
+        qss = compiler.compile(tokens).qss
+        assert selector in qss
+        rule = qss.split(selector, 1)[1].split("}", 1)[0]
+        assert f"font-size: {tokens.typography.size_caption}pt;" in rule
+
+
+def test_qss_styles_import_dialog_regions_and_splitters() -> None:
+    compiler = ThemeCompiler()
+    region_selector = 'QFrame[class="import_dialog_region"]'
+    splitter_selector = 'QSplitter[class="import_dialog_splitter"]::handle:horizontal'
+
+    for tokens in (DARK_TOKENS, LIGHT_TOKENS):
+        qss = compiler.compile(tokens).qss
+        assert region_selector in qss
+        region_rule = qss.split(region_selector, 1)[1].split("}", 1)[0]
+        assert f"border-radius: {tokens.borders.radius_panel}px;" in region_rule
+
+        assert splitter_selector in qss
+        splitter_rule = qss.split(splitter_selector, 1)[1].split("}", 1)[0]
+        assert "width: 4px;" in splitter_rule
+
+
 def test_qss_differs_between_themes() -> None:
     compiler = ThemeCompiler()
     dark_qss = compiler.compile(DARK_TOKENS).qss

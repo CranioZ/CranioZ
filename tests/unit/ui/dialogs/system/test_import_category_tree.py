@@ -71,3 +71,55 @@ def test_retranslate_preserves_selection(qtbot, fake_registry: ImportRegistry) -
     assert len(selected) == 1
     assert selected[0].data(0, Qt.ItemDataRole.UserRole) == "scans"
     assert selected[0].data(0, Qt.ItemDataRole.UserRole + 1) == "arches"
+
+
+def test_filter_items_matches_categories_and_subcategories(
+    qtbot,
+    fake_registry: ImportRegistry,
+) -> None:
+    tree = ImportCategoryTree(fake_registry)
+    qtbot.addWidget(tree)
+
+    tree.filter_items("dicom")
+
+    scans = tree.topLevelItem(0)
+    volume = tree.topLevelItem(1)
+    assert scans.isHidden()
+    assert not volume.isHidden()
+    assert not volume.child(0).isHidden()
+
+    tree.filter_items("scans")
+
+    assert not scans.isHidden()
+    assert not scans.child(0).isHidden()
+    assert volume.isHidden()
+
+
+def test_filter_items_resets_hidden_selection(
+    qtbot,
+    fake_registry: ImportRegistry,
+) -> None:
+    tree = ImportCategoryTree(fake_registry)
+    qtbot.addWidget(tree)
+
+    emitted = []
+    tree.selection_changed.connect(lambda c, s: emitted.append((c, s)))
+    tree.setCurrentItem(tree.topLevelItem(0).child(0))
+
+    tree.filter_items("dicom")
+
+    assert emitted[-1] == (None, None)
+    assert tree.currentItem() is None
+
+
+def test_expand_and_collapse_all(qtbot, fake_registry: ImportRegistry) -> None:
+    tree = ImportCategoryTree(fake_registry)
+    qtbot.addWidget(tree)
+
+    tree.collapse_all()
+    assert all(
+        not tree.topLevelItem(index).isExpanded() for index in range(tree.topLevelItemCount())
+    )
+
+    tree.expand_all()
+    assert all(tree.topLevelItem(index).isExpanded() for index in range(tree.topLevelItemCount()))

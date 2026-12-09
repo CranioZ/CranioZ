@@ -45,8 +45,8 @@ def test_catalog_has_expected_count() -> None:
     # + 4 L.0.2 additions + 4 Home Page project/flow actions
     # + 5 Area Editor Tab Bar actions + 4 object-list sort actions
     # + 4 object-list property actions
-    # + 11 object-list context actions
-    assert len(_DEFAULT_GLYPHS) == 119
+    # + 11 object-list context actions + 4 import-object actions
+    assert len(_DEFAULT_GLYPHS) == 123
 
 
 def test_svg_catalog_names_have_unicode_fallbacks() -> None:
@@ -127,3 +127,16 @@ def test_object_list_context_icons_use_menu_assets() -> None:
         name: SVG_ICON_ASSETS[name].removeprefix("editors/left/objects/menu/")
         for name in context_icons
     } == context_icons
+
+
+def test_import_object_icons_use_dialog_assets() -> None:
+    import_object_icons = {
+        "import_object_collapse_all": "collapse_all.svg",
+        "import_object_expand_all": "expand_all.svg",
+        "import_object_more": "more_vert.svg",
+        "import_object_search": "search.svg",
+    }
+
+    assert {
+        name: SVG_ICON_ASSETS[name].removeprefix("import_object/") for name in import_object_icons
+    } == import_object_icons

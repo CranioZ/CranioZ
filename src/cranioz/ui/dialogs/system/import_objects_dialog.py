@@ -8,7 +8,21 @@ Application Service (Slice 4B.3.3).
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
+from collections.abc import Callable
+
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QLineEdit,
+    QMenu,
+    QSizePolicy,
+    QSplitter,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from cranioz.application.importing.contracts import (
     CategoryId,
@@ -23,7 +37,15 @@ from cranioz.application.importing.registry import ImportRegistry
 from cranioz.infrastructure.i18n.translation_service import TranslationService
 from cranioz.ui.dialogs.base.base_dialog import BaseDialog
 from cranioz.ui.dialogs.system.import_category_tree import ImportCategoryTree
+from cranioz.ui.dialogs.system.import_origin_selector import ImportOriginSelector
 from cranioz.ui.dialogs.system.import_source_panel import ImportSourcePanel
+from cranioz.ui.icons.catalog import svg_icon_path
+from cranioz.ui.icons.provider import IconProvider
+from cranioz.ui.icons.state import IconState
+from cranioz.ui.icons.svg import default_svg_icons_root
+
+_TOOL_ICON_SIZE = QSize(12, 12)
+_REGION_SPLITTER_HANDLE_WIDTH = 4
 
 
 class ImportObjectsDialog(BaseDialog[ImportRequest]):
@@ -40,16 +62,20 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         registry: ImportRegistry,
         *,
         translation_service: TranslationService | None = None,
+        icon_provider: IconProvider | None = None,
         parent: QWidget | None = None,
     ) -> None:
         self._project_id = project_id
         self._registry = registry
         self._tr_service = translation_service
+        self._icon_provider = icon_provider
 
         super().__init__(
             self._tr("import_dialog.title", "Import"),
             parent=parent,
+            window_icon=QIcon(str(default_svg_icons_root() / "buttons" / "add.svg")),
         )
+        self.resize(800, 500)
 
         self._category_id: CategoryId | None = None
         self._subcategory_id: SubcategoryId | None = None
@@ -59,9 +85,14 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
             registry,
             translation_service=translation_service,
         )
+        self._origin_selector = ImportOriginSelector(
+            translation_service=translation_service,
+        )
         self._source_panel = ImportSourcePanel(
             translation_service=translation_service,
         )
+        self._tree.setObjectName("cranioz.import_dialog.category_tree")
+        self._source_panel.setObjectName("cranioz.import_dialog.source_panel")
 
         self.set_content(self._build_content())
         self.add_cancel_action()
@@ -76,26 +107,246 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
     # ----- Layout ---------------------------------------------------
 
     def _build_content(self) -> QWidget:
-        content = QWidget(self)
-        layout = QHBoxLayout(content)
+        self._category_toolbar = self._build_category_toolbar()
+
+        content_splitter = QSplitter(Qt.Orientation.Horizontal, self)
+        content_splitter.setObjectName("cranioz.import_dialog.content_splitter")
+        content_splitter.setProperty("class", "import_dialog_splitter")
+        content_splitter.setHandleWidth(_REGION_SPLITTER_HANDLE_WIDTH)
+        content_splitter.setChildrenCollapsible(False)
+
+        left_splitter = QSplitter(Qt.Orientation.Vertical, content_splitter)
+        left_splitter.setObjectName("cranioz.import_dialog.category_splitter")
+        left_splitter.setProperty("class", "import_dialog_splitter")
+        left_splitter.setHandleWidth(_REGION_SPLITTER_HANDLE_WIDTH)
+        left_splitter.setChildrenCollapsible(False)
+
+        self._category_panel = self._build_region(
+            "cranioz.import_dialog.category_panel",
+            left_splitter,
+        )
+        category_layout = QVBoxLayout(self._category_panel)
+        category_layout.setContentsMargins(2, 2, 2, 2)
+        category_layout.setSpacing(1)
+        category_layout.addWidget(self._category_toolbar)
+        category_layout.addWidget(self._tree, 1)
+
+        self._origin_panel = self._build_region(
+            "cranioz.import_dialog.origin_panel",
+            left_splitter,
+        )
+        origin_layout = QVBoxLayout(self._origin_panel)
+        origin_layout.setContentsMargins(2, 2, 2, 2)
+        origin_layout.setSpacing(1)
+        origin_layout.addWidget(self._origin_selector)
+        origin_layout.addStretch(1)
+
+        left_splitter.addWidget(self._category_panel)
+        left_splitter.addWidget(self._origin_panel)
+        left_splitter.setStretchFactor(0, 2)
+        left_splitter.setStretchFactor(1, 1)
+        left_splitter.setSizes([340, 160])
+
+        self._source_region = self._build_region(
+            "cranioz.import_dialog.source_region",
+            content_splitter,
+        )
+        source_layout = QVBoxLayout(self._source_region)
+        source_layout.setContentsMargins(0, 0, 0, 0)
+        source_layout.setSpacing(0)
+        source_layout.addWidget(self._source_panel)
+
+        content_splitter.addWidget(left_splitter)
+        content_splitter.addWidget(self._source_region)
+        content_splitter.setStretchFactor(0, 1)
+        content_splitter.setStretchFactor(1, 2)
+        content_splitter.setSizes([260, 520])
+
+        self._content_splitter = content_splitter
+        self._left_splitter = left_splitter
+        return content_splitter
+
+    def _build_region(self, object_name: str, parent: QWidget) -> QFrame:
+        region = QFrame(parent)
+        region.setObjectName(object_name)
+        region.setProperty("class", "import_dialog_region")
+        region.setFrameShape(QFrame.Shape.NoFrame)
+        region.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Expanding,
+        )
+        return region
+
+    def _build_category_toolbar(self) -> QWidget:
+        toolbar = QWidget(self)
+        toolbar.setObjectName("cranioz.import_dialog.category_toolbar")
+        layout = QHBoxLayout(toolbar)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(12)
+        layout.setSpacing(2)
 
-        left = QWidget(content)
-        left_layout = QVBoxLayout(left)
-        left_layout.setContentsMargins(0, 0, 0, 0)
-        left_layout.setSpacing(8)
-        left_layout.addWidget(self._tree, 1)
-        layout.addWidget(left, 1)
+        self._category_toolbar_search_segment = QWidget(toolbar)
+        self._category_toolbar_search_segment.setObjectName(
+            "cranioz.import_dialog.toolbar_search_segment"
+        )
+        self._category_toolbar_search_segment.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Preferred,
+        )
+        search_layout = QHBoxLayout(self._category_toolbar_search_segment)
+        search_layout.setContentsMargins(0, 0, 0, 0)
+        search_layout.setSpacing(2)
 
-        right = QWidget(content)
-        right_layout = QVBoxLayout(right)
-        right_layout.setContentsMargins(0, 0, 0, 0)
-        right_layout.setSpacing(8)
-        right_layout.addWidget(self._source_panel, 1)
-        layout.addWidget(right, 2)
+        self._category_filter_toggle = self._make_tool_button(
+            "import_object_search",
+            "cranioz.import_dialog.filter_toggle",
+            self._tr("import_dialog.tree.show_filter", "Show filter"),
+            self._toggle_category_filter,
+            self._category_toolbar_search_segment,
+        )
+        search_layout.addWidget(self._category_filter_toggle)
+        search_layout.setAlignment(
+            self._category_filter_toggle,
+            Qt.AlignmentFlag.AlignLeft,
+        )
 
-        return content
+        self._category_filter = QLineEdit(self._category_toolbar_search_segment)
+        self._category_filter.setObjectName("cranioz.import_dialog.category_filter")
+        self._category_filter.setClearButtonEnabled(True)
+        self._category_filter.setAccessibleName(
+            self._tr("import_dialog.tree.filter_accessible_name", "Filter import categories")
+        )
+        self._category_filter.setPlaceholderText(
+            self._tr("import_dialog.tree.filter_placeholder", "Filter categories")
+        )
+        self._category_filter.textChanged.connect(self._on_category_filter_changed)
+        self._category_filter.setVisible(False)
+        search_layout.addWidget(self._category_filter, 1)
+        layout.addWidget(self._category_toolbar_search_segment, 1)
+
+        self._category_toolbar_actions_segment = QWidget(toolbar)
+        self._category_toolbar_actions_segment.setObjectName(
+            "cranioz.import_dialog.toolbar_actions_segment"
+        )
+        self._category_toolbar_actions_segment.setSizePolicy(
+            QSizePolicy.Policy.Maximum,
+            QSizePolicy.Policy.Preferred,
+        )
+        actions_layout = QHBoxLayout(self._category_toolbar_actions_segment)
+        actions_layout.setContentsMargins(0, 0, 0, 0)
+        actions_layout.setSpacing(2)
+
+        self._expand_all_button = self._make_tool_button(
+            "import_object_expand_all",
+            "cranioz.import_dialog.expand_all",
+            self._tr("import_dialog.tree.expand_all", "Expand all"),
+            self._tree.expand_all,
+            self._category_toolbar_actions_segment,
+        )
+        actions_layout.addWidget(self._expand_all_button)
+
+        self._collapse_all_button = self._make_tool_button(
+            "import_object_collapse_all",
+            "cranioz.import_dialog.collapse_all",
+            self._tr("import_dialog.tree.collapse_all", "Collapse all"),
+            self._tree.collapse_all,
+            self._category_toolbar_actions_segment,
+        )
+        actions_layout.addWidget(self._collapse_all_button)
+
+        self._more_button = self._build_more_button(
+            self._category_toolbar_actions_segment
+        )
+        actions_layout.addWidget(self._more_button)
+        layout.addWidget(self._category_toolbar_actions_segment)
+
+        return toolbar
+
+    def _build_more_button(self, parent: QWidget) -> QToolButton:
+        button = QToolButton(parent)
+        button.setObjectName("cranioz.import_dialog.more")
+        button.setProperty("class", "compact-icon")
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
+        button.setIconSize(_TOOL_ICON_SIZE)
+        button.setIcon(self._icon("import_object_more"))
+        more_tooltip = self._tr("import_dialog.tree.more", "More category actions")
+        button.setToolTip(more_tooltip)
+        button.setAccessibleName(more_tooltip)
+
+        self._more_menu = QMenu(button)
+        self._clear_filter_action = self._more_menu.addAction(
+            self._tr("import_dialog.tree.clear_filter", "Clear filter")
+        )
+        self._clear_filter_action.setEnabled(False)
+        self._clear_filter_action.triggered.connect(self._clear_category_filter)
+        self._clear_selection_action = self._more_menu.addAction(
+            self._tr("import_dialog.tree.clear_selection", "Clear selection")
+        )
+        self._clear_selection_action.setEnabled(False)
+        self._clear_selection_action.triggered.connect(self._tree.reset_selection)
+        button.setMenu(self._more_menu)
+        button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        # The popup indicator would overlap the ellipsis icon in this compact button.
+        button.setStyleSheet(
+            "QToolButton::menu-indicator { image: none; width: 0px; height: 0px; }"
+        )
+        return button
+
+    def _make_tool_button(
+        self,
+        icon_name: str,
+        object_name: str,
+        tooltip: str,
+        slot: Callable[[], None],
+        parent: QWidget,
+    ) -> QToolButton:
+        button = QToolButton(parent)
+        button.setObjectName(object_name)
+        button.setProperty("class", "compact-icon")
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
+        button.setIconSize(_TOOL_ICON_SIZE)
+        button.setIcon(self._icon(icon_name))
+        button.setToolTip(tooltip)
+        button.setAccessibleName(tooltip)
+        button.clicked.connect(slot)
+        return button
+
+    def _icon(self, name: str) -> QIcon:
+        if self._icon_provider is not None:
+            icon = self._icon_provider.icon(
+                name,
+                size=_TOOL_ICON_SIZE.width(),
+                state=IconState.DEFAULT,
+            )
+            if not icon.isNull():
+                return icon
+        return QIcon(str(svg_icon_path(name, default_svg_icons_root())))
+
+    def _on_category_filter_changed(self, text: str) -> None:
+        self._tree.filter_items(text)
+        self._clear_filter_action.setEnabled(bool(text))
+
+    def _toggle_category_filter(self) -> None:
+        self._set_category_filter_visible(self._category_filter.isHidden())
+
+    def _set_category_filter_visible(self, visible: bool) -> None:
+        if not visible:
+            self._category_filter.clear()
+        self._category_filter.setVisible(visible)
+        self._update_category_filter_toggle_text()
+        if visible:
+            self._category_filter.setFocus(Qt.FocusReason.ShortcutFocusReason)
+            self._category_filter.selectAll()
+
+    def _update_category_filter_toggle_text(self) -> None:
+        if self._category_filter.isHidden():
+            text = self._tr("import_dialog.tree.show_filter", "Show filter")
+        else:
+            text = self._tr("import_dialog.tree.hide_filter", "Hide filter")
+        self._category_filter_toggle.setToolTip(text)
+        self._category_filter_toggle.setAccessibleName(text)
+
+    def _clear_category_filter(self) -> None:
+        self._category_filter.clear()
 
     # ----- Events ---------------------------------------------------
 
@@ -106,6 +357,7 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
     ) -> None:
         self._category_id = category_id
         self._subcategory_id = subcategory_id
+        self._clear_selection_action.setEnabled(self._tree.currentItem() is not None)
         if category_id is None or subcategory_id is None:
             self._source_panel.set_definition(None)
         else:
@@ -164,8 +416,41 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         self.setWindowTitle(self._tr("import_dialog.title", "Import"))
         if self._tree is not None:
             self._tree.retranslate_ui()
+        if self._origin_selector is not None:
+            self._origin_selector.retranslate_ui()
         if self._source_panel is not None:
             self._source_panel.retranslate_ui()
+        self._category_filter.setPlaceholderText(
+            self._tr("import_dialog.tree.filter_placeholder", "Filter categories")
+        )
+        self._category_filter.setAccessibleName(
+            self._tr(
+                "import_dialog.tree.filter_accessible_name",
+                "Filter import categories",
+            )
+        )
+        self._update_category_filter_toggle_text()
+        expand_tooltip = self._tr("import_dialog.tree.expand_all", "Expand all")
+        self._expand_all_button.setToolTip(expand_tooltip)
+        self._expand_all_button.setAccessibleName(expand_tooltip)
+        collapse_tooltip = self._tr(
+            "import_dialog.tree.collapse_all",
+            "Collapse all",
+        )
+        self._collapse_all_button.setToolTip(collapse_tooltip)
+        self._collapse_all_button.setAccessibleName(collapse_tooltip)
+        more_tooltip = self._tr(
+            "import_dialog.tree.more",
+            "More category actions",
+        )
+        self._more_button.setToolTip(more_tooltip)
+        self._more_button.setAccessibleName(more_tooltip)
+        self._clear_filter_action.setText(
+            self._tr("import_dialog.tree.clear_filter", "Clear filter")
+        )
+        self._clear_selection_action.setText(
+            self._tr("import_dialog.tree.clear_selection", "Clear selection")
+        )
         if previous_source is not None and self._source is None:
             self._source = previous_source
         if self._primary_button is not None:

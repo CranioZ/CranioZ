@@ -79,6 +79,7 @@ from cranioz.ui.theme.tokens import ThemeMode
 from cranioz.ui.tools.builtin.log_tool import LogTool
 from cranioz.ui.tools.builtin.toggle_tool import ToggleTool
 from cranioz.ui.tools.registry.tool_registry import ToolRegistry
+from cranioz.ui.widgets.advanced.task_progress_surface import TaskProgressSurface
 from cranioz.ui.workspace.workspace_spec import (
     PLACEHOLDER_EDITOR_CLASS,
     PLACEHOLDER_EDITOR_ID,
@@ -317,6 +318,8 @@ def test_import_files_commits_a_volume_via_the_service(
     assert record.classification.category == "volume"
     assert record.classification.subcategory == "dicom"
     assert record.display_name == "Mandible CBCT"
+    progress_surfaces = window.findChildren(TaskProgressSurface)
+    assert all(not surface.isVisible() for surface in progress_surfaces)
 
 
 @pytest.mark.qt
