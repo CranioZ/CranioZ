@@ -123,10 +123,7 @@ def test_set_meshes_preserves_object_identity_and_styles_actors(
     }
     assert tuple(view._mesh_actors) == object_ids  # noqa: SLF001
     assert len(colors) == 3
-    assert all(
-        actor.GetProperty().GetOpacity() == pytest.approx(0.75)
-        for actor in actors
-    )
+    assert all(actor.GetProperty().GetOpacity() == pytest.approx(0.75) for actor in actors)
 
 
 @pytest.mark.qt

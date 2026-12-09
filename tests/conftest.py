@@ -113,8 +113,47 @@ _logger = logging.getLogger(__name__)
 
 
 # =====================================================================
-# Fake VTK renderer (used only by _patch_viewport_3d_view)
+# Fake VTK actors and renderer (used only by _patch_viewport_3d_view)
 # =====================================================================
+
+
+class _FakeProperty:
+    """Mimics the subset of ``vtkProperty`` used by ``Viewport3DView``."""
+
+    def __init__(self) -> None:
+        self._color: tuple[float, float, float] = (1.0, 1.0, 1.0)
+        self._opacity = 1.0
+
+    def SetColor(self, r: float, g: float, b: float) -> None:  # noqa: N802 - VTK naming
+        self._color = (r, g, b)
+
+    def GetColor(self) -> tuple[float, float, float]:  # noqa: N802 - VTK naming
+        return self._color
+
+    def SetOpacity(self, value: float) -> None:  # noqa: N802 - VTK naming
+        self._opacity = value
+
+    def GetOpacity(self) -> float:  # noqa: N802 - VTK naming
+        return self._opacity
+
+    def SetEdgeVisibility(self, _value: bool) -> None:  # noqa: N802 - VTK naming
+        pass
+
+    def SetLineWidth(self, _value: float) -> None:  # noqa: N802 - VTK naming
+        pass
+
+
+class _FakeActor:
+    """Mimics the subset of ``vtkActor`` used by ``Viewport3DView``."""
+
+    def __init__(self) -> None:
+        self._property = _FakeProperty()
+
+    def GetProperty(self) -> _FakeProperty:  # noqa: N802 - VTK naming
+        return self._property
+
+    def GetBounds(self) -> tuple[float, ...]:  # noqa: N802 - VTK naming
+        return (0.0, 1.0, 0.0, 1.0, 0.0, 1.0)
 
 
 class _FakeViewPropsCollection:
@@ -122,7 +161,8 @@ class _FakeViewPropsCollection:
 
     ``test_set_mesh_adds_actor`` calls ``GetNumberOfItems()`` and
     ``test_viewport_3d_set_volume_marks_has_volume`` may call
-    ``GetLastItem()``. Nothing else is needed.
+    ``GetLastItem()``. The real ``set_meshes`` also calls
+    ``GetActors().GetNumberOfItems()`` when logging.
     """
 
     def __init__(self, props: list[object]) -> None:
@@ -138,14 +178,15 @@ class _FakeViewPropsCollection:
 class _FakeRenderer:
     """Minimal stand-in for ``vtkRenderer`` used only in tests.
 
-    The real ``Viewport3DView`` (``src/cranioz/ui/editors/viewport_3d/view.py``)
-    calls this slice of the ``vtkRenderer`` API from methods that are
-    **not** patched by ``_patch_viewport_3d_view``:
+    The real ``Viewport3DView`` calls this slice of the ``vtkRenderer``
+    API from methods that are **not** patched by
+    ``_patch_viewport_3d_view``:
 
-    * ``set_mesh``       → ``RemoveActor``, ``AddActor``
-    * ``set_volume``     → ``AddVolume`` (and possibly ``AddActor``)
-    * ``dispose``        → ``RemoveAllViewProps``
-    * test ``test_set_mesh_adds_actor`` → ``GetViewProps``
+    * ``set_mesh`` / ``set_meshes`` -> ``RemoveActor``, ``AddActor``,
+      ``GetActors``
+    * ``set_volume`` (patched, but mirrors) -> ``AddVolume``
+    * ``dispose``        -> ``RemoveAllViewProps``
+    * test ``test_set_mesh_adds_actor`` -> ``GetViewProps``
 
     Any new method the production code starts using will surface as an
     ``AttributeError`` in a test; add it here (with a VTK-style name)
@@ -181,6 +222,11 @@ class _FakeRenderer:
     def GetViewProps(self) -> _FakeViewPropsCollection:  # noqa: N802
         return _FakeViewPropsCollection(self._view_props)
 
+    def GetActors(self) -> _FakeViewPropsCollection:  # noqa: N802 - VTK naming
+        return _FakeViewPropsCollection(
+            [prop for prop in self._view_props if isinstance(prop, _FakeActor)]
+        )
+
     # ----- Camera / lifecycle no-ops --------------------------------
 
     def ResetCamera(self) -> None:  # noqa: N802 - VTK naming
@@ -196,31 +242,27 @@ class _FakeRenderer:
 
 
 @pytest.fixture(autouse=True)
-def _patch_viewport_3d_view(monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: PLR0915
+def _patch_viewport_3d_view(monkeypatch: pytest.MonkeyPatch) -> None:
     """Disable VTK initialization for every test.
 
     The real ``Viewport3DView`` initializes VTK/OpenGL in its
     ``_ensure_pipeline`` method, which hangs in headless CI. This
-    fixture patches ``_ensure_pipeline`` on the class so that every
-    ``Viewport3DView`` instance created during the test skips VTK
-    initialization.
-
-    The fake methods mirror the contract of the real ones closely
-    enough that tests asserting on ``has_mesh``, ``has_volume``,
-    ``renderer``, ``volume_actor`` and ``preset`` observe consistent
-    state:
+    fixture patches only the VTK-dependent seams of the class, so the
+    production logic keeps running in tests:
 
     * ``_ensure_pipeline`` creates a ``_FakeRenderer`` (the real one
       creates a ``vtkRenderer``).
-    * ``set_mesh`` and ``set_meshes`` populate ``_mesh``, ``_meshes``
-      and ``_mesh_actors`` and add the actors to the fake renderer.
+    * ``_build_mesh_actor`` returns a ``_FakeActor`` (the real one
+      builds a ``vtkPolyData`` and a ``vtkActor``). ``set_mesh`` and
+      ``set_meshes`` are NOT patched: the real reconciliation, colors,
+      opacity and logging run against the fake renderer, so tests can
+      never diverge from production.
     * ``set_volume`` populates ``_volume``, ``_volume_set``,
       ``_volume_actor`` and ``_preset`` and adds the volume to the
-      fake renderer.
+      fake renderer (the real one needs a VTK image and a mapper).
 
     The ``_FakeRenderer`` exposes the slice of the ``vtkRenderer`` API
-    that the real ``dispose``, ``set_mesh`` and ``set_volume`` call,
-    so those methods can run unpatched against the fake.
+    that the real ``dispose``, ``set_mesh`` and ``set_meshes`` call.
     """
     # Imported here, not at module level: ``view.py`` imports VTK at
     # the top of the module. Importing it during conftest collection
@@ -264,74 +306,23 @@ def _patch_viewport_3d_view(monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: P
         self._renderer.AddVolume(self._volume_actor)
         self._volume_attached = True
 
-    def _fake_set_meshes(
-        self,
-        meshes: Any,
+    def _fake_build_mesh_actor(
+        mesh: Any,  # noqa: ARG001 - mirrors the real signature
         *,
-        object_ids: Any = None,
-    ) -> None:
-        """Mirror the real mesh reconciliation contract without VTK."""
-        mesh_sequence = tuple(meshes)
-        if any(mesh is None for mesh in mesh_sequence):
-            raise ValueError("Viewport3DView.set_meshes requires non-None Mesh values")
-
-        if object_ids is None:
-            mesh_keys = tuple(f"mesh-{id(mesh)}" for mesh in mesh_sequence)
-        else:
-            mesh_keys = tuple(object_ids)
-            if len(mesh_keys) != len(mesh_sequence):
-                raise ValueError("object_ids must match the number of meshes")
-            if len(set(mesh_keys)) != len(mesh_keys):
-                raise ValueError("object_ids must be unique")
-        desired = dict(zip(mesh_keys, mesh_sequence, strict=True))
-
-        self._ensure_pipeline()
-        current: dict[str, tuple[Any, Any]] = getattr(self, "_mesh_actors", {})
-        for mesh_key, (_, actor) in current.items():
-            if mesh_key not in desired:
-                self._renderer.RemoveActor(actor)
-
-        reconciled: dict[str, tuple[Any, Any]] = {}
-        for mesh_key, mesh in desired.items():
-            if mesh_key in current:
-                reconciled[mesh_key] = current[mesh_key]
-            else:
-                actor = object()
-                self._renderer.AddActor(actor)
-                reconciled[mesh_key] = (mesh, actor)
-
-        self._mesh_actors = reconciled
-        self._meshes = tuple(desired.values())
-        self._mesh = self._meshes[-1] if self._meshes else None
-
-    def _fake_set_mesh(self, mesh: Any) -> None:
-        """Mirror the real ``set_mesh`` contract without VTK.
-
-        The real implementation (``view.py:224-250``) does three things
-        the tests care about:
-
-        1. Validates that ``mesh`` is not ``None`` — raises
-           ``ValueError("Viewport3DView.set_mesh requires a non-None Mesh")``.
-        2. Ensures the VTK pipeline exists (``_ensure_pipeline``), which
-           creates ``self._renderer``.
-        3. Reconciles the actor collection, retaining unchanged meshes,
-           removing stale meshes, and adding new meshes.
-
-        The fake skips the actual ``vtkPolyData``/``vtkActor`` creation
-        (no VTK) but mirrors steps 1-3 so that:
-
-        - ``has_mesh`` and ``meshes`` reflect the same state as production.
-        - ``view.renderer`` is not None after the call.
-        - ``set_mesh(None)`` raises ``ValueError`` like production.
-        """
-        if mesh is None:
-            raise ValueError("Viewport3DView.set_mesh requires a non-None Mesh")
-        _fake_set_meshes(self, (*getattr(self, "_meshes", ()), mesh))
+        color: tuple[float, float, float],
+    ) -> _FakeActor:
+        """Build a fake actor instead of a ``vtkPolyData``/``vtkActor``."""
+        actor = _FakeActor()
+        actor.GetProperty().SetColor(*color)
+        return actor
 
     monkeypatch.setattr(Viewport3DView, "_ensure_pipeline", _fake_ensure_pipeline)
     monkeypatch.setattr(Viewport3DView, "set_volume", _fake_set_volume)
-    monkeypatch.setattr(Viewport3DView, "set_mesh", _fake_set_mesh)
-    monkeypatch.setattr(Viewport3DView, "set_meshes", _fake_set_meshes)
+    monkeypatch.setattr(
+        Viewport3DView,
+        "_build_mesh_actor",
+        staticmethod(_fake_build_mesh_actor),
+    )
 
     # Replace the properties so that reads match what the fake writes,
     # regardless of how the original class implements them.
