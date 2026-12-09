@@ -1055,9 +1055,9 @@ class ObjectListWidget(QWidget):
                     kind_label=self._kind_label(kind_key, record),
                     scene_index=scene_index,
                     created_at=self._created_at(payload),
-                    properties=self._display_properties(
-                        object_id,
-                        payload,
+                    properties=(
+                        self._record_display_properties(object_id, record)
+                        or self._display_properties(object_id, payload)
                     ),
                 )
             )
@@ -1122,6 +1122,44 @@ class ObjectListWidget(QWidget):
                 return None
             return ObjectListWidget._parse_datetime(parsed)
         return None
+
+    _LEGACY_DISPLAY_DEFAULTS = _ObjectDisplayProperties(
+        visible=True,
+        color="",
+        manipulation_locked=False,
+        opacity=1.0,
+        tags=(),
+    )
+
+    def _record_display_properties(
+        self,
+        object_id: str,
+        record: StoredObject,
+    ) -> _ObjectDisplayProperties | None:
+        """Return canonical display properties, or None for legacy records.
+
+        A record is "legacy" when every display field is still at its
+        default. Legacy records fall back to payload introspection so
+        objects imported before 4B.4.1 keep their previous presentation.
+        """
+        if (
+            record.visible is True
+            and record.color is None
+            and record.manipulation_locked is False
+            and record.opacity == 1.0
+            and record.tags == ()
+        ):
+            return None
+        color = record.color
+        if color is None:
+            color = self._default_property_color(object_id)
+        return _ObjectDisplayProperties(
+            visible=record.visible,
+            color=color,
+            manipulation_locked=record.manipulation_locked,
+            opacity=record.opacity,
+            tags=record.tags,
+        )
 
     def _display_properties(
         self,
