@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 import uuid
@@ -209,6 +210,63 @@ class MainWindow(QMainWindow):
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
+        self._init_dependencies_and_state(
+            catalog=catalog,
+            manager=manager,
+            actor=actor,
+            editor_registry=editor_registry,
+            editor_catalog=editor_catalog,
+            tool_registry=tool_registry,
+            theme_service=theme_service,
+            icon_provider=icon_provider,
+            translation_service=translation_service,
+            qt_log_handler=qt_log_handler,
+            task_manager=task_manager,
+            telemetry=telemetry,
+            command_dispatcher=command_dispatcher,
+            command_bus=command_bus,
+            flow_catalog=flow_catalog,
+            scene_provider=scene_provider,
+            scene_persistence=scene_persistence,
+            domain_object_store=domain_object_store,
+            editor_context_extras=editor_context_extras,
+            workspace_module_specs=workspace_module_specs,
+            import_registry=import_registry,
+        )
+        self._init_window_chrome()
+        self._ensure_builtin_tools()
+        self._editor_registry.register(PLACEHOLDER_EDITOR_ID, PLACEHOLDER_EDITOR_CLASS)
+        self._init_central_pages()
+        self._connect_home_signals()
+        self._connect_project_management_signals()
+        self._dispatch_flow_loading()
+        self._configure_initial_window_state()
+
+    def _init_dependencies_and_state(
+        self,
+        *,
+        catalog: ProjectCatalog,
+        manager: ProjectManager,
+        actor: str,
+        editor_registry: EditorRegistry,
+        editor_catalog: EditorCatalog,
+        tool_registry: ToolRegistry,
+        theme_service: ThemeService,
+        icon_provider: IconProvider,
+        translation_service: TranslationService | None,
+        qt_log_handler: QtLogHandler | None,
+        task_manager: TaskManager | None,
+        telemetry: TelemetrySink | None,
+        command_dispatcher: CommandDispatcher | None,
+        command_bus: CommandBus | None,
+        flow_catalog: FlowCatalog | None,
+        scene_provider: SceneProvider | None,
+        scene_persistence: ScenePersistence | None,
+        domain_object_store: DomainObjectStore | None,
+        editor_context_extras: dict[str, Any] | None,
+        workspace_module_specs: Mapping[str, ModuleUISpec] | None,
+        import_registry: ImportRegistry | None,
+    ) -> None:
         self._catalog = catalog
         self._manager = manager
         self._actor = actor
@@ -242,6 +300,7 @@ class MainWindow(QMainWindow):
         self._resize_cursor_window: QWindow | None = None
         self._resize_cursor_active = False
 
+    def _init_window_chrome(self) -> None:
         self.setWindowFlags(
             Qt.WindowType.Window
             | Qt.WindowType.FramelessWindowHint
@@ -257,9 +316,7 @@ class MainWindow(QMainWindow):
             self,
         )
 
-        self._ensure_builtin_tools()
-        self._editor_registry.register(PLACEHOLDER_EDITOR_ID, PLACEHOLDER_EDITOR_CLASS)
-
+    def _init_central_pages(self) -> None:
         self._home = HomePage(
             catalog=self._catalog,
             parent=self,
@@ -292,12 +349,6 @@ class MainWindow(QMainWindow):
         self._install_top_bar_drag_filter(self._home._top_bar_widget())
         self._install_top_bar_drag_filter(self._project_management.top_bar())
 
-        self._connect_home_signals()
-        self._connect_project_management_signals()
-        self._dispatch_flow_loading()
-
-        self._configure_initial_window_state()
-
     def _configure_scene_services(
         self,
         scene_provider: SceneProvider | None,
@@ -322,7 +373,6 @@ class MainWindow(QMainWindow):
         self._update_window_control_state()
 
     # ----- Native Resizing (Qt 6) ---------------------------
-    # (identical to the original; omitted here for brevity — DOES NOT CHANGE)
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:  # noqa: N802
         self._update_resize_cursor(event.position().toPoint())
@@ -778,16 +828,17 @@ class MainWindow(QMainWindow):
         if window_handle is self._resize_cursor_window:
             return
         self._detach_resize_cursor_filter()
-        if window_handle is None:
-            return
-        window_handle.installEventFilter(self._resize_cursor_filter)
-        self._resize_cursor_window = window_handle
+        with contextlib.suppress(RuntimeError):
+            window_handle.installEventFilter(self._resize_cursor_filter)
+            self._resize_cursor_window = window_handle
 
     def _detach_resize_cursor_filter(self) -> None:
-        if self._resize_cursor_window is None:
-            return
-        self._resize_cursor_window.removeEventFilter(self._resize_cursor_filter)
+        window = self._resize_cursor_window
         self._resize_cursor_window = None
+        if window is None:
+            return
+        with contextlib.suppress(RuntimeError):
+            window.removeEventFilter(self._resize_cursor_filter)
 
     @property
     def _scene_dirty(self) -> bool:
@@ -1033,25 +1084,8 @@ class MainWindow(QMainWindow):
 
         object_id = f"mesh-{uuid.uuid4().hex[:8]}"
         scene = scene_provider.get_scene()
-        try:
-            object_store.add(object_id, mesh)
-            scene.add_object(object_id)
-        except Exception as exc:
-            if scene.contains(object_id):
-                scene.remove_object(object_id)
-            if object_store.contains(object_id):
-                object_store.remove(object_id)
-            _logger.exception("STL import_objets failed for %s", path)
-            QMessageBox.critical(
-                self,
-                self._tr("workspace.dialog.stl_import_failed", "Failed to import_objets STL"),
-                self._tr(
-                    "workspace.dialog.unexpected_error",
-                    "Unexpected error: {detail}",
-                    detail=exc,
-                ),
-            )
-            return
+        object_store.add(object_id, mesh)
+        scene.add_object(object_id)
 
         workspace.refresh_scene_editors()
         _logger.info(

@@ -64,8 +64,8 @@ def test_primary_action_disabled_initially(dialog: ImportObjectsDialog) -> None:
 def test_dialog_uses_configured_size_and_add_icon(dialog: ImportObjectsDialog) -> None:
     add_icon = QIcon(str(default_svg_icons_root() / "buttons" / "add.svg"))
 
-    assert dialog.size() == QSize(806, 508)
-    assert dialog.windowIcon().pixmap(24, 24).toImage() == add_icon.pixmap(24, 24).toImage()
+    assert dialog.size() == QSize(800, 500)
+    assert dialog.windowIcon().pixmap(12, 12).toImage() == add_icon.pixmap(12, 12).toImage()
 
 
 def test_content_uses_three_resizable_regions(dialog: ImportObjectsDialog) -> None:
@@ -112,9 +112,7 @@ def test_category_toolbar_uses_import_object_icons(
     assert not dialog._collapse_all_button.icon().isNull()
     assert not dialog._more_button.icon().isNull()
 
-    assert dialog._category_filter_toggle.objectName() == (
-        "cranioz.import_dialog.filter_toggle"
-    )
+    assert dialog._category_filter_toggle.objectName() == ("cranioz.import_dialog.filter_toggle")
     assert dialog._expand_all_button.objectName() == "cranioz.import_dialog.expand_all"
     assert dialog._collapse_all_button.objectName() == "cranioz.import_dialog.collapse_all"
     assert dialog._more_button.objectName() == "cranioz.import_dialog.more"

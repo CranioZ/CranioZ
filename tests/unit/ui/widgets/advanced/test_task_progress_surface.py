@@ -13,10 +13,11 @@ helpers are defined locally:
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Any
 
 import pytest
+import shiboken6
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QPushButton
 
@@ -93,11 +94,12 @@ class _FakeTask:
 
 
 @pytest.fixture
-def surface(qtbot: Any) -> TaskProgressSurface:
+def surface(qtbot: Any) -> Iterator[TaskProgressSurface]:  # noqa: ARG001
     widget = TaskProgressSurface()
-    qtbot.addWidget(widget)
     widget.show()
-    return widget
+    yield widget
+    if shiboken6.isValid(widget) and not widget.isHidden():
+        widget.close()
 
 
 @pytest.fixture(autouse=True)
@@ -124,10 +126,7 @@ def test_initial_state_is_idle(surface: TaskProgressSurface) -> None:
 
 
 def test_no_dismiss_button_is_created(surface: TaskProgressSurface) -> None:
-    assert (
-        surface.findChild(QPushButton, "cranioz.task_progress_surface.dismiss")
-        is None
-    )
+    assert surface.findChild(QPushButton, "cranioz.task_progress_surface.dismiss") is None
 
 
 def test_object_name_and_delete_on_close(surface: TaskProgressSurface) -> None:

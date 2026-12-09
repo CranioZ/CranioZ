@@ -15,6 +15,7 @@ dispose() fires once per Editor when the stack is disposed.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import re
 
@@ -481,12 +482,24 @@ class EditorStack(QWidget):
             return
         self.split_requested.emit(self._area_id, self._active_editor_id, direction)
 
+    def _disconnect_editor_signals(self) -> None:
+        """Stop listening to Editor signals once this stack is replaced.
+
+        Editors outlive their EditorStack across Area refreshes. A stale
+        stack that stays connected would emit ``expand_toggled`` a second
+        time and undo the toggle.
+        """
+        for editor in self._editors.values():
+            with contextlib.suppress(RuntimeError, TypeError):
+                editor.toggle_expansion_requested.disconnect(self._toggle_expanded)
+
     def detach_contents(self) -> None:
         """Release materialized content before rebuilding the stack.
 
         This is used for Area refreshes. It keeps Editor instances alive;
         disposal remains the Workspace's responsibility.
         """
+        self._disconnect_editor_signals()
         if self._active_editor_id is not None:
             active = self._editors.get(self._active_editor_id)
             if active is not None:

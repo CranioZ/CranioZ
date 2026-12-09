@@ -253,9 +253,7 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         )
         actions_layout.addWidget(self._collapse_all_button)
 
-        self._more_button = self._build_more_button(
-            self._category_toolbar_actions_segment
-        )
+        self._more_button = self._build_more_button(self._category_toolbar_actions_segment)
         actions_layout.addWidget(self._more_button)
         layout.addWidget(self._category_toolbar_actions_segment)
 
