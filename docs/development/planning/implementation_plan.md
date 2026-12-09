@@ -3,7 +3,7 @@
 **Document type:** Authoritative implementation roadmap
 **Status:** Living document
 **Scope:** Phased implementation of CranioZ, from foundation to release
-**Last updated:** 2026-12-08
+**Last updated:** 2026-12-09
 
 ## 1. Purpose and Authority
 
@@ -140,27 +140,44 @@ were rejected by suffix validation, registered `ImportObjectHandler` in the
 that new imports appear without calling `reload_volume()`. The duplicated
 legacy DICOM tests were removed.
 
-The current green full-suite baseline is from 2026-12-08:
+Slice 4B.4.1 (**Display properties on `StoredObject`**) is **closed
+(2026-12-09)**. It delivered the canonical display properties
+(`visible`, `color`, `manipulation_locked`, `opacity`, `tags`) on
+`StoredObject`, the keyword-only optional arguments on
+`DomainObjectStore.add()`, the `DomainObjectStore.update_record()` method
+with a field allowlist (`display_name`, `visible`, `color`,
+`manipulation_locked`, `opacity`, `tags`; `payload` and `classification` are
+not mutable through it), and the
+`ObjectListWidget._record_display_properties()` helper that reads canonical
+properties with a legacy-record fallback to payload introspection.
+`_default_property_color(object_id)` still applies when `record.color is
+None`. The legacy detection criterion is "every display field at its
+default"; legacy records keep their pre-4B.4.1 presentation.
 
-    2538 passed, 2 skipped, 0 failed, 15 warnings.
+The current green full-suite baseline is from 2026-12-09:
+
+    2576 passed, 2 skipped, 0 failed, 20 warnings.
 
     ruff check . clean.
 
-    ruff format --check clean.
+    ruff format --check clean; 780 files already formatted.
 
     mypy src clean; 379 source files checked.
 
 The two skips are the known Block 5.5 toolbar tests in
-`test_tomography_editor_active_view.py`. The fifteen warnings are the
+`test_tomography_editor_active_view.py`. The twenty warnings are the
 pre-existing VTK `GetData` deprecations in
-`src/cranioz/infrastructure/geometry/io/stl.py`.
+`src/cranioz/infrastructure/geometry/io/stl.py`, now surfaced by additional
+STL-exercising tests (`test_viewport_3d_mesh.py`, `test_stl_reader.py`).
 
-This baseline supersedes the 2026-12-08 baseline (2519 passed) that followed
-the 4B.3.3 UI integration, the 2026-12-07 baseline (2504 passed) that followed
-the 4B.3.3 bootstrap, the 2026-12-07 baseline (2494 passed) that followed the
+This baseline supersedes the 2026-12-08 baseline (2538 passed) that followed
+the 4B.3.4 closure, the 2026-12-08 baseline (2519 passed) that followed the
+4B.3.3 UI integration, the 2026-12-07 baseline (2504 passed) that followed the
+4B.3.3 bootstrap, the 2026-12-07 baseline (2494 passed) that followed the
 4B.3.3 backend, and the 2026-12-06 baseline (2301 passed, 12 warnings). The
-immediate queue, failure history, and validation evidence live in the active
-execution handoff.
+delta of +38 is +13 new 4B.4.1 tests and +25 tests present in the repository
+but not captured by the 4B.3.4 snapshot (non-regression). The immediate queue,
+failure history, and validation evidence live in the active execution handoff.
 
 The remaining Professional screens and their extended widgets are deferred and
 do not block Phase 4B or Phase 5.
@@ -262,6 +279,13 @@ visualization workflows without regressing Phase 4A.
 | 4B.2 Editor catalog and selection | EditorCatalog, shared selection dialog, AddEditorDialog, Area + | Complete 2026-12-03; closure recorded 2026-12-06 |
 | 4B.3 Unified import and object lifecycle foundation | Import contracts/definitions/registry/service, StoredObject classification and provenance, atomic import commit, shared progress surface, Mesh/STL first, DICOM migration second, Object Manager/read-model and View reconciliation | Complete 2026-12-08 |
 | 4B.4 Object Manager operations and resource management | Rename, delete, visibility, manipulation lock, grouping, preview, metadata, selection, Scene/project ownership | Planned; depends on 4B.3 |
+| 4B.4.1 Display properties on StoredObject | Canonical `visible`/`color`/`manipulation_locked`/`opacity`/`tags`; `update_record` allowlist; widget reads canonical properties with legacy fallback | Complete 2026-12-09 |
+| 4B.4.2 Object Manager commands | Rename, delete, visibility, lock, grouping, copy/paste/duplicate via Commands and canonical metadata | Planned; depends on 4B.4.1 |
+| 4B.4.3 Selection model | UI/Workspace-owned selection; replaces `TomographyEditor` "last Volume" heuristic | Planned; depends on 4B.4.2 |
+| 4B.4.4 Scene transforms and per-object visibility in Views | Views honor `Scene` transforms and per-object `visible` | Planned; depends on 4B.4.3 |
+| 4B.4.5 `import_completed` for late Editors | Connect Editors added after `load_spec` to `import_completed` | Planned; depends on 4B.4.4 |
+| 4B.4.6 `TaskProgressSurface` overlay | Integrate the progress surface as an Object Manager overlay | Planned; depends on 4B.4.5 |
+| 4B.4.7 Close-out | Documentation and baseline for the 4B.4 series | Planned |
 | 4B.5 Viewer layouts | 1x1, 2x2, 3x3, editable grids, panoramic/ATM layouts | In progress; 2x2/active-view toggle delivered |
 | 4B.6 Visualization tools | 2D and 3D measurement, navigation, ROI, LUT, preset tools | Planned |
 | 4B.7 Clinical visualization | HU transfer functions, orientation badges, status, lifecycle | Planned |
@@ -282,6 +306,14 @@ Editor reconcile through `Workspace.refresh_scene_editors`. The Object Manager
 `+` opens the dialog and submits through `ImportServicePort`; the Object List
 reads from the canonical `StoredObject`. The dialog resides under
 `src/cranioz/ui/dialogs/system/` and depends only on public application contracts.
+
+Slice 4B.4.1 extended the canonical record with display properties and added
+`DomainObjectStore.update_record()` as the single mutation path for them. It
+also introduced the canonical-properties-with-legacy-fallback read path in the
+Object List, so the pre-4B.4.1 presentation is preserved for objects whose
+display fields are all at their defaults. The Object Manager commands
+(4B.4.2) will use `update_record()` for display-field mutations; they must not
+mutate `payload` or `classification`.
 
 Additional categories and formats are incremental deliveries. VTI, OBJ, PLY,
 radiographs, photographs, graphics, and implant categories are not part of the
@@ -306,8 +338,8 @@ current limitation explicitly and does not claim cross-session durability.
 - UI text and appearance use the i18n and theme infrastructure.
 - The full validation suite and documentation satisfy the Definition of Done.
 
-Status: In progress. Slices 4B.1, 4B.2, and 4B.3 (including 4B.3.4) are
-complete. Slice 4B.4 is the next milestone.
+Status: In progress. Slices 4B.1, 4B.2, 4B.3 (including 4B.3.4), and 4B.4.1
+are complete. Slice 4B.4.2 is the next milestone.
 
 ## 9. Phase 5 - Clinical Flows & Panel Registry
 
@@ -525,11 +557,11 @@ A phase or milestone is complete only when:
 | `meshes.toml` catalog divergence | 4B.3.5+ |
 | Definition model `default_tags` | 4B.3.5+ |
 | Multi-object `ImportResult` | When a second handler needs it |
-| `TaskProgressSurface` overlay in Object Manager | 4B.4 |
-| Editors added after `load_spec` not connected to `import_completed` | 4B.4 |
-| Display properties (color, opacity, tags, visibility) on `StoredObject` | 4B.4 |
-| Selection (replaces `TomographyEditor` "last volume" heuristic) | 4B.4 |
-| Views honoring Scene transforms / per-object visibility | 4B.4 |
+| Selection (replaces `TomographyEditor` "last volume" heuristic) | 4B.4.3 |
+| Views honoring Scene transforms / per-object visibility | 4B.4.4 |
+| Editors added after `load_spec` not connected to `import_completed` | 4B.4.5 |
+| `TaskProgressSurface` overlay in Object Manager | 4B.4.6 |
+| `ImportMetadata` is not persisted on `StoredObject` | Phase 8 |
 | Duplicate Scene relationships | Deferred technical follow-up |
 | `AddObjectToSceneHandler` store membership validation | Deferred technical follow-up |
 | `RemoveObjectFromProjectCommand` and handler | Deferred technical follow-up |

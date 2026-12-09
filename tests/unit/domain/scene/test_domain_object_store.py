@@ -84,3 +84,55 @@ def test_add_duplicate_still_raises_with_kwargs() -> None:
     store.add("o-1", object(), display_name="A")
     with pytest.raises(ObjectAlreadyExists):
         store.add("o-1", object(), display_name="B")
+
+
+def test_add_persists_display_properties() -> None:
+    store = DomainObjectStore()
+    store.add(
+        "o-1",
+        object(),
+        visible=False,
+        color="#FF0000FF",
+        manipulation_locked=True,
+        opacity=0.5,
+        tags=("a", "b"),
+    )
+    r = store.get_record("o-1")
+    assert r.visible is False
+    assert r.color == "#FF0000FF"
+    assert r.manipulation_locked is True
+    assert r.opacity == 0.5
+    assert r.tags == ("a", "b")
+
+
+def test_add_without_display_properties_uses_defaults() -> None:
+    store = DomainObjectStore()
+    store.add("o-1", object())
+    r = store.get_record("o-1")
+    assert r.visible is True
+    assert r.color is None
+    assert r.manipulation_locked is False
+    assert r.opacity == 1.0
+    assert r.tags == ()
+
+
+def test_update_record_replaces_and_returns() -> None:
+    store = DomainObjectStore()
+    store.add("o-1", object(), display_name="A")
+    updated = store.update_record("o-1", visible=False, tags=("x",))
+    assert updated.visible is False
+    assert updated.tags == ("x",)
+    assert store.get_record("o-1") is updated
+
+
+def test_update_record_unknown_field_raises() -> None:
+    store = DomainObjectStore()
+    store.add("o-1", object())
+    with pytest.raises(ValueError):
+        store.update_record("o-1", unknown_field=True)
+
+
+def test_update_record_unknown_id_raises() -> None:
+    store = DomainObjectStore()
+    with pytest.raises(ObjectNotFound):
+        store.update_record("missing", visible=False)

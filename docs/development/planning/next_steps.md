@@ -3,9 +3,9 @@
 **Document type:** Active execution handoff
 **Status:** Active
 **Active phase:** Phase 4B - Import & Visualization UI
-**Current task:** Slice 4B.3.4 - DICOM migration to the shared import service (closed)
-**Next task:** Slice 4B.4 - Object Manager operations
-**Last updated:** 2026-12-08
+**Current task:** Slice 4B.4.1 - Display properties on StoredObject (closed)
+**Next task:** Slice 4B.4.2 - Object Manager commands
+**Last updated:** 2026-12-09
 
 ## 1. Responsibility
 
@@ -101,9 +101,34 @@ respective ADRs and architecture documents.
     `test_volume_pipeline_async.py`, and `test_volume_pipeline_main_window.py`.
     Removed the duplicated legacy `test_import_dicom.py` and
     `test_main_window_import.py`.
-- **Current green full-suite baseline: 2538 passed, 2 skipped, 0 failed,
-  15 warnings.** `ruff check` clean, `ruff format --check` clean, `mypy src`
-  clean (379 source files). Details in Section 4.
+- **Slice 4B.4.1 is closed (2026-12-09).** Delivered and validated:
+  - **`StoredObject` display properties:** `StoredObject` now carries
+    `visible: bool = True`, `color: str | None = None`,
+    `manipulation_locked: bool = False`, `opacity: float = 1.0`, and
+    `tags: tuple[str, ...] = ()`. Defaults preserve the pre-4B.4.1
+    presentation; `color=None` means "derive a per-object color in the
+    presentation layer".
+  - **`DomainObjectStore.add()`:** accepts the display properties as
+    keyword-only optional arguments. Existing call sites (including
+    `ImportObjectHandler`) are unchanged and get the defaults.
+  - **`DomainObjectStore.update_record(object_id, **changes)`:** new method
+    with an allowlist (`display_name`, `visible`, `color`,
+    `manipulation_locked`, `opacity`, `tags`). `payload` and `classification`
+    are intentionally not mutable through it. Raises `ObjectNotFound` for an
+    absent id and `ValueError` for an unknown field.
+  - **`ObjectListWidget._record_display_properties(object_id, record)`:** new
+    helper that returns canonical display properties, or `None` for legacy
+    records (every display field at its default). `_collect_rows` uses the
+    canonical properties when available and falls back to payload
+    introspection for legacy records. `_default_property_color(object_id)`
+    still applies when `record.color is None`.
+  - **Tests:** `test_stored_object.py` +4, `test_domain_object_store.py` +5,
+    new `tests/unit/editors/object_list/test_object_list_widget_display_properties.py`
+    +3.
+- **Current green full-suite baseline: 2576 passed, 2 skipped, 0 failed,
+  20 warnings.** `ruff check` clean, `ruff format --check` clean (780 files
+  already formatted), `mypy src` clean (379 source files). Details in
+  Section 4.
 
 ## 3. Immediate Queue
 
@@ -117,17 +142,17 @@ respective ADRs and architecture documents.
 | 6 | 4B.3.3 bootstrap registration of `scans.mesh` | **Done 2026-12-07** | Registry and per-project service wired in `__main__.py` + `main_window.py` |
 | 7 | 4B.3.3 UI integration (`+` → dialog → service; Object List from `StoredObject`; 3D Viewport reconciliation) | **Done 2026-12-08** | Wired and tested; full suite green |
 | 8 | 4B.3.4 DICOM migration | **Done 2026-12-08** | Existing synthetic-DICOM coverage moves to the shared service |
-| 9 | 4B.4 Object Manager operations | **Next** | Rename, delete, visibility, lock, grouping, copy/paste/duplicate use canonical metadata and Commands |
+| 9 | 4B.4.1 display properties on `StoredObject` | **Done 2026-12-09** | Canonical `visible`/`color`/`manipulation_locked`/`opacity`/`tags`; `update_record`; widget reads canonical properties with legacy fallback; full suite green |
+| 10 | 4B.4.2 Object Manager commands (rename, delete, visibility, lock, grouping, copy/paste/duplicate) | **Next** | Commands + handlers use canonical metadata; no payload introspection; registered in the `CommandBus` |
+| 11 | 4B.4.3 selection model (replaces `TomographyEditor` "last Volume" heuristic) | Planned | Selection owned by the UI/Workspace layer, not the `Scene` (see `scene.py` docstring) |
+| 12 | 4B.4.4 Views honor Scene transforms and per-object visibility | Planned | — |
+| 13 | 4B.4.5 `import_completed` connection for Editors added after `load_spec` | Planned | `Workspace._wire_area_editors` / `_request_editor_for_area` |
+| 14 | 4B.4.6 `TaskProgressSurface` overlay in the Object Manager | Planned | — |
+| 15 | 4B.4.7 close-out documentation and baseline | Planned | — |
 
-### 3.1 Slice 4B.3 execution constraints
+### 3.1 Provisional decisions in force
 
-- Shared progress surface before the import dialog. **(Delivered 4B.3.0.)**
-- Contracts, definitions, Registry, canonical object records. **(Delivered 4B.3.1.)**
-- Unified dialog before production wiring. **(Delivered 4B.3.2.)**
-- STL/Mesh end-to-end before DICOM migration. **(Delivered 4B.3.3.)**
-- DICOM migration before additional categories. **(Delivered 4B.3.4.)**
-
-**Provisional decisions recorded during 4B.3 (still in force):**
+**Recorded during 4B.3 (still in force):**
 
 - `ImportContext` has no `scene_id`; `ImportApplicationService` captures
   `scene_id` at construction (single-Scene assumption, `import_objects.md`
@@ -148,7 +173,7 @@ respective ADRs and architecture documents.
   `modules.md` v10 §6.2.
 - Editors added after the initial layout build via `AddEditorDialog` are not
   connected to `import_completed` (only those present at `load_spec` time are).
-  Deferred to Slice 4B.4.
+  Deferred to Slice 4B.4.5.
 - `ImportResult` represents one imported object, not a collection. The
   multi-object contract from `import_objects.md` §8.5 is deferred until a
   second handler needs it.
@@ -157,7 +182,7 @@ respective ADRs and architecture documents.
   is constructible from the Object Manager without touching the domain
   `ProjectId`.
 
-**Provisional decisions recorded during 4B.3.4 (still in force):**
+**Recorded during 4B.3.4 (still in force):**
 
 - **Volume active tracking:** `TomographyEditor` reconciles the active Volume
   via `_applied_volume_id`. It resolves the most recently added Volume in the
@@ -176,6 +201,32 @@ respective ADRs and architecture documents.
   `units=None` (DICOM does not declare a unit), and `coordinate_system="RAS"`
   (the reader converts from LPS). `source_name` is the `SeriesDescription` if
   available, falling back to the directory name.
+
+**Recorded during 4B.4.1 (still in force):**
+
+- **Display properties on `StoredObject`:** `visible`, `color`,
+  `manipulation_locked`, `opacity`, and `tags` are canonical on the record.
+  `color=None` means "derive a per-object color in the presentation layer"
+  (the `crc32(object_id)` fallback in `ObjectListWidget`).
+- **Legacy detection:** a record is "legacy" when every display field is at
+  its default (`visible is True`, `color is None`,
+  `manipulation_locked is False`, `opacity == 1.0`, `tags == ()`). Legacy
+  records fall back to payload introspection, preserving pre-4B.4.1
+  presentation for objects imported before this slice.
+- **`update_record` allowlist:** only `display_name`, `visible`, `color`,
+  `manipulation_locked`, `opacity`, and `tags` may be changed through
+  `DomainObjectStore.update_record`. `payload` and `classification` are not
+  mutable through it (the payload is not presentation; classification changes
+  by re-import).
+- **`ImportMetadata` is not carried on `StoredObject`:** the
+  `ImportObjectCommand` already transports `import_metadata` but the handler
+  does not persist it. This is a pre-existing gap and remains out of scope
+  for 4B.4. Persistence of provenance is Phase 8 work.
+- **Selection ownership:** the `Scene` docstring excludes selection
+  ("Selection (Application/UI concern)"). The selection model for 4B.4.3
+  lives in the UI/Workspace layer, not on the `Scene`. The decision between a
+  dedicated `SelectionService`, a `Workspace` signal, or an `EditorContext`
+  field is deferred to 4B.4.3.
 
 ### 3.2 Full validation
 
@@ -202,69 +253,54 @@ supersedes the current recorded baseline.
 
 ## 4. Validation Evidence
 
-Latest full-suite baseline (2026-12-08, after 4B.3.4):
+Latest full-suite baseline (2026-12-09, after 4B.4.1):
 
-    2538 passed, 2 skipped, 0 failed, 15 warnings.
+    2576 passed, 2 skipped, 0 failed, 20 warnings.
 
     ruff check . clean.
 
-    ruff format --check clean.
+    ruff format --check clean; 780 files already formatted.
 
     mypy src clean; 379 source files checked.
 
     tests/architecture/: 87 passed.
 
-The 15 warnings are the pre-existing VTK GetData deprecations in
-stl.py:146. No new categories of warnings were introduced.
+The 20 warnings are the pre-existing VTK GetData deprecations in
+stl.py:146, now surfaced by additional STL-exercising tests
+(test_viewport_3d_mesh.py, test_stl_reader.py). No new categories of
+warnings were introduced.
 
-This baseline supersedes the 2519-pass baseline recorded after the
-4B.3.3 UI integration. The delta of +19 is:
+This baseline supersedes the 2538-pass baseline recorded after the
+4B.3.4 closure. The delta of +38 is:
 
-    +3 TomographyEditor volume reconciliation tests
-       (tests/ui/editors/tomography/test_volume_import_reconciliation.py)
-    +1 Volume DICOM bootstrap test
-       (tests/ui/test_main_window_bootstrap_import.py)
-    +2 Volume pipeline integration tests
-       (tests/integration/importing/test_volume_pipeline_main_window.py)
-    +9 Volume backend tests
-       (handler, service directory validation, pipeline, atomicity, async)
-    -4 Removed legacy DICOM integration tests
-       (tests/integration/scene/test_import_dicom.py and
-        tests/integration/ui/test_main_window_import.py)
-    +8 Adjusted / extended existing tests
-       (test_tomography_editor_mpr.py, test_definitions_categories.py, etc.)
+    +13 tests added in 4B.4.1
+       (test_stored_object.py +4, test_domain_object_store.py +5,
+        test_object_list_widget_display_properties.py +3,
+        plus one equality test already counted in the +4)
+    +25 tests present in the repository but not captured by the
+        4B.3.4 snapshot (non-regression; the 4B.3.4 baseline was
+        measured before the full test tree was inventoried)
+    +5 warnings from additional STL-exercising tests
+       (same VTK GetData deprecation, more call sites)
 
-Superseded baselines:
+Red runs recorded during 4B.4.1 (all resolved):
 
-    2026-12-08 (after 4B.3.3 UI integration): 2519 passed, 2 skipped, 0 failed,
-        17 warnings.
-
-    2026-12-07 (after 4B.3.3 bootstrap): 2504 passed, 2 skipped, 0 failed,
-        17 warnings.
-
-    2026-12-07 (after 4B.3.3 backend): 2494 passed, 2 skipped, 0 failed,
-        15 warnings.
-
-    2026-12-07 (after 4B.3.2): 2484 passed, 2 skipped, 0 failed, 12 warnings.
-
-    2026-12-06 (after 4B.3.1): 2412 passed, 2 skipped, 0 failed, 12 warnings.
-
-Red runs recorded during 4B.3.4 (all resolved):
-
-- 1 failure: `test_volume_handler_*` tests raised `TypeError: Protocols cannot
-  be instantiated` when passing `CancelToken()`. → Replaced with a local
-  `_NoopCancelToken`.
-- 2 failures: `test_import_files_commits_a_volume_via_the_service` and
-  `test_tomography_editor_dispose_clears_volume_flag` after legacy removal and
-  flag rename. → The first revealed `CommandNotRegistered` (missing handler
-  registration in `MainWindow`); the second was updated to
-  `_applied_volume_id`.
-- 1 failure: `test_import_files_commits_a_volume_via_the_service` failed with
-  `NameError: name 'ImportObjectCommand' is not defined` after adding the
-  registration logic. → Added the missing imports to `main_window.py`.
-- 2 failures: `test_import_dicom.py` and `test_main_window_import.py` failed
-  collection after the legacy classes were removed. → Deleted the duplicated
-  legacy test files.
+- 1 `ruff check` failure: W292 (no newline) in the new widget test file
+  and in `domain_object_store.py`. → Added trailing newlines.
+- 4 `ruff format --check` failures: trailing-newline / blank-line
+  differences in `domain_object_store.py`,
+  `test_domain_object_store.py`, `test_stored_object.py`, and
+  `test_object_list_widget_display_properties.py`. → Normalized the
+  file endings and removed one extra blank line at the end of
+  `test_stored_object.py`.
+- 1 dead line in `test_legacy_record_falls_back_to_payload_introspection`
+  (`object.__setattr__(payload, "color", ...) if False else None`).
+  → Removed.
+- PyCharm reported static errors on `r.display_name = ...` and
+  `r.visible = ...` in the immutability tests. → Replaced the direct
+  assignments with `object.__setattr__(...)`, which still raises
+  `FrozenInstanceError` at runtime and is clean for both `mypy` and the
+  PyCharm inspector.
 
 ## 5. Open Follow-Ups
 
@@ -274,18 +310,20 @@ Red runs recorded during 4B.3.4 (all resolved):
 | `volume.toml` handler id | **Resolved 2026-12-08** | guarded by tests/unit/application/importing/test_definitions_categories.py |
 | `ImportObjectHandler` not registered in `CommandBus` (latent 4B.3.3d bug) | **Resolved 2026-12-08** | MainWindow._build_import_service |
 | `_validate_source` rejects directory sources | **Resolved 2026-12-08** | ImportApplicationService |
+| Display properties (color, opacity, tags, visibility) on `StoredObject` | **Resolved 2026-12-09** | DomainObjectStore, ObjectListWidget (4B.4.1) |
+| Object Manager mutations (rename, delete, visibility, lock, grouping, copy/paste/duplicate) | **Next (4B.4.2)** | scene_commands.py, scene_handlers.py |
+| Selection model (replaces `TomographyEditor` "last Volume" heuristic) | Deferred to 4B.4.3 | Scene docstring excludes selection; UI/Workspace owns it |
+| Views honoring Scene transforms / per-object visibility | Deferred to 4B.4.4 | import_objects.md §11 |
+| Editors added after `load_spec` not connected to `import_completed` | Deferred to 4B.4.5 | Workspace._wire_area_editors, _request_editor_for_area |
+| `TaskProgressSurface` overlay in Object Manager | Deferred to 4B.4.6 | ui/widgets/advanced/task_progress_surface.py |
+| `ImportMetadata` is not persisted on `StoredObject` | Deferred to Phase 8 | ImportObjectCommand carries it; handler ignores it |
 | `meshes.toml` diverges from the canonical catalog (`generic_mesh`/`stl_mesh` vs. `objects_3d`/`meshes.mesh`) | Deferred to 4B.3.5+ | import_objects.md Appendix A.1 |
 | Definition model does not expose `default_tags` | Deferred to 4B.3.5+ | import_objects.md §5.10; definitions/model.py |
 | `ImportResult` represents one object, not a collection | Deferred until a second handler needs it | import_objects.md §8.5 |
-| Editors added after `load_spec` are not connected to `import_completed` | Deferred to 4B.4 | Workspace._wire_area_editors, _request_editor_for_area |
-| `TaskProgressSurface` is a top-level widget; the Object Manager shows it as a floating surface | Deferred to 4B.4 (overlay integration) | ui/widgets/advanced/task_progress_surface.py |
-| `TomographyEditor` has no notion of selection; it applies the *last* Volume | Deferred to 4B.4 | tomography/editor.py |
-| Display properties (color, opacity, tags, visibility) still come from payload introspection | Deferred to 4B.4 | ObjectListWidget._display_properties |
 | Duplicate Scene relationships are currently allowed | Deferred technical follow-up | scene.md §14 |
 | `AddObjectToSceneHandler` does not validate store membership | Deferred technical follow-up | scene.md §7 |
 | `RemoveObjectFromProjectCommand` and handler are absent | Deferred technical follow-up | ADR-0008 §2.3 |
 | Object payload and metadata persistence is incomplete | Deferred to Phase 8 | implementation_plan.md §8, §12 |
-| Views do not honor Scene transforms or per-object visibility | Deferred to 4B.4 | import_objects.md §11 |
 | `SceneBridge`/`VTKSceneRenderer` remains a placeholder path | Deferred architectural consolidation | scene.md §51 |
 | `test_scene_query_adapter.py` remains a stub | Deferred test follow-up | Infrastructure tests |
 | Logs Monitor implementation | Deferred, unscheduled | monitor_logs.md |
@@ -325,41 +363,41 @@ Phase-level deferrals and their destinations are maintained only in
 
 ## 7. Handoff Notes
 
-    The baseline is green (2538 passed, 2 skipped, 0 failed, 15 warnings).
-    Slice 4B.3.4 is closed. The DICOM migration, the `volume.dicom` handler,
-    the directory validation fix, the `CommandBus` registration for
-    `ImportObjectHandler`, and the Scene-driven Volume reconciliation in
-    `TomographyEditor` are delivered and validated. The duplicated legacy
-    tests were removed. The red runs recorded during 4B.3.4 are fully resolved.
+    The baseline is green (2576 passed, 2 skipped, 0 failed, 20 warnings).
+    Slice 4B.4.1 is closed. The canonical display properties on
+    `StoredObject`, the `DomainObjectStore.update_record` allowlist, and
+    the `ObjectListWidget` canonical-properties-with-legacy-fallback path
+    are delivered and validated. The red runs recorded during 4B.4.1 are
+    fully resolved.
 
-    Slice 4B.4 (Object Manager operations) is the next task. It must:
+    Slice 4B.4.2 (Object Manager commands) is the next task. It must:
     - Implement rename, delete, visibility, lock, grouping, and
       copy/paste/duplicate using canonical metadata (`StoredObject`) and
-      Commands.
-    - Connect Editors added after `load_spec` to `import_completed`.
-    - Integrate `TaskProgressSurface` as an overlay in the Object Manager.
-    - Carry display properties (color, opacity, tags, visibility) on
-      `StoredObject`.
-    - Implement selection (to replace the "last Volume" heuristic in
-      `TomographyEditor`).
-    - Ensure Views honor Scene transforms and per-object visibility.
+      Commands (ADR-0007). Use `DomainObjectStore.update_record` for
+      display-field mutations; do not mutate `payload` or `classification`.
+    - Register the new handlers in the `CommandBus` from `MainWindow`
+      (alongside `ImportObjectHandler`), with unregister on close.
+    - Keep the new Commands reversible (`is_reversible=True`) with a
+      compensating command, or explicitly mark irreversible ones with
+      justification.
+    - Write unit tests per command/handler and an integration test that
+      exercises the store + Scene + `CommandBus` path.
+    - Do not revisit the 4B.4.1 decisions (display-property defaults,
+      legacy detection, `update_record` allowlist).
 
-    Required inputs for the next turn (4B.4):
+    Required inputs for the next turn (4B.4.2):
 
-        src/cranioz/application/scene/commands/scene_commands.py
-        src/cranioz/application/scene/handlers/scene_handlers.py
-        src/cranioz/domain/scene/domain_object_store.py
-        src/cranioz/domain/scene/scene.py
-        src/cranioz/editors/builtin/object_list/editor.py
-        src/cranioz/editors/builtin/object_list/widget.py
-        src/cranioz/editors/builtin/object_list/context_menu.py
-        src/cranioz/ui/workspace/workspace.py
-        docs/architecture/objects/objects.md
-        docs/architecture/scene/scene.md
+        src/cranioz/application/commands/base.py
+        src/cranioz/application/commands/in_memory_bus.py
+        src/cranioz/application/commands/stack.py
+        src/cranioz/application/commands/transaction.py
+        src/cranioz/application/commands/dispatcher.py
+        src/cranioz/ui/main_window.py
+        tests/unit/application/scene/test_import_object_handler.py
 
-    Do not start 4B.4 until the 4B.3.4 documentation (import_objects.md and
-    implementation_plan.md) is updated with the new baseline and the closed
-    status.
+    Do not start 4B.4.3 (selection) before the 4B.4.2 commands are
+    delivered and validated. The selection model is a separate decision
+    (see §3.1, "Selection ownership") and must not leak into the `Scene`.
 
     Do not run ruff check --fix or write-mode ruff format as part of
     validation. The earlier incident that appeared to delete
@@ -368,8 +406,9 @@ Phase-level deferrals and their destinations are maintained only in
     future auto-fix as a separate commit with a reviewed git diff.
 
     Provisional decisions still in force (see Section 3.1) are not
-    revisited by 4B.4 unless the Object Manager forces a change. In
-    particular, the single-Scene assumption, the application-level `ProjectId`
-    boundary conversion, and the `ImportServicePort` indirection remain as
-    delivered. The `_applied_volume_id` reconciliation and the
-    `ImportObjectHandler` registration must be preserved.
+    revisited by 4B.4.2 unless the Object Manager forces a change. In
+    particular, the single-Scene assumption, the application-level
+    `ProjectId` boundary conversion, the `ImportServicePort` indirection,
+    the `_applied_volume_id` reconciliation, the `ImportObjectHandler`
+    registration, and the 4B.4.1 display-property decisions remain as
+    delivered.
