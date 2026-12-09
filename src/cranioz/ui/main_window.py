@@ -9,7 +9,7 @@ from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import QEvent, QObject, QPoint, Qt, QTimer
-from PySide6.QtGui import QCloseEvent, QIcon, QMouseEvent
+from PySide6.QtGui import QCloseEvent, QHideEvent, QIcon, QMouseEvent, QShowEvent, QWindow
 from PySide6.QtWidgets import (
     QDialog,
     QFileDialog,
@@ -157,6 +157,22 @@ class WindowMaximizeDoubleClickFilter(QObject):
         return super().eventFilter(obj, event)
 
 
+class WindowResizeCursorFilter(QObject):
+    """Keep the resize cursor in sync with the pointer across child widgets."""
+
+    def __init__(self, window: MainWindow) -> None:
+        super().__init__(window)
+        self._window = window
+
+    def eventFilter(self, obj: QObject, event: QEvent) -> bool:  # noqa: N802
+        if event.type() in (QEvent.Type.Enter, QEvent.Type.MouseMove):
+            if isinstance(event, QMouseEvent):
+                self._window._update_resize_cursor(event.position().toPoint())
+        elif event.type() == QEvent.Type.Leave:
+            self._window._clear_resize_cursor()
+        return super().eventFilter(obj, event)
+
+
 class MainWindow(QMainWindow):
     """Application shell: hosts HomePage and Workspace."""
 
@@ -222,6 +238,9 @@ class MainWindow(QMainWindow):
         self._management_return_widget = None
         self._logs_dialog = None
         self._debug_mesh = os.environ.get("CRANIOZ_DEBUG_MESH") == "1"
+        self._resize_cursor_filter = WindowResizeCursorFilter(self)
+        self._resize_cursor_window: QWindow | None = None
+        self._resize_cursor_active = False
 
         self.setWindowFlags(
             Qt.WindowType.Window
@@ -299,13 +318,49 @@ class MainWindow(QMainWindow):
         self.setWindowIcon(app_icon())
         self.setWindowTitle(self._tr("core.app.name", "CranioZ"))
         self.resize(1100, 650)
+        self.setWindowState(Qt.WindowState.WindowMaximized)
         self._update_window_control_state()
 
     # ----- Native Resizing (Qt 6) ---------------------------
     # (identical to the original; omitted here for brevity — DOES NOT CHANGE)
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:  # noqa: N802
-        pos = event.position().toPoint()
+        self._update_resize_cursor(event.position().toPoint())
+        super().mouseMoveEvent(event)
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802
+        if event.button() == Qt.MouseButton.LeftButton:
+            edges = self._resize_edges_at(event.position().toPoint())
+            if edges:
+                self.windowHandle().startSystemResize(edges)
+                event.accept()
+                return
+
+        super().mousePressEvent(event)
+
+    def _update_resize_cursor(self, pos: QPoint) -> None:
+        edges = self._resize_edges_at(pos)
+        if edges:
+            self.setCursor(self._cursor_for_edges(edges))
+            self._resize_cursor_active = True
+        else:
+            self._clear_resize_cursor()
+
+    def _clear_resize_cursor(self) -> None:
+        if not self._resize_cursor_active:
+            return
+        self.unsetCursor()
+        self._resize_cursor_active = False
+
+    def _resize_edges_at(self, pos: QPoint) -> Qt.Edge:
+        if (
+            self.isMaximized()
+            or self.isFullScreen()
+            or not self.isActiveWindow()
+            or not self.rect().contains(pos)
+        ):
+            return Qt.Edge(0)
+
         edges = Qt.Edge(0)
 
         if pos.x() < BORDER_WIDTH:
@@ -318,34 +373,7 @@ class MainWindow(QMainWindow):
         elif pos.y() > self.height() - BORDER_WIDTH:
             edges |= Qt.Edge.BottomEdge
 
-        if edges:
-            self.setCursor(self._cursor_for_edges(edges))
-        else:
-            self.unsetCursor()
-
-        super().mouseMoveEvent(event)
-
-    def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802
-        if event.button() == Qt.MouseButton.LeftButton:
-            pos = event.position().toPoint()
-            edges = Qt.Edge(0)
-
-            if pos.x() < BORDER_WIDTH:
-                edges |= Qt.Edge.LeftEdge
-            elif pos.x() > self.width() - BORDER_WIDTH:
-                edges |= Qt.Edge.RightEdge
-
-            if pos.y() < BORDER_WIDTH:
-                edges |= Qt.Edge.TopEdge
-            elif pos.y() > self.height() - BORDER_WIDTH:
-                edges |= Qt.Edge.BottomEdge
-
-            if edges:
-                self.windowHandle().startSystemResize(edges)
-                event.accept()
-                return
-
-        super().mousePressEvent(event)
+        return edges
 
     def _cursor_for_edges(self, edges: Qt.Edge) -> Qt.CursorShape:
         has_left = bool(edges & Qt.Edge.LeftEdge)
@@ -730,6 +758,36 @@ class MainWindow(QMainWindow):
         super().changeEvent(event)
         if event.type() == QEvent.Type.WindowStateChange:
             self._update_window_control_state()
+        if event.type() in (QEvent.Type.ActivationChange, QEvent.Type.WindowStateChange):
+            self._clear_resize_cursor()
+
+    def showEvent(self, event: QShowEvent) -> None:  # noqa: N802
+        super().showEvent(event)
+        self._ensure_resize_cursor_filter()
+
+    def hideEvent(self, event: QHideEvent) -> None:  # noqa: N802
+        self._clear_resize_cursor()
+        super().hideEvent(event)
+
+    def leaveEvent(self, event: QEvent) -> None:  # noqa: N802
+        self._clear_resize_cursor()
+        super().leaveEvent(event)
+
+    def _ensure_resize_cursor_filter(self) -> None:
+        window_handle = self.windowHandle()
+        if window_handle is self._resize_cursor_window:
+            return
+        self._detach_resize_cursor_filter()
+        if window_handle is None:
+            return
+        window_handle.installEventFilter(self._resize_cursor_filter)
+        self._resize_cursor_window = window_handle
+
+    def _detach_resize_cursor_filter(self) -> None:
+        if self._resize_cursor_window is None:
+            return
+        self._resize_cursor_window.removeEventFilter(self._resize_cursor_filter)
+        self._resize_cursor_window = None
 
     @property
     def _scene_dirty(self) -> bool:
@@ -786,6 +844,8 @@ class MainWindow(QMainWindow):
         return True
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
+        self._clear_resize_cursor()
+        self._detach_resize_cursor_filter()
         self._close_active_project()
         event.accept()
 
@@ -872,6 +932,7 @@ class MainWindow(QMainWindow):
             project_id=application_project_id,
             registry=registry,
             translation_service=self._translation_service,
+            icon_provider=self._icon_provider,
             parent=self,
         )
         if dialog.exec() != QDialog.DialogCode.Accepted:
@@ -884,10 +945,14 @@ class MainWindow(QMainWindow):
         surface.reset()
         surface.show()
 
+        def _handle_result(result: ImportResult) -> None:
+            surface.on_result(result)
+            self._on_import_result(result)
+
         handle = service.submit(
             request,
             on_progress=surface.on_progress,
-            on_result=self._on_import_result,
+            on_result=_handle_result,
             on_error=surface.on_error,
             on_cancel=surface.on_cancel,
         )

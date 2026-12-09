@@ -22,6 +22,7 @@ from cranioz.ui.diagnostics.qt_log_handler import (
     TAB_SCENE,
     TAB_SEGMENTATION,
     TAB_TOMOGRAPHY,
+    TAB_VIEWS,
     TAB_WORKSPACE,
     QtLogHandler,
 )
@@ -69,8 +70,8 @@ def _record(
         ("cranioz.application.importing.registry", TAB_IMPORT),
         ("cranioz.infrastructure.imaging.dicom.dicom_series_reader", TAB_IMPORT),
         ("cranioz.editors.builtin.tomography.editor", TAB_TOMOGRAPHY),
-        ("cranioz.editors.views.mpr_viewer.view", TAB_TOMOGRAPHY),
-        ("cranioz.editors.views.viewport_3d.view", TAB_TOMOGRAPHY),
+        ("cranioz.editors.views.mpr_viewer.view", TAB_VIEWS),
+        ("cranioz.editors.views.viewport_3d.view", TAB_VIEWS),
         ("cranioz.modules.builtin.segmentation.module", TAB_SEGMENTATION),
         ("cranioz.unknown", TAB_GENERAL),
     ],

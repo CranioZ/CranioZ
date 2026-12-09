@@ -47,8 +47,8 @@ class ImportSourcePanel(QWidget):
 
     def _setup_ui(self) -> None:
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(24, 24, 24, 24)
-        layout.setSpacing(16)
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(4)
 
         # Estado vazio (nenhuma subcategoria selecionada)
         self._empty_label = QLabel()
@@ -58,8 +58,10 @@ class ImportSourcePanel(QWidget):
 
         # Área de seleção
         self._selection_widget = QWidget()
+        self._selection_widget.setObjectName("cranioz.import_dialog.source_selection")
         selection_layout = QVBoxLayout(self._selection_widget)
         selection_layout.setContentsMargins(0, 0, 0, 0)
+        selection_layout.setSpacing(4)
 
         self._pick_button = QPushButton()
         self._pick_button.clicked.connect(self._on_pick_clicked)

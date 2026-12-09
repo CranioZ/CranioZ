@@ -29,6 +29,7 @@ TAB_PROJECT = "Project"
 TAB_OBJECT_MANAGER = "Object Manager"
 TAB_IMPORT = "Import"
 TAB_TOMOGRAPHY = "Tomography"
+TAB_VIEWS = "Views"
 TAB_SEGMENTATION = "Segmentation"
 TAB_GENERAL = "General"
 
@@ -44,6 +45,7 @@ TAB_NAMES: tuple[str, ...] = (
     TAB_OBJECT_MANAGER,
     TAB_IMPORT,
     TAB_TOMOGRAPHY,
+    TAB_VIEWS,
     TAB_SEGMENTATION,
 )
 
@@ -66,7 +68,7 @@ TAB_ROUTES: tuple[tuple[str, str], ...] = (
     ("cranioz.application.importing", TAB_IMPORT),
     ("cranioz.infrastructure.imaging.dicom", TAB_IMPORT),
     ("cranioz.editors.builtin.tomography", TAB_TOMOGRAPHY),
-    ("cranioz.editors.views", TAB_TOMOGRAPHY),
+    ("cranioz.editors.views", TAB_VIEWS),
     ("cranioz.infrastructure.visualization", TAB_TOMOGRAPHY),
     ("cranioz.modules.builtin.segmentation", TAB_SEGMENTATION),
 )

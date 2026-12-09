@@ -73,6 +73,11 @@ SVG_ICON_ASSETS: Final[dict[str, str]] = {
     "object_list_show_hide": "editors/left/objects/menu/show_hide.svg",
     "object_list_lock_unlock": "editors/left/objects/menu/lock_unlock.svg",
     "object_list_boolean": "editors/left/objects/menu/boolean.svg",
+    # Unified Import Window.
+    "import_object_collapse_all": "import_object/collapse_all.svg",
+    "import_object_expand_all": "import_object/expand_all.svg",
+    "import_object_more": "import_object/more_vert.svg",
+    "import_object_search": "import_object/search.svg",
     # Shared widget affordances.
     "drag": "buttons/drag.svg",
     # Professional editor.

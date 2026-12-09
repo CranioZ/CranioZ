@@ -349,6 +349,7 @@ class EditorStack(QWidget):
     def _build(self, editors: tuple[Editor, ...]) -> None:
         if editors:
             for editor in editors:
+                editor.toggle_expansion_requested.connect(self._toggle_expanded)
                 self._switcher.add_editor(editor)
                 placeholder = QWidget(self)
                 placeholder.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)

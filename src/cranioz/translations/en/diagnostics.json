@@ -58,6 +58,10 @@
         "message": "Tomography",
         "description": "Logs Monitor tab: Tomography."
       },
+      "views": {
+        "message": "Views",
+        "description": "Logs Monitor tab: View implementations, including MPR and 3D."
+      },
       "segmentation": {
         "message": "Segmentation",
         "description": "Logs Monitor tab: reserved for segmentation."

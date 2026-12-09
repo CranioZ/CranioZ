@@ -748,6 +748,10 @@ QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus, QComboBox:focus {{
     border: {b.width_focus}px solid {c.border_focus};
 }}
 
+QLineEdit#cranioz\\.import_dialog\\.category_filter {{
+    font-size: {t.size_caption}pt;
+}}
+
 QLineEdit::placeholder, QPlainTextEdit::placeholder {{
     color: {c.text_secondary};
 }}
@@ -763,6 +767,36 @@ QComboBox QAbstractItemView {{
     border: {b.width_default}px solid {c.border_default};
     selection-background-color: {c.interactive_selected};
     selection-color: {c.text_inverse};
+}}
+
+/* ----- Import dialog regions ------------------------------------- */
+QFrame[class="import_dialog_region"] {{
+    background-color: {c.background_panel};
+    border: {b.width_default}px solid {c.border_default};
+    border-radius: {b.radius_panel}px;
+}}
+
+QWidget#cranioz\\.import_dialog\\.category_toolbar,
+QWidget#cranioz\\.import_dialog\\.toolbar_search_segment,
+QWidget#cranioz\\.import_dialog\\.toolbar_actions_segment,
+QTreeWidget#cranioz\\.import_dialog\\.category_tree,
+QWidget#cranioz\\.import_dialog\\.source_panel,
+QWidget#cranioz\\.import_dialog\\.source_selection {{
+    background: transparent;
+    border: none;
+}}
+
+QSplitter[class="import_dialog_splitter"]::handle {{
+    background: transparent;
+    border: none;
+}}
+
+QSplitter[class="import_dialog_splitter"]::handle:horizontal {{
+    width: 4px;
+}}
+
+QSplitter[class="import_dialog_splitter"]::handle:vertical {{
+    height: 4px;
 }}
 
 /* ----- View overlay controls ------------------------------------- */

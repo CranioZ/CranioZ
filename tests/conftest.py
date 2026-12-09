@@ -264,23 +264,34 @@ def _patch_viewport_3d_view(monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: P
         self._renderer.AddVolume(self._volume_actor)
         self._volume_attached = True
 
-    def _fake_set_meshes(self, meshes: Any) -> None:
+    def _fake_set_meshes(
+        self,
+        meshes: Any,
+        *,
+        object_ids: Any = None,
+    ) -> None:
         """Mirror the real mesh reconciliation contract without VTK."""
         mesh_sequence = tuple(meshes)
         if any(mesh is None for mesh in mesh_sequence):
             raise ValueError("Viewport3DView.set_meshes requires non-None Mesh values")
 
-        desired: dict[int, Any] = {}
-        for mesh in mesh_sequence:
-            desired.setdefault(id(mesh), mesh)
+        if object_ids is None:
+            mesh_keys = tuple(f"mesh-{id(mesh)}" for mesh in mesh_sequence)
+        else:
+            mesh_keys = tuple(object_ids)
+            if len(mesh_keys) != len(mesh_sequence):
+                raise ValueError("object_ids must match the number of meshes")
+            if len(set(mesh_keys)) != len(mesh_keys):
+                raise ValueError("object_ids must be unique")
+        desired = dict(zip(mesh_keys, mesh_sequence, strict=True))
 
         self._ensure_pipeline()
-        current: dict[int, tuple[Any, Any]] = getattr(self, "_mesh_actors", {})
+        current: dict[str, tuple[Any, Any]] = getattr(self, "_mesh_actors", {})
         for mesh_key, (_, actor) in current.items():
             if mesh_key not in desired:
                 self._renderer.RemoveActor(actor)
 
-        reconciled: dict[int, tuple[Any, Any]] = {}
+        reconciled: dict[str, tuple[Any, Any]] = {}
         for mesh_key, mesh in desired.items():
             if mesh_key in current:
                 reconciled[mesh_key] = current[mesh_key]

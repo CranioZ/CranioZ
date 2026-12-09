@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
+from collections.abc import Callable
 
-from PySide6.QtCore import QObject, Signal
-from PySide6.QtWidgets import QDialog, QWidget
+from PySide6.QtCore import QEvent, QObject, Qt, Signal
+from PySide6.QtGui import QMouseEvent
+from PySide6.QtWidgets import QDialog, QLabel, QTreeWidget, QWidget
 
 from cranioz.editors.builtin.object_list.widget import ObjectListWidget
 from cranioz.editors.core.editor.base_editor import Editor
@@ -24,6 +25,48 @@ class _ObjectListEditorSignals(QObject):
     import_completed = Signal()
 
 
+class _EmptyAreaDoubleClickFilter(QObject):
+    """Toggle Editor expansion only for double-clicks on empty space."""
+
+    def __init__(
+        self,
+        *,
+        content: QWidget,
+        tree: QTreeWidget,
+        empty_state: QLabel,
+        callback: Callable[[], None],
+    ) -> None:
+        super().__init__(content)
+        self._content = content
+        self._tree = tree
+        self._viewport = tree.viewport()
+        self._empty_state = empty_state
+        self._callback = callback
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802
+        if (
+            event.type() != QEvent.Type.MouseButtonDblClick
+            or not isinstance(event, QMouseEvent)
+            or event.button() != Qt.MouseButton.LeftButton
+        ):
+            return False
+
+        position = event.position().toPoint()
+        if watched is self._viewport:
+            if self._tree.itemAt(position) is not None:
+                return False
+        elif watched is self._content:
+            child = self._content.childAt(position)
+            if child is not None and child is not self._empty_state:
+                return False
+        elif watched is not self._empty_state:
+            return False
+
+        self._callback()
+        event.accept()
+        return True
+
+
 class ObjectListEditor(Editor):
     """Left-area editor for browsing Scene membership."""
 
@@ -38,6 +81,7 @@ class ObjectListEditor(Editor):
         self._context: EditorContext | None = None
         self._content: ObjectListWidget | None = None
         self._progress_surface: TaskProgressSurface | None = None
+        self._empty_area_double_click_filter: _EmptyAreaDoubleClickFilter | None = None
 
     def initialize(self, context: EditorContext) -> None:
         self._context = context
@@ -59,6 +103,7 @@ class ObjectListEditor(Editor):
                 command_dispatcher=context.command_dispatcher,
             )
             self._content.import_requested.connect(self._on_import_requested)
+            self._install_empty_area_double_click_filter(self._content)
         return self._content
 
     def activate(self) -> None:
@@ -76,7 +121,28 @@ class ObjectListEditor(Editor):
             self._content.setParent(None)
             self._content.deleteLater()
             self._content = None
+        self._empty_area_double_click_filter = None
         self._context = None
+
+    def _install_empty_area_double_click_filter(self, content: ObjectListWidget) -> None:
+        empty_state = content.findChild(QLabel, "object_list.empty")
+        if empty_state is None:
+            _logger.warning("Object Manager empty-state widget was not materialized")
+            return
+
+        event_filter = _EmptyAreaDoubleClickFilter(
+            content=content,
+            tree=content.tree_widget(),
+            empty_state=empty_state,
+            callback=self._request_expansion_toggle,
+        )
+        content.installEventFilter(event_filter)
+        content.tree_widget().viewport().installEventFilter(event_filter)
+        empty_state.installEventFilter(event_filter)
+        self._empty_area_double_click_filter = event_filter
+
+    def _request_expansion_toggle(self) -> None:
+        self.toggle_expansion_requested.emit(self.editor_id)
 
     # ----- Import flow ----------------------------------------------
 
@@ -100,6 +166,7 @@ class ObjectListEditor(Editor):
             project_id=context.project_id,
             registry=context.import_registry,
             translation_service=context.translation_service,
+            icon_provider=context.icon_provider,
             parent=content,
         )
         if dialog.exec() != QDialog.DialogCode.Accepted:
@@ -127,13 +194,6 @@ class ObjectListEditor(Editor):
         if surface is not None:
             return surface
         surface = TaskProgressSurface(parent=parent)
-        dismissed_signal: Any = getattr(surface, "dismissed", None)
-        if dismissed_signal is not None and hasattr(dismissed_signal, "connect"):
-
-            def _handle_dismissed(*_args: Any) -> None:
-                self._dismiss_progress_surface()
-
-            dismissed_signal.connect(_handle_dismissed)
         self._progress_surface = surface
         return surface
 
@@ -141,6 +201,7 @@ class ObjectListEditor(Editor):
         surface = self._progress_surface
         if surface is not None:
             surface.on_result(result)
+            self._dismiss_progress_surface()
         if self._content is not None:
             self._content.refresh()
         _logger.info("Object Manager import completed; Scene reconciled")

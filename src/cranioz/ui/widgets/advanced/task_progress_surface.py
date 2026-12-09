@@ -93,12 +93,9 @@ class TaskProgressSurface(QWidget):
     Signals:
         cancel_requested: emitted when the user clicks *Cancel* in a
             cancellable state. The caller may forward it to a service.
-        dismissed: emitted when the user clicks *Dismiss* after a
-            terminal state. The caller may close or delete the widget.
     """
 
     cancel_requested = Signal()
-    dismissed = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -131,18 +128,11 @@ class TaskProgressSurface(QWidget):
         self._cancel_button.clicked.connect(self._on_cancel_clicked)
         self._cancel_button.hide()
 
-        self._dismiss_button = QPushButton(self.tr("Dismiss"), self)
-        self._dismiss_button.setObjectName("cranioz.task_progress_surface.dismiss")
-        self._dismiss_button.setAutoDefault(False)
-        self._dismiss_button.clicked.connect(self._on_dismiss_clicked)
-        self._dismiss_button.hide()
-
         actions = QHBoxLayout()
         actions.setContentsMargins(0, 0, 0, 0)
         actions.setSpacing(8)
         actions.addStretch(1)
         actions.addWidget(self._cancel_button)
-        actions.addWidget(self._dismiss_button)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 12, 12, 12)
@@ -195,7 +185,7 @@ class TaskProgressSurface(QWidget):
             self._progress_bar.setValue(int(value))
 
     def on_result(self, value: object) -> None:
-        """Mark the surface as completed. ``value`` is not displayed."""
+        """Mark the surface as completed and close it. ``value`` is not displayed."""
         del value  # The surface deliberately does not render the result.
         if self._state in _TERMINAL_STATES:
             _logger.warning(
@@ -206,6 +196,7 @@ class TaskProgressSurface(QWidget):
         self._progress_bar.set_indeterminate(False)
         self._progress_bar.setValue(100)
         self._apply_state(TaskProgressState.COMPLETED)
+        self.close()
 
     def on_error(self, exc: BaseException) -> None:
         """Mark the surface as failed and render the error message."""
@@ -252,22 +243,14 @@ class TaskProgressSurface(QWidget):
         self._handle.cancel()
         self.cancel_requested.emit()
 
-    def _on_dismiss_clicked(self) -> None:
-        if self._state not in _TERMINAL_STATES:
-            return
-        self.dismissed.emit()
-
     def _apply_state(self, state: TaskProgressState) -> None:
         self._state = state
         self.setProperty("state", state.value)
 
         running = state in (TaskProgressState.RUNNING, TaskProgressState.CANCELLING)
-        terminal = state in _TERMINAL_STATES
 
         self._cancel_button.setVisible(running)
         self._cancel_button.setEnabled(state is TaskProgressState.RUNNING)
-        self._dismiss_button.setVisible(terminal)
-        self._dismiss_button.setEnabled(terminal)
 
         if state is TaskProgressState.CANCELLING:
             self._progress_bar.set_indeterminate(True)

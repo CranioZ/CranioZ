@@ -25,6 +25,17 @@
   "current_items": {
     "title": { "message": "Current items in the project:", "description": "Label: current items in the project." }
   },
+  "tree": {
+    "filter_placeholder": { "message": "Filter categories", "description": "Placeholder for the import category filter." },
+    "filter_accessible_name": { "message": "Filter import categories", "description": "Accessible name for the import category filter." },
+    "show_filter": { "message": "Show filter", "description": "Button: show the import category filter." },
+    "hide_filter": { "message": "Hide filter", "description": "Button: hide the import category filter." },
+    "expand_all": { "message": "Expand all", "description": "Button: expand all import categories." },
+    "collapse_all": { "message": "Collapse all", "description": "Button: collapse all import categories." },
+    "more": { "message": "More category actions", "description": "Button: open additional import category actions." },
+    "clear_filter": { "message": "Clear filter", "description": "Action: clear the import category filter." },
+    "clear_selection": { "message": "Clear selection", "description": "Action: clear the selected import category." }
+  },
   "source": {
     "no_selection": { "message": "Select a category and subcategory to choose the data source.", "description": "Empty state in the source panel." },
     "pick_file": { "message": "Choose file...", "description": "Button: pick single file." },
