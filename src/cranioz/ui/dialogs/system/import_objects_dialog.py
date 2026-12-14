@@ -4,18 +4,33 @@ Collects the user's import intent and produces an immutable ``ImportRequest``
 on acceptance. It performs no category-specific processing, never reads
 files, and never dispatches the import. Execution belongs to the Import
 Application Service (Slice 4B.3.3).
+
+Progressive Selection State Contract
+(``architecture/import_objets/import_objects.md`` §4.2):
+
+| State | Category | Subcategory | Origin | Selection Area |
+|-------|----------|-------------|--------|----------------|
+| INITIAL / CATEGORY_SELECTED | — | — | Hidden | Empty |
+| SUBCATEGORY_SELECTED | Selected | Selected | Operational origins displayed | Empty |
+| ORIGIN_SELECTED | Selected | Selected | Selected | Source panel displayed |
+| SOURCE_SELECTED | Selected | Selected | Selected | Valid source displayed |
+
+Transitions are enforced here: category change clears origin/source;
+subcategory change refreshes origins and clears previous selection;
+origin change swaps the selection area content; source change enables
+the primary action only when all four inputs are present.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
-from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
+    QLabel,
     QLineEdit,
     QMenu,
     QSizePolicy,
@@ -33,7 +48,6 @@ from cranioz.application.importing.contracts import (
     ImportRequest,
     ImportSource,
     ProjectId,
-    SourceStructure,
     SubcategoryId,
 )
 from cranioz.application.importing.definitions.model import ImportSubcategoryDefinition
@@ -41,15 +55,18 @@ from cranioz.application.importing.registry import ImportRegistry
 from cranioz.infrastructure.i18n.translation_service import TranslationService
 from cranioz.ui.dialogs.base.base_dialog import BaseDialog
 from cranioz.ui.dialogs.system.import_category_tree import ImportCategoryTree
-from cranioz.ui.dialogs.system.import_origin_selector import ImportOriginSelector
+from cranioz.ui.dialogs.system.import_origin_display import ImportOriginDisplay
+from cranioz.ui.dialogs.system.import_source_panel import ImportSourcePanel
 from cranioz.ui.icons.catalog import svg_icon_path
 from cranioz.ui.icons.provider import IconProvider
 from cranioz.ui.icons.state import IconState
 from cranioz.ui.icons.svg import default_svg_icons_root
-from cranioz.ui.widgets.files import FileNavigator, FileSelectionMode
 
 _TOOL_ICON_SIZE = QSize(12, 12)
 _REGION_SPLITTER_HANDLE_WIDTH = 4
+
+# Fixed height for the left "FONTE DOS DADOS" base panel.
+_ORIGIN_PANEL_HEIGHT = 170
 
 
 class ImportObjectsDialog(BaseDialog[ImportRequest]):
@@ -84,18 +101,23 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         self._category_id: CategoryId | None = None
         self._subcategory_id: SubcategoryId | None = None
         self._definition: ImportSubcategoryDefinition | None = None
+        self._origin: ImportOrigin | None = None
         self._source: ImportSource | None = None
 
         self._tree = ImportCategoryTree(
             registry,
             translation_service=translation_service,
         )
-        self._origin_selector = ImportOriginSelector(
+        self._tree.setObjectName("cranioz.import_dialog.category_tree")
+
+        self._origin_display = ImportOriginDisplay(
             translation_service=translation_service,
         )
-        self._file_navigator = FileNavigator()
-        self._tree.setObjectName("cranioz.import_dialog.category_tree")
-        self._file_navigator.setEnabled(False)
+        self._origin_display.setFixedHeight(_ORIGIN_PANEL_HEIGHT)
+
+        self._source_panel = ImportSourcePanel(
+            translation_service=translation_service,
+        )
 
         self.set_content(self._build_content())
         self.add_cancel_action()
@@ -105,7 +127,8 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         )
 
         self._tree.selection_changed.connect(self._on_selection_changed)
-        self._file_navigator.selection_changed.connect(self._on_file_selection_changed)
+        self._origin_display.origin_selected.connect(self._on_origin_selected)
+        self._source_panel.source_changed.connect(self._on_source_changed)
 
     # ----- Layout ---------------------------------------------------
 
@@ -118,55 +141,39 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         content_splitter.setHandleWidth(_REGION_SPLITTER_HANDLE_WIDTH)
         content_splitter.setChildrenCollapsible(False)
 
-        left_splitter = QSplitter(Qt.Orientation.Vertical, content_splitter)
-        left_splitter.setObjectName("cranioz.import_dialog.category_splitter")
-        left_splitter.setProperty("class", "import_dialog_splitter")
-        left_splitter.setHandleWidth(_REGION_SPLITTER_HANDLE_WIDTH)
-        left_splitter.setChildrenCollapsible(False)
-
+        # Left panel: category tree (top) + origin panel (base).
+        # No vertical splitter between them: the origin panel has a fixed
+        # height and the tree fills the remaining space.
         self._category_panel = self._build_region(
             "cranioz.import_dialog.category_panel",
-            left_splitter,
+            content_splitter,
         )
         category_layout = QVBoxLayout(self._category_panel)
         category_layout.setContentsMargins(2, 2, 2, 2)
         category_layout.setSpacing(1)
         category_layout.addWidget(self._category_toolbar)
         category_layout.addWidget(self._tree, 1)
+        category_layout.addWidget(self._origin_display)
 
-        self._origin_panel = self._build_region(
-            "cranioz.import_dialog.origin_panel",
-            left_splitter,
-        )
-        origin_layout = QVBoxLayout(self._origin_panel)
-        origin_layout.setContentsMargins(2, 2, 2, 2)
-        origin_layout.setSpacing(1)
-        origin_layout.addWidget(self._origin_selector)
-        origin_layout.addStretch(1)
-
-        left_splitter.addWidget(self._category_panel)
-        left_splitter.addWidget(self._origin_panel)
-        left_splitter.setStretchFactor(0, 2)
-        left_splitter.setStretchFactor(1, 1)
-        left_splitter.setSizes([340, 160])
-
-        self._source_region = self._build_region(
-            "cranioz.import_dialog.source_region",
+        # Right panel: Selection Area (progressive content per state).
+        self._selection_area = self._build_region(
+            "cranioz.import_dialog.selection_area",
             content_splitter,
         )
-        source_layout = QVBoxLayout(self._source_region)
-        source_layout.setContentsMargins(0, 0, 0, 0)
-        source_layout.setSpacing(0)
-        source_layout.addWidget(self._file_navigator)
+        self._selection_area_layout = QVBoxLayout(self._selection_area)
+        self._selection_area_layout.setContentsMargins(0, 0, 0, 0)
+        self._selection_area_layout.setSpacing(0)
 
-        content_splitter.addWidget(left_splitter)
-        content_splitter.addWidget(self._source_region)
+        # Initially empty until an origin is selected.
+        self._set_selection_area_empty()
+
+        content_splitter.addWidget(self._category_panel)
+        content_splitter.addWidget(self._selection_area)
         content_splitter.setStretchFactor(0, 1)
         content_splitter.setStretchFactor(1, 2)
         content_splitter.setSizes([260, 520])
 
         self._content_splitter = content_splitter
-        self._left_splitter = left_splitter
         return content_splitter
 
     def _build_region(self, object_name: str, parent: QWidget) -> QFrame:
@@ -349,6 +356,44 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
     def _clear_category_filter(self) -> None:
         self._category_filter.clear()
 
+    # ----- Selection Area Management (Progressive Selection) -------
+
+    def _set_selection_area_empty(self) -> None:
+        """Show empty state: no category/subcategory selected."""
+        self._clear_selection_area()
+        self._source_panel.hide()
+
+        empty_label = QLabel(
+            self._tr(
+                "import_dialog.source.no_selection",
+                "Select a category and subcategory to choose the data source.",
+            )
+        )
+        empty_label.setWordWrap(True)
+        empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        empty_label.setStyleSheet("color: palette(disabled-text); font-size: 14px; padding: 24px;")
+        empty_label.setObjectName("cranioz.import_dialog.empty_state")
+        self._selection_area_layout.addWidget(empty_label)
+        self._selection_area_layout.addStretch(1)
+
+    def _set_selection_area_source(self, definition: ImportSubcategoryDefinition) -> None:
+        """Show source panel: origin selected, ready for source selection."""
+        self._clear_selection_area()
+
+        self._source_panel.set_definition(definition)
+        self._source_panel.show()
+        self._selection_area_layout.addWidget(self._source_panel, 1)
+
+    def _clear_selection_area(self) -> None:
+        while self._selection_area_layout.count():
+            item = self._selection_area_layout.takeAt(0)
+            if item is None:
+                continue
+            widget = item.widget()
+            if widget is not None:
+                widget.setParent(None)
+                widget.deleteLater()
+
     # ----- Events ---------------------------------------------------
 
     def _on_selection_changed(
@@ -358,59 +403,37 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
     ) -> None:
         self._category_id = category_id
         self._subcategory_id = subcategory_id
+        self._origin = None
         self._source = None
+        self._definition = None
         self._clear_selection_action.setEnabled(self._tree.currentItem() is not None)
+
+        # §4.2: selecting a category clears subcategory, origin, and source.
+        # Selecting a subcategory refreshes operational origins.
         if category_id is None or subcategory_id is None:
-            self._definition = None
-            self._configure_file_navigator()
+            self._origin_display.reset()
+            self._set_selection_area_empty()
         else:
             definition = self._registry.definition(category_id, subcategory_id)
             self._definition = definition
-            self._configure_file_navigator(definition)
+            self._origin_display.show_origins()  # show origin cards
+            self._set_selection_area_empty()  # right panel stays empty until origin chosen
         self._refresh_primary_action()
 
-    def _configure_file_navigator(
-        self,
-        definition: ImportSubcategoryDefinition | None = None,
-    ) -> None:
-        if definition is None or definition.source_structure == SourceStructure.COMPOUND:
-            self._file_navigator.set_accepted_formats(())
-            self._file_navigator.setEnabled(False)
-            return
+    def _on_origin_selected(self, origin: ImportOrigin | None) -> None:
+        self._origin = origin
+        self._source = None
 
-        if definition.source_structure == SourceStructure.FILE:
-            self._file_navigator.set_selection_mode(FileSelectionMode.FILE)
-            self._file_navigator.set_accepted_formats(definition.accepted_formats)
-        elif definition.source_structure == SourceStructure.FILES:
-            self._file_navigator.set_selection_mode(FileSelectionMode.FILES)
-            self._file_navigator.set_accepted_formats(definition.accepted_formats)
+        if origin is None or self._definition is None:
+            # Back to SUBCATEGORY_SELECTED state (origin cleared).
+            self._set_selection_area_empty()
+        elif origin == ImportOrigin.FROM_FILE:
+            # ORIGIN_SELECTED / SOURCE_SELECTED: show source panel.
+            self._set_selection_area_source(self._definition)
         else:
-            self._file_navigator.set_selection_mode(FileSelectionMode.DIRECTORY)
-            self._file_navigator.set_accepted_formats(())
-        self._file_navigator.setEnabled(True)
-
-    def _on_file_selection_changed(self, selection: object) -> None:
-        if (
-            self._definition is None
-            or self._definition.source_structure == SourceStructure.COMPOUND
-            or not isinstance(selection, tuple)
-            or not selection
-        ):
-            self._on_source_changed(None)
-            return
-
-        paths = tuple(path for path in selection if isinstance(path, Path))
-        if len(paths) != len(selection):
-            self._on_source_changed(None)
-            return
-
-        self._on_source_changed(
-            ImportSource(
-                origin=ImportOrigin.FROM_FILE,
-                structure=self._definition.source_structure,
-                paths=paths,
-            )
-        )
+            # Other origins not yet implemented: keep right panel empty.
+            self._set_selection_area_empty()
+        self._refresh_primary_action()
 
     def _on_source_changed(self, source: ImportSource | None) -> None:
         self._source = source
@@ -426,6 +449,11 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
                 "import_dialog.validation.no_category",
                 "Select a category and a subcategory.",
             )
+        if self._origin is None:
+            return self._tr(
+                "import_dialog.validation.select_origin",
+                "Select the data origin.",
+            )
         if self._source is None:
             return self._tr(
                 "import_dialog.validation.no_source",
@@ -436,7 +464,12 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
     # ----- Request --------------------------------------------------
 
     def _build_request(self) -> ImportRequest | None:
-        if self._category_id is None or self._subcategory_id is None or self._source is None:
+        if (
+            self._category_id is None
+            or self._subcategory_id is None
+            or self._origin is None
+            or self._source is None
+        ):
             return None
         return ImportRequest(
             context=ImportContext(
@@ -459,14 +492,15 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
 
     def retranslate_ui(self) -> None:
         previous_source = self._source
+        previous_origin = self._origin
         super().retranslate_ui()
         self.setWindowTitle(self._tr("import_dialog.title", "Import"))
         if self._tree is not None:
             self._tree.retranslate_ui()
-        if self._origin_selector is not None:
-            self._origin_selector.retranslate_ui()
-        if self._file_navigator is not None:
-            self._file_navigator.retranslate_ui()
+        if self._origin_display is not None:
+            self._origin_display.retranslate_ui()
+        if self._source_panel is not None:
+            self._source_panel.retranslate_ui()
         self._category_filter.setPlaceholderText(
             self._tr("import_dialog.tree.filter_placeholder", "Filter categories")
         )
@@ -500,6 +534,8 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         )
         if previous_source is not None and self._source is None:
             self._source = previous_source
+        if previous_origin is not None and self._origin is None:
+            self._origin = previous_origin
         if self._primary_button is not None:
             self.set_primary_action(
                 self._tr("import_dialog.actions.import", "Import"),

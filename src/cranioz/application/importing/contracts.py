@@ -44,6 +44,10 @@ class ImportOrigin(StrEnum):
     """Where the import source comes from."""
 
     FROM_FILE = "from_file"
+    FROM_PROJECT = "from_project"
+    FROM_LIBRARY = "from_library"
+    ONLINE = "online"
+    GENERATED = "generated"
 
 
 class SourceStructure(StrEnum):

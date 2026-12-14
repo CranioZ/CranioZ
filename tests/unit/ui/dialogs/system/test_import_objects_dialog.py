@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QIcon
-from PySide6.QtWidgets import QDialog, QFrame, QHBoxLayout, QSplitter
+from PySide6.QtWidgets import QDialog, QFrame, QHBoxLayout, QSplitter, QVBoxLayout
 
 from cranioz.application.importing.contracts import (
     CategoryId,
@@ -23,9 +23,8 @@ from cranioz.application.importing.contracts import (
 from cranioz.application.importing.registry import ImportRegistry
 from cranioz.infrastructure.i18n.translation_service import IdentityTranslationService
 from cranioz.ui.dialogs.system.import_objects_dialog import ImportObjectsDialog
-from cranioz.ui.dialogs.system.import_origin_selector import ImportOriginSelector
+from cranioz.ui.dialogs.system.import_origin_display import ImportOriginDisplay
 from cranioz.ui.icons.svg import default_svg_icons_root
-from cranioz.ui.widgets.files import FileNavigator, FileSelectionMode
 
 _PROJECT_ID = ProjectId("project-1")
 
@@ -45,6 +44,14 @@ def _select(tree, category: str, subcategory: str) -> None:
     raise AssertionError(f"{category}.{subcategory} not found")
 
 
+def _click_origin(dialog: ImportObjectsDialog, origin: ImportOrigin) -> None:
+    """Clicks an origin card by ImportOrigin enum."""
+    card = dialog._origin_display._cards.get(origin)
+    if card is None:
+        raise AssertionError(f"origin card for {origin} not found")
+    card.click()
+
+
 @pytest.fixture
 def dialog(qtbot, fake_registry: ImportRegistry, icon_provider) -> ImportObjectsDialog:
     widget = ImportObjectsDialog(
@@ -60,7 +67,6 @@ def dialog(qtbot, fake_registry: ImportRegistry, icon_provider) -> ImportObjects
 def test_primary_action_disabled_initially(dialog: ImportObjectsDialog) -> None:
     assert dialog.primary_button is not None
     assert not dialog.primary_button.isEnabled()
-    assert not dialog._file_navigator.isEnabled()
 
 
 def test_dialog_uses_configured_size_and_add_icon(dialog: ImportObjectsDialog) -> None:
@@ -70,7 +76,7 @@ def test_dialog_uses_configured_size_and_add_icon(dialog: ImportObjectsDialog) -
     assert dialog.windowIcon().pixmap(12, 12).toImage() == add_icon.pixmap(12, 12).toImage()
 
 
-def test_content_uses_three_resizable_regions(dialog: ImportObjectsDialog) -> None:
+def test_content_uses_two_resizable_regions(dialog: ImportObjectsDialog) -> None:
     content = dialog.content_widget()
     assert content is not None
     assert isinstance(content, QSplitter)
@@ -79,32 +85,32 @@ def test_content_uses_three_resizable_regions(dialog: ImportObjectsDialog) -> No
     assert content.handleWidth() == 4
     assert not content.childrenCollapsible()
 
-    left_splitter = content.widget(0)
-    assert isinstance(left_splitter, QSplitter)
-    assert left_splitter is dialog._left_splitter
-    assert left_splitter.orientation() == Qt.Orientation.Vertical
-    assert left_splitter.handleWidth() == 4
-    assert not left_splitter.childrenCollapsible()
+    # Left panel: category tree + origin panel (fixed height).
+    category_panel = content.widget(0)
+    assert isinstance(category_panel, QFrame)
+    assert category_panel is dialog._category_panel
+    assert category_panel.property("class") == "import_dialog_region"
 
-    assert left_splitter.widget(0) is dialog._category_panel
-    assert left_splitter.widget(1) is dialog._origin_panel
-    assert content.widget(1) is dialog._source_region
-    assert dialog._source_region.layout().itemAt(0).widget() is dialog._file_navigator
-    assert isinstance(dialog._file_navigator, FileNavigator)
+    # Right panel: selection area.
+    selection_area = content.widget(1)
+    assert isinstance(selection_area, QFrame)
+    assert selection_area is dialog._selection_area
+    assert selection_area.property("class") == "import_dialog_region"
 
-    regions = (
-        dialog._category_panel,
-        dialog._origin_panel,
-        dialog._source_region,
-    )
-    assert all(isinstance(region, QFrame) for region in regions)
-    assert all(region.property("class") == "import_dialog_region" for region in regions)
-    assert dialog._category_panel.layout().itemAt(0).widget() is dialog._category_toolbar
-    assert dialog._category_panel.layout().itemAt(1).widget() is dialog._tree
-    assert isinstance(
-        dialog._origin_panel.layout().itemAt(0).widget(),
-        ImportOriginSelector,
-    )
+    regions = (dialog._category_panel, dialog._selection_area)
+    assert all(isinstance(r, QFrame) for r in regions)
+    assert all(r.property("class") == "import_dialog_region" for r in regions)
+
+    # Left panel layout: toolbar, tree, origin panel.
+    left_layout = category_panel.layout()
+    assert isinstance(left_layout, QVBoxLayout)
+    assert left_layout.itemAt(0).widget() is dialog._category_toolbar
+    assert left_layout.itemAt(1).widget() is dialog._tree
+    assert left_layout.itemAt(2).widget() is dialog._origin_display
+
+    # Origin display is present and fixed height.
+    assert isinstance(dialog._origin_display, ImportOriginDisplay)
+    assert dialog._origin_display.height() > 0
 
 
 def test_category_toolbar_uses_import_object_icons(
@@ -194,49 +200,70 @@ def test_validation_reason_without_selection(dialog: ImportObjectsDialog) -> Non
     assert "categoria" in reason.lower() or "category" in reason.lower()
 
 
-def test_selecting_category_keeps_primary_disabled_without_source(
+def test_validation_reason_without_origin(dialog: ImportObjectsDialog) -> None:
+    _select(dialog._tree, "scans", "arches")
+    assert dialog._category_id == CategoryId("scans")
+    assert dialog._subcategory_id == SubcategoryId("arches")
+    # Origin not yet selected -> validation should ask for origin.
+    reason = dialog._validation_reason()
+    assert reason is not None
+    assert "origem" in reason.lower() or "origin" in reason.lower()
+
+
+def test_selecting_category_shows_origins_in_left_panel(
     dialog: ImportObjectsDialog,
 ) -> None:
     _select(dialog._tree, "scans", "arches")
     assert dialog._category_id == CategoryId("scans")
     assert dialog._subcategory_id == SubcategoryId("arches")
+    assert dialog._origin_display is not None
+    # Origin cards container should be visible.
+    assert not dialog._origin_display._cards_container.isHidden()
+
+
+def test_selecting_origin_shows_source_panel(dialog: ImportObjectsDialog) -> None:
+    _select(dialog._tree, "scans", "arches")
+    _click_origin(dialog, ImportOrigin.FROM_FILE)
+
+    assert dialog._origin == ImportOrigin.FROM_FILE
+    # Source panel should be visible in the right selection area.
+    assert not dialog._source_panel.isHidden()
     assert dialog.primary_button is not None
-    assert not dialog.primary_button.isEnabled()
-    assert "fonte" in dialog._validation_reason().lower() or (
-        "source" in dialog._validation_reason().lower()
+    assert not dialog.primary_button.isEnabled()  # source not yet selected
+
+
+def test_selecting_source_enables_primary_action(
+    dialog: ImportObjectsDialog,
+) -> None:
+    _select(dialog._tree, "scans", "arches")
+    _click_origin(dialog, ImportOrigin.FROM_FILE)
+    dialog._source_panel.source_changed.emit(
+        ImportSource(
+            origin=ImportOrigin.FROM_FILE,
+            structure=SourceStructure.FILE,
+            paths=(Path("arch.stl"),),
+        )
     )
 
-
-def test_selecting_category_configures_file_navigator(
-    dialog: ImportObjectsDialog,
-) -> None:
-    _select(dialog._tree, "scans", "arches")
-
-    assert dialog._file_navigator.isEnabled()
-    assert dialog._file_navigator.selection_mode is FileSelectionMode.FILE
-    assert dialog._file_navigator.accepted_formats() == ("stl", "ply")
-
-
-def test_selecting_directory_source_configures_directory_mode(
-    dialog: ImportObjectsDialog,
-) -> None:
-    _select(dialog._tree, "volume", "dicom")
-
-    assert dialog._file_navigator.isEnabled()
-    assert dialog._file_navigator.selection_mode is FileSelectionMode.DIRECTORY
-    assert dialog._file_navigator.accepted_formats() == ()
-
-
-def test_clearing_navigator_selection_disables_primary_action(
-    dialog: ImportObjectsDialog,
-) -> None:
-    _select(dialog._tree, "scans", "arches")
-    dialog._file_navigator.selection_changed.emit((Path("arch.stl"),))
     assert dialog.primary_button is not None
     assert dialog.primary_button.isEnabled()
 
-    dialog._file_navigator.selection_changed.emit(())
 
+def test_clearing_source_selection_disables_primary_action(
+    dialog: ImportObjectsDialog,
+) -> None:
+    _select(dialog._tree, "scans", "arches")
+    _click_origin(dialog, ImportOrigin.FROM_FILE)
+    dialog._source_panel.source_changed.emit(
+        ImportSource(
+            origin=ImportOrigin.FROM_FILE,
+            structure=SourceStructure.FILE,
+            paths=(Path("arch.stl"),),
+        )
+    )
+    assert dialog.primary_button.isEnabled()
+
+    dialog._source_panel.source_changed.emit(None)
     assert dialog._source is None
     assert not dialog.primary_button.isEnabled()
 
@@ -245,6 +272,7 @@ def test_build_request_without_source_returns_none(
     dialog: ImportObjectsDialog,
 ) -> None:
     _select(dialog._tree, "scans", "arches")
+    _click_origin(dialog, ImportOrigin.FROM_FILE)
     assert dialog._build_request() is None
 
 
@@ -252,8 +280,15 @@ def test_build_request_produces_immutable_request(
     dialog: ImportObjectsDialog,
 ) -> None:
     _select(dialog._tree, "scans", "arches")
+    _click_origin(dialog, ImportOrigin.FROM_FILE)
     source_path = Path("arch.stl")
-    dialog._file_navigator.selection_changed.emit((source_path,))
+    dialog._source_panel.source_changed.emit(
+        ImportSource(
+            origin=ImportOrigin.FROM_FILE,
+            structure=SourceStructure.FILE,
+            paths=(source_path,),
+        )
+    )
 
     assert dialog.primary_button is not None
     assert dialog.primary_button.isEnabled()
@@ -284,7 +319,14 @@ def test_accept_returns_request(qtbot, fake_registry: ImportRegistry) -> None:
     )
     qtbot.addWidget(dialog)
     _select(dialog._tree, "scans", "arches")
-    dialog._file_navigator.selection_changed.emit((Path("arch.stl"),))
+    _click_origin(dialog, ImportOrigin.FROM_FILE)
+    dialog._source_panel.source_changed.emit(
+        ImportSource(
+            origin=ImportOrigin.FROM_FILE,
+            structure=SourceStructure.FILE,
+            paths=(Path("arch.stl"),),
+        )
+    )
     dialog.primary_button.click()
     assert dialog.result() == QDialog.DialogCode.Accepted
     request = dialog.request()
@@ -308,7 +350,14 @@ def test_retranslate_preserves_selection(
     dialog: ImportObjectsDialog,
 ) -> None:
     _select(dialog._tree, "scans", "arches")
-    dialog._file_navigator.selection_changed.emit((Path("arch.stl"),))
+    _click_origin(dialog, ImportOrigin.FROM_FILE)
+    dialog._source_panel.source_changed.emit(
+        ImportSource(
+            origin=ImportOrigin.FROM_FILE,
+            structure=SourceStructure.FILE,
+            paths=(Path("arch.stl"),),
+        )
+    )
     assert dialog.primary_button is not None
     assert dialog.primary_button.isEnabled()
 
