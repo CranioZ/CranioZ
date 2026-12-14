@@ -52,13 +52,13 @@
     "compound_unsupported": { "message": "Estrutura composta ainda não suportada.", "description": "Painel: estrutura composta." }
   },
   "validation": {
-    "no_category": { "message": "Selecione uma categoria e subcategoria.", "description": "Validação: categoria/subcategoria em falta." },
-    "no_source": { "message": "Selecione a fonte dos dados.", "description": "Validação: fonte em falta." },
+    "no_category": { "message": "Selecione uma categoria ", "description": "Validação: categoria/subcategoria em falta." },
+    "no_source": { "message": "Fonte dos dados.", "description": "Validação: fonte em falta." },
     "select_origin": { "message": "Selecione a origem dos dados.", "description": "Validação: origem em falta." }
   },
   "origin": {
-    "no_subcategory": { "message": "Selecione uma subcategoria para escolher a origem dos dados.", "description": "Painel de origem: nenhuma subcategoria selecionada." },
+    "no_subcategory": { "message": "Origem dos dados.", "description": "Painel de origem: nenhuma subcategoria selecionada." },
     "no_subcategory_detail": { "message": "Escolha uma subcategoria na árvore acima para ver as origens disponíveis.", "description": "Painel de origem: texto de dica quando nenhuma subcategoria selecionada." },
-    "select_origin": { "message": "Escolha de onde importar:", "description": "Painel de origem: título da seção." }
+    "select_origin": { "message": "Fonte:", "description": "Painel de origem: título da seção." }
   }
 }
