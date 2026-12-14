@@ -24,6 +24,7 @@ the primary action only when all four inputs are present.
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QIcon
@@ -48,6 +49,7 @@ from cranioz.application.importing.contracts import (
     ImportRequest,
     ImportSource,
     ProjectId,
+    SourceStructure,
     SubcategoryId,
 )
 from cranioz.application.importing.definitions.model import ImportSubcategoryDefinition
@@ -56,11 +58,11 @@ from cranioz.infrastructure.i18n.translation_service import TranslationService
 from cranioz.ui.dialogs.base.base_dialog import BaseDialog
 from cranioz.ui.dialogs.system.import_category_tree import ImportCategoryTree
 from cranioz.ui.dialogs.system.import_origin_display import ImportOriginDisplay
-from cranioz.ui.dialogs.system.import_source_panel import ImportSourcePanel
 from cranioz.ui.icons.catalog import svg_icon_path
 from cranioz.ui.icons.provider import IconProvider
 from cranioz.ui.icons.state import IconState
 from cranioz.ui.icons.svg import default_svg_icons_root
+from cranioz.ui.widgets.files import FileNavigator, FileSelectionMode
 
 _TOOL_ICON_SIZE = QSize(12, 12)
 _REGION_SPLITTER_HANDLE_WIDTH = 4
@@ -115,9 +117,8 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         )
         self._origin_display.setFixedHeight(_ORIGIN_PANEL_HEIGHT)
 
-        self._source_panel = ImportSourcePanel(
-            translation_service=translation_service,
-        )
+        self._file_navigator = FileNavigator()
+        self._file_navigator.setEnabled(False)
 
         self.set_content(self._build_content())
         self.add_cancel_action()
@@ -128,7 +129,7 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
 
         self._tree.selection_changed.connect(self._on_selection_changed)
         self._origin_display.origin_selected.connect(self._on_origin_selected)
-        self._source_panel.source_changed.connect(self._on_source_changed)
+        self._file_navigator.selection_changed.connect(self._on_file_selection_changed)
 
     # ----- Layout ---------------------------------------------------
 
@@ -361,7 +362,7 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
     def _set_selection_area_empty(self) -> None:
         """Show empty state: no category/subcategory selected."""
         self._clear_selection_area()
-        self._source_panel.hide()
+        self._file_navigator.hide()
 
         empty_label = QLabel(
             self._tr(
@@ -377,12 +378,12 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         self._selection_area_layout.addStretch(1)
 
     def _set_selection_area_source(self, definition: ImportSubcategoryDefinition) -> None:
-        """Show source panel: origin selected, ready for source selection."""
+        """Show file navigator: origin selected, ready for source selection."""
         self._clear_selection_area()
 
-        self._source_panel.set_definition(definition)
-        self._source_panel.show()
-        self._selection_area_layout.addWidget(self._source_panel, 1)
+        self._configure_file_navigator(definition)
+        self._file_navigator.show()
+        self._selection_area_layout.addWidget(self._file_navigator, 1)
 
     def _clear_selection_area(self) -> None:
         while self._selection_area_layout.count():
@@ -393,6 +394,49 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
             if widget is not None:
                 widget.setParent(None)
                 widget.deleteLater()
+
+    def _configure_file_navigator(
+        self,
+        definition: ImportSubcategoryDefinition | None = None,
+    ) -> None:
+        if definition is None or definition.source_structure == SourceStructure.COMPOUND:
+            self._file_navigator.set_accepted_formats(())
+            self._file_navigator.setEnabled(False)
+            return
+
+        if definition.source_structure == SourceStructure.FILE:
+            self._file_navigator.set_selection_mode(FileSelectionMode.FILE)
+            self._file_navigator.set_accepted_formats(definition.accepted_formats)
+        elif definition.source_structure == SourceStructure.FILES:
+            self._file_navigator.set_selection_mode(FileSelectionMode.FILES)
+            self._file_navigator.set_accepted_formats(definition.accepted_formats)
+        else:
+            self._file_navigator.set_selection_mode(FileSelectionMode.DIRECTORY)
+            self._file_navigator.set_accepted_formats(())
+        self._file_navigator.setEnabled(True)
+
+    def _on_file_selection_changed(self, selection: object) -> None:
+        if (
+            self._definition is None
+            or self._definition.source_structure == SourceStructure.COMPOUND
+            or not isinstance(selection, tuple)
+            or not selection
+        ):
+            self._on_source_changed(None)
+            return
+
+        paths = tuple(path for path in selection if isinstance(path, Path))
+        if len(paths) != len(selection):
+            self._on_source_changed(None)
+            return
+
+        self._on_source_changed(
+            ImportSource(
+                origin=ImportOrigin.FROM_FILE,
+                structure=self._definition.source_structure,
+                paths=paths,
+            )
+        )
 
     # ----- Events ---------------------------------------------------
 
@@ -499,8 +543,8 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
             self._tree.retranslate_ui()
         if self._origin_display is not None:
             self._origin_display.retranslate_ui()
-        if self._source_panel is not None:
-            self._source_panel.retranslate_ui()
+        if self._file_navigator is not None:
+            self._file_navigator.retranslate_ui()
         self._category_filter.setPlaceholderText(
             self._tr("import_dialog.tree.filter_placeholder", "Filter categories")
         )

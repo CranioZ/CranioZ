@@ -227,7 +227,7 @@ def test_selecting_origin_shows_source_panel(dialog: ImportObjectsDialog) -> Non
 
     assert dialog._origin == ImportOrigin.FROM_FILE
     # Source panel should be visible in the right selection area.
-    assert not dialog._source_panel.isHidden()
+    assert not dialog._file_navigator.isHidden()
     assert dialog.primary_button is not None
     assert not dialog.primary_button.isEnabled()  # source not yet selected
 
@@ -237,13 +237,7 @@ def test_selecting_source_enables_primary_action(
 ) -> None:
     _select(dialog._tree, "scans", "arches")
     _click_origin(dialog, ImportOrigin.FROM_FILE)
-    dialog._source_panel.source_changed.emit(
-        ImportSource(
-            origin=ImportOrigin.FROM_FILE,
-            structure=SourceStructure.FILE,
-            paths=(Path("arch.stl"),),
-        )
-    )
+    dialog._file_navigator.selection_changed.emit((Path("arch.stl"),))
 
     assert dialog.primary_button is not None
     assert dialog.primary_button.isEnabled()
@@ -254,16 +248,10 @@ def test_clearing_source_selection_disables_primary_action(
 ) -> None:
     _select(dialog._tree, "scans", "arches")
     _click_origin(dialog, ImportOrigin.FROM_FILE)
-    dialog._source_panel.source_changed.emit(
-        ImportSource(
-            origin=ImportOrigin.FROM_FILE,
-            structure=SourceStructure.FILE,
-            paths=(Path("arch.stl"),),
-        )
-    )
+    dialog._file_navigator.selection_changed.emit((Path("arch.stl"),))
     assert dialog.primary_button.isEnabled()
 
-    dialog._source_panel.source_changed.emit(None)
+    dialog._file_navigator.selection_changed.emit(())
     assert dialog._source is None
     assert not dialog.primary_button.isEnabled()
 
@@ -282,13 +270,7 @@ def test_build_request_produces_immutable_request(
     _select(dialog._tree, "scans", "arches")
     _click_origin(dialog, ImportOrigin.FROM_FILE)
     source_path = Path("arch.stl")
-    dialog._source_panel.source_changed.emit(
-        ImportSource(
-            origin=ImportOrigin.FROM_FILE,
-            structure=SourceStructure.FILE,
-            paths=(source_path,),
-        )
-    )
+    dialog._file_navigator.selection_changed.emit((source_path,))
 
     assert dialog.primary_button is not None
     assert dialog.primary_button.isEnabled()
@@ -320,13 +302,7 @@ def test_accept_returns_request(qtbot, fake_registry: ImportRegistry) -> None:
     qtbot.addWidget(dialog)
     _select(dialog._tree, "scans", "arches")
     _click_origin(dialog, ImportOrigin.FROM_FILE)
-    dialog._source_panel.source_changed.emit(
-        ImportSource(
-            origin=ImportOrigin.FROM_FILE,
-            structure=SourceStructure.FILE,
-            paths=(Path("arch.stl"),),
-        )
-    )
+    dialog._file_navigator.selection_changed.emit((Path("arch.stl"),))
     dialog.primary_button.click()
     assert dialog.result() == QDialog.DialogCode.Accepted
     request = dialog.request()
@@ -351,13 +327,7 @@ def test_retranslate_preserves_selection(
 ) -> None:
     _select(dialog._tree, "scans", "arches")
     _click_origin(dialog, ImportOrigin.FROM_FILE)
-    dialog._source_panel.source_changed.emit(
-        ImportSource(
-            origin=ImportOrigin.FROM_FILE,
-            structure=SourceStructure.FILE,
-            paths=(Path("arch.stl"),),
-        )
-    )
+    dialog._file_navigator.selection_changed.emit((Path("arch.stl"),))
     assert dialog.primary_button is not None
     assert dialog.primary_button.isEnabled()
 

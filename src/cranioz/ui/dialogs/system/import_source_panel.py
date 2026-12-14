@@ -140,7 +140,7 @@ class ImportSourcePanel(QWidget):
         self._empty_label.setText(
             self._tr(
                 "import_dialog.source.no_selection",
-                "Selecione uma categoria e subcategoria para escolher a origem dos dados.",
+                "Fonte dos dados.",
             )
         )
         self._selection_widget.hide()
