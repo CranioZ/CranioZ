@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QWidget
 from cranioz.application.selection.contracts import SelectionServicePort
 from cranioz.domain.geometry.mesh import Mesh
 from cranioz.domain.imaging.volume import Volume
+from cranioz.domain.scene.transform import Transform
 from cranioz.editors.core.editor.base_editor import Editor
 from cranioz.editors.core.editor.editor_context import EditorContext
 from cranioz.editors.core.editor.editor_metadata import VIEWPORT_3D_EDITOR_ID
@@ -40,6 +41,9 @@ class Viewport3DEditor(Editor):
         self._mesh_object_ids: tuple[str, ...] = ()
         self._volume: Volume | None = None
         self._meshes: tuple[Mesh, ...] = ()
+        self._mesh_property_colors: dict[str, str] = {}
+        self._mesh_property_opacities: dict[str, float] = {}
+        self._mesh_property_transforms: dict[str, Transform] = {}
 
     # ----- Lifecycle -------------------------------------------------
 
@@ -111,16 +115,45 @@ class Viewport3DEditor(Editor):
         scene_query: SceneQuery,
     ) -> None:
         resolved = self._resolve_meshes(store, scene_query)
-        object_ids = tuple(object_id for object_id, _ in resolved)
-        meshes = tuple(mesh for _, mesh in resolved)
+
+        # Slice 4B.4.4: honor per-object visibility from StoredObject.
+        # Invisible objects are not passed to the View at all.
+        visible_resolved: list[tuple[str, Mesh]] = []
+        colors: dict[str, str] = {}
+        opacities: dict[str, float] = {}
+        transforms: dict[str, Transform] = {}
+        for object_id, mesh in resolved:
+            record = store.get_record(object_id)
+            if not record.visible:
+                continue
+            visible_resolved.append((object_id, mesh))
+            if record.color is not None:
+                colors[object_id] = record.color
+            if record.opacity != 1.0:
+                opacities[object_id] = record.opacity
+            transform = scene_query.get_transform(object_id)
+            if transform is not None and not transform.is_identity():
+                transforms[object_id] = transform
+
+        object_ids = tuple(object_id for object_id, _ in visible_resolved)
+        meshes = tuple(mesh for _, mesh in visible_resolved)
         if (
             object_ids == self._mesh_object_ids
             and len(meshes) == len(self._meshes)
             and all(mesh is cached for mesh, cached in zip(meshes, self._meshes, strict=True))
+            and self._mesh_property_colors == colors
+            and self._mesh_property_opacities == opacities
+            and self._mesh_property_transforms == transforms
         ):
             return
         try:
-            self._viewport.set_meshes(meshes, object_ids=object_ids)
+            self._viewport.set_meshes(
+                meshes,
+                object_ids=object_ids,
+                colors=colors or None,
+                opacities=opacities or None,
+                transforms=transforms or None,
+            )
         except RuntimeError:
             _logger.warning(
                 "VTK is not available; Viewport3DEditor cannot render %d meshes",
@@ -129,6 +162,9 @@ class Viewport3DEditor(Editor):
             return
         self._mesh_object_ids = object_ids
         self._meshes = meshes
+        self._mesh_property_colors = colors
+        self._mesh_property_opacities = opacities
+        self._mesh_property_transforms = transforms
 
     @staticmethod
     def _resolve_first_volume(

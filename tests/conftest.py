@@ -148,12 +148,16 @@ class _FakeActor:
 
     def __init__(self) -> None:
         self._property = _FakeProperty()
+        self._user_transform: object | None = None
 
     def GetProperty(self) -> _FakeProperty:  # noqa: N802 - VTK naming
         return self._property
 
     def GetBounds(self) -> tuple[float, ...]:  # noqa: N802 - VTK naming
         return (0.0, 1.0, 0.0, 1.0, 0.0, 1.0)
+
+    def SetUserTransform(self, transform: object) -> None:  # noqa: N802 - VTK naming
+        self._user_transform = transform
 
 
 class _FakeViewPropsCollection:
