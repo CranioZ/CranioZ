@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtWidgets import QWidget
 
+from cranioz.application.selection.contracts import SelectionServicePort
 from cranioz.domain.geometry.mesh import Mesh
 from cranioz.domain.imaging.volume import Volume
 from cranioz.editors.core.editor.base_editor import Editor
@@ -81,7 +82,8 @@ class Viewport3DEditor(Editor):
         store: DomainObjectStore,
         scene_query: SceneQuery,
     ) -> None:
-        resolved = self._resolve_first_volume(store, scene_query)
+        selection_service = self._context.selection_service if self._context else None
+        resolved = self._resolve_first_volume(store, scene_query, selection_service)
         if resolved is None:
             if self._volume is not None:
                 self._viewport.clear_volume()
@@ -132,7 +134,23 @@ class Viewport3DEditor(Editor):
     def _resolve_first_volume(
         store: DomainObjectStore,
         scene_query: SceneQuery,
+        selection_service: SelectionServicePort | None = None,
     ) -> tuple[str, Volume] | None:
+        """Return the selected Volume, or fall back to the first one.
+
+        Selection (Application/UI concern) lives in the
+        ``SelectionServicePort`` (Slice 4B.4.3). When a selection exists
+        and it resolves to a Volume in the store, that Volume is used.
+        Otherwise the Editor falls back to the first Volume in
+        ``scene_query.list_objects()`` (pre-4B.4.3 behavior).
+        """
+        if selection_service is not None:
+            selected_id = selection_service.selected_object_id
+            if selected_id is not None and store.contains(selected_id):
+                candidate = store.get(selected_id)
+                if isinstance(candidate, Volume):
+                    return selected_id, candidate
+
         for object_id in scene_query.list_objects():
             if not store.contains(object_id):
                 continue

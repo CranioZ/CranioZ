@@ -86,6 +86,8 @@ from cranioz.application.importing.contracts import (
 )
 from cranioz.application.importing.registry import ImportRegistry
 from cranioz.application.project.context import ProjectContext
+from cranioz.application.selection.contracts import SelectionServicePort
+from cranioz.application.selection.service import WorkspaceSelectionService
 from cranioz.editors.core.editor.base_editor import Editor
 from cranioz.editors.core.editor.editor_catalog import EditorCatalog
 from cranioz.editors.core.editor.editor_context import EditorContext
@@ -168,6 +170,7 @@ class Workspace(QWidget):
         editor_context_extras: dict[str, Any] | None = None,
         import_registry: ImportRegistry | None = None,
         import_service: ImportServicePort | None = None,
+        selection_service: SelectionServicePort | None = None,
         debug_colors: bool = False,
         parent: QWidget | None = None,
     ) -> None:
@@ -198,6 +201,7 @@ class Workspace(QWidget):
         self._editor_context_extras = dict(editor_context_extras or {})
         self._import_registry = import_registry
         self._import_service = import_service
+        self._selection_service = selection_service or WorkspaceSelectionService()
         self._debug_colors = debug_colors
 
         self._init_layout_and_overlays()
@@ -257,6 +261,10 @@ class Workspace(QWidget):
     def telemetry(self) -> TelemetrySink | None:
         return self._telemetry
 
+    def selection_service(self) -> SelectionServicePort:
+        """Return the workspace-scoped selection service."""
+        return self._selection_service
+
     def load_spec(self, spec: ModuleUISpec) -> None:
         """Materialize a ModuleUISpec atomically."""
         new_result = self._layout_builder.build(
@@ -275,6 +283,7 @@ class Workspace(QWidget):
                 "tool_registry": self._tool_registry,
                 "import_registry": self._import_registry,
                 "import_service": self._import_service,
+                "selection_service": self._selection_service,
                 "project_id": ImportProjectId(self._project_context.project_id.value),
             },
         )
@@ -580,6 +589,7 @@ class Workspace(QWidget):
             tool_registry=self._tool_registry,
             import_registry=self._import_registry,
             import_service=self._import_service,
+            selection_service=self._selection_service,
             project_id=ImportProjectId(self._project_context.project_id.value),
             domain_object_store=self._domain_object_store,
             scene_query=self._scene_query,

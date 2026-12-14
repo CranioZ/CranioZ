@@ -57,6 +57,8 @@ from cranioz.application.scene.handlers.scene_handlers import (
     SetObjectLockHandler,
     SetObjectVisibilityHandler,
 )
+from cranioz.application.selection.contracts import SelectionServicePort
+from cranioz.application.selection.service import WorkspaceSelectionService
 from cranioz.application.tasks.base import CancelToken
 from cranioz.domain.project.project_id import ProjectId
 from cranioz.domain.scene.scene import Scene
@@ -304,6 +306,7 @@ class MainWindow(QMainWindow):
         self._flow_catalog = flow_catalog
         self._import_registry = import_registry
         self._import_service: ImportApplicationService | None = None
+        self._selection_service: SelectionServicePort | None = None
         self._configure_scene_services(
             scene_provider,
             scene_persistence,
@@ -602,7 +605,10 @@ class MainWindow(QMainWindow):
             # Build the per-project import service before the Workspace so
             # the Workspace can inject it into every EditorContext.
             self._build_import_service()
-            workspace = self._create_workspace(context)
+            # Create the per-workspace selection service before the Workspace
+            # so the Workspace can inject it into every EditorContext.
+            self._selection_service = WorkspaceSelectionService()
+            workspace = self._create_workspace(context, self._selection_service)
         except Exception as exc:
             _logger.exception("Workspace creation failed for project %s; rolling back", project_id)
             QMessageBox.critical(
@@ -633,7 +639,9 @@ class MainWindow(QMainWindow):
             flow_id,
         )
 
-    def _create_workspace(self, context: ProjectContext) -> Workspace:
+    def _create_workspace(
+        self, context: ProjectContext, selection_service: SelectionServicePort
+    ) -> Workspace:
         scene_query = None
         if self._scene_provider is not None:
             scene = self._scene_provider.get_scene()
@@ -655,6 +663,7 @@ class MainWindow(QMainWindow):
             editor_context_extras=self._editor_context_extras,
             import_registry=self._import_registry,
             import_service=self._import_service,
+            selection_service=selection_service,
         )
 
         home_segment = HomeSegment(self._icon_provider)
@@ -945,6 +954,7 @@ class MainWindow(QMainWindow):
         # discarded so no stale dispatch can reach them.
         self._unregister_object_handlers()
         self._import_service = None
+        self._selection_service = None
         if self._workspace_module_controller is not None:
             self._workspace_module_controller.dispose()
             self._workspace_module_controller = None
