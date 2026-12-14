@@ -1,0 +1,629 @@
+"""File-system navigation and selection widget.
+
+``FileNavigator`` is presentation-only. It navigates directories, filters
+entries and reports the user's path selection; it does not interpret file
+contents or know about import domains.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from enum import StrEnum
+from pathlib import Path
+
+from PySide6.QtCore import (
+    QDir,
+    QEvent,
+    QFileInfo,
+    QLocale,
+    QModelIndex,
+    QSize,
+    QSortFilterProxyModel,
+    QStandardPaths,
+    QStorageInfo,
+    Qt,
+    Signal,
+)
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QFileIconProvider,
+    QFileSystemModel,
+    QHBoxLayout,
+    QHeaderView,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QSplitter,
+    QStyle,
+    QTableView,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+_PATH_ROLE = Qt.ItemDataRole.UserRole
+_MAX_RECENT_DIRECTORIES = 8
+_SUMMARY_ITEM_HEIGHT = 44
+
+
+class FileSelectionMode(StrEnum):
+    """The kind of file-system entry accepted by the navigator."""
+
+    FILE = "file"
+    FILES = "files"
+    DIRECTORY = "directory"
+
+
+class _FileSystemFilterProxyModel(QSortFilterProxyModel):
+    """Filter file names by search text while keeping directories visible."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._query = ""
+        self.setDynamicSortFilter(True)
+        self.setSortCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+
+    def set_query(self, query: str) -> None:
+        normalized = query.strip().casefold()
+        if normalized == self._query:
+            return
+        self._query = normalized
+        self.invalidateFilter()
+
+    def filterAcceptsRow(
+        self,
+        source_row: int,
+        source_parent: QModelIndex,
+    ) -> bool:
+        model = self.sourceModel()
+        if not isinstance(model, QFileSystemModel):
+            return True
+
+        index = model.index(source_row, 0, source_parent)
+        if model.isDir(index):
+            return True
+        if not self._query:
+            return True
+        return self._query in model.fileName(index).casefold()
+
+
+class FileNavigator(QWidget):
+    """Navigate and select files or directories from the local file system.
+
+    The widget emits absolute ``Path`` values through ``selection_changed``.
+    In directory mode, the current directory becomes the selection after an
+    explicit navigation. Programmatic initialisation through
+    ``set_start_directory`` does not select a source.
+    """
+
+    selection_changed = Signal(object)  # tuple[Path, ...]
+    current_directory_changed = Signal(object)  # Path
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+
+        self._selection_mode = FileSelectionMode.FILE
+        self._current_directory: Path | None = None
+        self._history: list[Path] = []
+        self._history_index = -1
+        self._bookmarks: tuple[Path, ...] = ()
+        self._recent_directories: tuple[Path, ...] = ()
+        self._selected_paths: tuple[Path, ...] = ()
+        self._directory_selection_enabled = False
+
+        self._icon_provider = QFileIconProvider(self)
+        self._file_model = QFileSystemModel(self)
+        self._file_model.setReadOnly(True)
+        self._file_model.setFilter(
+            QDir.Filter.AllDirs | QDir.Filter.Files | QDir.Filter.NoDotAndDotDot
+        )
+        self._file_model.setNameFilterDisables(False)
+
+        self._filter_model = _FileSystemFilterProxyModel(self)
+        self._filter_model.setSourceModel(self._file_model)
+
+        self._setup_ui()
+        self.set_start_directory(self._default_directory())
+
+    # ----- Construction ---------------------------------------------
+
+    def _setup_ui(self) -> None:
+        self.setObjectName("cranioz.file_navigator")
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(2)
+
+        navigation = QWidget(self)
+        navigation.setObjectName("cranioz.file_navigator.navigation")
+        navigation_layout = QHBoxLayout(navigation)
+        navigation_layout.setContentsMargins(0, 0, 0, 0)
+        navigation_layout.setSpacing(2)
+
+        self._back_button = self._make_tool_button(QStyle.StandardPixmap.SP_ArrowBack)
+        self._back_button.clicked.connect(self.go_back)
+        self._forward_button = self._make_tool_button(QStyle.StandardPixmap.SP_ArrowForward)
+        self._forward_button.clicked.connect(self.go_forward)
+        self._up_button = self._make_tool_button(QStyle.StandardPixmap.SP_ArrowUp)
+        self._up_button.clicked.connect(self.go_up)
+        self._refresh_button = self._make_tool_button(QStyle.StandardPixmap.SP_BrowserReload)
+        self._refresh_button.clicked.connect(self.refresh_current_directory)
+        self._bookmark_button = self._make_tool_button(QStyle.StandardPixmap.SP_DialogSaveButton)
+        self._bookmark_button.clicked.connect(self.add_current_directory_bookmark)
+
+        self._path_edit = QLineEdit(navigation)
+        self._path_edit.setObjectName("cranioz.file_navigator.path")
+        self._path_edit.returnPressed.connect(self._on_path_entered)
+
+        self._search_edit = QLineEdit(navigation)
+        self._search_edit.setObjectName("cranioz.file_navigator.search")
+        self._search_edit.setClearButtonEnabled(True)
+        self._search_edit.textChanged.connect(self._filter_model.set_query)
+
+        navigation_layout.addWidget(self._back_button)
+        navigation_layout.addWidget(self._forward_button)
+        navigation_layout.addWidget(self._up_button)
+        navigation_layout.addWidget(self._refresh_button)
+        navigation_layout.addWidget(self._path_edit, 1)
+        navigation_layout.addWidget(self._search_edit)
+        navigation_layout.addWidget(self._bookmark_button)
+        layout.addWidget(navigation)
+
+        self._sidebar = QListWidget(self)
+        self._sidebar.setObjectName("cranioz.file_navigator.sidebar")
+        self._sidebar.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self._sidebar.itemClicked.connect(self._on_sidebar_item_clicked)
+
+        self._file_view = QTableView(self)
+        self._file_view.setObjectName("cranioz.file_navigator.files")
+        self._file_view.setModel(self._filter_model)
+        self._file_view.setAlternatingRowColors(True)
+        self._file_view.setShowGrid(False)
+        self._file_view.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self._file_view.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self._file_view.setSortingEnabled(True)
+        self._file_view.sortByColumn(0, Qt.SortOrder.AscendingOrder)
+        self._file_view.verticalHeader().hide()
+        header = self._file_view.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(3, QHeaderView.ResizeMode.ResizeToContents)
+        self._file_view.setColumnHidden(2, True)
+        self._file_view.activated.connect(self._on_file_activated)
+        selection_model = self._file_view.selectionModel()
+        if selection_model is not None:
+            selection_model.selectionChanged.connect(self._on_file_selection_changed)
+
+        self._splitter = QSplitter(Qt.Orientation.Horizontal, self)
+        self._splitter.setObjectName("cranioz.file_navigator.splitter")
+        self._splitter.setChildrenCollapsible(False)
+        self._splitter.setHandleWidth(4)
+        self._splitter.addWidget(self._sidebar)
+        self._splitter.addWidget(self._file_view)
+        self._splitter.setStretchFactor(0, 1)
+        self._splitter.setStretchFactor(1, 4)
+        self._splitter.setSizes([180, 620])
+        layout.addWidget(self._splitter, 1)
+
+        self._selection_summary = QListWidget(self)
+        self._selection_summary.setObjectName("cranioz.file_navigator.selection_summary")
+        self._selection_summary.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self._selection_summary.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._selection_summary.setMinimumHeight(52)
+        self._selection_summary.setMaximumHeight(84)
+        layout.addWidget(self._selection_summary)
+
+        self.setAccessibleName(self.tr("File navigator"))
+        self._file_view.setAccessibleName(self.tr("Available files"))
+        self._selection_summary.setAccessibleName(self.tr("Selected items"))
+
+        self._rebuild_sidebar()
+        self.retranslate_ui()
+        self._update_navigation_state()
+
+    def _make_tool_button(
+        self,
+        standard_icon: QStyle.StandardPixmap,
+    ) -> QToolButton:
+        button = QToolButton(self)
+        button.setProperty("class", "compact-icon")
+        button.setAutoRaise(True)
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
+        button.setIconSize(QSize(16, 16))
+        button.setIcon(self.style().standardIcon(standard_icon))
+        return button
+
+    # ----- Public configuration -------------------------------------
+
+    @property
+    def selection_mode(self) -> FileSelectionMode:
+        return self._selection_mode
+
+    def set_selection_mode(self, mode: FileSelectionMode) -> None:
+        if not isinstance(mode, FileSelectionMode):
+            raise TypeError("selection mode must be a FileSelectionMode")
+        self._selection_mode = mode
+        self._directory_selection_enabled = False
+        self._file_view.clearSelection()
+
+        if mode is FileSelectionMode.FILES:
+            qt_mode = QAbstractItemView.SelectionMode.ExtendedSelection
+        else:
+            qt_mode = QAbstractItemView.SelectionMode.SingleSelection
+        self._file_view.setSelectionMode(qt_mode)
+        self._refresh_selection()
+
+    def set_accepted_formats(self, formats: Iterable[str]) -> None:
+        normalized = tuple(
+            dict.fromkeys(
+                item.strip().casefold().lstrip(".") for item in formats if item.strip().lstrip(".")
+            )
+        )
+        name_filters = [f"*.{item}" for item in normalized] or ["*"]
+        self._file_model.setNameFilters(name_filters)
+        self._filter_model.invalidateFilter()
+        self._file_view.clearSelection()
+        self._refresh_selection()
+
+    def accepted_formats(self) -> tuple[str, ...]:
+        filters = self._file_model.nameFilters()
+        if filters == ["*"]:
+            return ()
+        return tuple(item.removeprefix("*.") for item in filters)
+
+    def set_start_directory(self, path: Path) -> None:
+        target = self._validated_directory(path)
+        if target is None:
+            return
+        self._history = [target]
+        self._history_index = 0
+        self._directory_selection_enabled = False
+        self._file_view.clearSelection()
+        self._set_current_directory(target)
+        self._rebuild_sidebar()
+        self._refresh_selection()
+        self._update_navigation_state()
+
+    def set_bookmarks(self, paths: Iterable[Path]) -> None:
+        normalized: list[Path] = []
+        for path in paths:
+            target = self._validated_directory(path)
+            if target is not None and target not in normalized:
+                normalized.append(target)
+        self._bookmarks = tuple(normalized)
+        self._rebuild_sidebar()
+
+    def bookmarks(self) -> tuple[Path, ...]:
+        return self._bookmarks
+
+    def recent_directories(self) -> tuple[Path, ...]:
+        return self._recent_directories
+
+    def add_current_directory_bookmark(self) -> bool:
+        current = self._current_directory
+        if current is None or current in self._bookmarks:
+            return False
+        self._bookmarks = (*self._bookmarks, current)
+        self._rebuild_sidebar()
+        return True
+
+    def set_search_text(self, text: str) -> None:
+        self._search_edit.setText(text)
+
+    def search_text(self) -> str:
+        return self._search_edit.text()
+
+    # ----- Public navigation ----------------------------------------
+
+    def current_directory(self) -> Path:
+        if self._current_directory is None:
+            return self._default_directory()
+        return self._current_directory
+
+    def selected_paths(self) -> tuple[Path, ...]:
+        return self._selected_paths
+
+    def navigate_to(self, path: Path) -> None:
+        target = self._validated_directory(path)
+        if target is None:
+            return
+
+        if target != self._current_directory:
+            del self._history[self._history_index + 1 :]
+            self._history.append(target)
+            self._history_index = len(self._history) - 1
+
+        self._set_current_directory(target)
+        self._record_recent(target)
+        if self._selection_mode is FileSelectionMode.DIRECTORY:
+            self._directory_selection_enabled = True
+        self._refresh_selection()
+        self._update_navigation_state()
+
+    def go_back(self) -> None:
+        if self._history_index <= 0:
+            return
+        self._history_index -= 1
+        self._show_history_directory(self._history[self._history_index])
+
+    def go_forward(self) -> None:
+        if self._history_index >= len(self._history) - 1:
+            return
+        self._history_index += 1
+        self._show_history_directory(self._history[self._history_index])
+
+    def go_up(self) -> None:
+        current = self.current_directory()
+        parent = current.parent
+        if parent != current:
+            self.navigate_to(parent)
+
+    def refresh_current_directory(self) -> None:
+        self._set_view_root()
+        self._filter_model.invalidateFilter()
+        self._file_view.viewport().update()
+
+    # ----- Navigation internals -------------------------------------
+
+    def _show_history_directory(self, directory: Path) -> None:
+        self._set_current_directory(directory)
+        self._record_recent(directory)
+        if self._selection_mode is FileSelectionMode.DIRECTORY:
+            self._directory_selection_enabled = True
+        self._refresh_selection()
+        self._update_navigation_state()
+
+    def _set_current_directory(self, directory: Path) -> None:
+        changed = directory != self._current_directory
+        self._current_directory = directory
+        if changed:
+            self._file_view.clearSelection()
+        self._path_edit.setText(str(directory))
+        self._set_view_root()
+        self._search_edit.clear()
+        if changed:
+            self.current_directory_changed.emit(directory)
+
+    def _set_view_root(self) -> None:
+        current = self.current_directory()
+        root = self._file_model.setRootPath(str(current))
+        self._file_view.setRootIndex(self._filter_model.mapFromSource(root))
+
+    def _update_navigation_state(self) -> None:
+        self._back_button.setEnabled(self._history_index > 0)
+        self._forward_button.setEnabled(self._history_index < len(self._history) - 1)
+        current = self.current_directory()
+        self._up_button.setEnabled(current.parent != current)
+
+    def _record_recent(self, directory: Path) -> None:
+        updated = (directory, *(path for path in self._recent_directories if path != directory))
+        self._recent_directories = updated[:_MAX_RECENT_DIRECTORIES]
+        self._rebuild_sidebar()
+
+    def _on_path_entered(self) -> None:
+        text = self._path_edit.text().strip()
+        if text:
+            self.navigate_to(Path(text))
+
+    def _on_file_activated(self, index: QModelIndex) -> None:
+        source_index = self._filter_model.mapToSource(index)
+        if self._file_model.isDir(source_index):
+            self.navigate_to(Path(self._file_model.filePath(source_index)))
+
+    def _on_sidebar_item_clicked(self, item: QListWidgetItem) -> None:
+        raw_path = item.data(_PATH_ROLE)
+        if isinstance(raw_path, str) and raw_path:
+            self.navigate_to(Path(raw_path))
+
+    # ----- Selection ------------------------------------------------
+
+    def _on_file_selection_changed(
+        self,
+        _selected: object = None,
+        _deselected: object = None,
+    ) -> None:
+        if self._selection_mode is FileSelectionMode.DIRECTORY:
+            return
+        self._refresh_selection()
+
+    def _refresh_selection(self) -> None:
+        if self._selection_mode is FileSelectionMode.DIRECTORY:
+            if self._directory_selection_enabled:
+                selection = (self.current_directory(),)
+            else:
+                selection = ()
+        else:
+            selection = self._selected_files_from_view()
+
+        if selection == self._selected_paths:
+            self._update_selection_summary(selection)
+            return
+
+        self._selected_paths = selection
+        self._update_selection_summary(selection)
+        self.selection_changed.emit(selection)
+
+    def _selected_files_from_view(self) -> tuple[Path, ...]:
+        selection_model = self._file_view.selectionModel()
+        if selection_model is None:
+            return ()
+
+        paths: list[Path] = []
+        for index in selection_model.selectedRows(0):
+            source_index = self._filter_model.mapToSource(index)
+            if self._file_model.isDir(source_index):
+                continue
+            paths.append(Path(self._file_model.filePath(source_index)))
+        return tuple(sorted(paths, key=lambda item: str(item).casefold()))
+
+    def _update_selection_summary(self, paths: tuple[Path, ...]) -> None:
+        self._selection_summary.clear()
+        if not paths:
+            item = QListWidgetItem(self.tr("No item selected"))
+            item.setFlags(Qt.ItemFlag.NoItemFlags)
+            self._selection_summary.addItem(item)
+            return
+
+        for path in paths:
+            info = QFileInfo(str(path))
+            name = info.fileName() or path.anchor or str(path)
+            if info.isDir():
+                detail = self.tr("Folder")
+            else:
+                detail = self._format_size(info.size())
+            modified = QLocale().toString(
+                info.lastModified(),
+                QLocale.FormatType.ShortFormat,
+            )
+            item = QListWidgetItem(
+                self._icon_provider.icon(info),
+                f"{name}\n{detail} • {modified}",
+            )
+            item.setFlags(Qt.ItemFlag.ItemIsEnabled)
+            item.setSizeHint(QSize(0, _SUMMARY_ITEM_HEIGHT))
+            item.setToolTip(str(path))
+            self._selection_summary.addItem(item)
+
+    # ----- Sidebar --------------------------------------------------
+
+    def _rebuild_sidebar(self) -> None:
+        if not hasattr(self, "_sidebar"):
+            return
+
+        self._sidebar.blockSignals(True)
+        self._sidebar.clear()
+        self._add_sidebar_section(self.tr("Favorites"))
+        if self._bookmarks:
+            for path in self._bookmarks:
+                self._add_sidebar_path(path)
+        else:
+            self._add_sidebar_caption(self.tr("No favorites"))
+
+        self._add_sidebar_section(self.tr("Locations"))
+        for label, location in self._standard_locations():
+            raw_path = QStandardPaths.writableLocation(location)
+            path = Path(raw_path) if raw_path else None
+            if path is not None and path.is_dir():
+                self._add_sidebar_path(path, label=self.tr(label))
+
+        self._add_sidebar_section(self.tr("Volumes"))
+        for volume in QStorageInfo.mountedVolumes():
+            if volume.isValid() and volume.isReady():
+                path = Path(volume.rootPath())
+                label = volume.displayName() or path.anchor or str(path)
+                self._add_sidebar_path(path, label=label)
+
+        if self._recent_directories:
+            self._add_sidebar_section(self.tr("Recent"))
+            for path in self._recent_directories:
+                self._add_sidebar_path(path)
+
+        if self._current_directory is not None:
+            current = str(self._current_directory)
+            for row in range(self._sidebar.count()):
+                item = self._sidebar.item(row)
+                if item is not None and item.data(_PATH_ROLE) == current:
+                    self._sidebar.setCurrentRow(row)
+                    break
+
+        self._sidebar.blockSignals(False)
+
+    def _add_sidebar_section(self, title: str) -> None:
+        item = QListWidgetItem(title)
+        item.setFlags(Qt.ItemFlag.NoItemFlags)
+        self._sidebar.addItem(item)
+
+    def _add_sidebar_caption(self, title: str) -> None:
+        item = QListWidgetItem(title)
+        item.setFlags(Qt.ItemFlag.NoItemFlags)
+        self._sidebar.addItem(item)
+
+    def _add_sidebar_path(self, path: Path, *, label: str | None = None) -> None:
+        display = label or self._path_display_name(path)
+        item = QListWidgetItem(self._icon_provider.icon(QFileIconProvider.IconType.Folder), display)
+        item.setData(_PATH_ROLE, str(path))
+        item.setToolTip(str(path))
+        self._sidebar.addItem(item)
+
+    @staticmethod
+    def _standard_locations() -> tuple[tuple[str, QStandardPaths.StandardLocation], ...]:
+        location = QStandardPaths.StandardLocation
+        return (
+            ("Home", location.HomeLocation),
+            ("Desktop", location.DesktopLocation),
+            ("Documents", location.DocumentsLocation),
+            ("Downloads", location.DownloadLocation),
+            ("Pictures", location.PicturesLocation),
+            ("Music", location.MusicLocation),
+            ("Videos", location.MoviesLocation),
+        )
+
+    # ----- Helpers --------------------------------------------------
+
+    @staticmethod
+    def _default_directory() -> Path:
+        raw_path = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.HomeLocation)
+        return Path(raw_path) if raw_path else Path.home()
+
+    @staticmethod
+    def _normalized_path(path: Path) -> Path:
+        expanded = path.expanduser()
+        try:
+            return expanded.resolve(strict=False)
+        except OSError:
+            return expanded.absolute()
+
+    @classmethod
+    def _validated_directory(cls, path: Path) -> Path | None:
+        target = cls._normalized_path(path)
+        return target if target.is_dir() else None
+
+    @staticmethod
+    def _path_display_name(path: Path) -> str:
+        return path.name or path.anchor.rstrip("\\/") or str(path)
+
+    @staticmethod
+    def _format_size(size: int) -> str:
+        value = float(size)
+        units = ("B", "KB", "MB", "GB", "TB")
+        for unit in units:
+            if value < 1024.0 or unit == units[-1]:
+                if unit == "B":
+                    return f"{int(value)} {unit}"
+                return f"{value:.1f} {unit}"
+            value /= 1024.0
+        return f"{size} B"
+
+    # ----- Translation ----------------------------------------------
+
+    def retranslate_ui(self) -> None:
+        if not hasattr(self, "_back_button"):
+            return
+
+        self._set_button_text(self._back_button, self.tr("Back"))
+        self._set_button_text(self._forward_button, self.tr("Forward"))
+        self._set_button_text(self._up_button, self.tr("Up"))
+        self._set_button_text(self._refresh_button, self.tr("Refresh"))
+        self._set_button_text(
+            self._bookmark_button,
+            self.tr("Add current folder to favorites"),
+        )
+
+        self._path_edit.setPlaceholderText(self.tr("Enter a folder path"))
+        self._path_edit.setAccessibleName(self.tr("Current folder"))
+        self._search_edit.setPlaceholderText(self.tr("Search in current folder"))
+        self._search_edit.setAccessibleName(self.tr("Search files"))
+        self.setAccessibleName(self.tr("File navigator"))
+        self._file_view.setAccessibleName(self.tr("Available files"))
+        self._selection_summary.setAccessibleName(self.tr("Selected items"))
+        self._rebuild_sidebar()
+        self._update_selection_summary(self._selected_paths)
+
+    @staticmethod
+    def _set_button_text(button: QToolButton, text: str) -> None:
+        button.setToolTip(text)
+        button.setAccessibleName(text)
+
+    def changeEvent(self, event: QEvent) -> None:  # noqa: N802
+        if event.type() == QEvent.Type.LanguageChange:
+            self.retranslate_ui()
+        super().changeEvent(event)

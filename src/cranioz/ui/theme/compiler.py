@@ -786,6 +786,57 @@ QWidget#cranioz\\.import_dialog\\.source_selection {{
     border: none;
 }}
 
+/* ----- File navigator -------------------------------------------- */
+QWidget#cranioz\\.file_navigator\\.navigation {{
+    background: transparent;
+    border: none;
+}}
+
+QLineEdit#cranioz\\.file_navigator\\.path,
+QLineEdit#cranioz\\.file_navigator\\.search {{
+    font-size: {t.size_caption}pt;
+}}
+
+QListWidget#cranioz\\.file_navigator\\.sidebar,
+QListWidget#cranioz\\.file_navigator\\.selection_summary {{
+    background-color: {c.background_panel};
+    color: {c.text_primary};
+    border: {b.width_default}px solid {c.border_default};
+    border-radius: {b.radius_panel}px;
+    outline: none;
+    padding: {s.xs}px;
+}}
+
+QListWidget#cranioz\\.file_navigator\\.sidebar::item,
+QListWidget#cranioz\\.file_navigator\\.selection_summary::item {{
+    border-radius: {b.radius_control}px;
+    padding: {s.xs}px {s.sm}px;
+}}
+
+QListWidget#cranioz\\.file_navigator\\.sidebar::item:hover,
+QListWidget#cranioz\\.file_navigator\\.selection_summary::item:hover {{
+    background-color: {c.background_elevated};
+}}
+
+QListWidget#cranioz\\.file_navigator\\.sidebar::item:selected {{
+    background-color: {c.interactive_selected};
+    color: {c.text_inverse};
+}}
+
+QListWidget#cranioz\\.file_navigator\\.selection_summary::item:selected {{
+    background: transparent;
+    color: {c.text_primary};
+}}
+
+QSplitter#cranioz\\.file_navigator\\.splitter::handle {{
+    background: transparent;
+    border: none;
+}}
+
+QSplitter#cranioz\\.file_navigator\\.splitter::handle:horizontal {{
+    width: 4px;
+}}
+
 QSplitter[class="import_dialog_splitter"]::handle {{
     background: transparent;
     border: none;

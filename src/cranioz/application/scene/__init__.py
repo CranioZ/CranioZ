@@ -3,7 +3,13 @@
 from cranioz.application.scene.commands.scene_commands import (
     AddObjectToSceneCommand,
     AddRelationshipCommand,
+    ClearParentCommand,
+    DuplicateObjectCommand,
     RemoveObjectFromSceneCommand,
+    RenameObjectCommand,
+    RestoreObjectCommand,
+    SetObjectLockCommand,
+    SetObjectVisibilityCommand,
     SetParentCommand,
     TransformObjectCommand,
 )
@@ -11,7 +17,13 @@ from cranioz.application.scene.commands.scene_commands import (
 __all__ = [
     "AddObjectToSceneCommand",
     "AddRelationshipCommand",
+    "ClearParentCommand",
+    "DuplicateObjectCommand",
     "RemoveObjectFromSceneCommand",
+    "RenameObjectCommand",
+    "RestoreObjectCommand",
+    "SetObjectLockCommand",
+    "SetObjectVisibilityCommand",
     "SetParentCommand",
     "TransformObjectCommand",
 ]

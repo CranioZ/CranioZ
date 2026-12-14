@@ -825,7 +825,7 @@ def test_unimplemented_context_action_shows_information_without_mutating_scene(
     menu = widget.context_menu()
     assert menu is not None
     menu.aboutToShow.emit()
-    action = menu.findChild(QWidgetAction, "menu.item.object_list.object.duplicate")
+    action = menu.findChild(QWidgetAction, "menu.item.object_list.object.boolean")
     assert action is not None
     notices: list[tuple[object, str, str]] = []
     monkeypatch.setattr(
@@ -839,7 +839,7 @@ def test_unimplemented_context_action_shows_information_without_mutating_scene(
     assert notices == [
         (
             widget,
-            "Duplicate",
+            "Boolean operations",
             "This action is not available yet.",
         )
     ]

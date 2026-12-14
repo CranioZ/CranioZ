@@ -9,6 +9,7 @@ Application Service (Slice 4B.3.3).
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QIcon
@@ -28,21 +29,24 @@ from cranioz.application.importing.contracts import (
     CategoryId,
     ImportContext,
     ImportOptions,
+    ImportOrigin,
     ImportRequest,
     ImportSource,
     ProjectId,
+    SourceStructure,
     SubcategoryId,
 )
+from cranioz.application.importing.definitions.model import ImportSubcategoryDefinition
 from cranioz.application.importing.registry import ImportRegistry
 from cranioz.infrastructure.i18n.translation_service import TranslationService
 from cranioz.ui.dialogs.base.base_dialog import BaseDialog
 from cranioz.ui.dialogs.system.import_category_tree import ImportCategoryTree
 from cranioz.ui.dialogs.system.import_origin_selector import ImportOriginSelector
-from cranioz.ui.dialogs.system.import_source_panel import ImportSourcePanel
 from cranioz.ui.icons.catalog import svg_icon_path
 from cranioz.ui.icons.provider import IconProvider
 from cranioz.ui.icons.state import IconState
 from cranioz.ui.icons.svg import default_svg_icons_root
+from cranioz.ui.widgets.files import FileNavigator, FileSelectionMode
 
 _TOOL_ICON_SIZE = QSize(12, 12)
 _REGION_SPLITTER_HANDLE_WIDTH = 4
@@ -79,6 +83,7 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
 
         self._category_id: CategoryId | None = None
         self._subcategory_id: SubcategoryId | None = None
+        self._definition: ImportSubcategoryDefinition | None = None
         self._source: ImportSource | None = None
 
         self._tree = ImportCategoryTree(
@@ -88,11 +93,9 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         self._origin_selector = ImportOriginSelector(
             translation_service=translation_service,
         )
-        self._source_panel = ImportSourcePanel(
-            translation_service=translation_service,
-        )
+        self._file_navigator = FileNavigator()
         self._tree.setObjectName("cranioz.import_dialog.category_tree")
-        self._source_panel.setObjectName("cranioz.import_dialog.source_panel")
+        self._file_navigator.setEnabled(False)
 
         self.set_content(self._build_content())
         self.add_cancel_action()
@@ -102,7 +105,7 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         )
 
         self._tree.selection_changed.connect(self._on_selection_changed)
-        self._source_panel.source_changed.connect(self._on_source_changed)
+        self._file_navigator.selection_changed.connect(self._on_file_selection_changed)
 
     # ----- Layout ---------------------------------------------------
 
@@ -154,7 +157,7 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         source_layout = QVBoxLayout(self._source_region)
         source_layout.setContentsMargins(0, 0, 0, 0)
         source_layout.setSpacing(0)
-        source_layout.addWidget(self._source_panel)
+        source_layout.addWidget(self._file_navigator)
 
         content_splitter.addWidget(left_splitter)
         content_splitter.addWidget(self._source_region)
@@ -355,13 +358,59 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
     ) -> None:
         self._category_id = category_id
         self._subcategory_id = subcategory_id
+        self._source = None
         self._clear_selection_action.setEnabled(self._tree.currentItem() is not None)
         if category_id is None or subcategory_id is None:
-            self._source_panel.set_definition(None)
+            self._definition = None
+            self._configure_file_navigator()
         else:
             definition = self._registry.definition(category_id, subcategory_id)
-            self._source_panel.set_definition(definition)
+            self._definition = definition
+            self._configure_file_navigator(definition)
         self._refresh_primary_action()
+
+    def _configure_file_navigator(
+        self,
+        definition: ImportSubcategoryDefinition | None = None,
+    ) -> None:
+        if definition is None or definition.source_structure == SourceStructure.COMPOUND:
+            self._file_navigator.set_accepted_formats(())
+            self._file_navigator.setEnabled(False)
+            return
+
+        if definition.source_structure == SourceStructure.FILE:
+            self._file_navigator.set_selection_mode(FileSelectionMode.FILE)
+            self._file_navigator.set_accepted_formats(definition.accepted_formats)
+        elif definition.source_structure == SourceStructure.FILES:
+            self._file_navigator.set_selection_mode(FileSelectionMode.FILES)
+            self._file_navigator.set_accepted_formats(definition.accepted_formats)
+        else:
+            self._file_navigator.set_selection_mode(FileSelectionMode.DIRECTORY)
+            self._file_navigator.set_accepted_formats(())
+        self._file_navigator.setEnabled(True)
+
+    def _on_file_selection_changed(self, selection: object) -> None:
+        if (
+            self._definition is None
+            or self._definition.source_structure == SourceStructure.COMPOUND
+            or not isinstance(selection, tuple)
+            or not selection
+        ):
+            self._on_source_changed(None)
+            return
+
+        paths = tuple(path for path in selection if isinstance(path, Path))
+        if len(paths) != len(selection):
+            self._on_source_changed(None)
+            return
+
+        self._on_source_changed(
+            ImportSource(
+                origin=ImportOrigin.FROM_FILE,
+                structure=self._definition.source_structure,
+                paths=paths,
+            )
+        )
 
     def _on_source_changed(self, source: ImportSource | None) -> None:
         self._source = source
@@ -416,8 +465,8 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
             self._tree.retranslate_ui()
         if self._origin_selector is not None:
             self._origin_selector.retranslate_ui()
-        if self._source_panel is not None:
-            self._source_panel.retranslate_ui()
+        if self._file_navigator is not None:
+            self._file_navigator.retranslate_ui()
         self._category_filter.setPlaceholderText(
             self._tr("import_dialog.tree.filter_placeholder", "Filter categories")
         )

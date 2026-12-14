@@ -1,0 +1,266 @@
+"""Tests for FileNavigator."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from PySide6.QtCore import QItemSelectionModel
+from PySide6.QtWidgets import QTableView
+
+from cranioz.ui.widgets.files import FileNavigator, FileSelectionMode
+
+_FILE_VIEW_NAME = "cranioz.file_navigator.files"
+
+
+@pytest.fixture
+def navigator(qtbot, tmp_path: Path) -> FileNavigator:
+    widget = FileNavigator()
+    qtbot.addWidget(widget)
+    widget.set_start_directory(tmp_path)
+    return widget
+
+
+def _file_view(navigator: FileNavigator) -> QTableView:
+    view = navigator.findChild(QTableView, _FILE_VIEW_NAME)
+    assert view is not None
+    return view
+
+
+def _visible_names(navigator: FileNavigator) -> set[str]:
+    model = _file_view(navigator).model()
+    assert model is not None
+    return {str(model.index(row, 0).data()) for row in range(model.rowCount())}
+
+
+def _row_for_name(navigator: FileNavigator, name: str) -> int:
+    model = _file_view(navigator).model()
+    assert model is not None
+    for row in range(model.rowCount()):
+        if model.index(row, 0).data() == name:
+            return row
+    raise AssertionError(f"file not visible: {name}")
+
+
+def test_default_state(navigator: FileNavigator, tmp_path: Path) -> None:
+    assert navigator.selection_mode is FileSelectionMode.FILE
+    assert navigator.current_directory() == tmp_path.resolve()
+    assert navigator.selected_paths() == ()
+    assert navigator.accepted_formats() == ()
+
+
+def test_directory_mode_selects_current_directory(
+    navigator: FileNavigator,
+    qtbot,
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "series"
+    target.mkdir()
+    navigator.set_selection_mode(FileSelectionMode.DIRECTORY)
+
+    with qtbot.waitSignal(navigator.selection_changed, timeout=500) as blocker:
+        navigator.navigate_to(target)
+
+    assert blocker.args == [(target.resolve(),)]
+    assert navigator.selected_paths() == (target.resolve(),)
+
+
+def test_changing_selection_mode_clears_selection(
+    navigator: FileNavigator,
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "series"
+    target.mkdir()
+    navigator.set_selection_mode(FileSelectionMode.DIRECTORY)
+    navigator.navigate_to(target)
+
+    navigator.set_selection_mode(FileSelectionMode.FILE)
+
+    assert navigator.selected_paths() == ()
+
+
+def test_navigation_history(
+    navigator: FileNavigator,
+    tmp_path: Path,
+) -> None:
+    first = tmp_path / "first"
+    second = tmp_path / "second"
+    first.mkdir()
+    second.mkdir()
+
+    navigator.navigate_to(first)
+    navigator.navigate_to(second)
+    navigator.go_back()
+    assert navigator.current_directory() == first.resolve()
+
+    navigator.go_forward()
+    assert navigator.current_directory() == second.resolve()
+
+    navigator.go_up()
+    assert navigator.current_directory() == tmp_path.resolve()
+
+
+def test_navigation_ignores_non_directory(
+    navigator: FileNavigator,
+    tmp_path: Path,
+) -> None:
+    current = navigator.current_directory()
+    file_path = tmp_path / "not-a-directory.stl"
+    file_path.write_text("solid test", encoding="utf-8")
+
+    navigator.navigate_to(file_path)
+
+    assert navigator.current_directory() == current
+    assert navigator.selected_paths() == ()
+
+
+def test_bookmarks_are_normalized_and_deduplicated(
+    navigator: FileNavigator,
+    tmp_path: Path,
+) -> None:
+    first = tmp_path / "first"
+    second = tmp_path / "second"
+    first.mkdir()
+    second.mkdir()
+
+    navigator.set_bookmarks((first, first, second, tmp_path / "missing"))
+
+    assert navigator.bookmarks() == (first.resolve(), second.resolve())
+
+
+def test_current_directory_can_be_bookmarked(
+    navigator: FileNavigator,
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "series"
+    target.mkdir()
+    navigator.navigate_to(target)
+
+    assert navigator.add_current_directory_bookmark() is True
+    assert navigator.add_current_directory_bookmark() is False
+    assert navigator.bookmarks() == (target.resolve(),)
+
+
+def test_navigation_updates_recent_directories(
+    navigator: FileNavigator,
+    tmp_path: Path,
+) -> None:
+    first = tmp_path / "first"
+    second = tmp_path / "second"
+    first.mkdir()
+    second.mkdir()
+
+    navigator.navigate_to(first)
+    navigator.navigate_to(second)
+
+    assert navigator.recent_directories() == (second.resolve(), first.resolve())
+
+
+def test_extension_filter_keeps_directories_visible(
+    navigator: FileNavigator,
+    qtbot,
+    tmp_path: Path,
+) -> None:
+    folder = tmp_path / "series"
+    folder.mkdir()
+    accepted = tmp_path / "accepted.stl"
+    accepted.write_text("solid test", encoding="utf-8")
+    ignored = tmp_path / "ignored.txt"
+    ignored.write_text("not a mesh", encoding="utf-8")
+
+    navigator.set_accepted_formats((".stl", "stl"))
+    qtbot.waitUntil(
+        lambda: {"accepted.stl", "series"} <= _visible_names(navigator),
+        timeout=5000,
+    )
+
+    assert navigator.accepted_formats() == ("stl",)
+    assert "ignored.txt" not in _visible_names(navigator)
+
+
+def test_search_filters_files_and_keeps_directories(
+    navigator: FileNavigator,
+    qtbot,
+    tmp_path: Path,
+) -> None:
+    folder = tmp_path / "series"
+    folder.mkdir()
+    matching = tmp_path / "allowed.stl"
+    matching.write_text("solid test", encoding="utf-8")
+    other = tmp_path / "other.stl"
+    other.write_text("solid test", encoding="utf-8")
+    navigator.set_accepted_formats((".stl",))
+    qtbot.waitUntil(
+        lambda: {"allowed.stl", "other.stl", "series"} <= _visible_names(navigator),
+        timeout=5000,
+    )
+
+    navigator.set_search_text("allowed")
+    qtbot.waitUntil(
+        lambda: _visible_names(navigator) == {"allowed.stl", "series"},
+        timeout=5000,
+    )
+
+    assert "series" in _visible_names(navigator)
+
+
+def test_single_file_selection(
+    navigator: FileNavigator,
+    qtbot,
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "accepted.stl"
+    source.write_text("solid test", encoding="utf-8")
+    navigator.set_accepted_formats((".stl",))
+    qtbot.waitUntil(lambda: "accepted.stl" in _visible_names(navigator), timeout=5000)
+
+    view = _file_view(navigator)
+    with qtbot.waitSignal(navigator.selection_changed, timeout=500) as blocker:
+        view.selectRow(_row_for_name(navigator, "accepted.stl"))
+
+    assert blocker.args == [(source.resolve(),)]
+    assert navigator.selected_paths() == (source.resolve(),)
+
+
+def test_multiple_file_selection(
+    navigator: FileNavigator,
+    qtbot,
+    tmp_path: Path,
+) -> None:
+    first = tmp_path / "first.stl"
+    second = tmp_path / "second.stl"
+    first.write_text("solid test", encoding="utf-8")
+    second.write_text("solid test", encoding="utf-8")
+    navigator.set_selection_mode(FileSelectionMode.FILES)
+    navigator.set_accepted_formats((".stl",))
+    qtbot.waitUntil(
+        lambda: {"first.stl", "second.stl"} <= _visible_names(navigator),
+        timeout=5000,
+    )
+
+    view = _file_view(navigator)
+    model = view.model()
+    selection_model = view.selectionModel()
+    assert model is not None
+    assert selection_model is not None
+    flags = QItemSelectionModel.SelectionFlag.Select | QItemSelectionModel.SelectionFlag.Rows
+    for name in ("first.stl", "second.stl"):
+        row = _row_for_name(navigator, name)
+        selection_model.select(model.index(row, 0), flags)
+
+    assert navigator.selected_paths() == (first.resolve(), second.resolve())
+
+
+def test_retranslate_preserves_directory_selection(
+    navigator: FileNavigator,
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "series"
+    target.mkdir()
+    navigator.set_selection_mode(FileSelectionMode.DIRECTORY)
+    navigator.navigate_to(target)
+
+    navigator.retranslate_ui()
+
+    assert navigator.current_directory() == target.resolve()
+    assert navigator.selected_paths() == (target.resolve(),)

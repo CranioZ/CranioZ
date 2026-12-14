@@ -227,6 +227,7 @@ Components used to navigate between sections or configure their presentation.
 | EyeToggleButton | Qt Component | Existing | L.0.2 | Toggles the visibility of an item or section. |
 | DragHandle | Qt Component | Existing | L.0.2 | Visual handle indicating that an item can be reordered. |
 | DragList | Custom Widget | Existing | L.0.2 | List supporting item reordering through drag-and-drop. |
+| FileNavigator | Composite Widget | Existing | TBD | File-system browser with navigation history, filtering, locations, favorites and path selection. |
 
 **Implementation notes**
 
@@ -244,6 +245,10 @@ stable string keys. The public contract is `add_section(key, section)`,
 `remove_section(key)`, `move_section(key, new_index)`, and `set_order(keys)`.
 `order_changed(list[str])` reports the current key order; `section_added(str)`
 and `section_removed(str)` report membership changes.
+
+FileNavigator is a reusable, presentation-only file-system browser. It reports
+absolute `Path` selections and does not interpret file contents or import
+contracts. `FILE`, `FILES` and `DIRECTORY` selection modes are supported.
 
 The following components are consumer-specific compositions and are not independent system widgets:
 
@@ -354,6 +359,7 @@ This section records the principal implementation dependencies. Dependencies des
 | EyeToggleButton | QToolButton or QPushButton |
 | DragHandle | QToolButton or custom-painted handle |
 | DragList | QWidget + QVBoxLayout + QDrag/QDrop events |
+| FileNavigator | QFileSystemModel + QSortFilterProxyModel + QTableView + history and locations |
 | SearchField | QLineEdit + optional action button |
 | SingleSlider | QSlider + optional label |
 | DualRangeSlider | Custom range interaction and value presentation |

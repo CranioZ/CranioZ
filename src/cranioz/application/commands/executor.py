@@ -27,6 +27,7 @@ from cranioz.application.commands.base import (
     Command,
     CommandDispatchError,
     CommandNotRegistered,
+    CommandResult,
 )
 from cranioz.application.commands.bus import CommandBus
 from cranioz.application.commands.stack import CommandStack
@@ -88,11 +89,18 @@ class CommandExecutor:
             # No events were published.
             raise
 
+        # Resolve the compensating command: a handler-returned
+        # ``CommandResult`` takes precedence over the caller-provided
+        # ``command.compensating`` (pre-planned undo).
+        compensating: Command | None = command.compensating
+        if isinstance(result, CommandResult) and result.compensating is not None:
+            compensating = result.compensating
+
         # Handler succeeded; push to the undo/redo stack.
         if command.is_reversible:
             self._command_stack.push(
                 command,
-                compensating=command.compensating,
+                compensating=compensating,
             )
 
         return result
