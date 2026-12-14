@@ -113,7 +113,7 @@ def test_refresh_scene_swaps_to_a_newer_volume(qtbot) -> None:
     scene_query._add("volume-2", object())
     editor.refresh_scene()
 
-    assert editor._applied_volume_id == "volume-B"  # noqa: SLF001
+    assert editor._last_applied_volume_id == "volume-B"  # noqa: SLF001
 
 
 @pytest.mark.qt

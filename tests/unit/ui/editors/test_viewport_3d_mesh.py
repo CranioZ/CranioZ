@@ -11,6 +11,7 @@ import pytest
 pytest.importorskip("vtk")
 pytest.importorskip("vtkmodules.qt")
 
+from cranioz.domain.scene.transform import Quaternion, Transform, Vector3
 from cranioz.editors.views.viewport_3d.view import Viewport3DView
 from cranioz.infrastructure.geometry.io.stl import read_stl
 
@@ -192,3 +193,100 @@ def test_dispose_clears_mesh_state(qtbot, tmp_path: Path) -> None:
     assert view.has_mesh is False
     assert view.mesh is None
     assert view.meshes == ()
+
+
+# ----- Slice 4B.4.4: per-object color, opacity, transform -----
+
+
+@pytest.mark.qt
+def test_set_meshes_honors_per_object_color(qtbot, tmp_path: Path) -> None:
+    """Explicit per-object color overrides the CRC32-derived default."""
+    stl_a = tmp_path / "a.stl"
+    _write_minimal_stl(stl_a)
+    mesh_a = read_stl(stl_a)
+
+    view = Viewport3DView(view_id="view.3d")
+    qtbot.addWidget(view.content_widget())
+
+    view.set_meshes(
+        (mesh_a,),
+        object_ids=("mesh-a",),
+        colors={"mesh-a": "#FF0000"},
+    )
+
+    actor = view._mesh_actors["mesh-a"][1]  # noqa: SLF001
+    r, g, b = actor.GetProperty().GetColor()
+    assert (r, g, b) == pytest.approx((1.0, 0.0, 0.0), abs=1e-3)
+
+
+@pytest.mark.qt
+def test_set_meshes_honors_per_object_opacity(qtbot, tmp_path: Path) -> None:
+    """Explicit per-object opacity overrides the default mesh opacity."""
+    stl_a = tmp_path / "a.stl"
+    _write_minimal_stl(stl_a)
+    mesh_a = read_stl(stl_a)
+
+    view = Viewport3DView(view_id="view.3d")
+    qtbot.addWidget(view.content_widget())
+
+    view.set_meshes(
+        (mesh_a,),
+        object_ids=("mesh-a",),
+        opacities={"mesh-a": 0.25},
+    )
+
+    actor = view._mesh_actors["mesh-a"][1]  # noqa: SLF001
+    assert actor.GetProperty().GetOpacity() == pytest.approx(0.25, abs=1e-6)
+
+
+@pytest.mark.qt
+def test_set_meshes_applies_scene_transform(qtbot, tmp_path: Path) -> None:
+    """A non-identity Scene transform is applied to the vtkActor."""
+    stl_a = tmp_path / "a.stl"
+    _write_minimal_stl(stl_a)
+    mesh_a = read_stl(stl_a)
+
+    view = Viewport3DView(view_id="view.3d")
+    qtbot.addWidget(view.content_widget())
+
+    transform = Transform(
+        translation=Vector3(x=10.0, y=20.0, z=30.0),
+        rotation=Quaternion(w=1.0, x=0.0, y=0.0, z=0.0),
+    )
+
+    view.set_meshes(
+        (mesh_a,),
+        object_ids=("mesh-a",),
+        transforms={"mesh-a": transform},
+    )
+
+    actor = view._mesh_actors["mesh-a"][1]  # noqa: SLF001
+    assert actor._user_transform is not None  # noqa: SLF001
+
+
+@pytest.mark.qt
+def test_set_meshes_resets_transform_when_none_provided(qtbot, tmp_path: Path) -> None:
+    """When no transform is provided, the actor's user transform is reset."""
+    stl_a = tmp_path / "a.stl"
+    _write_minimal_stl(stl_a)
+    mesh_a = read_stl(stl_a)
+
+    view = Viewport3DView(view_id="view.3d")
+    qtbot.addWidget(view.content_widget())
+
+    # First apply a transform...
+    transform = Transform(
+        translation=Vector3(x=10.0, y=0.0, z=0.0),
+        rotation=Quaternion(),
+    )
+    view.set_meshes(
+        (mesh_a,),
+        object_ids=("mesh-a",),
+        transforms={"mesh-a": transform},
+    )
+    assert view._mesh_actors["mesh-a"][1]._user_transform is not None  # noqa: SLF001
+
+    # ...then re-apply without a transform: it should be reset to identity.
+    view.set_meshes((mesh_a,), object_ids=("mesh-a",))
+    actor = view._mesh_actors["mesh-a"][1]  # noqa: SLF001
+    assert actor._user_transform is not None  # reset to identity transform

@@ -31,13 +31,15 @@ from __future__ import annotations
 import contextlib
 import logging
 import zlib
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QLayout, QVBoxLayout, QWidget
 from vtkmodules.vtkCommonDataModel import vtkPiecewiseFunction
+from vtkmodules.vtkCommonMath import vtkMatrix4x4
+from vtkmodules.vtkCommonTransforms import vtkTransform
 from vtkmodules.vtkFiltersModeling import vtkOutlineFilter
 from vtkmodules.vtkRenderingCore import (
     vtkActor,
@@ -51,6 +53,7 @@ from vtkmodules.vtkRenderingVolumeOpenGL2 import vtkSmartVolumeMapper
 
 from cranioz.domain.geometry.mesh import Mesh
 from cranioz.domain.imaging.volume import Volume
+from cranioz.domain.scene.transform import Transform
 from cranioz.editors.core.view.view import View
 from cranioz.editors.views.viewport_3d.presets import (
     VolumePreset,
@@ -293,24 +296,32 @@ class Viewport3DView(View):
         meshes: Iterable[Mesh],
         *,
         object_ids: Iterable[str] | None = None,
+        colors: Mapping[str, str] | None = None,
+        opacities: Mapping[str, float] | None = None,
+        transforms: Mapping[str, Transform] | None = None,
     ) -> None:
         """Reconcile the viewport with exactly the supplied mesh collection.
 
         ``object_ids`` preserves Scene identity when available. Without
         it, the View falls back to the payload identity for compatibility.
+
+        Per-object presentation overrides (Slice 4B.4.4):
+        - ``colors`` maps object_id -> hex color string; overrides the
+          CRC32-derived default color when present.
+        - ``opacities`` maps object_id -> float opacity (0.0-1.0);
+          overrides the default mesh opacity when present.
+        - ``transforms`` maps object_id -> domain ``Transform``; applied
+          to the corresponding vtkActor when present and non-identity.
         """
         mesh_sequence = tuple(meshes)
         if any(mesh is None for mesh in mesh_sequence):
             raise ValueError("Viewport3DView.set_meshes requires non-None Mesh values")
 
-        if object_ids is None:
-            mesh_keys = tuple(f"mesh-{id(mesh)}" for mesh in mesh_sequence)
-        else:
-            mesh_keys = tuple(object_ids)
-            if len(mesh_keys) != len(mesh_sequence):
-                raise ValueError("object_ids must match the number of meshes")
-            if len(set(mesh_keys)) != len(mesh_keys):
-                raise ValueError("object_ids must be unique")
+        colors = colors or {}
+        opacities = opacities or {}
+        transforms = transforms or {}
+
+        mesh_keys = self._resolve_mesh_keys(mesh_sequence, object_ids)
 
         _logger.debug(
             "Viewport3D mesh input: view_id=%s count=%d object_ids=%s mesh_ids=%s",
@@ -328,46 +339,176 @@ class Viewport3DView(View):
             raise RuntimeError("Viewport3DView pipeline was not initialized correctly")
 
         desired = dict(zip(mesh_keys, mesh_sequence, strict=True))
-        mesh_colors = _mesh_colors(tuple(desired))
+        resolved_colors = self._resolve_colors(desired, colors)
+        resolved_opacities = self._resolve_opacities(desired, opacities)
 
         current = self._mesh_actors
-        added_actors = {
-            mesh_key: self._build_mesh_actor(
+        added_actors: dict[str, tuple[Mesh, vtkActor]] = {
+            mesh_key: (
                 mesh,
-                color=mesh_colors[mesh_key],
+                self._build_mesh_actor(
+                    mesh,
+                    color=resolved_colors[mesh_key],
+                ),
             )
             for mesh_key, mesh in desired.items()
             if mesh_key not in current
         }
         removed_keys = tuple(mesh_key for mesh_key in current if mesh_key not in desired)
-        changed = bool(added_actors or removed_keys)
+
+        changed = self._detect_mesh_changes(
+            desired=desired,
+            current=current,
+            added_actors=added_actors,
+            removed_keys=removed_keys,
+            resolved_colors=resolved_colors,
+            resolved_opacities=resolved_opacities,
+            transforms=transforms,
+        )
 
         for mesh_key in removed_keys:
             renderer.RemoveActor(current[mesh_key][1])
-        for actor in added_actors.values():
+        for _, actor in added_actors.values():
             renderer.AddActor(actor)
 
         self._mesh_actors = {
-            mesh_key: (current[mesh_key] if mesh_key in current else (mesh, added_actors[mesh_key]))
+            mesh_key: current[mesh_key]
+            if mesh_key in current
+            else (mesh, added_actors[mesh_key][1])
             for mesh_key, mesh in desired.items()
         }
         self._meshes = tuple(desired.values())
         self._mesh = self._meshes[-1] if self._meshes else None
 
-        for mesh_key, (mesh, actor) in self._mesh_actors.items():
-            actor.GetProperty().SetColor(*mesh_colors[mesh_key])
-            actor.GetProperty().SetOpacity(_MESH_OPACITY)
-            if mesh_key not in added_actors:
+        self._apply_mesh_properties(resolved_colors, resolved_opacities, transforms, added_actors)
+        self._log_mesh_reconciliation(
+            current,
+            desired,
+            added_actors,
+            removed_keys,
+        )
+
+        if changed:
+            interactor = self._interactor
+            if interactor is not None:
+                with contextlib.suppress(RuntimeError):
+                    interactor.Initialize()
+            self._schedule_initial_render()
+
+    def _resolve_mesh_keys(
+        self,
+        mesh_sequence: tuple[Mesh, ...],
+        object_ids: Iterable[str] | None,
+    ) -> tuple[str, ...]:
+        """Return the per-mesh keys, using ``object_ids`` when provided."""
+        if object_ids is None:
+            return tuple(f"mesh-{id(mesh)}" for mesh in mesh_sequence)
+        mesh_keys = tuple(object_ids)
+        if len(mesh_keys) != len(mesh_sequence):
+            raise ValueError("object_ids must match the number of meshes")
+        if len(set(mesh_keys)) != len(mesh_keys):
+            raise ValueError("object_ids must be unique")
+        return mesh_keys
+
+    def _resolve_colors(
+        self,
+        desired: dict[str, Mesh],
+        colors: Mapping[str, str],
+    ) -> dict[str, tuple[float, float, float]]:
+        """Resolve per-mesh colors; explicit color overrides CRC32 default."""
+        default_colors = _mesh_colors(tuple(desired))
+        resolved: dict[str, tuple[float, float, float]] = {}
+        for mesh_key in desired:
+            color_str = colors.get(mesh_key)
+            if color_str is not None:
+                resolved[mesh_key] = _hex_color_to_rgb(color_str)
+            else:
+                resolved[mesh_key] = default_colors[mesh_key]
+        return resolved
+
+    def _resolve_opacities(
+        self,
+        desired: dict[str, Mesh],
+        opacities: Mapping[str, float],
+    ) -> dict[str, float]:
+        """Resolve per-mesh opacities; explicit opacity overrides default."""
+        resolved: dict[str, float] = {}
+        for mesh_key in desired:
+            opacity = opacities.get(mesh_key)
+            resolved[mesh_key] = opacity if opacity is not None else _MESH_OPACITY
+        return resolved
+
+    def _detect_mesh_changes(
+        self,
+        *,
+        desired: dict[str, Mesh],
+        current: dict[str, tuple[Mesh, vtkActor]],
+        added_actors: dict[str, tuple[Mesh, vtkActor]],
+        removed_keys: tuple[str, ...],
+        resolved_colors: dict[str, tuple[float, float, float]],
+        resolved_opacities: dict[str, float],
+        transforms: Mapping[str, Transform],
+    ) -> bool:
+        """Return True if the mesh set or any per-object property changed."""
+        if added_actors or removed_keys:
+            return True
+        for mesh_key in desired:
+            if mesh_key not in current:
                 continue
-            _logger.debug(
-                "Viewport3D mesh actor added: view_id=%s object_id=%s mesh_id=%s "
-                "actor_id=%s bounds=%s",
-                self.view_id,
-                mesh_key,
-                id(mesh),
-                id(actor),
-                actor.GetBounds(),
-            )
+            _, old_actor = current[mesh_key]
+            old_prop = old_actor.GetProperty()
+            if abs(resolved_opacities[mesh_key] - old_prop.GetOpacity()) > 1e-6:
+                return True
+            old_color = old_prop.GetColor()
+            new_color = resolved_colors[mesh_key]
+            if (
+                abs(old_color[0] - new_color[0]) > 1e-3
+                or abs(old_color[1] - new_color[1]) > 1e-3
+                or abs(old_color[2] - new_color[2]) > 1e-3
+            ):
+                return True
+            if mesh_key in transforms:
+                return True
+        return False
+
+    def _apply_mesh_properties(
+        self,
+        resolved_colors: dict[str, tuple[float, float, float]],
+        resolved_opacities: dict[str, float],
+        transforms: Mapping[str, Transform],
+        added_actors: dict[str, tuple[Mesh, vtkActor]],
+    ) -> None:
+        """Apply color, opacity, and transform to every mesh actor."""
+        for mesh_key, (mesh, actor) in self._mesh_actors.items():
+            prop = actor.GetProperty()
+            prop.SetColor(*resolved_colors[mesh_key])
+            prop.SetOpacity(resolved_opacities[mesh_key])
+            transform = transforms.get(mesh_key)
+            if transform is not None and not transform.is_identity():
+                _apply_transform_to_actor(actor, transform)
+            else:
+                _reset_actor_transform(actor)
+            if mesh_key in added_actors:
+                _logger.debug(
+                    "Viewport3D mesh actor added: view_id=%s object_id=%s mesh_id=%s "
+                    "actor_id=%s bounds=%s",
+                    self.view_id,
+                    mesh_key,
+                    id(mesh),
+                    id(actor),
+                    actor.GetBounds(),
+                )
+
+    def _log_mesh_reconciliation(
+        self,
+        current: dict[str, tuple[Mesh, vtkActor]],
+        desired: dict[str, Mesh],
+        added_actors: dict[str, tuple[Mesh, vtkActor]],
+        removed_keys: tuple[str, ...],
+    ) -> None:
+        """Log the mesh reconciliation summary."""
+        renderer = self._renderer
+        renderer_actor_count = renderer.GetActors().GetNumberOfItems() if renderer else 0
         _logger.debug(
             "Viewport3D mesh reconciled: view_id=%s current=%d desired=%d "
             "added=%d retained=%d removed=%d actor_count=%d renderer_actor_count=%d",
@@ -378,15 +519,8 @@ class Viewport3DView(View):
             len(desired) - len(added_actors),
             len(removed_keys),
             len(self._mesh_actors),
-            renderer.GetActors().GetNumberOfItems(),
+            renderer_actor_count,
         )
-
-        if changed:
-            interactor = self._interactor
-            if interactor is not None:
-                with contextlib.suppress(RuntimeError):
-                    interactor.Initialize()
-            self._schedule_initial_render()
 
     def clear_mesh(self) -> None:
         """Remove every mesh actor from the viewport."""
@@ -712,3 +846,78 @@ def _mesh_colors(mesh_keys: Iterable[str]) -> dict[str, tuple[float, float, floa
         used_indexes.add(index)
         colors[mesh_key] = _MESH_COLORS[index]
     return colors
+
+
+def _hex_color_to_rgb(color_str: str) -> tuple[float, float, float]:
+    """Convert a hex color string (#RRGGBB or #RRGGBBAA) to (r, g, b) floats.
+
+    The alpha component, if present, is ignored; opacity is handled
+    separately through the ``opacity`` display property.
+    """
+    hex_str = color_str.lstrip("#")
+    if len(hex_str) not in (6, 8):
+        raise ValueError(f"Invalid color: {color_str!r}; expected #RRGGBB or #RRGGBBAA")
+    r = int(hex_str[0:2], 16)
+    g = int(hex_str[2:4], 16)
+    b = int(hex_str[4:6], 16)
+    return (r / 255.0, g / 255.0, b / 255.0)
+
+
+def _transform_to_matrix(transform: Transform) -> vtkMatrix4x4:
+    """Convert a domain ``Transform`` to a ``vtkMatrix4x4``.
+
+    The matrix combines rotation (from the quaternion) and translation,
+    in millimetres, matching the Scene's coordinate conventions.
+    """
+    t = transform.translation
+    q = transform.rotation
+    w, x, y, z = q.w, q.x, q.y, q.z
+
+    n = w * w + x * x + y * y + z * z
+    if n < 1e-12:
+        rot = [
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0],
+        ]
+    else:
+        s = 2.0 / n
+        xs = x * s
+        ys = y * s
+        zs = z * s
+        wx = w * xs
+        wy = w * ys
+        wz = w * zs
+        xx = x * xs
+        xy = x * ys
+        xz = x * zs
+        yy = y * ys
+        yz = y * zs
+        zz = z * zs
+        rot = [
+            [1.0 - (yy + zz), xy - wz, xz + wy],
+            [xy + wz, 1.0 - (xx + zz), yz - wx],
+            [xz - wy, yz + wx, 1.0 - (xx + yy)],
+        ]
+
+    matrix = vtkMatrix4x4()
+    matrix.Identity()
+    for i in range(3):
+        for j in range(3):
+            matrix.SetElement(i, j, rot[i][j])
+    matrix.SetElement(0, 3, t.x)
+    matrix.SetElement(1, 3, t.y)
+    matrix.SetElement(2, 3, t.z)
+    return matrix
+
+
+def _apply_transform_to_actor(actor: vtkActor, transform: Transform) -> None:
+    """Apply a domain ``Transform`` to a vtkActor's user transform."""
+    vtk_transform = vtkTransform()
+    vtk_transform.SetMatrix(_transform_to_matrix(transform))
+    actor.SetUserTransform(vtk_transform)
+
+
+def _reset_actor_transform(actor: vtkActor) -> None:
+    """Reset a vtkActor's user transform to identity."""
+    actor.SetUserTransform(vtkTransform())

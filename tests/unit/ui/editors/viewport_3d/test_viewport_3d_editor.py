@@ -144,6 +144,29 @@ def test_content_and_refresh_reconcile_all_meshes_with_scene(qtbot) -> None:
 
 
 @pytest.mark.qt
+def test_refresh_skips_invisible_meshes(qtbot) -> None:
+    """Objects with visible=False are not passed to the View (Slice 4B.4.4)."""
+    store = DomainObjectStore()
+    scene_query = _SceneQuery(("mesh-a", "mesh-b", "mesh-c"))
+    mesh_a = _mesh(0.0)
+    mesh_b = _mesh(2.0)
+    mesh_c = _mesh(4.0)
+    store.add("mesh-a", mesh_a, visible=True)
+    store.add("mesh-b", mesh_b, visible=False)  # invisible
+    store.add("mesh-c", mesh_c, visible=True)
+
+    editor = Viewport3DEditor()
+    editor.initialize(_context(store, scene_query))
+    qtbot.addWidget(editor.content_widget())
+
+    view = editor.views()[0]
+    assert isinstance(view, Viewport3DView)
+    assert len(view.meshes) == 2
+    assert view.meshes[0] is mesh_a
+    assert view.meshes[1] is mesh_c
+
+
+@pytest.mark.qt
 def test_refresh_clears_volume_when_scene_no_longer_contains_it(qtbot) -> None:
     store = DomainObjectStore()
     scene_query = _SceneQuery(("volume-a",))

@@ -14,6 +14,8 @@ pytest.importorskip("vtkmodules.qt")
 from tests.conftest import make_icon_provider, make_theme_service
 
 from cranioz.application.scene.scene_query import InMemorySceneQuery
+from cranioz.domain.geometry.coordinate_frame import CoordinateFrame
+from cranioz.domain.geometry.mesh import Mesh
 from cranioz.domain.imaging.image_metadata import ImageMetadata
 from cranioz.domain.imaging.volume import IntensityScale, Volume
 from cranioz.domain.imaging.volume_geometry import VolumeGeometry
@@ -90,3 +92,59 @@ def test_reload_volume_picks_up_new_volume(qtbot) -> None:
     for view in editor.views():
         if hasattr(view, "has_volume"):
             assert view.has_volume, f"{view.view_id} has no volume"
+
+
+def _make_mesh(offset: float) -> Mesh:
+    return Mesh(
+        vertices=np.array(
+            [
+                [offset, 0.0, 0.0],
+                [offset + 1.0, 0.0, 0.0],
+                [offset, 1.0, 0.0],
+            ],
+            dtype=np.float32,
+        ),
+        faces=np.array([[0, 1, 2]], dtype=np.uint32),
+        coordinate_frame=CoordinateFrame.identity(),
+    )
+
+
+@pytest.mark.qt
+def test_refresh_skips_invisible_meshes(qtbot) -> None:
+    """Objects with visible=False are not passed to the View (Slice 4B.4.4)."""
+    store = DomainObjectStore()
+    scene_query = InMemorySceneQuery()
+    scene_query._add("mesh-a", object())
+    scene_query._add("mesh-b", object())
+    scene_query._add("mesh-c", object())
+
+    mesh_a = _make_mesh(0.0)
+    mesh_b = _make_mesh(2.0)
+    mesh_c = _make_mesh(4.0)
+    store.add("mesh-a", mesh_a, visible=True)
+    store.add("mesh-b", mesh_b, visible=False)  # invisible
+    store.add("mesh-c", mesh_c, visible=True)
+
+    registry = ToolRegistry()
+    registry.register("tool.log", LogTool)
+    registry.register("tool.toggle", ToggleTool)
+    theme_service = make_theme_service(ThemeMode.DARK)
+    icon_provider = make_icon_provider(theme_service)
+
+    editor = TomographyEditor()
+    editor.initialize(
+        EditorContext(
+            editor_id="editor.tomography",
+            scene_query=scene_query,
+            domain_object_store=store,
+            tool_registry=registry,
+            theme_service=theme_service,
+            icon_provider=icon_provider,
+        )
+    )
+    qtbot.addWidget(editor.content_widget())
+
+    viewport = editor.views()[-1]
+    assert len(viewport.meshes) == 2
+    assert viewport.meshes[0] is mesh_a
+    assert viewport.meshes[1] is mesh_c
