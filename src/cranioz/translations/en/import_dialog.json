@@ -13,7 +13,11 @@
   "sources": {
     "project": { "message": "From project", "description": "Import source: from project." },
     "file": { "message": "From file", "description": "Import source: from file." },
-    "sample_data": { "message": "Sample Data", "description": "Import source: sample data." }
+    "library": { "message": "From library", "description": "Import source: from library." },
+    "online": { "message": "Online", "description": "Import source: online." },
+    "sample_data": { "message": "Sample Data", "description": "Import source: sample data." },
+    "generated": { "message": "Generated", "description": "Import source: generated." },
+    "unavailable": { "message": "Available in future version", "description": "Tooltip for disabled origins." }
   },
   "actions": {
     "cancel": { "message": "Cancel", "description": "Button: cancel." },
@@ -49,6 +53,12 @@
   },
   "validation": {
     "no_category": { "message": "Select a category and a subcategory.", "description": "Validation: missing category/subcategory." },
-    "no_source": { "message": "Select the source of the data.", "description": "Validation: missing source." }
+    "no_source": { "message": "Select the source of the data.", "description": "Validation: missing source." },
+    "select_origin": { "message": "Select the data origin.", "description": "Validation: missing origin." }
+  },
+  "origin": {
+    "no_subcategory": { "message": "Select a subcategory to choose the data origin.", "description": "Origin panel: no subcategory selected." },
+    "no_subcategory_detail": { "message": "Choose a subcategory from the tree above to see available origins.", "description": "Origin panel: hint text when no subcategory selected." },
+    "select_origin": { "message": "Choose where to import from:", "description": "Origin panel: section title." }
   }
 }

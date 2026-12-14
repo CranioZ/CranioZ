@@ -13,7 +13,11 @@
   "sources": {
     "project": { "message": "Do projeto", "description": "Fonte: do projeto." },
     "file": { "message": "Do arquivo", "description": "Fonte: do arquivo." },
-    "sample_data": { "message": "Sample Data", "description": "Fonte: dados de exemplo." }
+    "library": { "message": "Da biblioteca", "description": "Fonte: da biblioteca." },
+    "online": { "message": "Online", "description": "Fonte: online." },
+    "sample_data": { "message": "Sample Data", "description": "Fonte: dados de exemplo." },
+    "generated": { "message": "Gerado", "description": "Fonte: gerado." },
+    "unavailable": { "message": "Disponível em versão futura", "description": "Tooltip para origens desabilitadas." }
   },
   "actions": {
     "cancel": { "message": "Cancelar", "description": "Botão: cancelar." },
@@ -49,6 +53,12 @@
   },
   "validation": {
     "no_category": { "message": "Selecione uma categoria e subcategoria.", "description": "Validação: categoria/subcategoria em falta." },
-    "no_source": { "message": "Selecione a fonte dos dados.", "description": "Validação: fonte em falta." }
+    "no_source": { "message": "Selecione a fonte dos dados.", "description": "Validação: fonte em falta." },
+    "select_origin": { "message": "Selecione a origem dos dados.", "description": "Validação: origem em falta." }
+  },
+  "origin": {
+    "no_subcategory": { "message": "Selecione uma subcategoria para escolher a origem dos dados.", "description": "Painel de origem: nenhuma subcategoria selecionada." },
+    "no_subcategory_detail": { "message": "Escolha uma subcategoria na árvore acima para ver as origens disponíveis.", "description": "Painel de origem: texto de dica quando nenhuma subcategoria selecionada." },
+    "select_origin": { "message": "Escolha de onde importar:", "description": "Painel de origem: título da seção." }
   }
 }
