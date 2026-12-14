@@ -3,9 +3,9 @@
 **Document type:** Active execution handoff
 **Status:** Active
 **Active phase:** Phase 4B - Import & Visualization UI
-**Current task:** Slice 4B.4.2 - Object Manager commands (done 2026-12-13)
-**Next task:** Slice 4B.4.3 - Selection model
-**Last updated:** 2026-12-13
+**Current task:** Slice 4B.4.3 - Selection model (done 2026-12-14)
+**Next task:** Slice 4B.4.4 - Views honor Scene transforms and per-object visibility
+**Last updated:** 2026-12-14
 
 ## 1. Responsibility
 
@@ -154,12 +154,62 @@ respective ADRs and architecture documents.
   - **Bug fix:** added missing `Volume` import in
     `editors/builtin/object_list/widget.py` that raised `NameError` in
     `_kind_key`.
+  - **Refactored `object_list/widget.py`:** Split into cohesive modules
+    without changing behavior or public API (1612 → ~596 lines):
+    - `model.py` — roles, columns, enums, dataclasses (`ObjectRow`,
+      `ObjectDisplayProperties`)
+    - `delegate.py` — `ObjectPropertyDelegate` (cell painting)
+    - `row_provider.py` — `ObjectRowProvider` (collection, sorting,
+      filtering, coercion)
+    - `menus.py` — `ObjectListMenuActionProvider` + `ObjectListMenuHost`
+      (Protocol)
+    - `context_actions.py` — `ObjectActionController` (state/labels/dispatch
+      of context actions)
+    - `renderer.py` — `ObjectTreeRenderer` (tree rendering)
+    - `widget.py` — orchestrator (~596 lines), public API and compatibility
+      wrappers preserved
   - **Tests:** 15 new tests in
     `tests/unit/application/scene/test_object_mutation_handlers.py`
     (per command/handler success + compensation + not-found, and
     store+Scene+CommandBus+executor undo/redo integration). Updated
     `tests/unit/ui/editors/object_list/test_object_list_editor.py` to use a
     still-placeholder action (`boolean`) for the unimplemented-action test.
+- **Slice 4B.4.3 is closed (2026-12-14).** Delivered and validated:
+  - **`SelectionServicePort` protocol** in
+    `application/selection/contracts.py` — runtime-checkable Protocol
+    defining `selected_object_id`, `set_selected_object_id()`,
+    `clear_selection()`, and a `selection_changed` signal.
+  - **`WorkspaceSelectionService` implementation** in
+    `application/selection/service.py` — QObject that structurally
+    satisfies `SelectionServicePort` (avoids QObject/Protocol metaclass
+    conflict). Emits `selection_changed` only on actual id change;
+    idempotent setters.
+  - **`EditorContext.selection_service` field** added to
+    `editors/core/editor/editor_context.py` — injected into every
+    Editor via `Workspace.load_spec()` shared_context and
+    `_editor_context_for()`.
+  - **Workspace injection:** `Workspace.__init__` accepts
+    `selection_service`; creates `WorkspaceSelectionService` if not
+    provided; injects it into every `EditorContext`. Public accessor
+    `selection_service()` exposed.
+  - **MainWindow wiring:** `WorkspaceSelectionService` created per
+    opened project (before Workspace), cleared on project close.
+  - **Object List → selection:** `ObjectListWidget` accepts
+    `selection_service`; `_on_current_item_changed()` calls
+    `set_selected_object_id()`; listens to service
+    `selection_changed` to sync tree selection when changed externally.
+  - **TomographyEditor:** Removed `_applied_volume_id` heuristic.
+    `_resolve_active_volume()` reads the selected object id from
+    `EditorContext.selection_service`, falling back to the most recently
+    added Volume when no selection exists (backward-compatible
+    transition).
+  - **Viewport3DEditor:** `_resolve_first_volume()` accepts optional
+    `selection_service`; uses the selected Volume when available,
+    falls back to the first Volume in the Scene.
+  - **Tests:** 6 new tests in
+    `tests/unit/application/selection/test_selection_service.py`
+    (start empty, set/get, idempotent set, signal emission,
+    clear_selection, clear from none is no-op).
 - **Current full-suite baseline (2026-12-13, after 4B.4.2):**
     2605 passed, 2 skipped, 4 failed, 34 warnings.
     `ruff check .` reports 3 pre-existing errors in
@@ -184,8 +234,8 @@ respective ADRs and architecture documents.
 | 8 | 4B.3.4 DICOM migration | **Done 2026-12-08** | Existing synthetic-DICOM coverage moves to the shared service |
 | 9 | 4B.4.1 display properties on `StoredObject` | **Done 2026-12-09** | Canonical `visible`/`color`/`manipulation_locked`/`opacity`/`tags`; `update_record`; widget reads canonical properties with legacy fallback; full suite green |
 | 10 | 4B.4.2 Object Manager commands (rename, delete, visibility, lock, grouping, copy/paste/duplicate) | **Done 2026-12-13** | Commands + handlers use canonical metadata; no payload introspection; registered in the `CommandBus`; UI wired; reversible via compensating commands; targeted tests pass |
-| 11 | 4B.4.3 selection model (replaces `TomographyEditor` "last Volume" heuristic) | **Next** | Selection owned by the UI/Workspace layer, not the `Scene` (see `scene.py` docstring) |
-| 12 | 4B.4.4 Views honor Scene transforms and per-object visibility | Planned | — |
+| 11 | 4B.4.3 selection model (replaces `TomographyEditor` "last Volume" heuristic) | **Done 2026-12-14** | Dedicated `SelectionService` per-workspace; owned by UI/Workspace layer, not `Scene`; injected via `EditorContext.selection_service`; `TomographyEditor`/`Viewport3DEditor` read from service with legacy fallback; targeted tests pass |
+| 12 | 4B.4.4 Views honor Scene transforms and per-object visibility | **Next** | — |
 | 13 | 4B.4.5 `import_completed` connection for Editors added after `load_spec` | Planned | `Workspace._wire_area_editors` / `_request_editor_for_area` |
 | 14 | 4B.4.6 `TaskProgressSurface` overlay in the Object Manager | Planned | — |
 | 15 | 4B.4.7 close-out documentation and baseline | Planned | — |
@@ -264,9 +314,12 @@ respective ADRs and architecture documents.
   for 4B.4. Persistence of provenance is Phase 8 work.
 - **Selection ownership:** the `Scene` docstring excludes selection
   ("Selection (Application/UI concern)"). The selection model for 4B.4.3
-  lives in the UI/Workspace layer, not on the `Scene`. The decision between a
-  dedicated `SelectionService`, a `Workspace` signal, or an `EditorContext`
-  field is deferred to 4B.4.3.
+  lives in the UI/Workspace layer, not on the `Scene`. Decision (recorded
+  during 4B.4.3): dedicated `SelectionService` per-workspace, injected
+  via `EditorContext.selection_service`. `WorkspaceSelectionService`
+  (QObject) structurally satisfies `SelectionServicePort`. `TomographyEditor`
+  and `Viewport3DEditor` read from the service with a legacy fallback to
+  the most-recently/first Volume when no selection exists.
 
 ### 3.2 Full validation
 
@@ -321,10 +374,25 @@ This baseline supersedes the 2576-pass baseline recorded after the
     +14 tests present in the repository but not captured by the
        4B.4.1 snapshot (non-regression)
 
+**4B.4.3 targeted validation (2026-12-14, pending full-suite re-run):**
+    tests/unit/application/selection/: 6 passed
+    tests/unit/editors/object_list/: all passed
+    tests/unit/ui/editors/object_list/: all passed
+    tests/integration/ui/editors/: 57 passed, 2 skipped
+    tests/unit/ui/editors/test_editor_context.py: passed
+    tests/integration/ui/workspace/test_editor_context_propagation.py: passed
+    tests/integration/ui/workspace/workspace/test_workspace.py: passed
+    ruff check .: clean (all modified files)
+    ruff format --check: clean (all modified files)
+    mypy src: clean on all 9 modified files
+
+Full-suite re-run in progress to confirm the new baseline.
+
 Red runs recorded during 4B.4.2 (all resolved or pre-existing):
 
 - `NameError: name 'Volume' is not defined` in
-  `editors/builtin/object_list/widget.py:1468` (`_kind_key`).
+  `editors/builtin/object_list/widget.py` (`_kind_key`, now in
+  `row_provider.py`).
   → Added missing `from cranioz.domain.imaging.volume import Volume`.
 - 4 `test_file_navigator.py` timeouts → pre-existing, unrelated to
   4B.4.2; left untouched.
@@ -342,7 +410,7 @@ The 3 `ruff check` errors and 6 `mypy` errors are all pre-existing in
 | `_validate_source` rejects directory sources | **Resolved 2026-12-08** | ImportApplicationService |
 | Display properties (color, opacity, tags, visibility) on `StoredObject` | **Resolved 2026-12-09** | DomainObjectStore, ObjectListWidget (4B.4.1) |
 | Object Manager mutations (rename, delete, visibility, lock, grouping, copy/paste/duplicate) | **Resolved 2026-12-13** | scene_commands.py, scene_handlers.py, main_window.py, object_list/widget.py, test_object_mutation_handlers.py |
-| Selection model (replaces `TomographyEditor` "last Volume" heuristic) | Deferred to 4B.4.3 | Scene docstring excludes selection; UI/Workspace owns it |
+| Selection model (replaces `TomographyEditor` "last Volume" heuristic) | **Resolved 2026-12-14** | application/selection/, editor_context.py, workspace.py, tomography/editor.py, viewport_3d/editor.py, object_list/widget.py, main_window.py |
 | Views honoring Scene transforms / per-object visibility | Deferred to 4B.4.4 | import_objects.md §11 |
 | Editors added after `load_spec` not connected to `import_completed` | Deferred to 4B.4.5 | Workspace._wire_area_editors, _request_editor_for_area |
 | `TaskProgressSurface` overlay in Object Manager | Deferred to 4B.4.6 | ui/widgets/advanced/task_progress_surface.py |
@@ -427,29 +495,45 @@ Phase-level deferrals and their destinations are maintained only in
       exercising store + Scene + `CommandBus` + undo/redo.
     - Bug fix: missing `Volume` import in `object_list/widget.py`.
 
+    Slice 4B.4.3 (Selection model) is closed (2026-12-14). It delivered:
+
+    - `SelectionServicePort` protocol in `application/selection/contracts.py`
+      and `WorkspaceSelectionService` implementation in
+      `application/selection/service.py` — per-workspace selection state,
+      owned by the UI/Workspace layer (not the `Scene`).
+    - `EditorContext.selection_service` field; injected into every Editor
+      via `Workspace.load_spec()` shared_context and `_editor_context_for()`.
+    - `Workspace` creates `WorkspaceSelectionService` per project (before
+      Workspace), clears on close.
+    - `ObjectListWidget` writes selection to the service on row click and
+      syncs tree selection when changed externally.
+    - `TomographyEditor` no longer uses `_applied_volume_id` heuristic;
+      reads selected Volume from `selection_service` with legacy fallback.
+    - `Viewport3DEditor` reads selected Volume from `selection_service`
+      with legacy fallback.
+
     Do not revisit the 4B.4.1 decisions (display-property defaults,
     legacy detection, `update_record` allowlist).
 
-    Required inputs for the next turn (4B.4.3 selection):
+    Required inputs for the next turn (4B.4.4 views honoring
+    transforms/visibility):
 
+        src/cranioz/editors/builtin/tomography/editor.py
+        src/cranioz/editors/builtin/viewport_3d/editor.py
         src/cranioz/domain/scene/scene.py
-        src/cranioz/editors/builtin/object_list/widget.py
-        src/cranioz/ui/main_window.py
-        tests/unit/application/scene/test_object_mutation_handlers.py
+        src/cranioz/domain/scene/domain_object_store.py
+        docs/architecture/scene/scene.md (§11)
 
-    Do not start 4B.4.4 (views honoring transforms/visibility) before
-    4B.4.3 selection is delivered and validated. The selection model is a
-    separate decision (see §3.1, "Selection ownership") and must not leak
-    into the `Scene`.
+    Do not start 4B.4.5 before 4B.4.4 is delivered and validated.
 
     Do not run ruff check --fix or write-mode ruff format as part of
     validation. Record any auto-fix as a separate commit with a reviewed
     git diff.
 
     Provisional decisions still in force (see Section 3.1) are not
-    revisited by 4B.4.3 unless the selection work forces a change. In
+    revisited by 4B.4.4 unless the views work forces a change. In
     particular, the single-Scene assumption, the application-level
     `ProjectId` boundary conversion, the `ImportServicePort` indirection,
-    the `_applied_volume_id` reconciliation, the `ImportObjectHandler`
+    the `SelectionService` per-workspace ownership, the `ImportObjectHandler`
     registration, and the 4B.4.1 display-property decisions remain as
     delivered.

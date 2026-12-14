@@ -8,16 +8,11 @@ The Editor receives an ``EditorContext`` at ``initialize``. It resolves
 the active ``Volume`` and every ``Mesh`` from the Scene and passes them
 to the Views. The 3D View can display both simultaneously.
 
-The "active" Volume is the most recently added one in the Scene (Slice
-4B.3.4). The Editor has no notion of selection yet; that belongs to
-Slice 4B.4. Until then, a newly imported Volume becomes visible on the
-next ``refresh_scene()`` without requiring ``reload_volume()``.
-
-The Editor tracks the identity of the applied Volume via
-``_applied_volume_id`` (a ``Volume.volume_id`` string). Reapplying the
-same Volume is a no-op; applying a different one replaces it. This is
-the "Scene-driven reconcile" mandated by the View synchronization
-invariant (import_objects.md §11).
+The active Volume is driven by the workspace selection service (Slice
+4B.4.3). When no selection exists, the Editor falls back to the most
+recently added Volume in the Scene. A newly imported Volume becomes
+visible on the next ``refresh_scene()`` without requiring
+``reload_volume()``.
 
 Block 5.5 note: Editor-level Toolbars are temporarily disabled to
 reduce visual noise in the prototype. ``toolbar_specs()`` returns
@@ -36,6 +31,7 @@ from typing import TYPE_CHECKING, Any
 
 from PySide6.QtWidgets import QHBoxLayout, QSizePolicy, QWidget
 
+from cranioz.application.selection.contracts import SelectionServicePort
 from cranioz.domain.geometry.mesh import Mesh
 from cranioz.domain.imaging.volume import Volume
 from cranioz.editors.core.editor.base_editor import Editor
@@ -78,7 +74,7 @@ class TomographyEditor(Editor):
         self._view_layout_renderer: ViewLayoutRenderer | None = None
         self._content: QWidget | None = None
         self._context: EditorContext | None = None
-        self._applied_volume_id: str | None = None
+        self._last_applied_volume_id: str | None = None
         self._mesh_object_ids: tuple[str, ...] = ()
         self._meshes: tuple[Mesh, ...] = ()
         self._editor_toolbars: list[Toolbar] = []
@@ -277,7 +273,7 @@ class TomographyEditor(Editor):
         self._try_apply_mesh()
         _logger.debug(
             "Tomography scene synchronized: applied_volume_id=%s mesh_count=%d",
-            self._applied_volume_id,
+            self._last_applied_volume_id,
             len(self._meshes),
         )
 
@@ -287,13 +283,14 @@ class TomographyEditor(Editor):
             return
         store = context.domain_object_store
         scene_query = context.scene_query
+        selection_service = context.selection_service
         if store is None or scene_query is None:
             return
 
-        volume = self._resolve_active_volume(store, scene_query)
+        volume = self._resolve_active_volume(store, scene_query, selection_service)
         if volume is None:
             return
-        if volume.volume_id == self._applied_volume_id:
+        if volume.volume_id == self._last_applied_volume_id:
             return  # this Volume is already applied
 
         try:
@@ -307,7 +304,7 @@ class TomographyEditor(Editor):
                 self.editor_id,
             )
             return
-        self._applied_volume_id = volume.volume_id
+        self._last_applied_volume_id = volume.volume_id
 
     def _try_apply_mesh(self) -> None:
         context = self._context
@@ -361,18 +358,27 @@ class TomographyEditor(Editor):
         self._mesh_object_ids = object_ids
         self._meshes = meshes
 
-    @staticmethod
     def _resolve_active_volume(
+        self,
         store: DomainObjectStore,
         scene_query: Any,
+        selection_service: SelectionServicePort | None,
     ) -> Volume | None:
-        """Return the most recently added Volume in the Scene.
+        """Return the selected Volume, or fall back to the most recent one.
 
-        The Editor has no notion of selection (that belongs to Slice
-        4B.4). Until selection exists, the newly imported Volume is
-        the last one in ``scene_query.list_objects()``. This makes
-        "import a Volume" visible without manual ``reload_volume()``.
+        Selection (Application/UI concern) lives in the
+        ``SelectionServicePort`` (Slice 4B.4.3). When a selection exists
+        and it resolves to a Volume in the store, that Volume is active.
+        Otherwise the Editor falls back to the most recently added
+        Volume in ``scene_query.list_objects()`` (pre-4B.4.3 behavior).
         """
+        if selection_service is not None:
+            selected_id = selection_service.selected_object_id
+            if selected_id is not None and store.contains(selected_id):
+                candidate = store.get(selected_id)
+                if isinstance(candidate, Volume):
+                    return candidate
+
         last: Volume | None = None
         for object_id in scene_query.list_objects():
             if not store.contains(object_id):
@@ -404,7 +410,7 @@ class TomographyEditor(Editor):
 
     def reload_volume(self) -> None:
         _logger.info("Tomography volume reload requested: editor_id=%s", self.editor_id)
-        self._applied_volume_id = None
+        self._last_applied_volume_id = None
         self.refresh_scene()
 
     # ----- Lifecycle (dispose) --------------------------------------
@@ -423,6 +429,6 @@ class TomographyEditor(Editor):
         self._content = None
         self._view_layout_renderer = None
         self._context = None
-        self._applied_volume_id = None
+        self._last_applied_volume_id = None
         self._mesh_object_ids = ()
         self._meshes = ()

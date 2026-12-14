@@ -32,6 +32,7 @@ if TYPE_CHECKING:
     from cranioz.application.importing.contracts import ImportServicePort, ProjectId
     from cranioz.application.importing.registry import ImportRegistry
     from cranioz.application.scene.scene_query import SceneQuery
+    from cranioz.application.selection.contracts import SelectionServicePort
     from cranioz.application.tasks.base import TaskManager
     from cranioz.application.telemetry.base import TelemetrySink
     from cranioz.domain.scene.domain_object_store import DomainObjectStore
@@ -57,6 +58,7 @@ class EditorContext:
     import_registry: ImportRegistry | None = None
     import_service: ImportServicePort | None = None
     project_id: ProjectId | None = None
+    selection_service: SelectionServicePort | None = None
 
     # --- Domain Layer ---
     domain_object_store: DomainObjectStore | None = None
