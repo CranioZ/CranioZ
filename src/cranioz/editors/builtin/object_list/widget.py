@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import uuid
 from collections import defaultdict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -27,6 +28,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
     QHeaderView,
+    QInputDialog,
     QLabel,
     QLineEdit,
     QMenu,
@@ -41,6 +43,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from cranioz.application.scene.commands.scene_commands import (
+    DeleteObjectCommand,
+    DuplicateObjectCommand,
+    RenameObjectCommand,
+    SetObjectLockCommand,
+    SetObjectVisibilityCommand,
+)
 from cranioz.application.scene.scene_query import SceneQuery
 from cranioz.domain.geometry.mesh import Mesh
 from cranioz.domain.imaging.volume import Volume
@@ -1014,19 +1023,133 @@ class ObjectListWidget(QWidget):
         object_id = self.selected_object_id()
         if object_id is None:
             return
+        action_id = action.action_id
+        # Actions that are not yet implemented show the placeholder message
+        # regardless of dispatcher availability.
+        unimplemented = {
+            "object_list.object.copy",
+            "object_list.object.paste",
+            "object_list.object.export",
+            "object_list.object.show_in_explorer",
+            "object_list.object.create_group",
+            "object_list.object.boolean",
+        }
+        if action_id in unimplemented:
+            _logger.info(
+                "Object Manager action requested: action_id=%s object_id=%s",
+                action_id,
+                object_id,
+            )
+            QMessageBox.information(
+                self,
+                self._context_action_label(action),
+                self._tr(
+                    "object_list.menu.action_unavailable",
+                    "This action is not available yet.",
+                ),
+            )
+            return
+        # Implemented actions require a dispatcher and a store.
+        dispatcher = self.command_dispatcher()
+        store = self._domain_object_store
+        if dispatcher is None or store is None:
+            _logger.warning(
+                "Object Manager cannot dispatch %s: dispatcher or store missing",
+                action_id,
+            )
+            return
         _logger.info(
             "Object Manager action requested: action_id=%s object_id=%s",
-            action.action_id,
+            action_id,
             object_id,
         )
-        QMessageBox.information(
-            self,
-            self._context_action_label(action),
-            self._tr(
-                "object_list.menu.action_unavailable",
-                "This action is not available yet.",
-            ),
-        )
+        try:
+            self._dispatch_object_action(dispatcher, store, action, object_id)
+        except Exception as exc:
+            QMessageBox.critical(
+                self,
+                self._context_action_label(action),
+                self._tr(
+                    "object_list.menu.action_failed",
+                    "Action failed: {error}",
+                ).format(error=str(exc)),
+            )
+            return
+        self.refresh()
+
+    def _dispatch_object_action(
+        self,
+        dispatcher: CommandDispatcher,
+        store: DomainObjectStore,
+        action: ObjectContextAction,
+        object_id: str,
+    ) -> None:
+        record = store.get_record(object_id)
+        action_id = action.action_id
+        if action_id == "object_list.object.rename":
+            new_name, ok = QInputDialog.getText(
+                self,
+                self._tr("object_list.menu.rename", "Rename"),
+                self._tr("object_list.menu.rename_new_name", "New name:"),
+                text=record.display_name,
+            )
+            if not ok or not new_name.strip():
+                return
+            dispatcher.dispatch(
+                RenameObjectCommand(
+                    object_id=object_id,
+                    old_display_name=record.display_name,
+                    new_display_name=new_name.strip(),
+                )
+            )
+        elif action_id == "object_list.object.toggle_visibility":
+            dispatcher.dispatch(
+                SetObjectVisibilityCommand(
+                    object_id=object_id,
+                    old_visible=record.visible,
+                    new_visible=not record.visible,
+                )
+            )
+        elif action_id == "object_list.object.toggle_lock":
+            dispatcher.dispatch(
+                SetObjectLockCommand(
+                    object_id=object_id,
+                    old_locked=record.manipulation_locked,
+                    new_locked=not record.manipulation_locked,
+                )
+            )
+        elif action_id == "object_list.object.delete":
+            dispatcher.dispatch(DeleteObjectCommand(object_id=object_id))
+        elif action_id == "object_list.object.duplicate":
+            default_name = (
+                f"{record.display_name} (copy)"
+                if record.display_name != object_id
+                else f"{object_id} (copy)"
+            )
+            new_name, ok = QInputDialog.getText(
+                self,
+                self._tr("object_list.menu.duplicate", "Duplicate"),
+                self._tr("object_list.menu.duplicate_new_name", "New name:"),
+                text=default_name,
+            )
+            if not ok or not new_name.strip():
+                return
+            dispatcher.dispatch(
+                DuplicateObjectCommand(
+                    source_object_id=object_id,
+                    new_object_id=str(uuid.uuid4()),
+                    new_display_name=new_name.strip(),
+                )
+            )
+        else:
+            QMessageBox.information(
+                self,
+                self._context_action_label(action),
+                self._tr(
+                    "object_list.menu.action_unavailable",
+                    "This action is not available yet.",
+                ),
+            )
 
     def _tags_text(self, tags: tuple[str, ...]) -> str:
         return ", ".join(tags) if tags else self._tr("object_list.property.none", "—")

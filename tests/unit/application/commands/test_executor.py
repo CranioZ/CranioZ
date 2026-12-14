@@ -10,6 +10,7 @@ from cranioz.application.commands.base import (
     Command,
     CommandDispatchError,
     CommandNotRegistered,
+    CommandResult,
 )
 from cranioz.application.commands.dispatcher import CommandDispatcher
 from cranioz.application.commands.executor import CommandExecutor
@@ -67,6 +68,30 @@ class EventPublishingHandler:
     def handle(self, command: SampleCommand) -> int:
         self._event_bus.publish(SampleEvent(value=command.value))
         return command.value
+
+
+class RecordingHandler:
+    """Handler that records the command it receives."""
+
+    def __init__(self) -> None:
+        self.calls: list[Command] = []
+
+    def handle(self, command: Command) -> None:
+        self.calls.append(command)
+
+
+class CompensatingResultHandler:
+    """Handler that returns a CommandResult with a compensating command."""
+
+    def __init__(self) -> None:
+        self.calls: list[SampleCommand] = []
+
+    def handle(self, command: SampleCommand) -> CommandResult:
+        self.calls.append(command)
+        return CommandResult(
+            value=command.value * 2,
+            compensating=CompensatingCommand(command_id="c-undo"),
+        )
 
 
 @pytest.fixture
@@ -248,6 +273,52 @@ def test_redo_dispatches_original(
     executor.redo()
     assert executor.can_undo() is True
     assert executor.can_redo() is False
+
+
+def test_dispatch_uses_handler_returned_compensating(
+    executor: CommandExecutor,
+    command_bus: InMemoryCommandBus,
+) -> None:
+    handler = CompensatingResultHandler()
+    recording_handler = RecordingHandler()
+    command_bus.register(SampleCommand, handler)
+    command_bus.register(CompensatingCommand, recording_handler)
+
+    command = SampleCommand(command_id="c-1", value=5)
+    result = executor.dispatch(command)
+
+    assert result == CommandResult(
+        value=10,
+        compensating=CompensatingCommand(command_id="c-undo"),
+    )
+    assert executor.can_undo() is True
+    assert len(recording_handler.calls) == 0
+
+    executor.undo()
+    assert executor.can_undo() is False
+    assert executor.can_redo() is True
+    assert len(recording_handler.calls) == 1
+    assert recording_handler.calls[0].command_id == "c-undo"
+
+
+def test_dispatch_handler_result_takes_precedence_over_command_compensating(
+    executor: CommandExecutor,
+    command_bus: InMemoryCommandBus,
+) -> None:
+    handler = CompensatingResultHandler()
+    recording_handler = RecordingHandler()
+    command_bus.register(SampleCommand, handler)
+    command_bus.register(CompensatingCommand, recording_handler)
+
+    caller_compensating = CompensatingCommand(command_id="c-caller")
+    command = SampleCommand(command_id="c-1", value=3, compensating=caller_compensating)
+    executor.dispatch(command)
+
+    assert executor.can_undo() is True
+    executor.undo()
+    # The handler-returned compensating wins over the caller-provided one.
+    assert len(recording_handler.calls) == 1
+    assert recording_handler.calls[0].command_id == "c-undo"
 
 
 def test_undo_unknown_compensating_raises(

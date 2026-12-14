@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from cranioz.application.commands.base import Command, CommandHandler
 from cranioz.application.flows.catalog import FlowCatalog
 from cranioz.application.flows.definition import FlowDefinition
 from cranioz.application.importing.contracts import (
@@ -36,10 +37,29 @@ from cranioz.application.project.catalog import ProjectCatalog
 from cranioz.application.project.context import ProjectContext
 from cranioz.application.project.errors import ProjectError
 from cranioz.application.project.manager import ProjectManager
-from cranioz.application.scene.commands.scene_commands import ImportObjectCommand
-from cranioz.application.scene.handlers.scene_handlers import ImportObjectHandler
+from cranioz.application.scene.commands.scene_commands import (
+    ClearParentCommand,
+    DeleteObjectCommand,
+    DuplicateObjectCommand,
+    ImportObjectCommand,
+    RenameObjectCommand,
+    RestoreObjectCommand,
+    SetObjectLockCommand,
+    SetObjectVisibilityCommand,
+)
+from cranioz.application.scene.handlers.scene_handlers import (
+    ClearParentHandler,
+    DeleteObjectHandler,
+    DuplicateObjectHandler,
+    ImportObjectHandler,
+    RenameObjectHandler,
+    RestoreObjectHandler,
+    SetObjectLockHandler,
+    SetObjectVisibilityHandler,
+)
 from cranioz.application.tasks.base import CancelToken
 from cranioz.domain.project.project_id import ProjectId
+from cranioz.domain.scene.scene import Scene
 from cranioz.editors.core.editor.editor_catalog import EditorCatalog
 from cranioz.editors.core.editor.editor_metadata import VIEWPORT_3D_EDITOR_ID
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
@@ -920,11 +940,10 @@ class MainWindow(QMainWindow):
         self._stop_autosave_timer()
         self._save_scene_if_dirty("project close")
         self._manager.close_project(self._actor, self._current_project_id)
-        # The ImportObjectHandler holds references to the project's Scene
-        # and DomainObjectStore; unregister it before the project is
+        # Object handlers hold references to the project's Scene and
+        # DomainObjectStore; unregister them before the project is
         # discarded so no stale dispatch can reach them.
-        if self._command_bus is not None:
-            self._command_bus.unregister(ImportObjectCommand)
+        self._unregister_object_handlers()
         self._import_service = None
         if self._workspace_module_controller is not None:
             self._workspace_module_controller.dispose()
@@ -948,10 +967,7 @@ class MainWindow(QMainWindow):
             return
         scene = self._scene_provider.get_scene()
         if self._command_bus is not None and self._domain_object_store is not None:
-            self._command_bus.register(
-                ImportObjectCommand,
-                ImportObjectHandler(scene=scene, store=self._domain_object_store),
-            )
+            self._register_object_handlers(scene)
         self._import_service = ImportApplicationService(
             registry=self._import_registry,
             task_manager=self._task_manager,
@@ -959,6 +975,61 @@ class MainWindow(QMainWindow):
             scene_id=scene.scene_id,
         )
         _logger.info("Import service ready: scene_id=%s", scene.scene_id)
+
+    def _register_object_handlers(self, scene: Scene) -> None:
+        """Register Scene/DomainObjectStore mutation handlers on the bus.
+
+        Kept independent of the import service so object mutations are
+        available whenever a project is open, regardless of import setup.
+        Handlers are unregistered on project close.
+        """
+        if self._command_bus is None or self._domain_object_store is None:
+            return
+        handlers: list[tuple[type[Command], CommandHandler[Any, Any]]] = [
+            (
+                ImportObjectCommand,
+                ImportObjectHandler(scene=scene, store=self._domain_object_store),
+            ),
+            (RenameObjectCommand, RenameObjectHandler(store=self._domain_object_store)),
+            (
+                SetObjectVisibilityCommand,
+                SetObjectVisibilityHandler(store=self._domain_object_store),
+            ),
+            (SetObjectLockCommand, SetObjectLockHandler(store=self._domain_object_store)),
+            (
+                DeleteObjectCommand,
+                DeleteObjectHandler(scene=scene, store=self._domain_object_store),
+            ),
+            (
+                RestoreObjectCommand,
+                RestoreObjectHandler(scene=scene, store=self._domain_object_store),
+            ),
+            (ClearParentCommand, ClearParentHandler(scene=scene)),
+            (
+                DuplicateObjectCommand,
+                DuplicateObjectHandler(scene=scene, store=self._domain_object_store),
+            ),
+        ]
+        for command_type, handler in handlers:
+            self._command_bus.register(command_type, handler)
+        _logger.info("Object handlers registered: count=%d", len(handlers))
+
+    def _unregister_object_handlers(self) -> None:
+        """Unregister all object mutation handlers from the bus."""
+        if self._command_bus is None:
+            return
+        for command_type in (
+            ImportObjectCommand,
+            RenameObjectCommand,
+            SetObjectVisibilityCommand,
+            SetObjectLockCommand,
+            DeleteObjectCommand,
+            RestoreObjectCommand,
+            ClearParentCommand,
+            DuplicateObjectCommand,
+        ):
+            self._command_bus.unregister(command_type)
+        _logger.info("Object handlers unregistered")
 
     def _on_import_files_clicked(self) -> None:
         """Open the Unified Import Window and submit via the import service."""

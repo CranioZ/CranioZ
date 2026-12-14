@@ -41,6 +41,19 @@ class Command:
         return str(uuid.uuid4())
 
 
+@dataclass(frozen=True)
+class CommandResult:
+    """Result returned by a CommandHandler.
+
+    ``value`` is the handler's return value, forwarded to the caller.
+    ``compensating`` carries the command to dispatch on undo; when set,
+    the executor uses it instead of ``command.compensating``.
+    """
+
+    value: Any = None
+    compensating: Command | None = None
+
+
 @runtime_checkable
 class CommandHandler(Protocol[TCommand, TResult]):
     """Executes a specific Command type."""

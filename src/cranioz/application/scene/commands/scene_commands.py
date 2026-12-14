@@ -12,11 +12,12 @@ through the unified ``ImportApplicationService`` and the shared
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from cranioz.application.commands.base import Command
 from cranioz.application.importing.contracts import ImportMetadata, ObjectId
+from cranioz.domain.scene.domain_object_store import StoredObject
 from cranioz.domain.scene.object_classification import ObjectClassification
 from cranioz.domain.scene.relationship import SpatialRelationship
 from cranioz.domain.scene.transform import Transform
@@ -45,6 +46,7 @@ class SetParentCommand(Command):
     scene_id: str
     child_id: str
     parent_id: str
+    old_parent_id: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -87,3 +89,109 @@ class ImportObjectCommand(Command):
             raise ValueError("object_id must not be empty")
         if not self.display_name:
             raise ValueError("display_name must not be empty")
+
+
+@dataclass(frozen=True, kw_only=True)
+class ObjectDeleteSnapshot:
+    """Snapshot completo do estado de um objeto antes da exclusão.
+
+    Permite restaurar registro, hierarquia, transform e
+    relacionamentos ao desfazer a exclusão.
+    """
+
+    object_id: str
+    record: StoredObject
+    parent_id: str | None = None
+    transform: Transform = field(default_factory=Transform.identity)
+    relationships: tuple[SpatialRelationship, ...] = ()
+    child_parents: tuple[tuple[str, str | None], ...] = ()
+
+
+@dataclass(frozen=True, kw_only=True)
+class RenameObjectCommand(Command):
+    """Renomeia um objeto armazenado (apenas campo de apresentação)."""
+
+    object_id: str
+    old_display_name: str
+    new_display_name: str
+
+    def __post_init__(self) -> None:
+        if not self.object_id:
+            raise ValueError("object_id must not be empty")
+        if not self.new_display_name:
+            raise ValueError("new_display_name must not be empty")
+
+
+@dataclass(frozen=True, kw_only=True)
+class SetObjectVisibilityCommand(Command):
+    """Altera a visibilidade de um objeto armazenado."""
+
+    object_id: str
+    old_visible: bool
+    new_visible: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class SetObjectLockCommand(Command):
+    """Altera o bloqueio de manipulação de um objeto armazenado."""
+
+    object_id: str
+    old_locked: bool
+    new_locked: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class DeleteObjectCommand(Command):
+    """Remove um objeto da Scene e do DomainObjectStore.
+
+    O handler captura o snapshot do estado atual e retorna um
+    ``RestoreObjectCommand`` como compensação, permitindo desfazer.
+    """
+
+    object_id: str
+
+    def __post_init__(self) -> None:
+        if not self.object_id:
+            raise ValueError("object_id must not be empty")
+
+
+@dataclass(frozen=True, kw_only=True)
+class RestoreObjectCommand(Command):
+    """Restaura um objeto previamente excluído a partir de um snapshot.
+
+    Usado exclusivamente como compensação de ``DeleteObjectCommand``.
+    """
+
+    snapshot: ObjectDeleteSnapshot
+
+
+@dataclass(frozen=True, kw_only=True)
+class ClearParentCommand(Command):
+    """Remove o pai de um objeto (ele passa a ser raiz)."""
+
+    scene_id: str
+    child_id: str
+    old_parent_id: str | None = None
+
+    def __post_init__(self) -> None:
+        if not self.scene_id:
+            raise ValueError("scene_id must not be empty")
+        if not self.child_id:
+            raise ValueError("child_id must not be empty")
+
+
+@dataclass(frozen=True, kw_only=True)
+class DuplicateObjectCommand(Command):
+    """Duplica um objeto armazenado, criando novo registro e membro na Scene."""
+
+    source_object_id: str
+    new_object_id: str
+    new_display_name: str
+
+    def __post_init__(self) -> None:
+        if not self.source_object_id:
+            raise ValueError("source_object_id must not be empty")
+        if not self.new_object_id:
+            raise ValueError("new_object_id must not be empty")
+        if not self.new_display_name:
+            raise ValueError("new_display_name must not be empty")
