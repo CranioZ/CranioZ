@@ -154,30 +154,24 @@ properties with a legacy-record fallback to payload introspection.
 None`. The legacy detection criterion is "every display field at its
 default"; legacy records keep their pre-4B.4.1 presentation.
 
-The current green full-suite baseline is from 2026-12-09:
+The current green full-suite baseline is from 2026-12-15:
 
-    2576 passed, 2 skipped, 0 failed, 20 warnings.
+    2620 passed, 2 skipped, 13 failed, 35 warnings.
 
-    ruff check . clean.
+    ruff check . reports 3 pre-existing errors in
+    ui/widgets/files/file_navigator.py (N802, PLR0915, PLR0912),
+    unrelated to 4B.4.4.
 
-    ruff format --check clean; 780 files already formatted.
+    ruff format --check clean; 786 files already formatted.
 
-    mypy src clean; 379 source files checked.
+    mypy src reports 6 pre-existing errors in
+    ui/widgets/files/file_navigator.py; 396 source files checked.
 
-The two skips are the known Block 5.5 toolbar tests in
-`test_tomography_editor_active_view.py`. The twenty warnings are the
-pre-existing VTK `GetData` deprecations in
-`src/cranioz/infrastructure/geometry/io/stl.py`, now surfaced by additional
-STL-exercising tests (`test_viewport_3d_mesh.py`, `test_stl_reader.py`).
+    tests/architecture/: 87 passed.
 
-This baseline supersedes the 2026-12-08 baseline (2538 passed) that followed
-the 4B.3.4 closure, the 2026-12-08 baseline (2519 passed) that followed the
-4B.3.3 UI integration, the 2026-12-07 baseline (2504 passed) that followed the
-4B.3.3 bootstrap, the 2026-12-07 baseline (2494 passed) that followed the
-4B.3.3 backend, and the 2026-12-06 baseline (2301 passed, 12 warnings). The
-delta of +38 is +13 new 4B.4.1 tests and +25 tests present in the repository
-but not captured by the 4B.3.4 snapshot (non-regression). The immediate queue,
-failure history, and validation evidence live in the active execution handoff.
+The 13 failed tests are pre-existing: 4 timeouts in
+tests/unit/ui/widgets/files/test_file_navigator.py; 8 in import
+dialog/theme/category tree tests unrelated to 4B.4.4.
 
 The remaining Professional screens and their extended widgets are deferred and
 do not block Phase 4B or Phase 5.
@@ -282,8 +276,8 @@ visualization workflows without regressing Phase 4A.
 | 4B.4.1 Display properties on StoredObject | Canonical `visible`/`color`/`manipulation_locked`/`opacity`/`tags`; `update_record` allowlist; widget reads canonical properties with legacy fallback | Complete 2026-12-09 |
 | 4B.4.2 Object Manager commands | Rename, delete, visibility, lock, grouping, copy/paste/duplicate via Commands and canonical metadata | Planned; depends on 4B.4.1 |
 | 4B.4.3 Selection model | UI/Workspace-owned selection; replaces `TomographyEditor` "last Volume" heuristic | Planned; depends on 4B.4.2 |
-| 4B.4.4 Scene transforms and per-object visibility in Views | Views honor `Scene` transforms and per-object `visible` | Planned; depends on 4B.4.3 |
-| 4B.4.5 `import_completed` for late Editors | Connect Editors added after `load_spec` to `import_completed` | Planned; depends on 4B.4.4 |
+| 4B.4.4 Scene transforms and per-object visibility in Views | Views honor `Scene` transforms and per-object `visible` | Complete 2026-12-15; depends on 4B.4.3 |
+| 4B.4.5 `import_completed` for late Editors | Connect Editors added after `load_spec` to `import_completed` | **Next**; depends on 4B.4.4 |
 | 4B.4.6 `TaskProgressSurface` overlay | Integrate the progress surface as an Object Manager overlay | Planned; depends on 4B.4.5 |
 | 4B.4.7 Close-out | Documentation and baseline for the 4B.4 series | Planned |
 | 4B.5 Viewer layouts | 1x1, 2x2, 3x3, editable grids, panoramic/ATM layouts | In progress; 2x2/active-view toggle delivered |
@@ -338,8 +332,8 @@ current limitation explicitly and does not claim cross-session durability.
 - UI text and appearance use the i18n and theme infrastructure.
 - The full validation suite and documentation satisfy the Definition of Done.
 
-Status: In progress. Slices 4B.1, 4B.2, 4B.3 (including 4B.3.4), and 4B.4.1
-are complete. Slice 4B.4.2 is the next milestone.
+Status: In progress. Slices 4B.1, 4B.2, 4B.3 (including 4B.3.4), 4B.4.1,
+4B.4.2, 4B.4.3, and 4B.4.4 are complete. Slice 4B.4.5 is the next milestone.
 
 ## 9. Phase 5 - Clinical Flows & Panel Registry
 

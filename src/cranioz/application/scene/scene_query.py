@@ -15,6 +15,9 @@ from __future__ import annotations
 
 from typing import Any, Protocol, runtime_checkable
 
+from cranioz.domain.geometry.transform_composition import compose_transform_chain
+from cranioz.domain.scene.transform import Transform
+
 
 @runtime_checkable
 class SceneQuery(Protocol):
@@ -33,7 +36,16 @@ class SceneQuery(Protocol):
         ...
 
     def get_transform(self, object_id: str) -> Any | None:
-        """Return the transform of the object, or None."""
+        """Return the local transform of the object, or None."""
+        ...
+
+    def get_world_transform(self, object_id: str) -> Transform | None:
+        """Return the composed world transform (root → object), or None.
+
+        Composes local transforms along the Scene hierarchy from the root
+        down to ``object_id``. Returns None when the object is not a member
+        of the Scene.
+        """
         ...
 
 
@@ -48,6 +60,7 @@ class InMemorySceneQuery:
     def __init__(self) -> None:
         self._objects: dict[str, Any] = {}
         self._transforms: dict[str, Any] = {}
+        self._parents: dict[str, str | None] = {}
 
     def _add(
         self,
@@ -59,6 +72,11 @@ class InMemorySceneQuery:
         self._objects[object_id] = obj
         if transform is not None:
             self._transforms[object_id] = transform
+        self._parents.setdefault(object_id, None)
+
+    def _set_parent(self, child_id: str, parent_id: str | None) -> None:
+        """Set the parent of an object for testing."""
+        self._parents[child_id] = parent_id
 
     def get_object(self, object_id: str) -> Any | None:
         return self._objects.get(object_id)
@@ -71,3 +89,22 @@ class InMemorySceneQuery:
 
     def get_transform(self, object_id: str) -> Any | None:
         return self._transforms.get(object_id)
+
+    def get_parent(self, object_id: str) -> str | None:
+        return self._parents.get(object_id)
+
+    def get_world_transform(self, object_id: str) -> Transform | None:
+        """Return the composed world transform (root → object), or None."""
+        if not self.contains(object_id):
+            return None
+        chain: list[Transform] = []
+        current: str | None = object_id
+        while current is not None:
+            t = self._transforms.get(current)
+            if t is not None:
+                chain.append(t)
+            current = self._parents.get(current)
+        if not chain:
+            return Transform.identity()
+        # chain is leaf-to-root; compose root-to-leaf
+        return compose_transform_chain(list(reversed(chain)))

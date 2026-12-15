@@ -17,7 +17,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from cranioz.domain.geometry.transform_composition import compose_transform_chain
 from cranioz.domain.scene.scene import Scene
+from cranioz.domain.scene.transform import Transform
 
 
 class SceneQueryAdapter:
@@ -55,3 +57,20 @@ class SceneQueryAdapter:
         if not self._scene.contains(object_id):
             return None
         return self._scene.get_transform(object_id)
+
+    def get_world_transform(self, object_id: str) -> Transform | None:
+        """Return the composed world transform (root → object), or None.
+
+        Walks up the Scene hierarchy collecting local transforms from the
+        object to the root, then composes them in root-to-leaf order.
+        Returns None when the object is not a member of the Scene.
+        """
+        if not self._scene.contains(object_id):
+            return None
+        chain: list[Transform] = []
+        current: str | None = object_id
+        while current is not None:
+            chain.append(self._scene.get_transform(current))
+            current = self._scene.get_parent(current)
+        # chain is leaf-to-root; compose root-to-leaf
+        return compose_transform_chain(list(reversed(chain)))

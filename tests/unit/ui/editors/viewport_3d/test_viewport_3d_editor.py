@@ -29,6 +29,7 @@ class _SceneQuery:
 
     def __init__(self, object_ids: tuple[str, ...] = ()) -> None:
         self._object_ids = list(object_ids)
+        self._parents: dict[str, str | None] = {}
 
     def get_object(self, object_id: str) -> Any | None:
         return object_id if object_id in self._object_ids else None
@@ -41,6 +42,14 @@ class _SceneQuery:
 
     def get_transform(self, object_id: str) -> Any | None:
         return None
+
+    def get_parent(self, object_id: str) -> str | None:
+        return self._parents.get(object_id)
+
+    def get_world_transform(self, object_id: str) -> Any | None:
+        if not self.contains(object_id):
+            return None
+        return None  # stub: all local transforms are None
 
     def add(self, object_id: str) -> None:
         self._object_ids.append(object_id)

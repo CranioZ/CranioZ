@@ -68,21 +68,34 @@ See ADR-0013 §2.3, scene.md §24, medical-imaging-infrastructure.md
 from __future__ import annotations
 
 import logging
-from typing import cast
+from typing import Any, cast
 
 import numpy as np
 from PySide6.QtCore import QObject, Qt, Signal, SignalInstance
-from PySide6.QtGui import QImage, QPixmap
+from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QGridLayout,
     QLabel,
     QWidget,
 )
 from vtkmodules.util.numpy_support import vtk_to_numpy
+from vtkmodules.vtkCommonDataModel import vtkPlane, vtkPolyData
+from vtkmodules.vtkCommonMath import vtkMatrix4x4
+from vtkmodules.vtkCommonTransforms import vtkTransform
+from vtkmodules.vtkFiltersCore import vtkCutter
+from vtkmodules.vtkFiltersGeneral import vtkTransformPolyDataFilter
 from vtkmodules.vtkImagingCore import vtkImageReslice
 
+from cranioz.domain.geometry.mesh import Mesh
 from cranioz.domain.imaging.volume import Volume
+from cranioz.domain.scene.transform import Transform
 from cranioz.editors.core.view.view import View
+from cranioz.editors.views.viewport_3d.view import (
+    _hex_color_to_rgb,
+    _mesh_colors,
+    _transform_to_matrix,
+)
+from cranioz.infrastructure.geometry.adapters.vtk.polydata import mesh_to_polydata
 from cranioz.infrastructure.visualization.vtk_image_adapter import VtkImageAdapter
 from cranioz.ui.toolbars.specification import ToolbarSpec
 from cranioz.ui.widgets.sliders import SliceControl
@@ -133,6 +146,12 @@ class MPRView(View):
         self._slice_index = 0
         self._max_slice = 0
 
+        self._meshes: tuple[Mesh, ...] = ()
+        self._mesh_object_ids: tuple[str, ...] = ()
+        self._mesh_colors: dict[str, str] = {}
+        self._mesh_opacities: dict[str, float] = {}
+        self._mesh_transforms: dict[str, Transform] = {}
+
         self._container: QWidget | None = None
         self._image_label: QLabel | None = None
         self._slice_control: SliceControl | None = None
@@ -162,6 +181,32 @@ class MPRView(View):
         self._volume_set = True
 
         self._render_slice()
+
+    def set_meshes(
+        self,
+        meshes: tuple[Mesh, ...],
+        *,
+        object_ids: tuple[str, ...] | None = None,
+        colors: dict[str, str] | None = None,
+        opacities: dict[str, float] | None = None,
+        transforms: dict[str, Transform] | None = None,
+    ) -> None:
+        """Attach meshes for contour rendering on MPR slices.
+
+        Args:
+            meshes: The canonical meshes to render.
+            object_ids: Scene object IDs for each mesh (for property lookup).
+            colors: Per-object hex color overrides.
+            opacities: Per-object opacity overrides.
+            transforms: Per-object world transforms from the Scene.
+        """
+        self._meshes = meshes
+        self._mesh_object_ids = object_ids or ()
+        self._mesh_colors = colors or {}
+        self._mesh_opacities = opacities or {}
+        self._mesh_transforms = transforms or {}
+        if self._volume_set:
+            self._render_slice()
 
     @property
     def has_volume(self) -> bool:
@@ -440,8 +485,215 @@ class MPRView(View):
             arr.strides[0],
             QImage.Format.Format_Grayscale8,
         )
+
+        # Slice 4B.4.4: draw mesh contours on top of the MPR slice.
+        if self._meshes:
+            self._draw_mesh_contours(q_image, volume, plane, width, height)
+
         pixmap = QPixmap.fromImage(q_image)
         image_label.setPixmap(pixmap)
+
+    def _get_slice_plane_info(
+        self, volume: Volume, plane: str
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, float, float]:
+        """Return slice plane geometry: origin, right, down, normal, spacing."""
+        geometry = volume.geometry
+        direction = geometry.direction_array
+        spacing = geometry.spacing_array
+        dimensions = geometry.dimensions
+
+        right, down, normal, _slice_axis = self._display_basis(volume, plane)
+
+        slice_index = self._slice_index
+        axis_size = dimensions[_slice_axis]
+        if not (0 <= slice_index < axis_size):
+            raise ValueError(
+                f"{plane} slice_index {slice_index} out of bounds for axis size {axis_size}"
+            )
+
+        slice_corners = self._slice_corner_points(volume, _slice_axis, slice_index)
+        right_coordinates = slice_corners @ right
+        down_coordinates = slice_corners @ down
+        right_min = float(np.min(right_coordinates))
+        down_min = float(np.min(down_coordinates))
+        right_spacing = self._projected_spacing(direction, spacing, right)
+        down_spacing = self._projected_spacing(direction, spacing, down)
+        normal_coordinate = float(np.mean(slice_corners @ normal))
+        output_origin = right * right_min + down * down_min + normal * normal_coordinate
+
+        return output_origin, right, down, normal, right_spacing, down_spacing
+
+    def _draw_mesh_contours(
+        self,
+        q_image: QImage,
+        volume: Volume,
+        plane: str,
+        width: int,
+        height: int,
+    ) -> None:
+        """Draw mesh contours on the MPR slice QImage using vtkCutter.
+
+        Each mesh is cut by the current slice plane; the resulting
+        polyline is projected onto the image plane and drawn with
+        QPainter using the object's color/opacity.
+        """
+        origin, right, down, normal, right_spacing, down_spacing = self._get_slice_plane_info(
+            volume, plane
+        )
+
+        painter = QPainter(q_image)
+        try:
+            for mesh_idx, mesh in enumerate(self._meshes):
+                object_id = (
+                    self._mesh_object_ids[mesh_idx]
+                    if mesh_idx < len(self._mesh_object_ids)
+                    else f"mesh-{mesh_idx}"
+                )
+                pen = self._mesh_contour_pen(object_id)
+                painter.setPen(pen)
+
+                output = self._cut_mesh(mesh, object_id, origin, normal)
+                if output is None or output.GetNumberOfPoints() == 0:
+                    continue
+
+                points = output.GetPoints()
+                lines = output.GetLines()
+                if points is None or lines is None:
+                    continue
+
+                self._draw_cut_lines(
+                    painter=painter,
+                    points=points,
+                    lines=lines,
+                    origin=origin,
+                    right=right,
+                    down=down,
+                    right_spacing=right_spacing,
+                    down_spacing=down_spacing,
+                    width=width,
+                    height=height,
+                )
+        finally:
+            painter.end()
+
+    def _mesh_contour_pen(self, object_id: str) -> QPen:
+        """Return a QPen for a mesh contour using its display properties."""
+        color_str = self._mesh_colors.get(object_id)
+        opacity = self._mesh_opacities.get(object_id, 0.75)
+        if color_str is not None:
+            rgb = _hex_color_to_rgb(color_str)
+        else:
+            # CRC32-derived default color (same palette as Viewport3DView)
+            default_colors = _mesh_colors((object_id,))
+            rgb = default_colors[object_id]
+        pen = QPen()
+        pen.setColor(_rgb_to_qcolor(rgb, opacity))
+        pen.setWidth(2)
+        return pen
+
+    def _cut_mesh(
+        self,
+        mesh: Mesh,
+        object_id: str,
+        origin: np.ndarray,
+        normal: np.ndarray,
+    ) -> Any | None:
+        """Cut a mesh with the slice plane and return the cutter output."""
+        transform = self._mesh_transforms.get(object_id)
+        polydata = mesh_to_polydata(mesh)
+        if transform is not None and not transform.is_identity():
+            vtk_transform_matrix = self._transform_to_vtk_matrix(transform)
+            polydata = self._apply_vtk_transform(polydata, vtk_transform_matrix)
+
+        cutter = vtkCutter()
+        cutter.SetInputData(polydata)
+        plane_func = vtkPlane()
+        plane_func.SetOrigin(*origin)
+        plane_func.SetNormal(*normal)
+        cutter.SetCutFunction(plane_func)
+        cutter.Update()
+        return cutter.GetOutput()
+
+    def _draw_cut_lines(
+        self,
+        painter: QPainter,
+        points: Any,
+        lines: Any,
+        *,
+        origin: np.ndarray,
+        right: np.ndarray,
+        down: np.ndarray,
+        right_spacing: float,
+        down_spacing: float,
+        width: int,
+        height: int,
+    ) -> None:
+        """Project 3D cut points to 2D and draw polylines with QPainter."""
+        lines.InitTraversal()
+        pts_ids: list[tuple[int, int]] = []
+        while True:
+            npts, id_list = lines.GetNextCell()
+            if npts == 0:
+                break
+            for i in range(npts):
+                pid = id_list.GetId(i)
+                p = points.GetPoint(pid)
+                px, py = self._world_to_image(
+                    world_point=p,
+                    origin=origin,
+                    right=right,
+                    down=down,
+                    right_spacing=right_spacing,
+                    down_spacing=down_spacing,
+                )
+                pts_ids.append((px, py))
+            if len(pts_ids) >= 2:
+                for i in range(len(pts_ids) - 1):
+                    x1, y1 = pts_ids[i]
+                    x2, y2 = pts_ids[i + 1]
+                    if self._in_image_bounds(x1, y1, width, height) and self._in_image_bounds(
+                        x2, y2, width, height
+                    ):
+                        painter.drawLine(x1, y1, x2, y2)
+            pts_ids = []
+
+    @staticmethod
+    def _transform_to_vtk_matrix(transform: Transform) -> vtkMatrix4x4:
+        """Convert a domain Transform to a vtkMatrix4x4."""
+        return _transform_to_matrix(transform)
+
+    @staticmethod
+    def _apply_vtk_transform(polydata: vtkPolyData, matrix: vtkMatrix4x4) -> vtkPolyData:
+        """Apply a vtkMatrix transform to polydata and return transformed output."""
+        vtk_transform = vtkTransform()
+        vtk_transform.SetMatrix(matrix)
+        filter_ = vtkTransformPolyDataFilter()
+        filter_.SetInputData(polydata)
+        filter_.SetTransform(vtk_transform)
+        filter_.Update()
+        return cast(vtkPolyData, filter_.GetOutput())
+
+    @staticmethod
+    def _world_to_image(
+        world_point: tuple[float, float, float],
+        *,
+        origin: np.ndarray,
+        right: np.ndarray,
+        down: np.ndarray,
+        right_spacing: float,
+        down_spacing: float,
+    ) -> tuple[int, int]:
+        """Convert a 3D world point to 2D image pixel coordinates."""
+        px, py, pz = world_point
+        p = np.array([px, py, pz], dtype=np.float64)
+        rel = p - origin
+        right_coord = float(np.dot(rel, right))
+        down_coord = float(np.dot(rel, down))
+        return round(right_coord / right_spacing), round(down_coord / down_spacing)
+
+    @staticmethod
+    def _in_image_bounds(x: int, y: int, width: int, height: int) -> bool:
+        return 0 <= x < width and 0 <= y < height
 
     def _update_slider_range(self) -> None:
         slice_control = self._slice_control
@@ -544,3 +796,14 @@ class MPRView(View):
     def activation_widget(self) -> QWidget:
         """Return the widget that receives activation events."""
         return self.content_widget()
+
+
+def _rgb_to_qcolor(rgb: tuple[float, float, float], opacity: float = 1.0) -> QColor:
+    """Convert an (r, g, b) float tuple and opacity to a QColor."""
+    r, g, b = rgb
+    return QColor(
+        round(r * 255),
+        round(g * 255),
+        round(b * 255),
+        round(opacity * 255),
+    )
