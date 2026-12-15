@@ -113,11 +113,19 @@ class Viewport3DView(View):
         self._mesh: Mesh | None = None
         self._render_pending = False
         self._initial_render_timer: QTimer | None = None
+        self._selected_id: str | None = None
 
     # ----- Public API ---------------------------------------------------
 
-    def set_volume(self, volume: Volume) -> None:
-        """Attach a ``Volume`` and render it as a volume."""
+    def set_volume(self, volume: Volume, transform: Transform | None = None) -> None:
+        """Attach a ``Volume`` and render it as a volume.
+
+        Args:
+            volume: The ``Volume`` to render.
+            transform: Optional world transform from the Scene. When
+              provided and non-identity, applied to the volume actor via
+              ``vtkVolume.SetUserTransform``.
+        """
         if volume is None:
             raise ValueError("Viewport3DView.set_volume requires a non-None Volume")
 
@@ -152,6 +160,12 @@ class Viewport3DView(View):
         if not self._volume_attached:
             renderer.AddVolume(volume_actor)
             self._volume_attached = True
+
+        # Apply world transform to the volume actor (Slice 4B.4.4).
+        if transform is not None and not transform.is_identity():
+            _apply_transform_to_actor(volume_actor, transform)  # type: ignore[arg-type]
+        else:
+            _reset_actor_transform(volume_actor)  # type: ignore[arg-type]
 
         if self._outline_actor is not None:
             renderer.RemoveActor(self._outline_actor)
@@ -299,6 +313,7 @@ class Viewport3DView(View):
         colors: Mapping[str, str] | None = None,
         opacities: Mapping[str, float] | None = None,
         transforms: Mapping[str, Transform] | None = None,
+        selected_id: str | None = None,
     ) -> None:
         """Reconcile the viewport with exactly the supplied mesh collection.
 
@@ -312,6 +327,8 @@ class Viewport3DView(View):
           overrides the default mesh opacity when present.
         - ``transforms`` maps object_id -> domain ``Transform``; applied
           to the corresponding vtkActor when present and non-identity.
+        - ``selected_id`` marks the currently selected object; it is
+          highlighted with a thicker, yellow outline.
         """
         mesh_sequence = tuple(meshes)
         if any(mesh is None for mesh in mesh_sequence):
@@ -364,6 +381,7 @@ class Viewport3DView(View):
             resolved_colors=resolved_colors,
             resolved_opacities=resolved_opacities,
             transforms=transforms,
+            selected_id=selected_id,
         )
 
         for mesh_key in removed_keys:
@@ -379,6 +397,7 @@ class Viewport3DView(View):
         }
         self._meshes = tuple(desired.values())
         self._mesh = self._meshes[-1] if self._meshes else None
+        self._selected_id = selected_id
 
         self._apply_mesh_properties(resolved_colors, resolved_opacities, transforms, added_actors)
         self._log_mesh_reconciliation(
@@ -448,9 +467,12 @@ class Viewport3DView(View):
         resolved_colors: dict[str, tuple[float, float, float]],
         resolved_opacities: dict[str, float],
         transforms: Mapping[str, Transform],
+        selected_id: str | None = None,
     ) -> bool:
         """Return True if the mesh set or any per-object property changed."""
         if added_actors or removed_keys:
+            return True
+        if selected_id != self._selected_id:
             return True
         for mesh_key in desired:
             if mesh_key not in current:
@@ -478,11 +500,18 @@ class Viewport3DView(View):
         transforms: Mapping[str, Transform],
         added_actors: dict[str, tuple[Mesh, vtkActor]],
     ) -> None:
-        """Apply color, opacity, and transform to every mesh actor."""
+        """Apply color, opacity, transform, and selection highlight to every mesh actor."""
         for mesh_key, (mesh, actor) in self._mesh_actors.items():
             prop = actor.GetProperty()
             prop.SetColor(*resolved_colors[mesh_key])
             prop.SetOpacity(resolved_opacities[mesh_key])
+            # Slice 4B.4.4: highlight the selected object.
+            if mesh_key == self._selected_id:
+                prop.SetEdgeVisibility(True)
+                prop.SetEdgeColor(1.0, 1.0, 0.0)  # Yellow highlight
+                prop.SetLineWidth(3.0)
+            else:
+                prop.SetEdgeVisibility(False)
             transform = transforms.get(mesh_key)
             if transform is not None and not transform.is_identity():
                 _apply_transform_to_actor(actor, transform)

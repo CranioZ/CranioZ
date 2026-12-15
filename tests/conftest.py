@@ -294,8 +294,14 @@ def _patch_viewport_3d_view(monkeypatch: pytest.MonkeyPatch) -> None:
         if getattr(self, "_renderer", None) is None:
             self._renderer = _FakeRenderer()
 
-    def _fake_set_volume(self, volume: Any) -> None:
-        """Simulate ``set_volume`` without VTK."""
+    def _fake_set_volume(self, volume: Any, transform: Any = None) -> None:
+        """Simulate ``set_volume`` without VTK.
+
+        The optional ``transform`` parameter (Slice 4B.4.4) is accepted
+        but not applied in the fake: the fake does not build a real
+        vtkVolume actor, so there is nothing to set a user transform on.
+        """
+        del transform  # unused in the fake; real implementation applies it
         self._volume = volume
         self._volume_set = True
         if getattr(volume, "is_hu_calibrated", False):

@@ -15,6 +15,10 @@ See the ``geometry Infrastructure`` architecture document, §3.
 
 from cranioz.domain.geometry.coordinate_frame import CoordinateFrame
 from cranioz.domain.geometry.mesh import Mesh
+from cranioz.domain.geometry.transform_composition import (
+    compose_transform_chain,
+    compose_transforms,
+)
 from cranioz.domain.geometry.validation import (
     ValidationIssue,
     ValidationResult,
@@ -27,4 +31,6 @@ __all__ = [
     "ValidationIssue",
     "ValidationResult",
     "ValidationSeverity",
+    "compose_transform_chain",
+    "compose_transforms",
 ]

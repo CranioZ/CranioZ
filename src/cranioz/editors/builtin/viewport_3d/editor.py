@@ -44,6 +44,7 @@ class Viewport3DEditor(Editor):
         self._mesh_property_colors: dict[str, str] = {}
         self._mesh_property_opacities: dict[str, float] = {}
         self._mesh_property_transforms: dict[str, Transform] = {}
+        self._selected_mesh_id: str | None = None
 
     # ----- Lifecycle -------------------------------------------------
 
@@ -69,13 +70,18 @@ class Viewport3DEditor(Editor):
         context = self._context
         if context is None:
             return
+        selected_id = (
+            context.selection_service.selected_object_id
+            if context.selection_service is not None
+            else None
+        )
         store = context.domain_object_store
         scene_query = context.scene_query
         if store is None or scene_query is None:
             return
 
         self._sync_volume(store, scene_query)
-        self._sync_mesh(store, scene_query)
+        self._sync_mesh(store, scene_query, selected_id=selected_id)
 
     def reload_volume(self) -> None:
         """Compatibility hook used by Workspace after volume imports."""
@@ -96,10 +102,23 @@ class Viewport3DEditor(Editor):
             return
 
         object_id, volume = resolved
+
+        # Slice 4B.4.4: honor per-object visibility from StoredObject.
+        record = store.get_record(object_id)
+        if not record.visible:
+            if self._volume is not None:
+                self._viewport.clear_volume()
+                self._volume = None
+                self._volume_object_id = None
+            return
+
+        # Slice 4B.4.4: honor Scene world transform for the Volume.
+        world_transform = scene_query.get_world_transform(object_id)
+
         if object_id == self._volume_object_id and volume is self._volume:
             return
         try:
-            self._viewport.set_volume(volume)
+            self._viewport.set_volume(volume, transform=world_transform)
         except RuntimeError:
             _logger.warning(
                 "VTK is not available; Viewport3DEditor cannot render volume %s",
@@ -113,6 +132,7 @@ class Viewport3DEditor(Editor):
         self,
         store: DomainObjectStore,
         scene_query: SceneQuery,
+        selected_id: str | None = None,
     ) -> None:
         resolved = self._resolve_meshes(store, scene_query)
 
@@ -131,12 +151,14 @@ class Viewport3DEditor(Editor):
                 colors[object_id] = record.color
             if record.opacity != 1.0:
                 opacities[object_id] = record.opacity
-            transform = scene_query.get_transform(object_id)
+            transform = scene_query.get_world_transform(object_id)
             if transform is not None and not transform.is_identity():
                 transforms[object_id] = transform
 
         object_ids = tuple(object_id for object_id, _ in visible_resolved)
         meshes = tuple(mesh for _, mesh in visible_resolved)
+        # Slice 4B.4.4: re-apply when selection changes even if meshes are unchanged,
+        # so the selection highlight is updated.
         if (
             object_ids == self._mesh_object_ids
             and len(meshes) == len(self._meshes)
@@ -144,6 +166,7 @@ class Viewport3DEditor(Editor):
             and self._mesh_property_colors == colors
             and self._mesh_property_opacities == opacities
             and self._mesh_property_transforms == transforms
+            and selected_id == self._selected_mesh_id
         ):
             return
         try:
@@ -153,6 +176,7 @@ class Viewport3DEditor(Editor):
                 colors=colors or None,
                 opacities=opacities or None,
                 transforms=transforms or None,
+                selected_id=selected_id,
             )
         except RuntimeError:
             _logger.warning(
@@ -165,6 +189,7 @@ class Viewport3DEditor(Editor):
         self._mesh_property_colors = colors
         self._mesh_property_opacities = opacities
         self._mesh_property_transforms = transforms
+        self._selected_mesh_id = selected_id
 
     @staticmethod
     def _resolve_first_volume(

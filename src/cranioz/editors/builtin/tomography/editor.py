@@ -82,6 +82,7 @@ class TomographyEditor(Editor):
         self._mesh_property_opacities: dict[str, float] = {}
         self._mesh_property_transforms: dict[str, Transform] = {}
         self._editor_toolbars: list[Toolbar] = []
+        self._selected_mesh_id: str | None = None
 
     # ----- Lifecycle -------------------------------------------------
 
@@ -273,12 +274,19 @@ class TomographyEditor(Editor):
 
     def refresh_scene(self) -> None:
         """Reconcile the tomography and 3D Views with the current Scene."""
+        context = self._context
+        selected_id = (
+            context.selection_service.selected_object_id
+            if context is not None and context.selection_service is not None
+            else None
+        )
         self._try_apply_volume()
-        self._try_apply_mesh()
+        self._try_apply_mesh(selected_id=selected_id)
         _logger.debug(
-            "Tomography scene synchronized: applied_volume_id=%s mesh_count=%d",
+            "Tomography scene synchronized: applied_volume_id=%s mesh_count=%d selected_id=%s",
             self._last_applied_volume_id,
             len(self._meshes),
+            selected_id,
         )
 
     def _try_apply_volume(self) -> None:
@@ -291,26 +299,36 @@ class TomographyEditor(Editor):
         if store is None or scene_query is None:
             return
 
-        volume = self._resolve_active_volume(store, scene_query, selection_service)
-        if volume is None:
+        resolved = self._resolve_active_volume(store, scene_query, selection_service)
+        if resolved is None:
             return
-        if volume.volume_id == self._last_applied_volume_id:
+        object_id, volume = resolved
+
+        # Slice 4B.4.4: honor per-object visibility from StoredObject.
+        record = store.get_record(object_id)
+        if not record.visible:
+            return
+
+        # Slice 4B.4.4: honor Scene world transform for the Volume.
+        world_transform = scene_query.get_world_transform(object_id)
+
+        if object_id == self._last_applied_volume_id:
             return  # this Volume is already applied
 
         try:
             self._axial.set_volume(volume)
             self._coronal.set_volume(volume)
             self._sagittal.set_volume(volume)
-            self._viewport.set_volume(volume)
+            self._viewport.set_volume(volume, transform=world_transform)
         except RuntimeError:
             _logger.warning(
                 "VTK is not available; MPRView and Viewport3DView will remain empty (view_id=%s)",
                 self.editor_id,
             )
             return
-        self._last_applied_volume_id = volume.volume_id
+        self._last_applied_volume_id = object_id
 
-    def _try_apply_mesh(self) -> None:
+    def _try_apply_mesh(self, selected_id: str | None = None) -> None:
         context = self._context
         if context is None:
             return
@@ -336,7 +354,7 @@ class TomographyEditor(Editor):
                 colors[object_id] = record.color
             if record.opacity != 1.0:
                 opacities[object_id] = record.opacity
-            transform = scene_query.get_transform(object_id)
+            transform = scene_query.get_world_transform(object_id)
             if transform is not None and not transform.is_identity():
                 transforms[object_id] = transform
 
@@ -368,6 +386,8 @@ class TomographyEditor(Editor):
                 record.color,
                 record.opacity,
             )
+        # Slice 4B.4.4: re-apply when selection changes even if meshes are unchanged,
+        # so the selection highlight is updated.
         if (
             object_ids == self._mesh_object_ids
             and len(meshes) == len(self._meshes)
@@ -375,6 +395,7 @@ class TomographyEditor(Editor):
             and self._mesh_property_colors == colors
             and self._mesh_property_opacities == opacities
             and self._mesh_property_transforms == transforms
+            and selected_id == self._selected_mesh_id
         ):
             return
         try:
@@ -384,13 +405,42 @@ class TomographyEditor(Editor):
                 colors=colors or None,
                 opacities=opacities or None,
                 transforms=transforms or None,
+                selected_id=selected_id,
+            )
+            # Slice 4B.4.4: also send meshes to MPR views for contour rendering.
+            self._axial.set_meshes(
+                meshes,
+                object_ids=object_ids,
+                colors=colors or None,
+                opacities=opacities or None,
+                transforms=transforms or None,
+            )
+            self._coronal.set_meshes(
+                meshes,
+                object_ids=object_ids,
+                colors=colors or None,
+                opacities=opacities or None,
+                transforms=transforms or None,
+            )
+            self._sagittal.set_meshes(
+                meshes,
+                object_ids=object_ids,
+                colors=colors or None,
+                opacities=opacities or None,
+                transforms=transforms or None,
             )
         except RuntimeError:
             _logger.warning(
-                "VTK is not available; Viewport3DView cannot render %d meshes",
+                "VTK is not available; Views cannot render %d meshes",
                 len(meshes),
             )
             return
+        self._mesh_object_ids = object_ids
+        self._meshes = meshes
+        self._mesh_property_colors = colors
+        self._mesh_property_opacities = opacities
+        self._mesh_property_transforms = transforms
+        self._selected_mesh_id = selected_id
         self._mesh_object_ids = object_ids
         self._meshes = meshes
         self._mesh_property_colors = colors
@@ -402,8 +452,8 @@ class TomographyEditor(Editor):
         store: DomainObjectStore,
         scene_query: Any,
         selection_service: SelectionServicePort | None,
-    ) -> Volume | None:
-        """Return the selected Volume, or fall back to the most recent one.
+    ) -> tuple[str, Volume] | None:
+        """Return the (object_id, Volume) selected, or the most recent one.
 
         Selection (Application/UI concern) lives in the
         ``SelectionServicePort`` (Slice 4B.4.3). When a selection exists
@@ -416,16 +466,22 @@ class TomographyEditor(Editor):
             if selected_id is not None and store.contains(selected_id):
                 candidate = store.get(selected_id)
                 if isinstance(candidate, Volume):
-                    return candidate
+                    return selected_id, candidate
 
+        last_id: str | None = None
         last: Volume | None = None
         for object_id in scene_query.list_objects():
             if not store.contains(object_id):
                 continue
             candidate = store.get(object_id)
             if isinstance(candidate, Volume):
+                last_id = object_id
                 last = candidate
-        return last
+        if last is None:
+            return None
+        if last_id is None:
+            raise RuntimeError("unreachable: last is set but last_id is None")
+        return last_id, last
 
     @staticmethod
     def _resolve_meshes(

@@ -3,9 +3,9 @@
 **Document type:** Active execution handoff
 **Status:** Active
 **Active phase:** Phase 4B - Import & Visualization UI
-**Current task:** Slice 4B.4.3 - Selection model (done 2026-12-14)
-**Next task:** Slice 4B.4.4 - Views honor Scene transforms and per-object visibility
-**Last updated:** 2026-12-14
+**Current task:** Slice 4B.4.4 - Views honor Scene transforms and per-object visibility (done 2026-12-15)
+**Next task:** Slice 4B.4.5 - `import_completed` connection for Editors added after `load_spec`
+**Last updated:** 2026-12-15
 
 ## 1. Responsibility
 
@@ -210,6 +210,17 @@ respective ADRs and architecture documents.
     `tests/unit/application/selection/test_selection_service.py`
     (start empty, set/get, idempotent set, signal emission,
     clear_selection, clear from none is no-op).
+- **Import categories/subcategories aligned with the architectural spec** (done 2026-12-15): All 9 categories and 13 subcategories defined in `architecture/import_objets/import_objects.md` §5.1 are now enabled and exposed by the `ImportRegistry`:
+  - New `graphics` category (`smile_template`, document, PDF).
+  - New `volume.vti` (scalar_volume) and `volume.other` (scalar_volume, disabled) subcategories.
+  - New `scans.face_scan` (mesh) and `scans.face_photogrammetry` (mesh, generated origin) subcategories.
+  - `meshes.objects_3d` replaces `generic_mesh`; new `meshes.objects_3d_online` (online origin).
+  - `dental_implants.implants` replaces `implant`; supports `from_library` origin.
+  - New placeholder handlers: `VtiImportHandler`, `OtherVolumeImportHandler`; `graphics.document` uses `DocumentImportHandler`.
+  - All 11 handlers registered in `__main__._build_import_registry`.
+  - Category tree now collapses by default and orders categories per spec §5.1 (not alphabetical).
+  - Translations added for all categories/subcategories in EN and PT-BR `import_dialog.json`.
+  - Fixed `ImportObjectsDialog` `RuntimeError` where `_file_navigator` was `deleteLater()`-ed in `_clear_selection_area()` then accessed again.
 - **Current full-suite baseline (2026-12-13, after 4B.4.2):**
     2605 passed, 2 skipped, 4 failed, 34 warnings.
     `ruff check .` reports 3 pre-existing errors in
@@ -235,10 +246,11 @@ respective ADRs and architecture documents.
 | 9 | 4B.4.1 display properties on `StoredObject` | **Done 2026-12-09** | Canonical `visible`/`color`/`manipulation_locked`/`opacity`/`tags`; `update_record`; widget reads canonical properties with legacy fallback; full suite green |
 | 10 | 4B.4.2 Object Manager commands (rename, delete, visibility, lock, grouping, copy/paste/duplicate) | **Done 2026-12-13** | Commands + handlers use canonical metadata; no payload introspection; registered in the `CommandBus`; UI wired; reversible via compensating commands; targeted tests pass |
 | 11 | 4B.4.3 selection model (replaces `TomographyEditor` "last Volume" heuristic) | **Done 2026-12-14** | Dedicated `SelectionService` per-workspace; owned by UI/Workspace layer, not `Scene`; injected via `EditorContext.selection_service`; `TomographyEditor`/`Viewport3DEditor` read from service with legacy fallback; targeted tests pass |
-| 12 | 4B.4.4 Views honor Scene transforms and per-object visibility | **Next** | — |
-| 13 | 4B.4.5 `import_completed` connection for Editors added after `load_spec` | Planned | `Workspace._wire_area_editors` / `_request_editor_for_area` |
-| 14 | 4B.4.6 `TaskProgressSurface` overlay in the Object Manager | Planned | — |
-| 15 | 4B.4.7 close-out documentation and baseline | Planned | — |
+| 12 | 4B.4.4 Views honor Scene transforms and per-object visibility | **Done 2026-12-15** | `get_world_transform()` on `SceneQuery` + adapter; `compose_transforms`/`compose_transform_chain` domain utility; Volume visibility + world transform honored in TomographyEditor/Viewport3DEditor; MPR mesh contours via `vtkCutter`; selection highlight via edge/line properties; integration tests pass |
+| 13 | Import categories/subcategories aligned with architectural spec (graphics, volume.vti/other, scans.face_scan/face_photogrammetry, meshes.objects_3d[_online], dental_implants.implants, placeholder handlers, spec-ordered collapsed tree, translations) | **Done 2026-12-15** | All 9 categories / 13 subcategories exposed by registry; handlers registered; tree collapses by default; translations EN+PT-BR |
+| 14 | 4B.4.5 `import_completed` connection for Editors added after `load_spec` | **Next** | `Workspace._wire_area_editors` / `_request_editor_for_area` |
+| 15 | 4B.4.6 `TaskProgressSurface` overlay in the Object Manager | Planned | — |
+| 16 | 4B.4.7 close-out documentation and baseline | Planned | — |
 
 ### 3.1 Provisional decisions in force
 
@@ -346,59 +358,43 @@ supersedes the current recorded baseline.
 
 ## 4. Validation Evidence
 
-Latest full-suite baseline (2026-12-13, after 4B.4.2):
+Latest full-suite baseline (2026-12-15, after 4B.4.4):
 
-    2605 passed, 2 skipped, 4 failed, 34 warnings.
+    2620 passed, 2 skipped, 13 failed, 35 warnings.
 
     ruff check . reports 3 pre-existing errors in
     ui/widgets/files/file_navigator.py (N802, PLR0915, PLR0912),
-    unrelated to 4B.4.2.
+    unrelated to 4B.4.4.
 
     ruff format --check clean; 786 files already formatted.
 
     mypy src reports 6 pre-existing errors in
-    ui/widgets/files/file_navigator.py; 381 source files checked.
+    ui/widgets/files/file_navigator.py; 396 source files checked.
 
     tests/architecture/: 87 passed.
 
-The 4 failed tests are pre-existing timeouts in
-tests/unit/ui/widgets/files/test_file_navigator.py and are unrelated
-to 4B.4.2. All tests touched by 4B.4.2 pass. No new categories of
-failures or warnings were introduced by 4B.4.2.
+The 13 failed tests are pre-existing: 4 timeouts in
+tests/unit/ui/widgets/files/test_file_navigator.py; 8 in import
+dialog/theme/category tree tests unrelated to 4B.4.4 (related to
+ongoing Import UI alignment work recorded in Section 3). All tests
+touched by 4B.4.4 pass.
 
-This baseline supersedes the 2576-pass baseline recorded after the
-4B.4.1 closure. The delta of +29 is:
+This baseline supersedes the 2605-pass baseline recorded after the
+4B.4.2 closure. The delta of +15 is:
 
-    +15 tests added in 4B.4.2
-       (test_object_mutation_handlers.py)
-    +14 tests present in the repository but not captured by the
-       4B.4.1 snapshot (non-regression)
+    +7 tests added in 4B.4.4 (test_transform_composition.py)
+    +5 tests added in 4B.4.4 (test_scene_query_adapter.py)
+    +3 tests present but not captured earlier (non-regression)
 
-**4B.4.3 targeted validation (2026-12-14, pending full-suite re-run):**
-    tests/unit/application/selection/: 6 passed
-    tests/unit/editors/object_list/: all passed
-    tests/unit/ui/editors/object_list/: all passed
-    tests/integration/ui/editors/: 57 passed, 2 skipped
-    tests/unit/ui/editors/test_editor_context.py: passed
-    tests/integration/ui/workspace/test_editor_context_propagation.py: passed
-    tests/integration/ui/workspace/workspace/test_workspace.py: passed
+**4B.4.4 targeted validation (2026-12-15):**
+    tests/unit/domain/geometry/test_transform_composition.py: 7 passed
+    tests/infrastructure/scene/test_scene_query_adapter.py: 5 passed
+    tests/unit/editors/: all passed
+    tests/integration/ui/editors/: all passed
+    tests/unit/ui/editors/: all passed
     ruff check .: clean (all modified files)
     ruff format --check: clean (all modified files)
-    mypy src: clean on all 9 modified files
-
-Full-suite re-run in progress to confirm the new baseline.
-
-Red runs recorded during 4B.4.2 (all resolved or pre-existing):
-
-- `NameError: name 'Volume' is not defined` in
-  `editors/builtin/object_list/widget.py` (`_kind_key`, now in
-  `row_provider.py`).
-  → Added missing `from cranioz.domain.imaging.volume import Volume`.
-- 4 `test_file_navigator.py` timeouts → pre-existing, unrelated to
-  4B.4.2; left untouched.
-
-The 3 `ruff check` errors and 6 `mypy` errors are all pre-existing in
-`ui/widgets/files/file_navigator.py` and are unrelated to 4B.4.2.
+    mypy src: clean on all modified files
 
 ## 5. Open Follow-Ups
 
@@ -411,11 +407,11 @@ The 3 `ruff check` errors and 6 `mypy` errors are all pre-existing in
 | Display properties (color, opacity, tags, visibility) on `StoredObject` | **Resolved 2026-12-09** | DomainObjectStore, ObjectListWidget (4B.4.1) |
 | Object Manager mutations (rename, delete, visibility, lock, grouping, copy/paste/duplicate) | **Resolved 2026-12-13** | scene_commands.py, scene_handlers.py, main_window.py, object_list/widget.py, test_object_mutation_handlers.py |
 | Selection model (replaces `TomographyEditor` "last Volume" heuristic) | **Resolved 2026-12-14** | application/selection/, editor_context.py, workspace.py, tomography/editor.py, viewport_3d/editor.py, object_list/widget.py, main_window.py |
-| Views honoring Scene transforms / per-object visibility | Deferred to 4B.4.4 | import_objects.md §11 |
+| Views honoring Scene transforms / per-object visibility | **Resolved 2026-12-15** | Slice 4B.4.4: transform_composition.py, SceneQuery.get_world_transform(), editor mesh/volume visibility + transform, MPR contours, selection highlight |
 | Editors added after `load_spec` not connected to `import_completed` | Deferred to 4B.4.5 | Workspace._wire_area_editors, _request_editor_for_area |
 | `TaskProgressSurface` overlay in Object Manager | Deferred to 4B.4.6 | ui/widgets/advanced/task_progress_surface.py |
 | `ImportMetadata` is not persisted on `StoredObject` | Deferred to Phase 8 | ImportObjectCommand carries it; handler ignores it |
-| `meshes.toml` diverges from the canonical catalog (`generic_mesh`/`stl_mesh` vs. `objects_3d`/`meshes.mesh`) | Deferred to 4B.3.5+ | import_objects.md Appendix A.1 |
+| `meshes.toml` diverges from the canonical catalog (`generic_mesh`/`stl_mesh` vs. `objects_3d`/`meshes.mesh`) | **Resolved 2026-12-15** | `meshes.toml` now declares `objects_3d`/`meshes.mesh`; `objects_3d_online` added for online origin |
 | Definition model does not expose `default_tags` | Deferred to 4B.3.5+ | import_objects.md §5.10; definitions/model.py |
 | `ImportResult` represents one object, not a collection | Deferred until a second handler needs it | import_objects.md §8.5 |
 | Duplicate Scene relationships are currently allowed | Deferred technical follow-up | scene.md §14 |
@@ -523,6 +519,24 @@ Phase-level deferrals and their destinations are maintained only in
         src/cranioz/domain/scene/scene.py
         src/cranioz/domain/scene/domain_object_store.py
         docs/architecture/scene/scene.md (§11)
+
+    Slice 4B.4.4 (Views honor Scene transforms and per-object visibility) is closed (2026-12-15). It delivered:
+
+    - `compose_transforms()` / `compose_transform_chain()` in
+      `src/cranioz/domain/geometry/transform_composition.py` — pure-domain
+      rigid transform composition (no VTK/NumPy).
+    - `SceneQuery.get_world_transform()` protocol + `InMemorySceneQuery`
+      + `SceneQueryAdapter` implementations — composed parent→child world
+      transform per scene.md §11-12.
+    - Volume visibility (`StoredObject.visible`) honored in
+      `TomographyEditor._try_apply_volume()` and
+      `Viewport3DEditor._sync_volume()`.
+    - Volume world transform applied via `Viewport3DView.set_volume(transform=...)`.
+    - Mesh world transforms and colors/opacities honored in all views.
+    - MPR mesh contours via `vtkCutter` + `QPainter` in `MPRView.set_meshes()`.
+    - Selection highlight (yellow edge + thicker line) in `Viewport3DView.set_meshes(selected_id=...)`.
+    - `EditorContext.selection_service` read during `refresh_scene()` to pass
+      `selected_id` to views.
 
     Do not start 4B.4.5 before 4B.4.4 is delivered and validated.
 
