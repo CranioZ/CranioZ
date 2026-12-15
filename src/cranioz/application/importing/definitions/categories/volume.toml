@@ -1,5 +1,8 @@
+schema_version = 1
+
 id = "volume"
 label = "Volume"
+description = "Volumetric imaging data"
 
 [[subcategory]]
 id = "dicom"
@@ -10,3 +13,26 @@ geometric_type = "scalar_volume"
 accepted_formats = ["dcm"]
 source_structure = "directory"
 source_types = ["directory"]
+origins = ["from_project", "from_file"]
+
+[[subcategory]]
+id = "vti"
+label = "VTI"
+enabled = true
+handler = "volume.vti"
+geometric_type = "scalar_volume"
+accepted_formats = ["vti"]
+source_structure = "file"
+source_types = ["file"]
+origins = ["from_project", "from_file"]
+
+[[subcategory]]
+id = "volume_other"
+label = "VTK, NRRD, NIfTI"
+enabled = false
+handler = "volume.other"
+geometric_type = "scalar_volume"
+accepted_formats = ["vtk", "nrrd", "nii", "nii.gz"]
+source_structure = "file"
+source_types = ["file"]
+origins = ["from_project", "from_file"]

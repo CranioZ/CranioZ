@@ -770,10 +770,44 @@ QComboBox QAbstractItemView {{
 }}
 
 /* ----- Import dialog regions ------------------------------------- */
-QFrame[class="import_dialog_region"] {{
+QFrame#cranioz\\.import_dialog\\.categories_panel,
+QFrame#cranioz\\.import_dialog\\.origin_panel,
+QFrame#cranioz\\.import_dialog\\.selection_area {{
     background-color: {c.background_panel};
     border: {b.width_default}px solid {c.border_default};
     border-radius: {b.radius_panel}px;
+    margin: {s.xs}px;
+}}
+
+QFrame#cranioz\\.import_dialog\\.origin_panel {{
+    background-color: {c.background_elevated};
+    margin: 2px;
+    border-width: 1px;
+    border-radius: 4px;
+}}
+
+QLabel#cranioz\\.import_dialog\\.origin_title {{
+    padding: 2px 4px 2px 4px;
+}}
+
+/* Títulos das regiões do import dialog */
+QLabel#cranioz\\.import_dialog\\.categories_title,
+QLabel#cranioz\\.import_dialog\\.origin_title,
+QLabel#cranioz\\.import_dialog\\.selection_title {{
+    color: {c.text_primary};
+    font-size: {t.size_label}pt;
+    font-weight: {t.weight_semibold};
+    padding: 0 {s.xs}px {s.xs}px {s.xs}px;
+}}
+
+/* Labels secundários dentro das regiões */
+QLabel#cranioz\\.import_dialog\\.categories_subtitle,
+QLabel#cranioz\\.import_dialog\\.origin_subtitle,
+QLabel#cranioz\\.import_dialog\\.selection_subtitle {{
+    color: {c.text_secondary};
+    font-size: {t.size_caption}pt;
+    font-weight: {t.weight_regular};
+    padding: 0 {s.xs}px 0 {s.xs}px;
 }}
 
 QWidget#cranioz\\.import_dialog\\.category_toolbar,
@@ -784,6 +818,47 @@ QWidget#cranioz\\.import_dialog\\.source_panel,
 QWidget#cranioz\\.import_dialog\\.source_selection {{
     background: transparent;
     border: none;
+}}
+
+/* ----- Import dialog origin cards -------------------------------- */
+QPushButton#cranioz\\.import_dialog\\.origin_card {{
+    background-color: {c.background_panel};
+    color: {c.text_primary};
+    border: {b.width_default}px solid {c.border_default};
+    border-radius: {b.radius_control}px;
+    min-height: {d.control_height}px;
+    padding: 0 {s.sm}px;
+    text-align: left;
+    font-size: {t.size_body}pt;
+    font-weight: {t.weight_medium};
+}}
+
+QPushButton#cranioz\\.import_dialog\\.origin_card:hover {{
+    background-color: {c.background_elevated};
+    border-color: {c.border_focus};
+}}
+
+QPushButton#cranioz\\.import_dialog\\.origin_card:checked {{
+    background-color: {c.background_elevated};
+    border: {b.width_focus}px solid {c.border_focus};
+}}
+
+QPushButton#cranioz\\.import_dialog\\.origin_card[disabled-origin="true"] {{
+    background-color: {c.background_application};
+    color: {c.text_disabled};
+    border-color: {c.border_subtle};
+}}
+
+QPushButton#cranioz\\.import_dialog\\.origin_card:disabled {{
+    background-color: {c.background_application};
+    color: {c.text_disabled};
+    border-color: {c.border_subtle};
+}}
+
+QToolButton#cranioz\\.import_dialog\\.more::menu-indicator {{
+    image: none;
+    width: 0px;
+    height: 0px;
 }}
 
 /* ----- File navigator -------------------------------------------- */
@@ -1088,3 +1163,11 @@ QMenu::item:selected {{
     color: {c.text_inverse};
 }}
 """.strip()
+
+
+
+
+
+
+
+

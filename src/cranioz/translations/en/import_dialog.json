@@ -6,14 +6,50 @@
     "radiographs": { "message": "Radiographs", "description": "Import category: radiographs." },
     "scans": { "message": "Scans", "description": "Import category: scans." },
     "photographs": { "message": "Photographs", "description": "Import category: photographs." },
+    "graphics": { "message": "Graphics", "description": "Import category: graphics." },
     "meshes": { "message": "3D meshes", "description": "Import category: 3D meshes." },
+    "teeth": { "message": "Teeth", "description": "Import category: teeth." },
     "dental_implants": { "message": "Dental implants", "description": "Import category: dental implants." },
     "facial_implants": { "message": "Facial implants", "description": "Import category: facial implants." }
   },
+  "subcategories": {
+    "volume": {
+      "dicom": { "message": "DICOM", "description": "Import subcategory: DICOM series." },
+      "vti": { "message": "VTI", "description": "Import subcategory: VTI volume." },
+      "volume_other": { "message": "VTK, NRRD, NIfTI", "description": "Import subcategory: VTK, NRRD, NIfTI volumes." }
+    },
+    "scans": {
+      "arches": { "message": "Arches", "description": "Import subcategory: dental arches." },
+      "face_scan": { "message": "Face Scan", "description": "Import subcategory: facial surface scan." },
+      "face_photogrammetry": { "message": "Face Photogrammetry", "description": "Import subcategory: face photogrammetry." }
+    },
+    "photographs": {
+      "face": { "message": "Face", "description": "Import subcategory: facial photograph." }
+    },
+    "graphics": {
+      "smile_template": { "message": "Smile Template", "description": "Import subcategory: smile design template." }
+    },
+    "meshes": {
+      "objects_3d": { "message": "Generic Mesh", "description": "Import subcategory: generic 3D mesh." },
+      "objects_3d_online": { "message": "3D Objects (Online)", "description": "Import subcategory: online 3D objects." }
+    },
+    "teeth": {
+      "tooth": { "message": "Tooth", "description": "Import subcategory: individual tooth." }
+    },
+    "radiographs": {
+      "panoramic": { "message": "Panoramic", "description": "Import subcategory: panoramic radiograph." }
+    },
+    "facial_implants": {
+      "mandibular_angle": { "message": "Mandibular Angle", "description": "Import subcategory: mandibular angle implant." }
+    },
+    "dental_implants": {
+      "implants": { "message": "Dental Implants", "description": "Import subcategory: dental implants." }
+    }
+  },
   "sources": {
-    "project": { "message": "From project", "description": "Import source: from project." },
-    "file": { "message": "From file", "description": "Import source: from file." },
-    "library": { "message": "From library", "description": "Import source: from library." },
+    "project": { "message": "Project", "description": "Import source: from project." },
+    "file": { "message": "File", "description": "Import source: from file." },
+    "library": { "message": "Library", "description": "Import source: from library." },
     "online": { "message": "Online", "description": "Import source: online." },
     "sample_data": { "message": "Sample Data", "description": "Import source: sample data." },
     "generated": { "message": "Generated", "description": "Import source: generated." },

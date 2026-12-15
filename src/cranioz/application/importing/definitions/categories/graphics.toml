@@ -1,0 +1,16 @@
+schema_version = 1
+
+id = "graphics"
+label = "Graphics"
+description = "2D graphic documents and templates"
+
+[[subcategory]]
+id = "smile_template"
+label = "Smile Template"
+enabled = true
+handler = "graphics.document"
+geometric_type = "document"
+accepted_formats = ["pdf"]
+source_structure = "file"
+source_types = ["file"]
+origins = ["from_project", "from_file"]

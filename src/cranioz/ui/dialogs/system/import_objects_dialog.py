@@ -67,9 +67,6 @@ from cranioz.ui.widgets.files import FileNavigator, FileSelectionMode
 _TOOL_ICON_SIZE = QSize(12, 12)
 _REGION_SPLITTER_HANDLE_WIDTH = 4
 
-# Fixed height for the left "FONTE DOS DADOS" base panel.
-_ORIGIN_PANEL_HEIGHT = 170
-
 
 class ImportObjectsDialog(BaseDialog[ImportRequest]):
     """Unified Import Window.
@@ -98,7 +95,7 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
             parent=parent,
             window_icon=QIcon(str(default_svg_icons_root() / "buttons" / "add.svg")),
         )
-        self.resize(800, 500)
+        self.resize(900, 600)
 
         self._category_id: CategoryId | None = None
         self._subcategory_id: SubcategoryId | None = None
@@ -115,7 +112,6 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         self._origin_display = ImportOriginDisplay(
             translation_service=translation_service,
         )
-        self._origin_display.setFixedHeight(_ORIGIN_PANEL_HEIGHT)
 
         self._file_navigator = FileNavigator()
         self._file_navigator.setEnabled(False)
@@ -136,51 +132,77 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
     def _build_content(self) -> QWidget:
         self._category_toolbar = self._build_category_toolbar()
 
-        content_splitter = QSplitter(Qt.Orientation.Horizontal, self)
-        content_splitter.setObjectName("cranioz.import_dialog.content_splitter")
-        content_splitter.setProperty("class", "import_dialog_splitter")
-        content_splitter.setHandleWidth(_REGION_SPLITTER_HANDLE_WIDTH)
-        content_splitter.setChildrenCollapsible(False)
+        # Main widget with horizontal layout: 2 columns (20% | 80%).
+        main_widget = QWidget(self)
+        main_layout = QHBoxLayout(main_widget)
+        main_layout.setContentsMargins(1, 1, 1, 1)
+        main_layout.setSpacing(1)
 
-        # Left panel: category tree (top) + origin panel (base).
-        # No vertical splitter between them: the origin panel has a fixed
-        # height and the tree fills the remaining space.
-        self._category_panel = self._build_region(
-            "cranioz.import_dialog.category_panel",
-            content_splitter,
+        # === LEFT COLUMN (20%): Categories (70%) + Origin (30%) ===
+        left_splitter = QSplitter(Qt.Orientation.Vertical, main_widget)
+        left_splitter.setObjectName("cranioz.import_dialog.left_splitter")
+        left_splitter.setHandleWidth(_REGION_SPLITTER_HANDLE_WIDTH)
+        left_splitter.setChildrenCollapsible(False)
+
+        # Categories panel: title + toolbar + tree.
+        self._categories_panel = self._build_region(
+            "cranioz.import_dialog.categories_panel",
+            left_splitter,
         )
-        category_layout = QVBoxLayout(self._category_panel)
-        category_layout.setContentsMargins(2, 2, 2, 2)
-        category_layout.setSpacing(1)
-        category_layout.addWidget(self._category_toolbar)
-        category_layout.addWidget(self._tree, 1)
-        category_layout.addWidget(self._origin_display)
+        categories_layout = QVBoxLayout(self._categories_panel)
+        categories_layout.setContentsMargins(2, 2, 2, 2)
+        categories_layout.setSpacing(1)
 
-        # Right panel: Selection Area (progressive content per state).
+        self._categories_title = QLabel(
+            self._tr("import_dialog.regions.categories", "Categorias")
+        )
+        self._categories_title.setObjectName("cranioz.import_dialog.categories_title")
+        categories_layout.addWidget(self._categories_title)
+
+        categories_layout.addWidget(self._category_toolbar)
+        categories_layout.addWidget(self._tree, 1)
+
+        # Origin panel: origin display cards (has its own internal title).
+        self._origin_panel = self._build_region(
+            "cranioz.import_dialog.origin_panel",
+            left_splitter,
+        )
+        origin_layout = QVBoxLayout(self._origin_panel)
+        origin_layout.setContentsMargins(2, 2, 2, 2)
+        origin_layout.setSpacing(1)
+        origin_layout.addWidget(self._origin_display, 1)
+
+        left_splitter.setStretchFactor(0, 7)  # 70%
+        left_splitter.setStretchFactor(1, 3)  # 30%
+
+        # === RIGHT COLUMN (80%): Selection Area (spans both rows) ===
         self._selection_area = self._build_region(
             "cranioz.import_dialog.selection_area",
-            content_splitter,
+            main_widget,
         )
         self._selection_area_layout = QVBoxLayout(self._selection_area)
-        self._selection_area_layout.setContentsMargins(0, 0, 0, 0)
-        self._selection_area_layout.setSpacing(0)
+        self._selection_area_layout.setContentsMargins(2, 2, 2, 2)
+        self._selection_area_layout.setSpacing(1)
+
+        self._selection_title = QLabel(
+            self._tr("import_dialog.regions.selection", "Seleção do objeto")
+        )
+        self._selection_title.setObjectName("cranioz.import_dialog.selection_title")
+        self._selection_area_layout.addWidget(self._selection_title)
 
         # Initially empty until an origin is selected.
         self._set_selection_area_empty()
 
-        content_splitter.addWidget(self._category_panel)
-        content_splitter.addWidget(self._selection_area)
-        content_splitter.setStretchFactor(0, 1)
-        content_splitter.setStretchFactor(1, 2)
-        content_splitter.setSizes([260, 520])
+        main_layout.addWidget(left_splitter, 1)
+        main_layout.addWidget(self._selection_area, 4)
 
-        self._content_splitter = content_splitter
-        return content_splitter
+        self._content_splitter = main_widget
+        return main_widget
 
     def _build_region(self, object_name: str, parent: QWidget) -> QFrame:
         region = QFrame(parent)
         region.setObjectName(object_name)
-        region.setProperty("class", "import_dialog_region")
+        region.setProperty("class", "import_dialog_region rounded-panel")
         region.setFrameShape(QFrame.Shape.NoFrame)
         region.setSizePolicy(
             QSizePolicy.Policy.Expanding,
@@ -193,7 +215,7 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         toolbar.setObjectName("cranioz.import_dialog.category_toolbar")
         layout = QHBoxLayout(toolbar)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(2)
+        layout.setSpacing(1)
 
         self._category_toolbar_search_segment = QWidget(toolbar)
         self._category_toolbar_search_segment.setObjectName(
@@ -205,7 +227,7 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         )
         search_layout = QHBoxLayout(self._category_toolbar_search_segment)
         search_layout.setContentsMargins(0, 0, 0, 0)
-        search_layout.setSpacing(2)
+        search_layout.setSpacing(1)
 
         self._category_filter_toggle = self._make_tool_button(
             "import_object_search",
@@ -244,7 +266,7 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         )
         actions_layout = QHBoxLayout(self._category_toolbar_actions_segment)
         actions_layout.setContentsMargins(0, 0, 0, 0)
-        actions_layout.setSpacing(2)
+        actions_layout.setSpacing(1)
 
         self._expand_all_button = self._make_tool_button(
             "import_object_expand_all",
@@ -295,9 +317,6 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         button.setMenu(self._more_menu)
         button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         # The popup indicator would overlap the ellipsis icon in this compact button.
-        button.setStyleSheet(
-            "QToolButton::menu-indicator { image: none; width: 0px; height: 0px; }"
-        )
         return button
 
     def _make_tool_button(
@@ -372,7 +391,6 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         )
         empty_label.setWordWrap(True)
         empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        empty_label.setStyleSheet("color: palette(disabled-text); font-size: 14px; padding: 24px;")
         empty_label.setObjectName("cranioz.import_dialog.empty_state")
         self._selection_area_layout.addWidget(empty_label)
         self._selection_area_layout.addStretch(1)
@@ -391,9 +409,15 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
             if item is None:
                 continue
             widget = item.widget()
-            if widget is not None:
-                widget.setParent(None)
-                widget.deleteLater()
+            if widget is None:
+                continue
+            # The file navigator is a persistent child of the dialog;
+            # remove it from the layout but do not destroy it, so later
+            # calls to show()/configure on it remain valid.
+            if widget is self._file_navigator:
+                continue
+            widget.setParent(None)
+            widget.deleteLater()
 
     def _configure_file_navigator(
         self,
@@ -460,7 +484,8 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         else:
             definition = self._registry.definition(category_id, subcategory_id)
             self._definition = definition
-            self._origin_display.show_origins()  # show origin cards
+            allowed_origins = frozenset(definition.origins or ())
+            self._origin_display.show_origins(allowed_origins)  # show origin cards
             self._set_selection_area_empty()  # right panel stays empty until origin chosen
         self._refresh_primary_action()
 
@@ -575,6 +600,12 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         )
         self._clear_selection_action.setText(
             self._tr("import_dialog.tree.clear_selection", "Clear selection")
+        )
+        self._categories_title.setText(
+            self._tr("import_dialog.regions.categories", "Categorias")
+        )
+        self._selection_title.setText(
+            self._tr("import_dialog.regions.selection", "Seleção do objeto")
         )
         if previous_source is not None and self._source is None:
             self._source = previous_source

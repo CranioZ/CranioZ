@@ -17,6 +17,20 @@ from cranioz.infrastructure.i18n.translation_service import TranslationService
 _CAT_ID_ROLE = Qt.ItemDataRole.UserRole
 _SUB_ID_ROLE = Qt.ItemDataRole.UserRole + 1
 
+# Category display order follows the architectural specification
+# (architecture/import_objets/import_objects.md §5.1), not alphabetical.
+_CATEGORY_ORDER = [
+    "volume",
+    "radiographs",
+    "scans",
+    "photographs",
+    "graphics",
+    "meshes",
+    "teeth",
+    "dental_implants",
+    "facial_implants",
+]
+
 
 class ImportCategoryTree(QTreeWidget):
     """Displays importable categories and subcategories."""
@@ -87,9 +101,19 @@ class ImportCategoryTree(QTreeWidget):
             self.reset_selection()
 
     def _populate(self) -> None:
-        """Populates the tree with categories and subcategories."""
+        """Populates the tree with categories and subcategories.
+
+        Categories are ordered per the architectural specification
+        (§5.1), not alphabetically. All categories start collapsed.
+        """
         self.clear()
-        for category in self._registry.categories():
+        categories = sorted(
+            self._registry.categories(),
+            key=lambda c: (
+                _CATEGORY_ORDER.index(c.id) if c.id in _CATEGORY_ORDER else len(_CATEGORY_ORDER)
+            ),
+        )
+        for category in categories:
             cat_item = QTreeWidgetItem(self)
             cat_item.setText(0, self._tr(f"import_dialog.categories.{category.id}", category.label))
             cat_item.setData(0, _CAT_ID_ROLE, category.id)
@@ -107,7 +131,7 @@ class ImportCategoryTree(QTreeWidget):
                 sub_item.setData(0, _CAT_ID_ROLE, category.id)
                 sub_item.setData(0, _SUB_ID_ROLE, sub.id)
 
-            cat_item.setExpanded(True)
+            cat_item.setExpanded(False)
 
     def _on_selection_changed(self) -> None:
         items = self.selectedItems()

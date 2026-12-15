@@ -125,6 +125,32 @@ validation, and tests exist.
 green. VTI and the remaining Volume formats are explicitly deferred. The
 registry never exposes a definition without an operational handler.
 
+All categories and subcategories defined in the packaged TOML files:
+
+| Category | Subcategory | Label | Enabled | Handler | Geometric type | Formats | Source | Origins |
+|---|---|---|---|---|---|---|---|---|
+| `volume` | `dicom` | DICOM | yes | `volume.dicom` | scalar_volume | `dcm` | directory | from_project, from_file |
+| `volume` | `vti` | VTI | yes | `volume.vti` | scalar_volume | `vti` | file | from_project, from_file |
+| `volume` | `volume_other` | VTK, NRRD, NIfTI | no | `volume.other` | scalar_volume | `vtk`, `nrrd`, `nii`, `nii.gz` | file | from_project, from_file |
+| `radiographs` | `panoramic` | Panoramic | yes | `radiographs.image_2d` | image_2d | `png`, `jpg` | file | from_project, from_file |
+| `scans` | `arches` | Arches | yes | `scans.mesh` | mesh | `stl` | file | from_project, from_file |
+| `scans` | `face_scan` | Face Scan | yes | `scans.mesh` | mesh | `stl` | file | from_project, from_file |
+| `scans` | `face_photogrammetry` | Face Photogrammetry | yes | `scans.mesh` | mesh | `obj`, `ply` | file_collection | generated, from_project, from_file |
+| `photographs` | `face` | Face | yes | `photographs.image_2d` | image_2d | `png`, `jpg` | file | from_project, from_file |
+| `graphics` | `smile_template` | Smile Template | yes | `graphics.document` | document | `pdf` | file | from_project, from_file |
+| `meshes` | `objects_3d` | Generic Mesh | yes | `meshes.mesh` | mesh | `stl` | file | from_project, from_file |
+| `meshes` | `objects_3d_online` | 3D Objects (Online) | yes | `meshes.mesh` | mesh | `stl`, `obj`, `ply` | file_collection | online |
+| `teeth` | `tooth` | Tooth | yes | `teeth.mesh` | mesh | `stl` | file | from_project, from_file |
+| `dental_implants` | `implants` | Dental Implants | yes | `dental_implants.implants` | mesh | `stl`, `obj`, `ply` | file | from_library, from_project, from_file |
+| `facial_implants` | `mandibular_angle` | Mandibular Angle | yes | `facial_implants.mesh` | mesh | `stl` | file | from_project, from_file |
+
+All categories and subcategories defined in the packaged TOML files are now
+enabled and exposed by the ``ImportRegistry``. ``scans.arches`` and
+``volume.dicom`` use real readers (STL and DICOM). ``volume.vti`` uses a
+minimal placeholder handler. The remaining subcategories use minimal
+placeholder handlers that validate the source and commit a placeholder
+payload until full readers exist (deferred to future interoperability work).
+
 **Correction (2026-12-07):** `scans.toml` previously declared
 `enabled = false` and `handler = "stl_mesh"`, which caused the registry to omit
 `scans.arches` entirely. It now declares `enabled = true` and
@@ -139,10 +165,13 @@ packaged categories through `load_categories()` and guards against regression.
 `test_definitions_categories.py` was extended to guard against regression for
 both `scans.mesh` and `volume.dicom`.
 
-**Pending corrections (deferred):** `meshes.toml` still declares
+**Handler naming follow-ups:** `meshes.toml` previously declared
 `generic_mesh`/`stl_mesh` (should be `objects_3d`/`meshes.mesh` per Appendix
-A.1/A.2 before 4B.3.5+). It keeps `enabled = false`, so the registry omits the
-subcategory today; the mismatch is recorded in `Next Steps.txt` §5.
+A.1/A.2 before 4B.3.5+). It now declares `objects_3d`/`meshes.mesh` and is
+exposed by the registry. The `dental_implants` handler id was renamed from
+`dental_implants.mesh` to `dental_implants.implants` per spec §5.5. The
+`graphs` category was renamed to `graphics` per spec §5.1. These mismatches
+are recorded in `Next Steps.txt` §5.
 
 ---
 

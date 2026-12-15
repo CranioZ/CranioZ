@@ -17,6 +17,7 @@ from cranioz.application.importing.contracts import (
     CategoryId,
     GeometricType,
     HandlerId,
+    ImportOrigin,
     SourceStructure,
     SubcategoryId,
 )
@@ -142,6 +143,14 @@ def _parse_subcategory(
         raise ImportDefinitionError(f"'source_types' must be a list of strings in {source}")
     source_types = tuple(raw_source_types)
 
+    raw_origins = raw.get("origins", None)
+    if raw_origins is not None:
+        if not isinstance(raw_origins, list) or not all(isinstance(o, str) for o in raw_origins):
+            raise ImportDefinitionError(f"'origins' must be a list of strings in {source}")
+        origins = tuple(ImportOrigin(o) for o in raw_origins)
+    else:
+        origins = None
+
     try:
         return ImportSubcategoryDefinition(
             id=sub_id,
@@ -152,6 +161,7 @@ def _parse_subcategory(
             accepted_formats=accepted_formats,
             source_structure=source_structure,
             source_types=source_types,
+            origins=origins,
         )
     except ValueError as exc:
         raise ImportDefinitionError(f"invalid subcategory definition in {source}: {exc}") from exc

@@ -1,12 +1,16 @@
+schema_version = 1
+
 id = "teeth"
 label = "Teeth"
+description = "Dental tooth models"
 
 [[subcategory]]
 id = "tooth"
 label = "Tooth"
-enabled = false
-handler = "stl_mesh"
+enabled = true
+handler = "teeth.mesh"
 geometric_type = "mesh"
 accepted_formats = ["stl"]
 source_structure = "file"
 source_types = ["file"]
+origins = ["from_project", "from_file"]

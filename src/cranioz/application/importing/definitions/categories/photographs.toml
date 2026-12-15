@@ -1,12 +1,16 @@
+schema_version = 1
+
 id = "photographs"
 label = "Photographs"
+description = "Facial and intraoral photography"
 
 [[subcategory]]
 id = "face"
 label = "Face"
-enabled = false
-handler = "image_2d"
+enabled = true
+handler = "photographs.image_2d"
 geometric_type = "image_2d"
 accepted_formats = ["png", "jpg"]
 source_structure = "file"
 source_types = ["file"]
+origins = ["from_project", "from_file"]

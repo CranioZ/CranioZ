@@ -6,14 +6,50 @@
     "radiographs": { "message": "Radiografias", "description": "Categoria: radiografias." },
     "scans": { "message": "Escaneamentos", "description": "Categoria: escaneamentos." },
     "photographs": { "message": "Fotografias", "description": "Categoria: fotografias." },
+    "graphics": { "message": "Gráficos", "description": "Categoria: gráficos." },
     "meshes": { "message": "Malhas 3D", "description": "Categoria: malhas 3D." },
+    "teeth": { "message": "Dentes", "description": "Categoria: dentes." },
     "dental_implants": { "message": "Implantes dentários", "description": "Categoria: implantes dentários." },
     "facial_implants": { "message": "Implantes faciais", "description": "Categoria: implantes faciais." }
   },
+  "subcategories": {
+    "volume": {
+      "dicom": { "message": "DICOM", "description": "Subcategoria: série DICOM." },
+      "vti": { "message": "VTI", "description": "Subcategoria: volume VTI." },
+      "volume_other": { "message": "VTK, NRRD, NIfTI", "description": "Subcategoria: volumes VTK, NRRD, NIfTI." }
+    },
+    "scans": {
+      "arches": { "message": "Arcadas", "description": "Subcategoria: arcadas dentárias." },
+      "face_scan": { "message": "Escaneamento facial", "description": "Subcategoria: escaneamento de superfície facial." },
+      "face_photogrammetry": { "message": "Fotogrametria facial", "description": "Subcategoria: fotogrametria facial." }
+    },
+    "photographs": {
+      "face": { "message": "Face", "description": "Subcategoria: fotografia facial." }
+    },
+    "graphics": {
+      "smile_template": { "message": "Template de sorriso", "description": "Subcategoria: template de design do sorriso." }
+    },
+    "meshes": {
+      "objects_3d": { "message": "Malha genérica", "description": "Subcategoria: malha 3D genérica." },
+      "objects_3d_online": { "message": "Objetos 3D (Online)", "description": "Subcategoria: objetos 3D online." }
+    },
+    "teeth": {
+      "tooth": { "message": "Dente", "description": "Subcategoria: dente individual." }
+    },
+    "radiographs": {
+      "panoramic": { "message": "Panorâmica", "description": "Subcategoria: radiografia panorâmica." }
+    },
+    "facial_implants": {
+      "mandibular_angle": { "message": "Ângulo mandibular", "description": "Subcategoria: implante de ângulo mandibular." }
+    },
+    "dental_implants": {
+      "implants": { "message": "Implantes dentários", "description": "Subcategoria: implantes dentários." }
+    }
+  },
   "sources": {
-    "project": { "message": "Do projeto", "description": "Fonte: do projeto." },
-    "file": { "message": "Do arquivo", "description": "Fonte: do arquivo." },
-    "library": { "message": "Da biblioteca", "description": "Fonte: da biblioteca." },
+    "project": { "message": "Projeto", "description": "Fonte: do projeto." },
+    "file": { "message": "Arquivo", "description": "Fonte: do arquivo." },
+    "library": { "message": "Biblioteca", "description": "Fonte: da biblioteca." },
     "online": { "message": "Online", "description": "Fonte: online." },
     "sample_data": { "message": "Sample Data", "description": "Fonte: dados de exemplo." },
     "generated": { "message": "Gerado", "description": "Fonte: gerado." },

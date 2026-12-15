@@ -11,6 +11,7 @@ import re
 
 from cranioz.application.importing.contracts import (
     GeometricType,
+    ImportOrigin,
     SourceStructure,
 )
 from cranioz.application.importing.definitions.model import (
@@ -23,6 +24,7 @@ _ID_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")
 _VALID_GEOMETRIC_TYPES = {member.value for member in GeometricType}
 _VALID_SOURCE_STRUCTURES = {member.value for member in SourceStructure}
 _VALID_SOURCE_TYPES = {"file", "files", "file_collection", "directory", "compound"}
+_VALID_ORIGINS = {member.value for member in ImportOrigin}
 
 
 def validate_category_definition(
@@ -55,6 +57,12 @@ def _validate_subcategory(sub: ImportSubcategoryDefinition) -> None:
             raise ImportDefinitionError(
                 f"unknown source_type {source_type!r} in subcategory {sub.id!r}"
             )
+    if sub.origins is not None:
+        for origin in sub.origins:
+            if origin.value not in _VALID_ORIGINS:
+                raise ImportDefinitionError(
+                    f"unknown origin {origin.value!r} in subcategory {sub.id!r}"
+                )
 
 
 def _validate_id(value: str, kind: str) -> None:
