@@ -1,12 +1,16 @@
+schema_version = 1
+
 id = "dental_implants"
 label = "Dental Implants"
+description = "Dental implant components"
 
 [[subcategory]]
-id = "implant"
-label = "Implant"
-enabled = false
-handler = "stl_mesh"
+id = "implants"
+label = "Dental Implants"
+enabled = true
+handler = "dental_implants.implants"
 geometric_type = "mesh"
-accepted_formats = ["stl"]
+accepted_formats = ["stl", "obj", "ply"]
 source_structure = "file"
 source_types = ["file"]
+origins = ["from_library", "from_project", "from_file"]

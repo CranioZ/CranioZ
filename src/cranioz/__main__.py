@@ -71,8 +71,12 @@ from cranioz.application.flows.catalog import FlowCatalog  # noqa: E402
 # --- Importing ---
 from cranioz.application.importing.contracts import HandlerId  # noqa: E402
 from cranioz.application.importing.definitions.loader import load_categories  # noqa: E402
+from cranioz.application.importing.handlers.document import DocumentImportHandler  # noqa: E402
+from cranioz.application.importing.handlers.image_2d import Image2DImportHandler  # noqa: E402
 from cranioz.application.importing.handlers.mesh import MeshImportHandler  # noqa: E402
+from cranioz.application.importing.handlers.other import OtherVolumeImportHandler  # noqa: E402
 from cranioz.application.importing.handlers.volume import VolumeImportHandler  # noqa: E402
+from cranioz.application.importing.handlers.vti import VtiImportHandler  # noqa: E402
 from cranioz.application.importing.registry import ImportRegistry  # noqa: E402
 from cranioz.application.professional import (  # noqa: E402
     ProfessionalService,
@@ -248,14 +252,29 @@ def _build_import_registry() -> ImportRegistry:
     """Load packaged import definitions and register the shared handlers.
 
     Handlers are explicit (import_objects.md §6.1). ``scans.mesh`` and
-    ``volume.dicom`` are operational; the remaining categories stay
-    disabled until their readers exist.
+    ``volume.dicom`` are operational with real readers; the remaining
+    categories are enabled with minimal placeholder handlers so they
+    appear in the import tree and can be committed as placeholder
+    objects until real readers exist.
     """
     return ImportRegistry(
         categories=load_categories(),
         handlers={
             HandlerId("scans.mesh"): MeshImportHandler(),
             HandlerId("volume.dicom"): VolumeImportHandler(),
+            HandlerId("volume.vti"): VtiImportHandler(),
+            HandlerId("volume.other"): OtherVolumeImportHandler(),
+            HandlerId("meshes.mesh"): MeshImportHandler(),
+            HandlerId("teeth.mesh"): MeshImportHandler(),
+            HandlerId("facial_implants.mesh"): MeshImportHandler(),
+            HandlerId("dental_implants.implants"): MeshImportHandler(),
+            HandlerId("radiographs.image_2d"): Image2DImportHandler(
+                accepted_formats=("png", "jpg")
+            ),
+            HandlerId("photographs.image_2d"): Image2DImportHandler(
+                accepted_formats=("png", "jpg")
+            ),
+            HandlerId("graphics.document"): DocumentImportHandler(accepted_formats=("pdf",)),
         },
     )
 

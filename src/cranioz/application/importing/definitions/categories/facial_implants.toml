@@ -1,12 +1,16 @@
+schema_version = 1
+
 id = "facial_implants"
 label = "Facial Implants"
+description = "Facial implant components"
 
 [[subcategory]]
 id = "mandibular_angle"
 label = "Mandibular Angle"
-enabled = false
-handler = "stl_mesh"
+enabled = true
+handler = "facial_implants.mesh"
 geometric_type = "mesh"
 accepted_formats = ["stl"]
 source_structure = "file"
 source_types = ["file"]
+origins = ["from_project", "from_file"]

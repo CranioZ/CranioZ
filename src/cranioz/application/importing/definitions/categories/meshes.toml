@@ -1,12 +1,27 @@
+schema_version = 1
+
 id = "meshes"
 label = "Meshes"
+description = "3D mesh objects"
 
 [[subcategory]]
-id = "generic_mesh"
+id = "objects_3d"
 label = "Generic Mesh"
-enabled = false
-handler = "stl_mesh"
+enabled = true
+handler = "meshes.mesh"
 geometric_type = "mesh"
 accepted_formats = ["stl"]
 source_structure = "file"
 source_types = ["file"]
+origins = ["from_project", "from_file"]
+
+[[subcategory]]
+id = "objects_3d_online"
+label = "3D Objects (Online)"
+enabled = true
+handler = "meshes.mesh"
+geometric_type = "mesh"
+accepted_formats = ["stl", "obj", "ply"]
+source_structure = "files"
+source_types = ["file_collection"]
+origins = ["online"]

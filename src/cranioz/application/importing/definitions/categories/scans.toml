@@ -1,5 +1,8 @@
+schema_version = 1
+
 id = "scans"
 label = "Scans"
+description = "Surface scans of face and dental arches"
 
 [[subcategory]]
 id = "arches"
@@ -10,3 +13,26 @@ geometric_type = "mesh"
 accepted_formats = ["stl"]
 source_structure = "file"
 source_types = ["file"]
+origins = ["from_project", "from_file"]
+
+[[subcategory]]
+id = "face_scan"
+label = "Face"
+enabled = true
+handler = "scans.mesh"
+geometric_type = "mesh"
+accepted_formats = ["stl"]
+source_structure = "file"
+source_types = ["file"]
+origins = ["from_project", "from_file"]
+
+[[subcategory]]
+id = "face_photogrammetry"
+label = "Face Photogrammetry"
+enabled = true
+handler = "scans.mesh"
+geometric_type = "mesh"
+accepted_formats = ["obj", "ply"]
+source_structure = "files"
+source_types = ["file_collection"]
+origins = ["generated", "from_project", "from_file"]
