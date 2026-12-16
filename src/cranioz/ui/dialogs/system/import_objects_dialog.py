@@ -95,7 +95,7 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
             parent=parent,
             window_icon=QIcon(str(default_svg_icons_root() / "buttons" / "add.svg")),
         )
-        self.resize(1100, 600)
+        self.resize(1200, 600)
 
         self._category_id: CategoryId | None = None
         self._subcategory_id: SubcategoryId | None = None

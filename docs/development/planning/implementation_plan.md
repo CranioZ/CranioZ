@@ -300,9 +300,9 @@ Editor reconcile through `Workspace.refresh_scene_editors`. The Object Manager
 `+` opens the dialog and submits through `ImportServicePort`; the Object List
 reads from the canonical `StoredObject`. The dialog resides under
 `src/cranioz/ui/dialogs/system/` and depends only on public application contracts.
-The dialog default size was adjusted from `900x600` to `1100x600` (2026-12-16),
+The dialog default size was adjusted from `1100x600` to `1200x600` (2026-12-16),
 and its size assertion in `tests/unit/ui/dialogs/system/test_import_objects_dialog.py`
-was updated to `QSize(1100, 600)`.
+was updated to `QSize(1200, 600)`.
 
 Slice 4B.4.1 extended the canonical record with display properties and added
 `DomainObjectStore.update_record()` as the single mutation path for them. It
