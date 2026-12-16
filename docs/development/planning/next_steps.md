@@ -5,7 +5,7 @@
 **Active phase:** Phase 4B - Import & Visualization UI
 **Current task:** Slice 4B.4.4 - Views honor Scene transforms and per-object visibility (done 2026-12-15)
 **Next task:** Slice 4B.4.5 - `import_completed` connection for Editors added after `load_spec`
-**Last updated:** 2026-12-15
+**Last updated:** 2026-12-16
 
 ## 1. Responsibility
 
@@ -221,6 +221,7 @@ respective ADRs and architecture documents.
   - Category tree now collapses by default and orders categories per spec §5.1 (not alphabetical).
   - Translations added for all categories/subcategories in EN and PT-BR `import_dialog.json`.
   - Fixed `ImportObjectsDialog` `RuntimeError` where `_file_navigator` was `deleteLater()`-ed in `_clear_selection_area()` then accessed again.
+- **`ImportObjectsDialog` default size** adjusted from `900x600` to `1100x600`; `tests/unit/ui/dialogs/system/test_import_objects_dialog.py` size assertion updated to `QSize(1100, 600)`.
 - **Current full-suite baseline (2026-12-13, after 4B.4.2):**
     2605 passed, 2 skipped, 4 failed, 34 warnings.
     `ruff check .` reports 3 pre-existing errors in
