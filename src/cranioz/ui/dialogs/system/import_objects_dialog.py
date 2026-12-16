@@ -113,7 +113,10 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
             translation_service=translation_service,
         )
 
-        self._file_navigator = FileNavigator()
+        self._file_navigator = FileNavigator(
+            icon_provider=self._icon_provider,
+            translation_service=self._tr_service,
+        )
         self._file_navigator.setEnabled(False)
 
         self.set_content(self._build_content())
@@ -568,8 +571,6 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
             self._tree.retranslate_ui()
         if self._origin_display is not None:
             self._origin_display.retranslate_ui()
-        if self._file_navigator is not None:
-            self._file_navigator.retranslate_ui()
         self._category_filter.setPlaceholderText(
             self._tr("import_dialog.tree.filter_placeholder", "Filter categories")
         )

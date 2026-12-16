@@ -21,6 +21,7 @@ from cranioz.application.importing.contracts import (
     GeometricType,
     HandlerId,
     ImportContext,
+    ImportedObject,
     ImportMetadata,
     ImportOptions,
     ImportOrigin,
@@ -60,7 +61,7 @@ class _RecordingDispatcher:
 
 @dataclass
 class _FakeHandler:
-    """A handler that returns a fixed PreparedImportObject."""
+    """A handler that returns a fixed PreparedImportObject tuple."""
 
     prepared: PreparedImportObject
 
@@ -69,9 +70,9 @@ class _FakeHandler:
         request: ImportRequest,
         progress: Callable[[float], None],
         cancel_token: CancelToken,
-    ) -> PreparedImportObject:
+    ) -> tuple[PreparedImportObject, ...]:
         cancel_token.raise_if_cancelled()
-        return self.prepared
+        return (self.prepared,)
 
 
 class _BoomHandler:
@@ -82,7 +83,7 @@ class _BoomHandler:
         request: ImportRequest,
         progress: Callable[[float], None],
         cancel_token: CancelToken,
-    ) -> PreparedImportObject:
+    ) -> tuple[PreparedImportObject, ...]:
         raise RuntimeError("boom")
 
 
@@ -185,8 +186,10 @@ def test_submit_commits_and_returns_result(
     service.submit(_request(stl_file), on_result=results.append)
 
     assert len(results) == 1
-    assert results[0].geometric_type is GeometricType.MESH
-    assert results[0].classification == ObjectClassification(category="scans", subcategory="arches")
+    assert len(results[0].imported_objects) == 1
+    imported = results[0].imported_objects[0]
+    assert imported.geometric_type is GeometricType.MESH
+    assert imported.classification == ObjectClassification(category="scans", subcategory="arches")
     assert len(dispatcher.commands) == 1
     command = dispatcher.commands[0]
     assert isinstance(command, ImportObjectCommand)
@@ -294,7 +297,9 @@ def test_directory_source_is_accepted(
     service.submit(request, on_result=results.append)
 
     assert len(results) == 1
-    assert results[0].geometric_type is GeometricType.SCALAR_VOLUME
+    assert len(results[0].imported_objects) == 1
+    imported = results[0].imported_objects[0]
+    assert imported.geometric_type is GeometricType.SCALAR_VOLUME
     assert len(dispatcher.commands) == 1
     assert dispatcher.commands[0].classification == ObjectClassification(
         category="volume", subcategory="dicom"

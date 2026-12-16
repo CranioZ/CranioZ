@@ -35,11 +35,15 @@ class PreparedImportObject:
 
 @runtime_checkable
 class ImportHandler(Protocol):
-    """Category/format-specific import processor."""
+    """Category/format-specific import processor.
+
+    Returns one or more prepared objects, one per source path in the
+    request.
+    """
 
     def process(
         self,
         request: ImportRequest,
         progress: Callable[[float], None],
         cancel_token: CancelToken,
-    ) -> PreparedImportObject: ...
+    ) -> tuple[PreparedImportObject, ...]: ...

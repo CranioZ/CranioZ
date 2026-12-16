@@ -32,6 +32,7 @@ from dataclasses import dataclass
 
 from cranioz.application.commands.dispatcher import CommandDispatcher
 from cranioz.application.importing.contracts import (
+    ImportedObject,
     ImportMetadata,
     ImportOrigin,
     ImportRequest,
@@ -99,44 +100,63 @@ class _ImportTask:
             self._request.context.category,
             self._request.context.subcategory,
         )
-        prepared: PreparedImportObject = handler.process(self._request, progress, cancel_token)
+        prepared_objects: tuple[PreparedImportObject, ...] = handler.process(
+            self._request, progress, cancel_token
+        )
 
-        if prepared.geometric_type != definition.geometric_type:
-            raise ImportCompatibilityError(
-                f"handler produced {prepared.geometric_type!r} but "
-                f"definition {self._request.context.category}."
-                f"{self._request.context.subcategory} expects "
-                f"{definition.geometric_type!r}"
-            )
+        if prepared_objects:
+            first = prepared_objects[0]
+            if first.geometric_type != definition.geometric_type:
+                raise ImportCompatibilityError(
+                    f"handler produced {first.geometric_type!r} but "
+                    f"definition {self._request.context.category}."
+                    f"{self._request.context.subcategory} expects "
+                    f"{definition.geometric_type!r}"
+                )
 
         cancel_token.raise_if_cancelled()
 
-        object_id = ObjectId(str(uuid.uuid4()))
+        object_ids: list[ObjectId] = []
+        import_results: list[ImportedObject] = []
         classification = ObjectClassification(
             category=str(self._request.context.category),
             subcategory=str(self._request.context.subcategory),
         )
-        display_name = _display_name_from(self._request, prepared.metadata)
 
-        self._dispatch.dispatch(
-            ImportObjectCommand.new(
-                scene_id=self._scene_id,
-                object_id=object_id,
-                display_name=display_name,
-                payload=prepared.payload,
-                classification=classification,
-                import_metadata=prepared.metadata,
-                is_reversible=False,
+        for prepared in prepared_objects:
+            object_id = ObjectId(str(uuid.uuid4()))
+            display_name = _display_name_from(self._request, prepared.metadata)
+
+            self._dispatch.dispatch(
+                ImportObjectCommand.new(
+                    scene_id=self._scene_id,
+                    object_id=object_id,
+                    display_name=display_name,
+                    payload=prepared.payload,
+                    classification=classification,
+                    import_metadata=prepared.metadata,
+                    is_reversible=False,
+                )
             )
-        )
+
+            object_ids.append(object_id)
+            import_results.append(
+                ImportedObject(
+                    object_id=object_id,
+                    geometric_type=prepared.geometric_type,
+                    classification=classification,
+                    metadata=prepared.metadata,
+                )
+            )
+
+        all_warnings: list[ImportWarning] = []
+        for prepared in prepared_objects:
+            all_warnings.extend(prepared.warnings)
 
         return _ImportTaskResult(
             result=ImportResult(
-                object_id=object_id,
-                geometric_type=prepared.geometric_type,
-                classification=classification,
-                metadata=prepared.metadata,
-                warnings=prepared.warnings,
+                imported_objects=tuple(import_results),
+                warnings=tuple(all_warnings),
             )
         )
 

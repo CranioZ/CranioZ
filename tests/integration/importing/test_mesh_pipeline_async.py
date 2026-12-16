@@ -212,15 +212,17 @@ def test_async_volume_import_commits_to_store_and_scene(
     assert handle.state is TaskState.COMPLETED
     assert len(results) == 1
     result = results[0]
-    assert result.geometric_type is GeometricType.SCALAR_VOLUME
-    assert result.classification == ObjectClassification(category="volume", subcategory="dicom")
-    assert store.contains(str(result.object_id))
-    record = store.get_record(str(result.object_id))
+    assert len(result.imported_objects) == 1
+    imported = result.imported_objects[0]
+    assert imported.geometric_type is GeometricType.SCALAR_VOLUME
+    assert imported.classification == ObjectClassification(category="volume", subcategory="dicom")
+    assert store.contains(str(imported.object_id))
+    record = store.get_record(str(imported.object_id))
     assert record.display_name == "Mandible CBCT"
-    payload = store.get(str(result.object_id))
+    payload = store.get(str(imported.object_id))
     assert isinstance(payload, Volume)
     assert payload.metadata.series_instance_uid == "1.2.3.4.5"
-    assert scene.contains(str(result.object_id))
+    assert scene.contains(str(imported.object_id))
 
 
 def test_async_volume_import_reports_source_error(
@@ -325,7 +327,8 @@ def test_async_volume_import_through_command_executor(
 
     assert len(results) == 1
     result = results[0]
-    assert store.contains(str(result.object_id))
-    assert scene.contains(str(result.object_id))
+    assert len(result.imported_objects) == 1
+    assert store.contains(str(result.imported_objects[0].object_id))
+    assert scene.contains(str(result.imported_objects[0].object_id))
     # Imports are not reversible in this slice.
     assert executor.can_undo() is False

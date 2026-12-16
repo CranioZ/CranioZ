@@ -33,7 +33,7 @@ class _RunTask:
         self._handler = handler
         self._request = request
 
-    def run(self, progress: Any, cancel_token: Any) -> PreparedImportObject:
+    def run(self, progress: Any, cancel_token: Any) -> tuple[PreparedImportObject, ...]:
         return self._handler.process(self._request, progress, cancel_token)
 
 
@@ -51,10 +51,11 @@ def _request(path: Path) -> ImportRequest:
 
 def _run(handler: MeshImportHandler, request: ImportRequest) -> PreparedImportObject:
     """Run the handler through the NoOpTaskManager to get a real CancelToken."""
-    captured: list[PreparedImportObject] = []
+    captured: list[tuple[PreparedImportObject, ...]] = []
     NoOpTaskManager().dispatch(_RunTask(handler, request), on_result=captured.append)
     assert len(captured) == 1
-    return captured[0]
+    assert len(captured[0]) == 1
+    return captured[0][0]
 
 
 @pytest.fixture

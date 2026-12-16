@@ -117,13 +117,21 @@ class ImportRequest:
 
 
 @dataclass(frozen=True, kw_only=True)
-class ImportResult:
-    """Successful outcome of an import operation."""
+class ImportedObject:
+    """An object successfully incorporated into the target Scene."""
 
     object_id: ObjectId
     geometric_type: GeometricType
     classification: ObjectClassification
     metadata: ImportMetadata
+    resource_references: tuple = ()
+
+
+@dataclass(frozen=True, kw_only=True)
+class ImportResult:
+    """Successful outcome of an import operation."""
+
+    imported_objects: tuple[ImportedObject, ...]
     warnings: tuple[ImportWarning, ...] = ()
 
 
@@ -154,6 +162,7 @@ __all__ = [
     "GeometricType",
     "HandlerId",
     "ImportContext",
+    "ImportedObject",
     "ImportMetadata",
     "ImportOperationResult",
     "ImportOptions",

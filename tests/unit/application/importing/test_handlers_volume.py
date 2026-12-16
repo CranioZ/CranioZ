@@ -98,7 +98,7 @@ def _request(path: Path) -> ImportRequest:
 
 
 def _run(handler: VolumeImportHandler, path: Path):
-    return handler.process(_request(path), lambda _v: None, _NoopCancelToken())
+    return handler.process(_request(path), lambda _v: None, _NoopCancelToken())[0]
 
 
 def test_volume_handler_returns_scalar_volume(tmp_path: Path) -> None:

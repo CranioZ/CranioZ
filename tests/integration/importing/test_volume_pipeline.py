@@ -166,13 +166,15 @@ def test_volume_import_commits_to_store_and_scene(dicom_dir: Path) -> None:
 
     assert len(results) == 1
     result = results[0]
-    assert result.geometric_type is GeometricType.SCALAR_VOLUME
-    assert result.classification == ObjectClassification(category="volume", subcategory="dicom")
-    assert store.contains(str(result.object_id))
-    record = store.get_record(str(result.object_id))
+    assert len(result.imported_objects) == 1
+    imported = result.imported_objects[0]
+    assert imported.geometric_type is GeometricType.SCALAR_VOLUME
+    assert imported.classification == ObjectClassification(category="volume", subcategory="dicom")
+    assert store.contains(str(imported.object_id))
+    record = store.get_record(str(imported.object_id))
     assert record.display_name == "Mandible CBCT"
-    assert record.classification == result.classification
-    payload = store.get(str(result.object_id))
+    assert record.classification == imported.classification
+    payload = store.get(str(imported.object_id))
     assert isinstance(payload, Volume)
     assert payload.metadata.series_instance_uid == "1.2.3.4.5"
-    assert scene.contains(str(result.object_id))
+    assert scene.contains(str(imported.object_id))
