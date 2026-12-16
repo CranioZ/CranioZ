@@ -1,8 +1,8 @@
-"""Painel de seleção de fonte de dados para importação.
+"""Data source selection panel for import.
 
-A estrutura de origem (arquivo, múltiplos arquivos, diretório ou composto)
-é determinada exclusivamente pelo `source_structure` da definição da
-subcategoria selecionada. O painel não infere formatos nem lê os arquivos.
+The origin structure (file, multiple files, directory or compound)
+is determined exclusively by the `source_structure` of the
+selected subcategory definition. The panel does not infer formats nor read files.
 """
 
 from __future__ import annotations
@@ -28,9 +28,9 @@ from cranioz.infrastructure.i18n.translation_service import TranslationService
 
 
 class ImportSourcePanel(QWidget):
-    """Painel responsivo para seleção de arquivos/diretórios."""
+    """Responsive panel for selecting files/directories."""
 
-    source_changed = Signal(object)  # Emite ImportSource | None
+    source_changed = Signal(object)  # Emits ImportSource | None
 
     def __init__(
         self,
@@ -47,16 +47,16 @@ class ImportSourcePanel(QWidget):
 
     def _setup_ui(self) -> None:
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(2, 2, 2, 2)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(1)
 
-        # Estado vazio (nenhuma subcategoria selecionada)
+        # Empty state (no subcategory selected)
         self._empty_label = QLabel()
         self._empty_label.setWordWrap(True)
         self._empty_label.setStyleSheet("color: palette(disabled-text); font-size: 14px;")
         layout.addWidget(self._empty_label)
 
-        # Área de seleção
+        # Selection area
         self._selection_widget = QWidget()
         self._selection_widget.setObjectName("cranioz.import_dialog.source_selection")
         selection_layout = QVBoxLayout(self._selection_widget)
@@ -75,7 +75,7 @@ class ImportSourcePanel(QWidget):
         selection_layout.addStretch(1)
         layout.addWidget(self._selection_widget)
 
-        # Placeholder de preview (adiado para 4B.3.3+)
+        # Preview placeholder (deferred to 4B.3.3+)
         self._preview_placeholder = QLabel()
         self._preview_placeholder.setAlignment(
             self._preview_placeholder.alignment() | 0x0080  # Qt.AlignHCenter
@@ -86,7 +86,7 @@ class ImportSourcePanel(QWidget):
         layout.addWidget(self._preview_placeholder)
 
     def set_definition(self, definition: ImportSubcategoryDefinition | None) -> None:
-        """Atualiza o painel para a subcategoria selecionada (ou estado vazio)."""
+        """Updates the panel for the selected subcategory (or empty state)."""
         self._definition = definition
         self._selected_paths = ()
 
@@ -101,34 +101,34 @@ class ImportSourcePanel(QWidget):
 
         self._preview_placeholder.setText(
             self._tr(
-                "import_dialog.source.preview_unavailable", "Preview não disponível nesta versão."
+                "import_dialog.source.preview_unavailable", "Preview not available in this version."
             )
         )
 
         if definition.source_structure == SourceStructure.FILE:
             self._pick_button.setText(
-                self._tr("import_dialog.source.pick_file", "Escolher arquivo...")
+                self._tr("import_dialog.source.pick_file", "Choose file...")
             )
             self._pick_button.setEnabled(True)
         elif definition.source_structure == SourceStructure.FILES:
             self._pick_button.setText(
-                self._tr("import_dialog.source.pick_files", "Escolher arquivos...")
+                self._tr("import_dialog.source.pick_files", "Choose files...")
             )
             self._pick_button.setEnabled(True)
         elif definition.source_structure == SourceStructure.DIRECTORY:
             self._pick_button.setText(
-                self._tr("import_dialog.source.pick_directory", "Escolher pasta...")
+                self._tr("import_dialog.source.pick_directory", "Choose folder...")
             )
             self._pick_button.setEnabled(True)
         else:  # SourceStructure.COMPOUND
             self._pick_button.setText(
-                self._tr("import_dialog.source.pick_compound", "Selecionar origem composta...")
+                self._tr("import_dialog.source.pick_compound", "Select compound origin...")
             )
             self._pick_button.setEnabled(False)
             self._preview_placeholder.setText(
                 self._tr(
                     "import_dialog.source.compound_unsupported",
-                    "Estrutura composta ainda não suportada.",
+                    "Compound structure not yet supported.",
                 )
             )
 
@@ -140,7 +140,7 @@ class ImportSourcePanel(QWidget):
         self._empty_label.setText(
             self._tr(
                 "import_dialog.source.no_selection",
-                "Fonte dos dados.",
+                "Data source.",
             )
         )
         self._selection_widget.hide()
@@ -153,9 +153,9 @@ class ImportSourcePanel(QWidget):
         title = self._pick_button.text()
         structure = self._definition.source_structure
 
-        # Monta o filtro de formatos aceitos
+        # Builds the accepted formats filter
         formats = " ".join(f"*.{fmt}" for fmt in self._definition.accepted_formats)
-        filter_str = f"Formatos suportados ({formats})" if formats else "Todos os arquivos (*)"
+        filter_str = f"Supported formats ({formats})" if formats else "All files (*)"
 
         if structure == SourceStructure.FILE:
             path, _ = QFileDialog.getOpenFileName(self, title, "", filter_str)
@@ -173,7 +173,7 @@ class ImportSourcePanel(QWidget):
     def _update_selection_label(self) -> None:
         if not self._selected_paths:
             self._selection_label.setText(
-                self._tr("import_dialog.source.nothing_selected", "Nenhum item selecionado.")
+                self._tr("import_dialog.source.nothing_selected", "No item selected.")
             )
             return
 
@@ -182,7 +182,7 @@ class ImportSourcePanel(QWidget):
             self._selection_label.setText(
                 self._tr(
                     "import_dialog.source.files_selected",
-                    "{count} arquivo(s) selecionado(s).",
+                    "{count} file(s) selected.",
                     count=count,
                 )
             )
@@ -210,46 +210,46 @@ class ImportSourcePanel(QWidget):
         return self._tr_service.tr(key, source, **params)
 
     def retranslate_ui(self) -> None:
-        """Atualiza os textos sem perder a seleção atual."""
+        """Updates texts without losing the current selection."""
         self._empty_label.setText(
             self._tr(
                 "import_dialog.source.no_selection",
-                "Selecione uma categoria e subcategoria para escolher a origem dos dados.",
+                "Select a category and subcategory to choose the data source.",
             )
         )
 
         if self._definition is None:
             self._selection_label.setText(
-                self._tr("import_dialog.source.nothing_selected", "Nenhum item selecionado.")
+                self._tr("import_dialog.source.nothing_selected", "No item selected.")
             )
             return
 
         self._preview_placeholder.setText(
             self._tr(
-                "import_dialog.source.preview_unavailable", "Preview não disponível nesta versão."
+                "import_dialog.source.preview_unavailable", "Preview not available in this version."
             )
         )
 
         if self._definition.source_structure == SourceStructure.FILE:
             self._pick_button.setText(
-                self._tr("import_dialog.source.pick_file", "Escolher arquivo...")
+                self._tr("import_dialog.source.pick_file", "Choose file...")
             )
         elif self._definition.source_structure == SourceStructure.FILES:
             self._pick_button.setText(
-                self._tr("import_dialog.source.pick_files", "Escolher arquivos...")
+                self._tr("import_dialog.source.pick_files", "Choose files...")
             )
         elif self._definition.source_structure == SourceStructure.DIRECTORY:
             self._pick_button.setText(
-                self._tr("import_dialog.source.pick_directory", "Escolher pasta...")
+                self._tr("import_dialog.source.pick_directory", "Choose folder...")
             )
         else:  # SourceStructure.COMPOUND
             self._pick_button.setText(
-                self._tr("import_dialog.source.pick_compound", "Selecionar origem composta...")
+                self._tr("import_dialog.source.pick_compound", "Select compound origin...")
             )
             self._preview_placeholder.setText(
                 self._tr(
                     "import_dialog.source.compound_unsupported",
-                    "Estrutura composta ainda não suportada.",
+                    "Compound structure not yet supported.",
                 )
             )
 

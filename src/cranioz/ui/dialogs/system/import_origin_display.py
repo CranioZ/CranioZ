@@ -83,7 +83,7 @@ class ImportOriginDisplay(QFrame):
 
     def _setup_ui(self) -> None:
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(2, 2, 2, 2)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(1)
 
         self._title_label = QLabel()
@@ -92,7 +92,7 @@ class ImportOriginDisplay(QFrame):
 
         self._cards_container = QWidget()
         self._cards_layout = QVBoxLayout(self._cards_container)
-        self._cards_layout.setContentsMargins(2, 2, 2, 2)
+        self._cards_layout.setContentsMargins(0, 0, 0, 0)
         self._cards_layout.setSpacing(1)
         layout.addWidget(self._cards_container)
 

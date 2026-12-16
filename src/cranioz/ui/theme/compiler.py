@@ -882,7 +882,12 @@ QListWidget#cranioz\\.file_navigator\\.selection_summary {{
     padding: {s.xs}px;
 }}
 
-QListWidget#cranioz\\.file_navigator\\.sidebar::item,
+QListWidget#cranioz\\.file_navigator\\.sidebar::item {{
+    border-radius: {b.radius_control}px;
+    padding: 1px 4px;
+    font-size: 9pt;
+}}
+
 QListWidget#cranioz\\.file_navigator\\.selection_summary::item {{
     border-radius: {b.radius_control}px;
     padding: {s.xs}px {s.sm}px;
@@ -903,6 +908,46 @@ QListWidget#cranioz\\.file_navigator\\.selection_summary::item:selected {{
     color: {c.text_primary};
 }}
 
+/* Seções da sidebar: cada seção com cor de fundo diferente e padding reduzido. */
+QLabel#cranioz\\.file_navigator\\.sidebar\\.section {{
+    color: {c.text_primary};
+    border: none;
+    border-top: {b.width_default}px solid {c.border_default};
+    border-radius: 0;
+    padding: 3px 4px;
+    font-weight: {t.weight_semibold};
+    font-size: {t.size_caption}pt;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+}}
+
+QLabel#cranioz\\.file_navigator\\.sidebar\\.section\\.favorites {{
+}}
+
+QLabel#cranioz\\.file_navigator\\.sidebar\\.section\\.recent {{
+}}
+
+QLabel#cranioz\\.file_navigator\\.sidebar\\.section\\.locations {{
+}}
+
+QLabel#cranioz\\.file_navigator\\.sidebar\\.section\\.volumes {{
+}}
+
+/* Ícones das seções da sidebar. */
+QLabel#cranioz\\.file_navigator\\.sidebar\\.section\\.favorites\\.icon,
+QLabel#cranioz\\.file_navigator\\.sidebar\\.section\\.recent\\.icon,
+QLabel#cranioz\\.file_navigator\\.sidebar\\.section\\.locations\\.icon,
+QLabel#cranioz\\.file_navigator\\.sidebar\\.section\\.volumes\\.icon {{
+    color: {c.text_primary};
+    background: transparent;
+    border: none;
+    padding: 0;
+    min-width: 16px;
+    max-width: 16px;
+    min-height: 16px;
+    max-height: 16px;
+}}
+
 QSplitter#cranioz\\.file_navigator\\.splitter::handle {{
     background: transparent;
     border: none;
@@ -910,6 +955,91 @@ QSplitter#cranioz\\.file_navigator\\.splitter::handle {{
 
 QSplitter#cranioz\\.file_navigator\\.splitter::handle:horizontal {{
     width: 4px;
+}}
+
+/* Tabela de arquivos do navigator: alinha com o visual dos painéis da área. */
+QTableView#cranioz\\.file_navigator\\.files {{
+    background-color: {c.background_panel};
+    alternate-background-color: {c.background_application};
+    color: {c.text_primary};
+    border: {b.width_default}px solid {c.border_default};
+    border-radius: {b.radius_panel}px;
+    gridline-color: {c.border_subtle};
+    selection-background-color: {c.interactive_selected};
+    selection-color: {c.text_inverse};
+}}
+
+QTableView#cranioz\\.file_navigator\\.files::item {{
+    padding: {s.xs}px {s.sm}px;
+    border: none;
+}}
+
+QTableView#cranioz\\.file_navigator\\.files::item:selected {{
+    background-color: {c.interactive_selected};
+    color: {c.text_inverse};
+}}
+
+QHeaderView#cranioz\\.file_navigator\\.files::section {{
+    background-color: {c.background_elevated};
+    color: {c.text_secondary};
+    border: none;
+    border-bottom: {b.width_default}px solid {c.border_default};
+    border-right: {b.width_default}px solid {c.border_subtle};
+    padding: {s.xs}px {s.sm}px;
+    font-weight: {t.weight_medium};
+    font-size: {t.size_caption}pt;
+}}
+
+QHeaderView#cranioz\\.file_navigator\\.files::section:last {{
+    border-right: none;
+}}
+
+/* Botões de navegação: ícones silenciosos, sem preenchimento por padrão. */
+QToolButton#cranioz\\.file_navigator\\.back_button,
+QToolButton#cranioz\\.file_navigator\\.forward_button,
+QToolButton#cranioz\\.file_navigator\\.up_button,
+QToolButton#cranioz\\.file_navigator\\.refresh_button,
+QToolButton#cranioz\\.file_navigator\\.bookmark_button,
+QToolButton#cranioz\\.file_navigator\\.settings_button {{
+    background-color: transparent;
+    color: {c.text_primary};
+    border: {b.width_default}px solid transparent;
+    border-radius: {b.radius_control}px;
+    min-width: 24px;
+    max-width: 24px;
+    min-height: 24px;
+    max-height: 24px;
+    padding: 0;
+    qproperty-iconSize: 16px 16px;
+}}
+
+QToolButton#cranioz\\.file_navigator\\.back_button:hover,
+QToolButton#cranioz\\.file_navigator\\.forward_button:hover,
+QToolButton#cranioz\\.file_navigator\\.up_button:hover,
+QToolButton#cranioz\\.file_navigator\\.refresh_button:hover,
+QToolButton#cranioz\\.file_navigator\\.bookmark_button:hover,
+QToolButton#cranioz\\.file_navigator\\.settings_button:hover {{
+    background-color: {c.background_elevated};
+    border-color: {c.border_default};
+}}
+
+QToolButton#cranioz\\.file_navigator\\.back_button:pressed,
+QToolButton#cranioz\\.file_navigator\\.forward_button:pressed,
+QToolButton#cranioz\\.file_navigator\\.up_button:pressed,
+QToolButton#cranioz\\.file_navigator\\.refresh_button:pressed,
+QToolButton#cranioz\\.file_navigator\\.bookmark_button:pressed,
+QToolButton#cranioz\\.file_navigator\\.settings_button:pressed {{
+    background-color: {c.background_input};
+    border-color: {c.interactive_default};
+}}
+
+QToolButton#cranioz\\.file_navigator\\.back_button:disabled,
+QToolButton#cranioz\\.file_navigator\\.forward_button:disabled,
+QToolButton#cranioz\\.file_navigator\\.up_button:disabled,
+QToolButton#cranioz\\.file_navigator\\.refresh_button:disabled,
+QToolButton#cranioz\\.file_navigator\\.bookmark_button:disabled,
+QToolButton#cranioz\\.file_navigator\\.settings_button:disabled {{
+    color: {c.text_disabled};
 }}
 
 QSplitter[class="import_dialog_splitter"]::handle {{
