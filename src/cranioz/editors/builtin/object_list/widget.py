@@ -267,7 +267,7 @@ class ObjectListWidget(QWidget):
         frame.setObjectName("object_list.buttons_frame")
         layout = QHBoxLayout(frame)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(6)
+        layout.setSpacing(2)
 
         self._import_button = self._make_tool_button(
             "object_list_import",
@@ -281,7 +281,7 @@ class ObjectListWidget(QWidget):
 
         center_actions = QHBoxLayout()
         center_actions.setContentsMargins(0, 0, 0, 0)
-        center_actions.setSpacing(6)
+        center_actions.setSpacing(2)
         focus_button = self._make_tool_button(
             "object_list_focus",
             "object_list.action.focus",
@@ -318,7 +318,7 @@ class ObjectListWidget(QWidget):
         frame.setObjectName("object_list.filters_frame")
         layout = QVBoxLayout(frame)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(6)
+        layout.setSpacing(2)
 
         tag_filter = self._build_tag_filter()
         layout.addWidget(tag_filter)
@@ -360,7 +360,7 @@ class ObjectListWidget(QWidget):
 
         center_actions = QHBoxLayout()
         center_actions.setContentsMargins(0, 0, 0, 0)
-        center_actions.setSpacing(6)
+        center_actions.setSpacing(2)
         focus_button = self._make_tool_button(
             "object_list_focus",
             "object_list.action.focus",
@@ -525,7 +525,7 @@ class ObjectListWidget(QWidget):
         container.setObjectName("object_list.tag_filter")
         layout = QHBoxLayout(container)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(6)
+        layout.setSpacing(2)
 
         self._tag_filter_button = QToolButton(container)
         self._tag_filter_button.setObjectName("object_list.tag_filter.button")
@@ -570,8 +570,8 @@ class ObjectListWidget(QWidget):
         title_action = QWidgetAction(menu)
         title_widget = QWidget(menu)
         title_layout = QHBoxLayout(title_widget)
-        title_layout.setContentsMargins(8, 6, 8, 6)
-        title_layout.setSpacing(6)
+        title_layout.setContentsMargins(2, 2, 2, 2)
+        title_layout.setSpacing(2)
         title_label = QLabel(
             self._tr("object_list.tag_filter.popup_title", "Select tags"),
             title_widget,
@@ -586,8 +586,8 @@ class ObjectListWidget(QWidget):
         deselect_action = QWidgetAction(menu)
         deselect_widget = QWidget(menu)
         deselect_layout = QHBoxLayout(deselect_widget)
-        deselect_layout.setContentsMargins(8, 4, 8, 4)
-        deselect_layout.setSpacing(6)
+        deselect_layout.setContentsMargins(2, 2, 2, 2)
+        deselect_layout.setSpacing(2)
         deselect_btn = QToolButton(deselect_widget)
         deselect_btn.setText(self._tr("object_list.tag_filter.deselect_all", "Deselect all"))
         deselect_btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)

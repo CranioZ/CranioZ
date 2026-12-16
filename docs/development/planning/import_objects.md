@@ -2,7 +2,8 @@
 
 **Document type:** Slice plan
 **Status:** Closed (4B.3.0, 4B.3.1, 4B.3.2, 4B.3.3, 4B.3.4 all closed;
-4B.4.1 closed; 4B.4.2–4B.4.7 planned)
+4B.4.1 closed; 4B.4.2–4B.4.5 closed; 4B.4.6 closed 2026-12-16;
+4B.4.7 closed 2026-12-16)
 **Phase:** 4B — Import & Visualization UI
 **Slice:** 4B.3 — Unified Import and Object Lifecycle Foundation
 **Depends on:** Phases 0–4A complete; Delivery 4 closed
@@ -500,7 +501,7 @@ STL → Mesh. Connect the `+` button to the dialog and the dialog to the service
 - Editors added after `load_spec` via `AddEditorDialog` are not connected to
   `import_completed`. Deferred to 4B.4.5.
 - `TaskProgressSurface` is a top-level floating widget; overlay integration
-  in the Object Manager is deferred to 4B.4.6.
+  in the Object Manager was delivered in 4B.4.6 (2026-12-16).
 - Display properties were still read from the payload at this point; carrying
   them on `StoredObject` was delivered in 4B.4.1.
 - `ImportResult` represents one object; the multi-object contract is deferred.

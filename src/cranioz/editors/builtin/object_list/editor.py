@@ -6,7 +6,7 @@ import logging
 from collections.abc import Callable
 
 from PySide6.QtCore import QEvent, QObject, Qt, Signal
-from PySide6.QtGui import QMouseEvent
+from PySide6.QtGui import QMouseEvent, QResizeEvent
 from PySide6.QtWidgets import QDialog, QLabel, QTreeWidget, QWidget
 
 from cranioz.editors.builtin.object_list.widget import ObjectListWidget
@@ -81,6 +81,7 @@ class ObjectListEditor(Editor):
         self._context: EditorContext | None = None
         self._content: ObjectListWidget | None = None
         self._progress_surface: TaskProgressSurface | None = None
+        self._progress_overlay_filter: QObject | None = None
         self._empty_area_double_click_filter: _EmptyAreaDoubleClickFilter | None = None
 
     def initialize(self, context: EditorContext) -> None:
@@ -178,7 +179,7 @@ class ObjectListEditor(Editor):
 
         surface = self._ensure_progress_surface(content)
         surface.reset()
-        surface.show()
+        self._show_progress_overlay(content, surface)
 
         handle = context.import_service.submit(
             request,
@@ -196,6 +197,38 @@ class ObjectListEditor(Editor):
         surface = TaskProgressSurface(parent=parent)
         self._progress_surface = surface
         return surface
+
+    def _show_progress_overlay(
+        self, content: ObjectListWidget, surface: TaskProgressSurface
+    ) -> None:
+        """Show the progress surface as an overlay over the Object List content.
+
+        The surface is reparented onto the ``content`` widget and resized to
+        cover it, so it behaves like an in-place overlay instead of a
+        floating top-level window. It is repositioned whenever the content
+        is resized.
+        """
+        surface.setWindowFlags(Qt.WindowType.Widget | Qt.WindowType.FramelessWindowHint)
+        surface.setParent(content)
+        surface.move(0, 0)
+        surface.resize(content.size())
+        surface.raise_()
+        surface.show()
+        self._install_progress_overlay_resize_filter(content, surface)
+
+    def _install_progress_overlay_resize_filter(
+        self, content: ObjectListWidget, surface: TaskProgressSurface
+    ) -> None:
+        filter_ = _ProgressOverlayResizeFilter(content, surface)
+        content.installEventFilter(filter_)
+        self._progress_overlay_filter = filter_
+
+    def _remove_progress_overlay_filter(self, content: QWidget) -> None:
+        filter_ = self._progress_overlay_filter
+        if filter_ is None:
+            return
+        self._progress_overlay_filter = None
+        content.removeEventFilter(filter_)
 
     def _on_import_result(self, result: object) -> None:
         surface = self._progress_surface
@@ -218,8 +251,33 @@ class ObjectListEditor(Editor):
             surface.on_cancel()
 
     def _dismiss_progress_surface(self) -> None:
+        filter_ = self._progress_overlay_filter
+        if filter_ is not None:
+            owner = filter_.parent()
+            if isinstance(owner, QWidget):
+                owner.removeEventFilter(filter_)
+            self._progress_overlay_filter = None
         surface = self._progress_surface
         if surface is None:
             return
         self._progress_surface = None
         surface.deleteLater()
+
+
+class _ProgressOverlayResizeFilter(QObject):
+    """Keeps the progress surface covering its owner widget on resize."""
+
+    def __init__(self, content: QWidget, surface: TaskProgressSurface) -> None:
+        super().__init__(content)
+        self._content = content
+        self._surface = surface
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802
+        if (
+            event.type() == QEvent.Type.Resize
+            and watched is self._content
+            and isinstance(event, QResizeEvent)
+        ):
+            self._surface.resize(self._content.size())
+            self._surface.raise_()
+        return super().eventFilter(watched, event)

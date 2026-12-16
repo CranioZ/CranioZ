@@ -495,9 +495,26 @@ class Workspace(QWidget):
             # from an Editor are reflected in every Scene-driven Editor
             # (Object List, 3D Viewport, Tomography 3D).
             for editor in area.editors():
-                import_completed = getattr(editor, "import_completed", None)
-                if import_completed is not None and hasattr(import_completed, "connect"):
-                    import_completed.connect(self.refresh_scene_editors)
+                self._connect_editor_import_completed(editor)
+
+    def _connect_editor_import_completed(self, editor: Editor) -> None:
+        """Connect an Editor's ``import_completed`` signal to the Scene refresh.
+
+        Used for Editors present at ``load_spec`` time and for Editors added
+        dynamically afterwards (e.g. via ``AddEditorDialog``), so every
+        Scene-driven Editor reconciles after an import regardless of when it
+        was attached to the Workspace.
+        """
+        try:
+            import_completed = getattr(editor, "import_completed", None)
+        except SystemError:
+            # ``import_completed`` declared as a class-level ``Signal`` on a
+            # non-QObject Editor (or not bound to this instance); nothing to
+            # connect. Editors that expose the signal bind it as an instance
+            # attribute (see ``ObjectListEditor``).
+            import_completed = None
+        if import_completed is not None and hasattr(import_completed, "connect"):
+            import_completed.connect(self.refresh_scene_editors)
 
     def _request_editor_for_area(
         self,
@@ -558,6 +575,7 @@ class Workspace(QWidget):
                     title=selected.title,
                 )
                 editor.initialize(self._editor_context_for(editor.editor_id))
+                self._connect_editor_import_completed(editor)
             except Exception:
                 _logger.exception(
                     "Failed to add Editor %r to Area %r",
