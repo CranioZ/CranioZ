@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QToolButton,
     QTreeWidget,
+    QWidget,
     QWidgetAction,
 )
 from tests.conftest import make_icon_provider, make_theme_service
@@ -622,7 +623,12 @@ def test_header_centers_tree_actions_between_import_and_more(qtbot) -> None:
     more_center = widget.more_button().geometry().center()
 
     assert import_center.x() < center_actions_center < more_center.x()
-    assert abs(center_actions_center - widget.width() / 2) <= 2
+
+    # Dentro do frame de botões, as ações centralizadas devem ficar entre import e more.
+    buttons_frame = widget.findChild(QWidget, "object_list.buttons_frame")
+    assert buttons_frame is not None
+    frame_center_x = buttons_frame.geometry().center().x()
+    assert abs(center_actions_center - frame_center_x) <= 2
 
 
 @pytest.mark.qt

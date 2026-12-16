@@ -338,6 +338,13 @@ current limitation explicitly and does not claim cross-session durability.
 Status: In progress. Slices 4B.1, 4B.2, 4B.3 (including 4B.3.4), 4B.4.1,
 4B.4.2, 4B.4.3, and 4B.4.4 are complete. Slice 4B.4.5 is the next milestone.
 
+Object List widget layout restructured (2026-12-16): `ObjectListWidget` now
+uses a `QSplitter` with three frames in order — botões (buttons), objetos
+(list/tree), filtro (filter). The buttons frame has fixed height (40px) and is
+not user-resizable; the objects and filter frames are user-resizable via
+splitter handles. This fixes the filter-overlaps-list regression observed when
+objects are loaded. All 44 object_list tests pass.
+
 ## 9. Phase 5 - Clinical Flows & Panel Registry
 
 Goal: Execute clinical workflows and compose Areas from registered panels.

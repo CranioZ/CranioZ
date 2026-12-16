@@ -221,6 +221,12 @@ respective ADRs and architecture documents.
   - Category tree now collapses by default and orders categories per spec §5.1 (not alphabetical).
   - Translations added for all categories/subcategories in EN and PT-BR `import_dialog.json`.
   - Fixed `ImportObjectsDialog` `RuntimeError` where `_file_navigator` was `deleteLater()`-ed in `_clear_selection_area()` then accessed again.
+- **Object List widget layout restructured (2026-12-16):** `ObjectListWidget`
+  now uses a `QSplitter` with three frames in order — buttons, objects
+  (tree/list), filter. The buttons frame has fixed height (40px) and is not
+  user-resizable; the objects and filter frames are user-resizable via
+  splitter handles. Fixes the filter-overlaps-list regression observed when
+  objects are loaded. All 44 object_list unit tests pass.
 - **`ImportObjectsDialog` default size** adjusted from `1100x600` to `1200x600`; `tests/unit/ui/dialogs/system/test_import_objects_dialog.py` size assertion updated to `QSize(1200, 600)`.
 - **Current full-suite baseline (2026-12-13, after 4B.4.2):**
     2605 passed, 2 skipped, 4 failed, 34 warnings.
@@ -397,6 +403,11 @@ This baseline supersedes the 2605-pass baseline recorded after the
     ruff check .: clean (all modified files)
     ruff format --check: clean (all modified files)
     mypy src: clean on all modified files
+
+Object List layout fix (2026-12-16):
+    tests/unit/editors/object_list/: all passed
+    tests/unit/ui/editors/object_list/: all passed
+    tests/integration/ui/workspace/test_object_list_workspace.py: all passed
 
 ## 5. Open Follow-Ups
 
