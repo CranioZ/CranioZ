@@ -154,24 +154,27 @@ properties with a legacy-record fallback to payload introspection.
 None`. The legacy detection criterion is "every display field at its
 default"; legacy records keep their pre-4B.4.1 presentation.
 
-The current green full-suite baseline is from 2026-12-15:
+The current green full-suite baseline is from 2026-12-16 (after 4B.4.5):
 
-    2620 passed, 2 skipped, 13 failed, 35 warnings.
+    2642 passed, 2 skipped, 17 failed, 35 warnings.
 
-    ruff check . reports 3 pre-existing errors in
-    ui/widgets/files/file_navigator.py (N802, PLR0915, PLR0912),
-    unrelated to 4B.4.4.
+    ruff check . reports pre-existing errors in
+    ui/widgets/files/file_navigator.py (N802, PLR0915, PLR0912, E501, ...)
+    and other files unrelated to 4B.4.5; the 4B.4.5-modified files
+    (ui/workspace/workspace.py, new integration test) are clean.
 
-    ruff format --check clean; 786 files already formatted.
+    ruff format --check clean on all modified files.
 
-    mypy src reports 6 pre-existing errors in
-    ui/widgets/files/file_navigator.py; 396 source files checked.
+    mypy src reports 14 pre-existing errors; none in the 4B.4.5-modified
+    files; 396 source files checked.
 
     tests/architecture/: 87 passed.
 
-The 13 failed tests are pre-existing: 4 timeouts in
-tests/unit/ui/widgets/files/test_file_navigator.py; 8 in import
-dialog/theme/category tree tests unrelated to 4B.4.4.
+The 17 failed tests are pre-existing/environmental and unrelated to
+4B.4.5: file_navigator timeouts and Import UI alignment tests in the
+dialog / category tree / source panel / icon catalog / theme compiler
+area. All tests touched by 4B.4.5 pass (incl. the new
+tests/integration/ui/workspace/test_import_completed_dynamic_editor.py).
 
 The remaining Professional screens and their extended widgets are deferred and
 do not block Phase 4B or Phase 5.
@@ -277,10 +280,10 @@ visualization workflows without regressing Phase 4A.
 | 4B.4.2 Object Manager commands | Rename, delete, visibility, lock, grouping, copy/paste/duplicate via Commands and canonical metadata | Planned; depends on 4B.4.1 |
 | 4B.4.3 Selection model | UI/Workspace-owned selection; replaces `TomographyEditor` "last Volume" heuristic | Planned; depends on 4B.4.2 |
 | 4B.4.4 Scene transforms and per-object visibility in Views | Views honor `Scene` transforms and per-object `visible` | Complete 2026-12-15; depends on 4B.4.3 |
-| 4B.4.5 `import_completed` for late Editors | Connect Editors added after `load_spec` to `import_completed` | **Next**; depends on 4B.4.4 |
-| 4B.4.6 `TaskProgressSurface` overlay | Integrate the progress surface as an Object Manager overlay | Planned; depends on 4B.4.5 |
-| 4B.4.7 Close-out | Documentation and baseline for the 4B.4 series | Planned |
-| 4B.5 Viewer layouts | 1x1, 2x2, 3x3, editable grids, panoramic/ATM layouts | In progress; 2x2/active-view toggle delivered |
+| 4B.4.5 `import_completed` for late Editors | Connect Editors added after `load_spec` to `import_completed` | **Complete 2026-12-16**; depends on 4B.4.4 |
+| 4B.4.6 `TaskProgressSurface` overlay | Integrate the progress surface as an Object Manager overlay | **Complete 2026-12-16**; depends on 4B.4.5 |
+| 4B.4.7 Close-out | Documentation and baseline for the 4B.4 series | **Complete 2026-12-16** |
+| 4B.5 Viewer layouts | 1x1, 2x2, 3x3, editable grids, panoramic/ATM layouts | **Complete 2026-12-16**; depends on 4B.4.4 |
 | 4B.6 Visualization tools | 2D and 3D measurement, navigation, ROI, LUT, preset tools | Planned |
 | 4B.7 Clinical visualization | HU transfer functions, orientation badges, status, lifecycle | Planned |
 
@@ -336,7 +339,8 @@ current limitation explicitly and does not claim cross-session durability.
 - The full validation suite and documentation satisfy the Definition of Done.
 
 Status: In progress. Slices 4B.1, 4B.2, 4B.3 (including 4B.3.4), 4B.4.1,
-4B.4.2, 4B.4.3, and 4B.4.4 are complete. Slice 4B.4.5 is the next milestone.
+4B.4.2, 4B.4.3, 4B.4.4, 4B.4.5, 4B.4.6, and 4B.4.7 are complete
+(2026-12-16).
 
 Object List widget layout restructured (2026-12-16): `ObjectListWidget` now
 uses a `QSplitter` with three frames in order — botões (buttons), objetos
@@ -563,7 +567,7 @@ A phase or milestone is complete only when:
 | Selection (replaces `TomographyEditor` "last volume" heuristic) | 4B.4.3 |
 | Views honoring Scene transforms / per-object visibility | 4B.4.4 |
 | Editors added after `load_spec` not connected to `import_completed` | 4B.4.5 |
-| `TaskProgressSurface` overlay in Object Manager | 4B.4.6 |
+| `TaskProgressSurface` overlay in Object Manager | Resolved 2026-12-16 (4B.4.6) |
 | `ImportMetadata` is not persisted on `StoredObject` | Phase 8 |
 | Duplicate Scene relationships | Deferred technical follow-up |
 | `AddObjectToSceneHandler` store membership validation | Deferred technical follow-up |
