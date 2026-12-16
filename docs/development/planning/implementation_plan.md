@@ -275,16 +275,20 @@ visualization workflows without regressing Phase 4A.
 | 4B.1 Workspace/Editor integration | Attach/detach, tabs, stack, maximize, split, sizing, Scene-connected 3D viewport, responsive Object List, active-view expansion | Complete 2026-12-02 |
 | 4B.2 Editor catalog and selection | EditorCatalog, shared selection dialog, AddEditorDialog, Area + | Complete 2026-12-03; closure recorded 2026-12-06 |
 | 4B.3 Unified import and object lifecycle foundation | Import contracts/definitions/registry/service, StoredObject classification and provenance, atomic import commit, shared progress surface, Mesh/STL first, DICOM migration second, Object Manager/read-model and View reconciliation | Complete 2026-12-08 |
-| 4B.4 Object Manager operations and resource management | Rename, delete, visibility, manipulation lock, grouping, preview, metadata, selection, Scene/project ownership | Planned; depends on 4B.3 |
+| 4B.4 Object Manager operations and resource management | Rename, delete, visibility, manipulation lock, grouping, preview, metadata, selection, Scene/project ownership | In progress; depends on 4B.3 |
 | 4B.4.1 Display properties on StoredObject | Canonical `visible`/`color`/`manipulation_locked`/`opacity`/`tags`; `update_record` allowlist; widget reads canonical properties with legacy fallback | Complete 2026-12-09 |
-| 4B.4.2 Object Manager commands | Rename, delete, visibility, lock, grouping, copy/paste/duplicate via Commands and canonical metadata | Planned; depends on 4B.4.1 |
-| 4B.4.3 Selection model | UI/Workspace-owned selection; replaces `TomographyEditor` "last Volume" heuristic | Planned; depends on 4B.4.2 |
+| 4B.4.2 Object Manager commands | Rename, delete, visibility, lock, grouping, copy/paste/duplicate via Commands and canonical metadata | Complete 2026-12-13; depends on 4B.4.1 |
+| 4B.4.3 Selection model | UI/Workspace-owned selection; replaces `TomographyEditor` "last Volume" heuristic | Complete 2026-12-14; depends on 4B.4.2 |
 | 4B.4.4 Scene transforms and per-object visibility in Views | Views honor `Scene` transforms and per-object `visible` | Complete 2026-12-15; depends on 4B.4.3 |
 | 4B.4.5 `import_completed` for late Editors | Connect Editors added after `load_spec` to `import_completed` | **Complete 2026-12-16**; depends on 4B.4.4 |
 | 4B.4.6 `TaskProgressSurface` overlay | Integrate the progress surface as an Object Manager overlay | **Complete 2026-12-16**; depends on 4B.4.5 |
 | 4B.4.7 Close-out | Documentation and baseline for the 4B.4 series | **Complete 2026-12-16** |
+| 4B.4.8 Object Properties Editor | Contextual inspection and editing of object properties (`color`, `opacity`, `visibility`, `tags`, `display_name`) via Command → Application Service → Scene; supports multi-selection batch editing | Planned; depends on 4B.4.1, 4B.4.3 |
+| 4B.4.9 Tools infrastructure | `ToolContext` sub-contexts (`selection`, `scene`), `ToolManager`, `ActionTool`/`InteractiveTool` protocols, `Toolbar` dispatch via `CommandDispatcher`, `Tool → Command → CommandBus` integration | Planned; depends on 4B.4.4 |
+| 4B.4.10 Tools basic | `Select`, `Move` (translation), `Rotate` tools as `InteractiveTool`/`ActionTool` | Planned; depends on 4B.4.9 |
+| 4B.4.11 ToolsEditor | Editor for configuring parameters of the active Tool | Planned; depends on 4B.4.10 |
 | 4B.5 Viewer layouts | 1x1, 2x2, 3x3, editable grids, panoramic/ATM layouts | **Complete 2026-12-16**; depends on 4B.4.4 |
-| 4B.6 Visualization tools | 2D and 3D measurement, navigation, ROI, LUT, preset tools | Planned |
+| 4B.6 Visualization tools | 2D and 3D measurement, navigation, ROI, LUT, preset tools | Planned; depends on 4B.4.11 |
 | 4B.7 Clinical visualization | HU transfer functions, orientation badges, status, lifecycle | Planned |
 
 The Unified Import slice is complete. It delivered the application import
@@ -339,8 +343,9 @@ current limitation explicitly and does not claim cross-session durability.
 - The full validation suite and documentation satisfy the Definition of Done.
 
 Status: In progress. Slices 4B.1, 4B.2, 4B.3 (including 4B.3.4), 4B.4.1,
-4B.4.2, 4B.4.3, 4B.4.4, 4B.4.5, 4B.4.6, and 4B.4.7 are complete
-(2026-12-16).
+4B.4.2, 4B.4.3, 4B.4.4, 4B.4.5, 4B.4.6, 4B.4.7, and 4B.5 are complete
+(2026-12-16). Remaining before Phase 5: 4B.4.8 (Object Properties Editor),
+4B.4.9 (Tools infrastructure), 4B.4.10 (Tools basic), and 4B.4.11 (ToolsEditor).
 
 Object List widget layout restructured (2026-12-16): `ObjectListWidget` now
 uses a `QSplitter` with three frames in order — botões (buttons), objetos
