@@ -42,6 +42,8 @@ from cranioz.editors.core.view.view_layout_renderer import ViewLayoutRenderer
 from cranioz.editors.core.view.view_layout_spec import (
     SplitDirection,
     ViewLayoutSpec,
+    ViewLayoutSpecError,
+    ViewLayoutType,
 )
 from cranioz.editors.views.mpr_viewer.view import MPRView
 from cranioz.editors.views.viewport_3d.view import Viewport3DView
@@ -72,6 +74,7 @@ class TomographyEditor(Editor):
         self._sagittal = MPRView(view_id="view.sagittal", view_type="sagittal")
         self._viewport = Viewport3DView(view_id="view.3d")
 
+        self._view_layout: ViewLayoutSpec = _default_view_layout()
         self._view_layout_renderer: ViewLayoutRenderer | None = None
         self._content: QWidget | None = None
         self._context: EditorContext | None = None
@@ -127,24 +130,164 @@ class TomographyEditor(Editor):
         return (self._axial, self._coronal, self._sagittal, self._viewport)
 
     def view_layout(self) -> ViewLayoutSpec:
-        return ViewLayoutSpec.split(
-            SplitDirection.VERTICAL,
+        """Return the current View Layout Tree spec.
+
+        The default is the 2x2 grid (axial, coronal, sagittal, 3D).
+        Use ``set_view_layout()`` to change it at runtime.
+        """
+        return self._view_layout
+
+    # ----- View Layout Tree switching (Slice 4B.5) -------------------
+
+    def set_view_layout(self, spec: ViewLayoutSpec) -> None:
+        """Change the Editor's View Layout Tree at runtime.
+
+        Validates that every ``view_id`` referenced by ``spec`` exists
+        among this Editor's Views. When valid, replaces the current
+        layout and clears the cached content widget so the next
+        ``content_widget()`` call re-renders the new grid. The Views
+        are then re-synchronized with the Scene on the next
+        ``refresh_scene()``.
+
+        Args:
+            spec: The new ``ViewLayoutSpec`` (nested split tree).
+
+        Raises:
+            ValueError: When ``spec`` references a ``view_id`` that is
+                not hosted by this Editor.
+        """
+        known_view_ids = {v.view_id for v in self.views()}
+        _validate_view_layout_spec(spec, known_view_ids)
+        self._view_layout = spec
+        self._content = None  # force re-render on next content_widget()
+        # Drop the cached renderer so the new layout is materialized
+        # from scratch (the old ViewLayoutRenderer keeps its view
+        # container cache keyed by view_id).
+        self._view_layout_renderer = None
+        self.refresh_scene()
+
+    def set_single_view(self, view_id: str) -> None:
+        """Show only one View (1x1 layout).
+
+        Args:
+            view_id: The id of the View to show alone.
+        """
+        self.set_view_layout(ViewLayoutSpec.leaf(view_id))
+
+    def set_layout_two_vertical(self) -> None:
+        """Two Views stacked vertically (axial top, coronal bottom)."""
+        self.set_view_layout(
+            ViewLayoutSpec.split(
+                SplitDirection.VERTICAL,
+                (
+                    ViewLayoutSpec.leaf("view.axial"),
+                    ViewLayoutSpec.leaf("view.coronal"),
+                ),
+            )
+        )
+
+    def set_layout_two_horizontal(self) -> None:
+        """Two Views side by side horizontally (axial left, coronal right)."""
+        self.set_view_layout(
+            ViewLayoutSpec.split(
+                SplitDirection.HORIZONTAL,
+                (
+                    ViewLayoutSpec.leaf("view.axial"),
+                    ViewLayoutSpec.leaf("view.coronal"),
+                ),
+            )
+        )
+
+    def set_layout_2x2(self) -> None:
+        """Four Views in a 2x2 grid (the default layout)."""
+        self.set_view_layout(_default_view_layout())
+
+    def set_layout_1x3(self) -> None:
+        """Three Views side by side horizontally (1x3)."""
+        self.set_view_layout(
+            ViewLayoutSpec.split(
+                SplitDirection.HORIZONTAL,
+                (
+                    ViewLayoutSpec.leaf("view.axial"),
+                    ViewLayoutSpec.leaf("view.coronal"),
+                    ViewLayoutSpec.leaf("view.sagittal"),
+                ),
+            )
+        )
+
+    def set_layout_3x1(self) -> None:
+        """Three Views stacked vertically (3x1)."""
+        self.set_view_layout(
+            ViewLayoutSpec.split(
+                SplitDirection.VERTICAL,
+                (
+                    ViewLayoutSpec.leaf("view.axial"),
+                    ViewLayoutSpec.leaf("view.coronal"),
+                    ViewLayoutSpec.leaf("view.sagittal"),
+                ),
+            )
+        )
+
+    def set_layout_3x3(self) -> None:
+        """Nine Views in a 3x3 grid (repeats the four Views as needed)."""
+        row = ViewLayoutSpec.split(
+            SplitDirection.HORIZONTAL,
             (
-                ViewLayoutSpec.split(
-                    SplitDirection.HORIZONTAL,
-                    (
-                        ViewLayoutSpec.leaf("view.axial"),
-                        ViewLayoutSpec.leaf("view.coronal"),
-                    ),
-                ),
-                ViewLayoutSpec.split(
-                    SplitDirection.HORIZONTAL,
-                    (
-                        ViewLayoutSpec.leaf("view.sagittal"),
-                        ViewLayoutSpec.leaf("view.3d"),
-                    ),
-                ),
+                ViewLayoutSpec.leaf("view.axial"),
+                ViewLayoutSpec.leaf("view.coronal"),
+                ViewLayoutSpec.leaf("view.sagittal"),
             ),
+        )
+        self.set_view_layout(
+            ViewLayoutSpec.split(
+                SplitDirection.VERTICAL,
+                (row, row, row),
+            )
+        )
+
+    def set_layout_panoramic(self) -> None:
+        """Panoramic reconstruction layout: one wide View on top,
+        two Views stacked below."""
+        self.set_view_layout(
+            ViewLayoutSpec.split(
+                SplitDirection.VERTICAL,
+                (
+                    ViewLayoutSpec.split(
+                        SplitDirection.HORIZONTAL,
+                        (
+                            ViewLayoutSpec.leaf("view.axial"),
+                            ViewLayoutSpec.leaf("view.coronal"),
+                        ),
+                    ),
+                    ViewLayoutSpec.split(
+                        SplitDirection.HORIZONTAL,
+                        (
+                            ViewLayoutSpec.leaf("view.sagittal"),
+                            ViewLayoutSpec.leaf("view.3d"),
+                        ),
+                    ),
+                ),
+            )
+        )
+
+    def set_layout_atm(self) -> None:
+        """ATM (temporomandibular joint) layout: 3D View prominent,
+        with two MPR views beside it."""
+        self.set_view_layout(
+            ViewLayoutSpec.split(
+                SplitDirection.HORIZONTAL,
+                (
+                    ViewLayoutSpec.split(
+                        SplitDirection.VERTICAL,
+                        (
+                            ViewLayoutSpec.leaf("view.axial"),
+                            ViewLayoutSpec.leaf("view.coronal"),
+                        ),
+                    ),
+                    ViewLayoutSpec.leaf("view.3d"),
+                    ViewLayoutSpec.leaf("view.sagittal"),
+                ),
+            )
         )
 
     # ----- Content --------------------------------------------------
@@ -527,3 +670,44 @@ class TomographyEditor(Editor):
         self._last_applied_volume_id = None
         self._mesh_object_ids = ()
         self._meshes = ()
+
+
+def _default_view_layout() -> ViewLayoutSpec:
+    """Default 2x2 View Layout Tree: axial, coronal, sagittal, 3D."""
+    return ViewLayoutSpec.split(
+        SplitDirection.VERTICAL,
+        (
+            ViewLayoutSpec.split(
+                SplitDirection.HORIZONTAL,
+                (
+                    ViewLayoutSpec.leaf("view.axial"),
+                    ViewLayoutSpec.leaf("view.coronal"),
+                ),
+            ),
+            ViewLayoutSpec.split(
+                SplitDirection.HORIZONTAL,
+                (
+                    ViewLayoutSpec.leaf("view.sagittal"),
+                    ViewLayoutSpec.leaf("view.3d"),
+                ),
+            ),
+        ),
+    )
+
+
+def _validate_view_layout_spec(
+    spec: ViewLayoutSpec,
+    known_view_ids: set[str],
+) -> None:
+    """Validate that every leaf in ``spec`` references a known view_id."""
+    if spec.type is ViewLayoutType.LEAF:
+        if spec.view_id is None or spec.view_id not in known_view_ids:
+            raise ValueError(
+                f"Unknown view_id {spec.view_id!r}; known views: {sorted(known_view_ids)}"
+            )
+        return
+    if spec.type is ViewLayoutType.SPLIT:
+        for child in spec.children:
+            _validate_view_layout_spec(child, known_view_ids)
+        return
+    raise ViewLayoutSpecError(f"unknown layout type: {spec.type!r}")

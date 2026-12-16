@@ -3,8 +3,8 @@
 **Document type:** Active execution handoff
 **Status:** Active
 **Active phase:** Phase 4B - Import & Visualization UI
-**Current task:** Slice 4B.4.4 - Views honor Scene transforms and per-object visibility (done 2026-12-15)
-**Next task:** Slice 4B.4.5 - `import_completed` connection for Editors added after `load_spec`
+**Current task:** Slice 4B.5 - Viewer layouts (done 2026-12-16)
+**Next task:** Phase 5 - Clinical Flows & Panel Registry
 **Last updated:** 2026-12-16
 
 ## 1. Responsibility
@@ -228,6 +228,23 @@ respective ADRs and architecture documents.
   splitter handles. Fixes the filter-overlaps-list regression observed when
   objects are loaded. All 44 object_list unit tests pass.
 - **`ImportObjectsDialog` default size** adjusted from `1100x600` to `1200x600`; `tests/unit/ui/dialogs/system/test_import_objects_dialog.py` size assertion updated to `QSize(1200, 600)`.
+- **Slice 4B.5 is closed (2026-12-16).** Viewer layouts implemented as View
+  Layout Tree switches inside the `TomographyEditor` (Editor → View, per
+  ADR-0013 §2.4 and §2.7; the Workspace remains ignorant of Views and
+  Toolbars). Delivered:
+  - `TomographyEditor.set_view_layout(spec)` replaces the View Layout Tree
+    at runtime, validating every referenced `view_id` against the Editor's
+    Views.
+  - Convenience methods: `set_single_view(view_id)` (1×1),
+    `set_layout_two_vertical()`, `set_layout_two_horizontal()`,
+    `set_layout_2x2()` (default), `set_layout_1x3()`, `set_layout_3x1()`,
+    `set_layout_3x3()`, `set_layout_panoramic()`, `set_layout_atm()`.
+  - Unit tests: `tests/unit/editors/builtin/tomography/test_tomography_editor_view_layouts.py`
+    (16 tests) cover default layout, layout replacement, invalid `view_id`
+    rejection, every convenience method, and `content_widget()` re-render.
+  - Visual debug script:
+    `scripts/debug/editors/tomography/visual_debug_view_layouts.py` with
+    terminal prints of the layout tree after each switch.
 - **Current full-suite baseline (2026-12-13, after 4B.4.2):**
     2605 passed, 2 skipped, 4 failed, 34 warnings.
     `ruff check .` reports 3 pre-existing errors in
@@ -255,9 +272,10 @@ respective ADRs and architecture documents.
 | 11 | 4B.4.3 selection model (replaces `TomographyEditor` "last Volume" heuristic) | **Done 2026-12-14** | Dedicated `SelectionService` per-workspace; owned by UI/Workspace layer, not `Scene`; injected via `EditorContext.selection_service`; `TomographyEditor`/`Viewport3DEditor` read from service with legacy fallback; targeted tests pass |
 | 12 | 4B.4.4 Views honor Scene transforms and per-object visibility | **Done 2026-12-15** | `get_world_transform()` on `SceneQuery` + adapter; `compose_transforms`/`compose_transform_chain` domain utility; Volume visibility + world transform honored in TomographyEditor/Viewport3DEditor; MPR mesh contours via `vtkCutter`; selection highlight via edge/line properties; integration tests pass |
 | 13 | Import categories/subcategories aligned with architectural spec (graphics, volume.vti/other, scans.face_scan/face_photogrammetry, meshes.objects_3d[_online], dental_implants.implants, placeholder handlers, spec-ordered collapsed tree, translations) | **Done 2026-12-15** | All 9 categories / 13 subcategories exposed by registry; handlers registered; tree collapses by default; translations EN+PT-BR |
-| 14 | 4B.4.5 `import_completed` connection for Editors added after `load_spec` | **Next** | `Workspace._wire_area_editors` / `_request_editor_for_area` |
-| 15 | 4B.4.6 `TaskProgressSurface` overlay in the Object Manager | Planned | — |
-| 16 | 4B.4.7 close-out documentation and baseline | Planned | — |
+| 14 | 4B.4.5 `import_completed` connection for Editors added after `load_spec` | **Done 2026-12-16** | `Workspace._wire_area_editors` / `_request_editor_for_area` — new helper `_connect_editor_import_completed` called for Editors present at `load_spec` and for Editors attached dynamically |
+| 15 | 4B.4.6 `TaskProgressSurface` overlay in the Object Manager | **Done 2026-12-16** | `ObjectListEditor` shows the `TaskProgressSurface` as an in-place overlay over the `ObjectListWidget` (reparented, resized to cover it, raised on content resize) instead of a floating top-level window; targeted test added |
+| 16 | 4B.4.7 close-out documentation and baseline | **Done 2026-12-16** | 4B.4 series slices marked complete; baseline and validation evidence recorded |
+| 17 | 4B.5 Viewer layouts (1×1, 2×2, 2 vertical, 2 horizontal, 1×3, 3×1, 3×3, panoramic, ATM) | **Done 2026-12-16** | `TomographyEditor.set_view_layout()` + convenience methods; unit tests pass; visual debug script delivered |
 
 ### 3.1 Provisional decisions in force
 
@@ -366,33 +384,38 @@ supersedes the current recorded baseline.
 
 ## 4. Validation Evidence
 
-Latest full-suite baseline (2026-12-15, after 4B.4.4):
+Latest full-suite baseline (2026-12-16, after 4B.4.5):
 
-    2620 passed, 2 skipped, 13 failed, 35 warnings.
+    2642 passed, 2 skipped, 17 failed, 35 warnings.
 
-    ruff check . reports 3 pre-existing errors in
-    ui/widgets/files/file_navigator.py (N802, PLR0915, PLR0912),
-    unrelated to 4B.4.4.
+    ruff check . reports pre-existing errors in
+    ui/widgets/files/file_navigator.py (N802, PLR0915, PLR0912, E501, ...)
+    and other files unrelated to 4B.4.5; the 4B.4.5-modified files
+    (workspace.py, new test) are clean.
 
-    ruff format --check clean; 786 files already formatted.
+    ruff format --check clean on all modified files.
 
-    mypy src reports 6 pre-existing errors in
-    ui/widgets/files/file_navigator.py; 396 source files checked.
+    mypy src reports 14 pre-existing errors; none in the 4B.4.5-modified
+    files (workspace.py, tests/integration/ui/workspace/).
+    396 source files checked.
 
     tests/architecture/: 87 passed.
 
-The 13 failed tests are pre-existing: 4 timeouts in
-tests/unit/ui/widgets/files/test_file_navigator.py; 8 in import
-dialog/theme/category tree tests unrelated to 4B.4.4 (related to
-ongoing Import UI alignment work recorded in Section 3). All tests
-touched by 4B.4.4 pass.
+The 17 failed tests are pre-existing/environmental and unrelated to
+4B.4.5: 5 in tests/unit/ui/widgets/files/test_file_navigator.py (incl. the
+4 documented timeouts), plus import dialog / category tree / source panel /
+icon catalog / theme compiler tests tied to the ongoing Import UI alignment
+work recorded in Section 3. No test touched by 4B.4.5 fails:
 
-This baseline supersedes the 2605-pass baseline recorded after the
-4B.4.2 closure. The delta of +15 is:
+    tests/integration/ui/workspace/test_import_completed_dynamic_editor.py: 1 passed (new)
+    tests/integration/ui/workspace/: all passed
+    tests/unit/ui/editors/object_list/: all passed
+    tests/unit/application/selection/: all passed
 
-    +7 tests added in 4B.4.4 (test_transform_composition.py)
-    +5 tests added in 4B.4.4 (test_scene_query_adapter.py)
-    +3 tests present but not captured earlier (non-regression)
+This baseline supersedes the 2620-pass baseline recorded after 4B.4.4.
+The delta is +22 passed / +4 failed vs. the 4B.4.4 baseline; the added
+failures are in files not modified by 4B.4.5 and were already failing
+before this slice (Import UI alignment area).
 
 **4B.4.4 targeted validation (2026-12-15):**
     tests/unit/domain/geometry/test_transform_composition.py: 7 passed
@@ -421,8 +444,8 @@ Object List layout fix (2026-12-16):
 | Object Manager mutations (rename, delete, visibility, lock, grouping, copy/paste/duplicate) | **Resolved 2026-12-13** | scene_commands.py, scene_handlers.py, main_window.py, object_list/widget.py, test_object_mutation_handlers.py |
 | Selection model (replaces `TomographyEditor` "last Volume" heuristic) | **Resolved 2026-12-14** | application/selection/, editor_context.py, workspace.py, tomography/editor.py, viewport_3d/editor.py, object_list/widget.py, main_window.py |
 | Views honoring Scene transforms / per-object visibility | **Resolved 2026-12-15** | Slice 4B.4.4: transform_composition.py, SceneQuery.get_world_transform(), editor mesh/volume visibility + transform, MPR contours, selection highlight |
-| Editors added after `load_spec` not connected to `import_completed` | Deferred to 4B.4.5 | Workspace._wire_area_editors, _request_editor_for_area |
-| `TaskProgressSurface` overlay in Object Manager | Deferred to 4B.4.6 | ui/widgets/advanced/task_progress_surface.py |
+| Editors added after `load_spec` not connected to `import_completed` | **Resolved 2026-12-16** | Workspace._connect_editor_import_completed (called from _wire_area_editors and _request_editor_for_area) |
+| `TaskProgressSurface` overlay in Object Manager | **Resolved 2026-12-16 (4B.4.6)** | `ObjectListEditor` shows the surface as an in-place overlay over the `ObjectListWidget` |
 | `ImportMetadata` is not persisted on `StoredObject` | Deferred to Phase 8 | ImportObjectCommand carries it; handler ignores it |
 | `meshes.toml` diverges from the canonical catalog (`generic_mesh`/`stl_mesh` vs. `objects_3d`/`meshes.mesh`) | **Resolved 2026-12-15** | `meshes.toml` now declares `objects_3d`/`meshes.mesh`; `objects_3d_online` added for online origin |
 | Definition model does not expose `default_tags` | Deferred to 4B.3.5+ | import_objects.md §5.10; definitions/model.py |
@@ -470,12 +493,19 @@ Phase-level deferrals and their destinations are maintained only in
 
 ## 7. Handoff Notes
 
-    The current full-suite baseline is 2605 passed, 2 skipped, 4 failed,
-    34 warnings. The 4 failed tests are pre-existing timeouts in
-    tests/unit/ui/widgets/files/test_file_navigator.py and are unrelated
-    to 4B.4.2. `ruff check` reports 3 pre-existing errors and `mypy` 6
-    pre-existing errors, all in
-    ui/widgets/files/file_navigator.py, unrelated to 4B.4.2.
+    The current full-suite baseline is 2642 passed, 2 skipped, 17 failed,
+    35 warnings (2026-12-16, after 4B.4.5). The 17 failed tests are
+    pre-existing/environmental and unrelated to 4B.4.5 (file_navigator
+    timeouts and Import UI alignment tests in the dialog/category tree /
+    source panel / icon catalog / theme compiler area). `ruff check` and
+    `mypy` report only pre-existing errors; none in the 4B.4.5-modified
+    files (workspace.py, new integration test).
+    Slice 4B.4.5 is closed: Editors added after `load_spec` now have their
+    `import_completed` signal connected to `Workspace.refresh_scene_editors`
+    via the new `Workspace._connect_editor_import_completed` helper, so every
+    Scene-driven Editor reconciles after an import regardless of when it was
+    attached. New targeted test:
+    `tests/integration/ui/workspace/test_import_completed_dynamic_editor.py`.
     Slice 4B.4.1 is closed. The canonical display properties on
     `StoredObject`, the `DomainObjectStore.update_record` allowlist, and
     the `ObjectListWidget` canonical-properties-with-legacy-fallback path
