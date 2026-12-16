@@ -9,16 +9,20 @@ from typing import TYPE_CHECKING, Any
 from PySide6.QtCore import QPoint, QSize, Qt, Signal
 from PySide6.QtGui import QAction, QActionGroup, QIcon, QResizeEvent
 from PySide6.QtWidgets import (
+    QCheckBox,
     QHBoxLayout,
     QHeaderView,
     QLabel,
     QLineEdit,
     QMenu,
+    QSizePolicy,
+    QSplitter,
     QToolButton,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
+    QWidgetAction,
 )
 
 from cranioz.application.scene.scene_query import SceneQuery
@@ -94,6 +98,8 @@ class ObjectListWidget(QWidget):
         self._selection_service = selection_service
         self._items_by_object_id: dict[str, QTreeWidgetItem] = {}
         self._sort_mode = ObjectListSortMode.ALPHABETICAL
+        self._active_tag_filter: frozenset[str] = frozenset()
+        self._tag_filter_button: QToolButton | None = None
         self._more_menu: QMenu | None = None
         self._context_menu: QMenu | None = None
         self._menu_presenter: QtMenuPresenter | None = None
@@ -131,13 +137,25 @@ class ObjectListWidget(QWidget):
         """Rebuild the list from the current Scene membership."""
         selected_id = self.selected_object_id()
         rows = self._collect_rows()
+        self._rebuild_tag_menu(rows)
+
         query = self._filter.text().strip().casefold()
-        visible_rows = [row for row in rows if not query or self._row_provider.matches(row, query)]
+        visible_rows = [
+            row
+            for row in rows
+            if (not query or self._row_provider.matches(row, query))
+            and (not self._active_tag_filter or set(row.properties.tags) & self._active_tag_filter)
+        ]
         visible_rows = self._row_provider.sorted_rows(visible_rows, self._sort_mode)
         assert self._renderer is not None  # noqa: S101
         self._renderer.render(visible_rows, selected_id, len(rows))
         self._items_by_object_id = self._renderer.items_by_object_id
-        _logger.debug("Object Manager refreshed: object_count=%d", len(self._items_by_object_id))
+        _logger.debug(
+            "Object Manager refreshed: object_count=%d, tag_filter=%s",
+            len(self._items_by_object_id),
+            sorted(self._active_tag_filter),
+        )
+        self.updateGeometry()
 
     def selected_object_id(self) -> str | None:
         item = self._tree.currentItem()
@@ -206,20 +224,124 @@ class ObjectListWidget(QWidget):
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
-        root.setContentsMargins(8, 8, 8, 8)
-        root.setSpacing(6)
-        root.addLayout(self._build_header())
-        root.addWidget(self._build_filter())
-        tree = self._build_tree()
-        root.addWidget(tree, 1)
-        root.addWidget(self._build_empty_state(), 1)
+        root.setContentsMargins(2, 2, 2, 2)
+        root.setSpacing(0)
+
+        splitter = QSplitter(Qt.Orientation.Vertical, self)
+        splitter.setObjectName("object_list.splitter")
+        splitter.setChildrenCollapsible(False)
+        splitter.setHandleWidth(2)
+
+        # Frame 1: botões de ação (header) — não redimensionável pelo usuário
+        buttons_frame = self._build_buttons_frame()
+        splitter.addWidget(buttons_frame)
+
+        # Frame 2: lista de objetos (tree + empty state) — ocupa o restante
+        list_frame = self._build_list_frame()
+        splitter.addWidget(list_frame)
+
+        # Frame 3: filtros (tag + busca) — redimensionável pelo usuário
+        filters_frame = self._build_filters_frame()
+        splitter.addWidget(filters_frame)
+
+        root.addWidget(splitter)
+
+        # Proporções iniciais: botões fixo, lista expande, filtros ajuste livre
+        splitter.setStretchFactor(0, 0)
+        splitter.setStretchFactor(1, 1)
+        splitter.setStretchFactor(2, 0)
+
+        # Altura fixa para o frame de botões (não redimensionável)
+        buttons_frame.setFixedHeight(26)
+
         self._renderer = ObjectTreeRenderer(
-            tree=tree,
+            tree=self._tree,
             empty_label=self._empty,
             translation_service=self._translation_service,
             icon_provider=self._icon_provider,
             theme_service=self._theme_service,
         )
+
+    def _build_buttons_frame(self) -> QWidget:
+        frame = QWidget(self)
+        frame.setObjectName("object_list.buttons_frame")
+        layout = QHBoxLayout(frame)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+
+        self._import_button = self._make_tool_button(
+            "object_list_import",
+            "object_list.action.import_objets",
+            "Import objects",
+            self._request_import,
+        )
+        self._import_button.setObjectName("object_list.import_objets")
+        layout.addWidget(self._import_button)
+        layout.addStretch(1)
+
+        center_actions = QHBoxLayout()
+        center_actions.setContentsMargins(0, 0, 0, 0)
+        center_actions.setSpacing(6)
+        focus_button = self._make_tool_button(
+            "object_list_focus",
+            "object_list.action.focus",
+            "Focus selected object",
+            self.focus_selected,
+        )
+        focus_button.setObjectName("object_list.focus")
+        center_actions.addWidget(focus_button)
+        expand_button = self._make_tool_button(
+            "object_list_expand_all",
+            "object_list.action.expand_all",
+            "Expand all groups",
+            self.expand_all,
+        )
+        expand_button.setObjectName("object_list.expand_all")
+        center_actions.addWidget(expand_button)
+        collapse_button = self._make_tool_button(
+            "object_list_collapse_all",
+            "object_list.action.collapse_all",
+            "Collapse all groups",
+            self.collapse_all,
+        )
+        collapse_button.setObjectName("object_list.collapse_all")
+        center_actions.addWidget(collapse_button)
+        layout.addLayout(center_actions)
+        layout.addStretch(1)
+
+        self._more_button = self._build_more_menu()
+        layout.addWidget(self._more_button)
+        return frame
+
+    def _build_filters_frame(self) -> QWidget:
+        frame = QWidget(self)
+        frame.setObjectName("object_list.filters_frame")
+        layout = QVBoxLayout(frame)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+
+        tag_filter = self._build_tag_filter()
+        layout.addWidget(tag_filter)
+
+        filter_widget = self._build_filter()
+        layout.addWidget(filter_widget)
+
+        return frame
+
+    def _build_list_frame(self) -> QWidget:
+        frame = QWidget(self)
+        frame.setObjectName("object_list.list_frame")
+        layout = QVBoxLayout(frame)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        tree = self._build_tree()
+        layout.addWidget(tree, 1)
+
+        empty_state = self._build_empty_state()
+        layout.addWidget(empty_state, 0)
+
+        return frame
 
     def _build_header(self) -> QHBoxLayout:
         header = QHBoxLayout()
@@ -383,6 +505,10 @@ class ObjectListWidget(QWidget):
         self._filter = QLineEdit()
         self._filter.setObjectName("object_list.filter")
         self._filter.setClearButtonEnabled(True)
+        self._filter.setFixedHeight(28)
+        self._filter.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
         placeholder = self._tr("object_list.search.placeholder", "Filter objects")
         self._filter.setPlaceholderText(placeholder)
         self._filter.setAccessibleName(
@@ -393,6 +519,118 @@ class ObjectListWidget(QWidget):
             self._filter.addAction(icon, QLineEdit.ActionPosition.LeadingPosition)
         self._filter.textChanged.connect(self._on_filter_changed)
         return self._filter
+
+    def _build_tag_filter(self) -> QWidget:
+        container = QWidget(self)
+        container.setObjectName("object_list.tag_filter")
+        layout = QHBoxLayout(container)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+
+        self._tag_filter_button = QToolButton(container)
+        self._tag_filter_button.setObjectName("object_list.tag_filter.button")
+        self._tag_filter_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self._tag_filter_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self._tag_filter_button.setAccessibleName(
+            self._tr("object_list.tag_filter.accessible_name", "Filter objects by tag")
+        )
+        self._tag_filter_button.setToolTip(
+            self._tr("object_list.tag_filter.label", "Tags")
+        )
+        self._update_tag_filter_button_text()
+        layout.addWidget(self._tag_filter_button)
+
+        self._tag_menu = QMenu(self._tag_filter_button)
+        self._tag_menu.setObjectName("menu.object_list.tag_filter")
+        self._tag_menu.aboutToHide.connect(self._on_tag_menu_hidden)
+        self._tag_filter_button.setMenu(self._tag_menu)
+
+        return container
+
+    def _update_tag_filter_button_text(self) -> None:
+        if self._tag_filter_button is None:
+            return
+        if not self._active_tag_filter:
+            text = self._tr("object_list.tag_filter.all", "All")
+        else:
+            count = len(self._active_tag_filter)
+            text = self._tr(
+                "object_list.tag_filter.selected_count",
+                "{n} tags selected",
+                n=count,
+            )
+        self._tag_filter_button.setText(text)
+
+    def _rebuild_tag_menu(self, rows: list[ObjectRow]) -> None:
+        menu = self._tag_menu
+        menu.clear()
+
+        available_tags = ObjectRowProvider.available_tags(rows)
+
+        title_action = QWidgetAction(menu)
+        title_widget = QWidget(menu)
+        title_layout = QHBoxLayout(title_widget)
+        title_layout.setContentsMargins(8, 6, 8, 6)
+        title_layout.setSpacing(6)
+        title_label = QLabel(
+            self._tr("object_list.tag_filter.popup_title", "Select tags"),
+            title_widget,
+        )
+        title_label.setObjectName("object_list.tag_filter.title")
+        title_layout.addWidget(title_label)
+        title_layout.addStretch(1)
+        title_action.setDefaultWidget(title_widget)
+        menu.addAction(title_action)
+        menu.addSeparator()
+
+        deselect_action = QWidgetAction(menu)
+        deselect_widget = QWidget(menu)
+        deselect_layout = QHBoxLayout(deselect_widget)
+        deselect_layout.setContentsMargins(8, 4, 8, 4)
+        deselect_layout.setSpacing(6)
+        deselect_btn = QToolButton(deselect_widget)
+        deselect_btn.setText(self._tr("object_list.tag_filter.deselect_all", "Deselect all"))
+        deselect_btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        deselect_btn.clicked.connect(self._deselect_all_tags)
+        deselect_layout.addWidget(deselect_btn)
+        deselect_layout.addStretch(1)
+        deselect_action.setDefaultWidget(deselect_widget)
+        menu.addAction(deselect_action)
+        menu.addSeparator()
+
+        self._tag_checkboxes: dict[str, QCheckBox] = {}
+        for tag in available_tags:
+            checkbox = QCheckBox(tag, menu)
+            checkbox.setChecked(tag in self._active_tag_filter)
+            checkbox.stateChanged.connect(lambda _state=None, t=tag: self._toggle_tag(t))
+            action = QWidgetAction(menu)
+            action.setDefaultWidget(checkbox)
+            self._tag_checkboxes[tag] = checkbox
+            menu.addAction(action)
+
+    def _deselect_all_tags(self) -> None:
+        self._active_tag_filter = frozenset()
+        self._update_tag_filter_button_text()
+        self._sync_tag_checkboxes()
+        self.refresh()
+
+    def _toggle_tag(self, tag: str) -> None:
+        current = set(self._active_tag_filter)
+        if tag in current:
+            current.discard(tag)
+        else:
+            current.add(tag)
+        self._active_tag_filter = frozenset(current)
+        self._update_tag_filter_button_text()
+        self.refresh()
+
+    def _sync_tag_checkboxes(self) -> None:
+        checkboxes = getattr(self, "_tag_checkboxes", {})
+        for tag, checkbox in checkboxes.items():
+            checkbox.setChecked(tag in self._active_tag_filter)
+
+    def _on_tag_menu_hidden(self) -> None:
+        self._sync_tag_checkboxes()
 
     def _build_tree(self) -> QTreeWidget:
         self._tree = QTreeWidget()

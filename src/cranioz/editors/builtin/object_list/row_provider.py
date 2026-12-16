@@ -149,9 +149,28 @@ class ObjectRowProvider:
     @staticmethod
     def matches(row: ObjectRow, query: str) -> bool:
         haystack = " ".join(
-            (row.display_name, row.object_id, row.kind_label, row.kind_key)
+            (
+                row.display_name,
+                row.object_id,
+                row.kind_label,
+                row.kind_key,
+                *row.properties.tags,
+            )
         ).casefold()
         return query in haystack
+
+    @classmethod
+    def available_tags(cls, rows: list[ObjectRow]) -> tuple[str, ...]:
+        """Return the sorted unique tags across all rows.
+
+        Tags are collected from the complete scene membership (rows before
+        any text or tag filtering), so the filter menu always reflects the
+        full catalog of tags available to the user.
+        """
+        tags: set[str] = set()
+        for row in rows:
+            tags.update(row.properties.tags)
+        return tuple(sorted(tags))
 
     # ----- Canonical display properties --------------------------------
 

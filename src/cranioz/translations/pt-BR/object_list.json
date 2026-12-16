@@ -33,6 +33,14 @@
     "placeholder": { "message": "Filtrar objetos", "description": "Texto de ajuda do filtro de objetos da cena." },
     "accessible_name": { "message": "Filtrar objetos da cena", "description": "Nome acessível do filtro de objetos da cena." }
   },
+  "tag_filter": {
+    "label": { "message": "Etiquetas", "description": "Rótulo do filtro rápido por etiquetas de objeto." },
+    "all": { "message": "Todos", "description": "Opção que remove o filtro de etiquetas e exibe todos os objetos." },
+    "deselect_all": { "message": "Desmarcar todas", "description": "Ação que remove todas as etiquetas selecionadas do filtro rápido." },
+    "selected_count": { "message": "{n} etiquetas selecionadas", "description": "Resumo do número de etiquetas ativas no filtro rápido." },
+    "accessible_name": { "message": "Filtrar objetos por etiqueta", "description": "Nome acessível do controle de filtro rápido por etiquetas." },
+    "popup_title": { "message": "Selecionar etiquetas", "description": "Título do popup de seleção múltipla de etiquetas." }
+  },
   "tree": {
     "accessible_name": { "message": "Objetos na cena", "description": "Nome acessível da árvore de objetos da cena." }
   },
