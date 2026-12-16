@@ -95,7 +95,7 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
             parent=parent,
             window_icon=QIcon(str(default_svg_icons_root() / "buttons" / "add.svg")),
         )
-        self.resize(900, 600)
+        self.resize(1100, 600)
 
         self._category_id: CategoryId | None = None
         self._subcategory_id: SubcategoryId | None = None
@@ -135,14 +135,15 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
     def _build_content(self) -> QWidget:
         self._category_toolbar = self._build_category_toolbar()
 
-        # Main widget with horizontal layout: 2 columns (20% | 80%).
-        main_widget = QWidget(self)
-        main_layout = QHBoxLayout(main_widget)
-        main_layout.setContentsMargins(1, 1, 1, 1)
-        main_layout.setSpacing(1)
+        # Main horizontal splitter: left column (25% default) | right column (75% default).
+        # The user can drag the handle to resize at any time.
+        main_splitter = QSplitter(Qt.Orientation.Horizontal, self)
+        main_splitter.setObjectName("cranioz.import_dialog.main_splitter")
+        main_splitter.setHandleWidth(4)
+        main_splitter.setChildrenCollapsible(False)
 
-        # === LEFT COLUMN (20%): Categories (70%) + Origin (30%) ===
-        left_splitter = QSplitter(Qt.Orientation.Vertical, main_widget)
+        # === LEFT COLUMN (25% default): Categories (70%) + Origin (30%) ===
+        left_splitter = QSplitter(Qt.Orientation.Vertical, main_splitter)
         left_splitter.setObjectName("cranioz.import_dialog.left_splitter")
         left_splitter.setHandleWidth(_REGION_SPLITTER_HANDLE_WIDTH)
         left_splitter.setChildrenCollapsible(False)
@@ -153,7 +154,7 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
             left_splitter,
         )
         categories_layout = QVBoxLayout(self._categories_panel)
-        categories_layout.setContentsMargins(2, 2, 2, 2)
+        categories_layout.setContentsMargins(0, 0, 0, 0)
         categories_layout.setSpacing(1)
 
         self._categories_title = QLabel(
@@ -171,20 +172,20 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
             left_splitter,
         )
         origin_layout = QVBoxLayout(self._origin_panel)
-        origin_layout.setContentsMargins(2, 2, 2, 2)
+        origin_layout.setContentsMargins(0, 0, 0, 0)
         origin_layout.setSpacing(1)
         origin_layout.addWidget(self._origin_display, 1)
 
         left_splitter.setStretchFactor(0, 7)  # 70%
         left_splitter.setStretchFactor(1, 3)  # 30%
 
-        # === RIGHT COLUMN (80%): Selection Area (spans both rows) ===
+        # === RIGHT COLUMN (75% default): Selection Area (spans both rows) ===
         self._selection_area = self._build_region(
             "cranioz.import_dialog.selection_area",
-            main_widget,
+            main_splitter,
         )
         self._selection_area_layout = QVBoxLayout(self._selection_area)
-        self._selection_area_layout.setContentsMargins(2, 2, 2, 2)
+        self._selection_area_layout.setContentsMargins(0, 0, 0, 0)
         self._selection_area_layout.setSpacing(1)
 
         self._selection_title = QLabel(
@@ -196,11 +197,14 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         # Initially empty until an origin is selected.
         self._set_selection_area_empty()
 
-        main_layout.addWidget(left_splitter, 1)
-        main_layout.addWidget(self._selection_area, 4)
+        main_splitter.addWidget(left_splitter)
+        main_splitter.addWidget(self._selection_area)
 
-        self._content_splitter = main_widget
-        return main_widget
+        # Default proportion: 25% left | 75% right.
+        main_splitter.setSizes([250, 750])
+
+        self._content_splitter = main_splitter
+        return main_splitter
 
     def _build_region(self, object_name: str, parent: QWidget) -> QFrame:
         region = QFrame(parent)
