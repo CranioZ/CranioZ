@@ -13,7 +13,6 @@ from pathlib import Path
 
 from PySide6.QtCore import (
     QDir,
-    QEvent,
     QFileInfo,
     QLocale,
     QModelIndex,
@@ -24,8 +23,10 @@ from PySide6.QtCore import (
     Qt,
     Signal,
 )
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QApplication,
     QFileIconProvider,
     QFileSystemModel,
     QHBoxLayout,
@@ -41,9 +42,64 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from cranioz.ui.icons.provider import IconProvider
+from cranioz.infrastructure.i18n.translation_service import (
+    IdentityTranslationService,
+    TranslationService,
+)
+
 _PATH_ROLE = Qt.ItemDataRole.UserRole
 _MAX_RECENT_DIRECTORIES = 8
 _SUMMARY_ITEM_HEIGHT = 44
+
+
+class _FallbackIconProvider:
+    """Minimal ``IconProvider`` implementation used when none is injected.
+
+    Maps ``file_navigator.*`` logical names to Qt standard icons so the
+    widget remains usable standalone without a theme service.
+    """
+
+    _STANDARD_ICONS: dict[str, QStyle.StandardPixmap] = {
+        "file_navigator.arrow_back": QStyle.StandardPixmap.SP_ArrowBack,
+        "file_navigator.arrow_forward": QStyle.StandardPixmap.SP_ArrowForward,
+        "file_navigator.arrow_up": QStyle.StandardPixmap.SP_ArrowUp,
+        "file_navigator.settings": QStyle.StandardPixmap.SP_BrowserReload,
+        "file_navigator.refresh": QStyle.StandardPixmap.SP_BrowserReload,
+        "file_navigator.save": QStyle.StandardPixmap.SP_DialogSaveButton,
+        "file_navigator.delete": QStyle.StandardPixmap.SP_TrashIcon,
+        "file_navigator.favorite": QStyle.StandardPixmap.SP_DialogSaveButton,
+        "file_navigator.new_folder": QStyle.StandardPixmap.SP_FileIcon,
+        "file_navigator.search": QStyle.StandardPixmap.SP_FileDialogContentsView,
+        "file_navigator.folder": QStyle.StandardPixmap.SP_DirIcon,
+        "file_navigator.folder_open": QStyle.StandardPixmap.SP_DirOpenIcon,
+        "file_navigator.hard_drive": QStyle.StandardPixmap.SP_DriveHDIcon,
+        "file_navigator.list": QStyle.StandardPixmap.SP_FileDialogListView,
+        "file_navigator.grid": QStyle.StandardPixmap.SP_FileDialogDetailedView,
+        "file_navigator.recent": QStyle.StandardPixmap.SP_FileDialogStart,
+        "file_navigator.drag": QStyle.StandardPixmap.SP_FileLinkIcon,
+    }
+
+    def __init__(self) -> None:
+        self._qt_provider = QFileIconProvider()
+
+    def icon(
+        self,
+        name: str,
+        _size: int | None = None,
+        _state: object = None,
+    ) -> QIcon:
+        standard = self._STANDARD_ICONS.get(name)
+        if standard is not None:
+            return QApplication.style().standardIcon(standard)
+        # Unknown names fall back to a folder icon (used for sidebar paths).
+        return self._qt_provider.icon(QFileIconProvider.IconType.Folder)
+
+    def text_glyph(self, _name: str) -> str:
+        return ""
+
+    def invalidate_cache(self) -> None:
+        pass
 
 
 class FileSelectionMode(StrEnum):
@@ -99,8 +155,17 @@ class FileNavigator(QWidget):
     selection_changed = Signal(object)  # tuple[Path, ...]
     current_directory_changed = Signal(object)  # Path
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        parent: QWidget | None = None,
+        *,
+        icon_provider: IconProvider | None = None,
+        translation_service: TranslationService | None = None,
+    ) -> None:
         super().__init__(parent)
+
+        self._icon_provider = icon_provider or _FallbackIconProvider()
+        self._ts = translation_service or IdentityTranslationService()
 
         self._selection_mode = FileSelectionMode.FILE
         self._current_directory: Path | None = None
@@ -111,7 +176,7 @@ class FileNavigator(QWidget):
         self._selected_paths: tuple[Path, ...] = ()
         self._directory_selection_enabled = False
 
-        self._icon_provider = QFileIconProvider(self)
+        self._qt_icon_provider = QFileIconProvider(self)
         self._file_model = QFileSystemModel(self)
         self._file_model.setReadOnly(True)
         self._file_model.setFilter(
@@ -139,24 +204,28 @@ class FileNavigator(QWidget):
         navigation_layout.setContentsMargins(0, 0, 0, 0)
         navigation_layout.setSpacing(2)
 
-        self._back_button = self._make_tool_button(QStyle.StandardPixmap.SP_ArrowBack)
+        self._back_button = self._make_tool_button("file_navigator.arrow_back", self._ts.tr("file_navigator.back", "Back"))
         self._back_button.clicked.connect(self.go_back)
-        self._forward_button = self._make_tool_button(QStyle.StandardPixmap.SP_ArrowForward)
+        self._forward_button = self._make_tool_button("file_navigator.arrow_forward", self._ts.tr("file_navigator.forward", "Forward"))
         self._forward_button.clicked.connect(self.go_forward)
-        self._up_button = self._make_tool_button(QStyle.StandardPixmap.SP_ArrowUp)
+        self._up_button = self._make_tool_button("file_navigator.arrow_up", self._ts.tr("file_navigator.up", "Up"))
         self._up_button.clicked.connect(self.go_up)
-        self._refresh_button = self._make_tool_button(QStyle.StandardPixmap.SP_BrowserReload)
+        self._refresh_button = self._make_tool_button("file_navigator.refresh", self._ts.tr("file_navigator.refresh", "Refresh"))
         self._refresh_button.clicked.connect(self.refresh_current_directory)
-        self._bookmark_button = self._make_tool_button(QStyle.StandardPixmap.SP_DialogSaveButton)
+        self._bookmark_button = self._make_tool_button("file_navigator.favorite", self._ts.tr("file_navigator.add_bookmark", "Add current folder to favorites"))
         self._bookmark_button.clicked.connect(self.add_current_directory_bookmark)
 
         self._path_edit = QLineEdit(navigation)
         self._path_edit.setObjectName("cranioz.file_navigator.path")
+        self._path_edit.setPlaceholderText(self._ts.tr("file_navigator.path_placeholder", "Enter a folder path"))
+        self._path_edit.setAccessibleName(self._ts.tr("file_navigator.current_folder", "Current folder"))
         self._path_edit.returnPressed.connect(self._on_path_entered)
 
         self._search_edit = QLineEdit(navigation)
         self._search_edit.setObjectName("cranioz.file_navigator.search")
         self._search_edit.setClearButtonEnabled(True)
+        self._search_edit.setPlaceholderText(self._ts.tr("file_navigator.search_placeholder", "Search in current folder"))
+        self._search_edit.setAccessibleName(self._ts.tr("file_navigator.search_files", "Search files"))
         self._search_edit.textChanged.connect(self._filter_model.set_query)
 
         navigation_layout.addWidget(self._back_button)
@@ -212,24 +281,26 @@ class FileNavigator(QWidget):
         self._selection_summary.setMaximumHeight(84)
         layout.addWidget(self._selection_summary)
 
-        self.setAccessibleName(self.tr("File navigator"))
-        self._file_view.setAccessibleName(self.tr("Available files"))
-        self._selection_summary.setAccessibleName(self.tr("Selected items"))
+        self.setAccessibleName(self._ts.tr("file_navigator.name", "File navigator"))
+        self._file_view.setAccessibleName(self._ts.tr("file_navigator.available_files", "Available files"))
+        self._selection_summary.setAccessibleName(self._ts.tr("file_navigator.selected_items", "Selected items"))
 
         self._rebuild_sidebar()
-        self.retranslate_ui()
+        self._update_selection_summary(self._selected_paths)
         self._update_navigation_state()
 
     def _make_tool_button(
         self,
-        standard_icon: QStyle.StandardPixmap,
+        icon_name: str,
+        tooltip: str,
     ) -> QToolButton:
         button = QToolButton(self)
         button.setProperty("class", "compact-icon")
         button.setAutoRaise(True)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
         button.setIconSize(QSize(16, 16))
-        button.setIcon(self.style().standardIcon(standard_icon))
+        button.setIcon(self._icon_provider.icon(icon_name))
+        self._set_button_text(button, tooltip)
         return button
 
     # ----- Public configuration -------------------------------------
@@ -458,7 +529,7 @@ class FileNavigator(QWidget):
     def _update_selection_summary(self, paths: tuple[Path, ...]) -> None:
         self._selection_summary.clear()
         if not paths:
-            item = QListWidgetItem(self.tr("No item selected"))
+            item = QListWidgetItem(self._ts.tr("file_navigator.no_selection", "No item selected"))
             item.setFlags(Qt.ItemFlag.NoItemFlags)
             self._selection_summary.addItem(item)
             return
@@ -467,7 +538,7 @@ class FileNavigator(QWidget):
             info = QFileInfo(str(path))
             name = info.fileName() or path.anchor or str(path)
             if info.isDir():
-                detail = self.tr("Folder")
+                detail = self._ts.tr("file_navigator.folder", "Folder")
             else:
                 detail = self._format_size(info.size())
             modified = QLocale().toString(
@@ -475,7 +546,7 @@ class FileNavigator(QWidget):
                 QLocale.FormatType.ShortFormat,
             )
             item = QListWidgetItem(
-                self._icon_provider.icon(info),
+                self._qt_icon_provider.icon(info),
                 f"{name}\n{detail} • {modified}",
             )
             item.setFlags(Qt.ItemFlag.ItemIsEnabled)
@@ -491,21 +562,21 @@ class FileNavigator(QWidget):
 
         self._sidebar.blockSignals(True)
         self._sidebar.clear()
-        self._add_sidebar_section(self.tr("Favorites"))
+        self._add_sidebar_section(self._ts.tr("file_navigator.favorites", "Favorites"))
         if self._bookmarks:
             for path in self._bookmarks:
                 self._add_sidebar_path(path)
         else:
-            self._add_sidebar_caption(self.tr("No favorites"))
+            self._add_sidebar_caption(self._ts.tr("file_navigator.no_favorites", "No favorites"))
 
-        self._add_sidebar_section(self.tr("Locations"))
+        self._add_sidebar_section(self._ts.tr("file_navigator.locations", "Locations"))
         for label, location in self._standard_locations():
             raw_path = QStandardPaths.writableLocation(location)
             path = Path(raw_path) if raw_path else None
             if path is not None and path.is_dir():
-                self._add_sidebar_path(path, label=self.tr(label))
+                self._add_sidebar_path(path, label=self._ts.tr(f"file_navigator.location.{label.lower()}", label))
 
-        self._add_sidebar_section(self.tr("Volumes"))
+        self._add_sidebar_section(self._ts.tr("file_navigator.volumes", "Volumes"))
         for volume in QStorageInfo.mountedVolumes():
             if volume.isValid() and volume.isReady():
                 path = Path(volume.rootPath())
@@ -513,7 +584,7 @@ class FileNavigator(QWidget):
                 self._add_sidebar_path(path, label=label)
 
         if self._recent_directories:
-            self._add_sidebar_section(self.tr("Recent"))
+            self._add_sidebar_section(self._ts.tr("file_navigator.recent", "Recent"))
             for path in self._recent_directories:
                 self._add_sidebar_path(path)
 
@@ -539,7 +610,7 @@ class FileNavigator(QWidget):
 
     def _add_sidebar_path(self, path: Path, *, label: str | None = None) -> None:
         display = label or self._path_display_name(path)
-        item = QListWidgetItem(self._icon_provider.icon(QFileIconProvider.IconType.Folder), display)
+        item = QListWidgetItem(self._icon_provider.icon("file_navigator.folder"), display)
         item.setData(_PATH_ROLE, str(path))
         item.setToolTip(str(path))
         self._sidebar.addItem(item)
@@ -593,37 +664,7 @@ class FileNavigator(QWidget):
             value /= 1024.0
         return f"{size} B"
 
-    # ----- Translation ----------------------------------------------
-
-    def retranslate_ui(self) -> None:
-        if not hasattr(self, "_back_button"):
-            return
-
-        self._set_button_text(self._back_button, self.tr("Back"))
-        self._set_button_text(self._forward_button, self.tr("Forward"))
-        self._set_button_text(self._up_button, self.tr("Up"))
-        self._set_button_text(self._refresh_button, self.tr("Refresh"))
-        self._set_button_text(
-            self._bookmark_button,
-            self.tr("Add current folder to favorites"),
-        )
-
-        self._path_edit.setPlaceholderText(self.tr("Enter a folder path"))
-        self._path_edit.setAccessibleName(self.tr("Current folder"))
-        self._search_edit.setPlaceholderText(self.tr("Search in current folder"))
-        self._search_edit.setAccessibleName(self.tr("Search files"))
-        self.setAccessibleName(self.tr("File navigator"))
-        self._file_view.setAccessibleName(self.tr("Available files"))
-        self._selection_summary.setAccessibleName(self.tr("Selected items"))
-        self._rebuild_sidebar()
-        self._update_selection_summary(self._selected_paths)
-
     @staticmethod
     def _set_button_text(button: QToolButton, text: str) -> None:
         button.setToolTip(text)
         button.setAccessibleName(text)
-
-    def changeEvent(self, event: QEvent) -> None:  # noqa: N802
-        if event.type() == QEvent.Type.LanguageChange:
-            self.retranslate_ui()
-        super().changeEvent(event)

@@ -1094,9 +1094,10 @@ class MainWindow(QMainWindow):
         """Refresh every Scene-driven Editor after a successful import."""
         if self._workspace is not None:
             self._workspace.refresh_scene_editors()
+        object_ids = ", ".join(str(o.object_id) for o in result.imported_objects)
         _logger.info(
-            "Import completed via MainWindow: object_id=%s",
-            result.object_id,
+            "Import completed via MainWindow: object_ids=%s",
+            object_ids,
         )
 
     def _on_import_stl_debug_clicked(self) -> None:

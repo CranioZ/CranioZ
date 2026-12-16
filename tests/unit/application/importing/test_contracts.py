@@ -8,6 +8,7 @@ import pytest
 from cranioz.application.importing.contracts import (
     GeometricType,
     ImportContext,
+    ImportedObject,
     ImportMetadata,
     ImportOptions,
     ImportOrigin,
@@ -64,13 +65,17 @@ def test_import_request_is_frozen() -> None:
 
 
 def test_import_result_carries_classification_and_metadata() -> None:
-    result = ImportResult(
+    metadata = _metadata()
+    imported_object = ImportedObject(
         object_id="scans.arches.abc",
         geometric_type=GeometricType.MESH,
         classification=ObjectClassification(category="scans", subcategory="arches"),
-        metadata=_metadata(),
+        metadata=metadata,
     )
-    assert result.geometric_type is GeometricType.MESH
+    result = ImportResult(
+        imported_objects=(imported_object,),
+    )
+    assert result.imported_objects[0].geometric_type is GeometricType.MESH
     assert result.warnings == ()
 
 

@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QDialog
 from cranioz.application.importing.contracts import (
     CategoryId,
     ImportContext,
+    ImportedObject,
     ImportMetadata,
     ImportOptions,
     ImportOrigin,
@@ -73,7 +74,7 @@ def _make_request(source_path: Path) -> ImportRequest:
 
 
 def _make_result(source_path: Path) -> ImportResult:
-    return ImportResult(
+    imported_object = ImportedObject(
         object_id=ObjectId("obj-1"),
         geometric_type="mesh",  # type: ignore[arg-type]
         classification=ObjectClassification(category="scans", subcategory="arches"),
@@ -83,6 +84,9 @@ def _make_result(source_path: Path) -> ImportResult:
             source_reference=str(source_path),
             imported_at=__import__("datetime").datetime.now(__import__("datetime").UTC),
         ),
+    )
+    return ImportResult(
+        imported_objects=(imported_object,),
     )
 
 

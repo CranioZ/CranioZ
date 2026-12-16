@@ -5,9 +5,9 @@ and, later, ``scans.face_scan`` (import_objects.md Appendix A.2).
 
 The handler:
 
-- reads the STL source through ``read_stl``;
-- returns a ``PreparedImportObject`` carrying the ``Mesh`` payload
-  and provenance metadata;
+- reads one or more STL sources through ``read_stl``;
+- returns one ``PreparedImportObject`` per source path, each carrying a
+  ``Mesh`` payload and provenance metadata;
 - does not classify, does not generate object IDs, and does not
   commit (the service owns those).
 
@@ -48,56 +48,51 @@ class MeshImportHandler:
         request: ImportRequest,
         progress: Callable[[float], None],
         cancel_token: CancelToken,
-    ) -> PreparedImportObject:
+    ) -> tuple[PreparedImportObject, ...]:
         paths = request.source.paths
         if not paths:
             raise ImportSourceError("mesh import requires at least one source path")
 
-        # Single-file STL for this slice. Multi-file collection is a
-        # later slice (import_objects.md §14).
-        path = Path(paths[0])
-        if not path.is_file():
-            raise ImportSourceError(f"source not found: {path}")
+        total = len(paths)
+        prepared: list[PreparedImportObject] = []
 
-        progress(0.1)
-        cancel_token.raise_if_cancelled()
+        for index, raw_path in enumerate(paths):
+            cancel_token.raise_if_cancelled()
+            progress(index / total if total else 0.0)
 
-        try:
-            mesh = read_stl(
-                path,
-                unit_scale=1.0,
-                coordinate_frame=CoordinateFrame.identity(),
+            path = Path(raw_path)
+            if not path.is_file():
+                raise ImportSourceError(f"source not found: {path}")
+
+            try:
+                mesh = read_stl(
+                    path,
+                    unit_scale=1.0,
+                    coordinate_frame=CoordinateFrame.identity(),
+                )
+            except StlReadError as exc:
+                raise ImportGeometryError(
+                    f"cannot decode STL {path}: {exc}"
+                ) from exc
+
+            warnings: list[ImportWarning] = []
+
+            metadata = ImportMetadata(
+                source_name=path.name,
+                source_format="stl",
+                source_reference=str(path),
+                imported_at=datetime.now(UTC),
+                units="mm",
+                coordinate_system=mesh.coordinate_frame.name,
             )
-        except StlReadError as exc:
-            raise ImportGeometryError(f"cannot decode STL {path}: {exc}") from exc
-
-        progress(0.9)
-        cancel_token.raise_if_cancelled()
-
-        warnings: list[ImportWarning] = []
-        if len(paths) > 1:
-            warnings.append(
-                ImportWarning(
-                    code="multi_source_not_supported",
-                    message=(
-                        "Only the first source was imported in this slice; "
-                        f"{len(paths) - 1} additional source(s) were ignored."
-                    ),
+            prepared.append(
+                PreparedImportObject(
+                    payload=mesh,
+                    geometric_type=GeometricType.MESH,
+                    metadata=metadata,
+                    warnings=tuple(warnings),
                 )
             )
 
-        metadata = ImportMetadata(
-            source_name=path.name,
-            source_format="stl",
-            source_reference=str(path),
-            imported_at=datetime.now(UTC),
-            units="mm",
-            coordinate_system=mesh.coordinate_frame.name,
-        )
         progress(1.0)
-        return PreparedImportObject(
-            payload=mesh,
-            geometric_type=GeometricType.MESH,
-            metadata=metadata,
-            warnings=tuple(warnings),
-        )
+        return tuple(prepared)

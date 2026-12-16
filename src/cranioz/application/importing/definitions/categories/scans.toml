@@ -11,8 +11,8 @@ enabled = true
 handler = "scans.mesh"
 geometric_type = "mesh"
 accepted_formats = ["stl"]
-source_structure = "file"
-source_types = ["file"]
+source_structure = "files"
+source_types = ["file_collection"]
 origins = ["from_project", "from_file"]
 
 [[subcategory]]
@@ -22,8 +22,8 @@ enabled = true
 handler = "scans.mesh"
 geometric_type = "mesh"
 accepted_formats = ["stl"]
-source_structure = "file"
-source_types = ["file"]
+source_structure = "files"
+source_types = ["file_collection"]
 origins = ["from_project", "from_file"]
 
 [[subcategory]]

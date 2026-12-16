@@ -116,10 +116,12 @@ def test_mesh_import_commits_to_store_and_scene(stl_file: Path) -> None:
 
     assert len(results) == 1
     result = results[0]
-    assert result.geometric_type is GeometricType.MESH
-    assert result.classification == ObjectClassification(category="scans", subcategory="arches")
-    assert store.contains(str(result.object_id))
-    record = store.get_record(str(result.object_id))
+    assert len(result.imported_objects) == 1
+    imported = result.imported_objects[0]
+    assert imported.geometric_type is GeometricType.MESH
+    assert imported.classification == ObjectClassification(category="scans", subcategory="arches")
+    assert store.contains(str(imported.object_id))
+    record = store.get_record(str(imported.object_id))
     assert record.display_name == "arch.stl"
-    assert record.classification == result.classification
-    assert scene.contains(str(result.object_id))
+    assert record.classification == imported.classification
+    assert scene.contains(str(imported.object_id))

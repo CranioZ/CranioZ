@@ -45,7 +45,7 @@ class VolumeImportHandler:
         request: ImportRequest,
         progress: Callable[[float], None],
         cancel_token: CancelToken,
-    ) -> PreparedImportObject:
+    ) -> tuple[PreparedImportObject, ...]:
         paths = request.source.paths
         if not paths:
             raise ImportSourceError("volume import requires a source directory")
@@ -60,7 +60,9 @@ class VolumeImportHandler:
         try:
             volume, _report = DicomSeriesReader().read(path)
         except DicomSeriesReaderError as exc:
-            raise ImportGeometryError(f"cannot assemble DICOM series from {path}: {exc}") from exc
+            raise ImportGeometryError(
+                f"cannot assemble DICOM series from {path}: {exc}"
+            ) from exc
 
         progress(0.9)
         cancel_token.raise_if_cancelled()
@@ -77,8 +79,10 @@ class VolumeImportHandler:
             coordinate_system="RAS",
         )
         progress(1.0)
-        return PreparedImportObject(
-            payload=volume,
-            geometric_type=GeometricType.SCALAR_VOLUME,
-            metadata=metadata,
+        return (
+            PreparedImportObject(
+                payload=volume,
+                geometric_type=GeometricType.SCALAR_VOLUME,
+                metadata=metadata,
+            ),
         )

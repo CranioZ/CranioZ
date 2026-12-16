@@ -550,7 +550,6 @@ A phase or milestone is complete only when:
 | `application/event_bus.py` package move | Future refactoring |
 | `meshes.toml` catalog divergence | 4B.3.5+ |
 | Definition model `default_tags` | 4B.3.5+ |
-| Multi-object `ImportResult` | When a second handler needs it |
 | Selection (replaces `TomographyEditor` "last volume" heuristic) | 4B.4.3 |
 | Views honoring Scene transforms / per-object visibility | 4B.4.4 |
 | Editors added after `load_spec` not connected to `import_completed` | 4B.4.5 |

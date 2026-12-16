@@ -276,9 +276,10 @@ respective ADRs and architecture documents.
 - Editors added after the initial layout build via `AddEditorDialog` are not
   connected to `import_completed` (only those present at `load_spec` time are).
   Deferred to Slice 4B.4.5.
-- `ImportResult` represents one imported object, not a collection. The
-  multi-object contract from `import_objects.md` §8.5 is deferred until a
-  second handler needs it.
+- `ImportResult` represents a collection of imported objects. Each source
+  path in a `file_collection` becomes a separate `ImportedObject` in
+  `ImportResult.imported_objects`, committed through its own
+  `ImportObjectCommand`.
 - The `ImportObjectsDialog` still requires `project_id` explicitly; the
   EditorContext now provides the application-level `ProjectId`, so the dialog
   is constructible from the Object Manager without touching the domain
