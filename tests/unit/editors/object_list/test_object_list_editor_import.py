@@ -271,3 +271,36 @@ def test_import_requested_without_service_is_noop(caplog, qtbot):
         editor.content_widget().import_requested.emit()
 
     assert any("import_service" in rec.message for rec in caplog.records)
+
+
+def test_progress_surface_is_overlay_over_object_list(monkeypatch, qtbot, tmp_path: Path):
+    """The progress surface should be an in-place overlay over the Object List,
+    not a floating top-level window."""
+    editor = ObjectListEditor()
+    service = _FakeImportService()
+    registry = MagicMock(spec=ImportRegistry)
+
+    editor.initialize(
+        _make_context(
+            import_service=service,
+            import_registry=registry,
+            project_id=ProjectId("project-1"),
+        )
+    )
+    content = editor.content_widget()
+    qtbot.addWidget(content)
+    content.show()
+    qtbot.waitExposed(content)
+
+    _start_import_flow(editor, monkeypatch, qtbot, tmp_path)
+
+    surface = editor._progress_surface
+    assert surface is not None
+    assert surface.parent() is content
+    assert surface.isVisible()
+    assert surface.size() == content.size()
+
+    # Resizing the content should resize the overlay accordingly.
+    content.resize(800, 600)
+    qtbot.waitUntil(lambda: surface.size() == content.size())
+    assert surface.size() == content.size()
