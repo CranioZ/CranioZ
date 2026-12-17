@@ -5,7 +5,7 @@
 **Active phase:** Phase 4B - Import & Visualization UI
 **Current task:** Slice 4B.4.8 - Object Properties Editor (pending)
 **Next task:** Slice 4B.4.9 - Tools infrastructure (pending)
-**Last updated:** 2026-12-16
+**Last updated:** 2026-12-17
 
 ## 1. Responsibility
 
@@ -276,10 +276,10 @@ respective ADRs and architecture documents.
 | 15 | 4B.4.6 `TaskProgressSurface` overlay in the Object Manager | **Done 2026-12-16** | `ObjectListEditor` shows the `TaskProgressSurface` as an in-place overlay over the `ObjectListWidget` (reparented, resized to cover it, raised on content resize) instead of a floating top-level window; targeted test added |
 | 16 | 4B.4.7 close-out documentation and baseline | **Done 2026-12-16** | 4B.4 series slices marked complete; baseline and validation evidence recorded |
 | 17 | 4B.5 Viewer layouts (1×1, 2×2, 2 vertical, 2 horizontal, 1×3, 3×1, 3×3, panoramic, ATM) | **Done 2026-12-16** | `TomographyEditor.set_view_layout()` + convenience methods; unit tests pass; visual debug script delivered |
-| 18 | 4B.4.8 Object Properties Editor | Pending | Contextual inspection/editing of object properties (`color`, `opacity`, `visibility`, `tags`, `display_name`) via Command → Application Service → Scene; supports multi-selection batch editing; depends on 4B.4.1, 4B.4.3 |
-| 19 | 4B.4.9 Tools infrastructure | Pending | `ToolContext` sub-contexts (`selection`, `scene`), `ToolManager`, `ActionTool`/`InteractiveTool` protocols, `Toolbar` dispatch via `CommandDispatcher`, `Tool → Command → CommandBus` integration; depends on 4B.4.4 |
-| 20 | 4B.4.10 Tools basic (`Select`, `Move`, `Rotate`) | Pending | Basic tools as `InteractiveTool`/`ActionTool`; depends on 4B.4.9 |
-| 21 | 4B.4.11 ToolsEditor | Pending | Editor for configuring parameters of the active Tool; depends on 4B.4.10 |
+| 18 | 4B.4.8 Object Properties Editor | Pending | Contextual inspection/editing of object properties per `docs/architecture/editors/object_properties/object_properties.md`: property groups (Information, Visibility, Material, Appearance, Slice Display, Scalars, Clipping, Advanced); composition Object Type + Capabilities + Restrictions; multi-selection batch editing with mixed-value indication; scope-aware persistence (Object / Scene / Viewport / Session); Command → Application Service → Scene flow; depends on 4B.4.1, 4B.4.3 |
+| 19 | 4B.4.9 Tools infrastructure | Pending | `ToolContext` sub-contexts (`selection`, `scene`), `ToolManager`, `ActionTool`/`InteractiveTool` protocols, `Toolbar` dispatch via `CommandDispatcher`, `Tool → Command → CommandBus` integration per `docs/architecture/editors/tools_properties/tools_properties.md`; depends on 4B.4.4 |
+| 20 | 4B.4.10 Tools basic (`Select`, `Move`, `Rotate`) | Pending | `Select`, `Move` (translation), `Rotate` as `InteractiveTool`/`ActionTool`; `ToolSession` lifecycle; `ToolSettings` vs `Command Parameters` separation; depends on 4B.4.9 |
+| 21 | 4B.4.11 Tool Properties Editor | Pending | Editor for configuring properties of the active eligible `InteractiveTool`; declarative property specification; `applyMode` (`immediate` / `nextInteraction`); configuration precedence `Project Override > User Preference > Tool Default`; not part of Command History; depends on 4B.4.10 |
 
 ### 3.1 Provisional decisions in force
 
@@ -486,6 +486,10 @@ Phase-level deferrals and their destinations are maintained only in
     docs/architecture/imaging/medical-imaging-infrastructure.md
 
     docs/development/planning/editor_tab_bar_slice.md
+
+    docs/architecture/editors/object_properties/object_properties.md (Object Properties Editor spec)
+
+    docs/architecture/editors/tools_properties/tools_properties.md (Tool Properties Editor spec)
 
     ADR-0007 (Commands and Transactions)
 
