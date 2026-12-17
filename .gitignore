@@ -144,3 +144,7 @@ temp/
 # Local to each developer, regenerated per developer, not part of the
 # shipped main_window, and not consumed by CI.
 /tools/
+
+
+# Personal AI development instructions
+AGENTS.md
