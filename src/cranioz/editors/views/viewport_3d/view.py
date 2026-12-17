@@ -835,7 +835,7 @@ class Viewport3DView(View):
         # Original specs (uncomment to re-enable):
         # return [
         #     ToolbarSpec(
-        #         toolbar_id=f"toolbar.{self.view_id}.tools",
+        #         toolbar_id=f"toolbar.{self.view_id}.tools_properties",
         #         title="3D Tools",
         #         orientation=ToolbarOrientation.VERTICAL,
         #         position=ToolbarPosition.LEFT,

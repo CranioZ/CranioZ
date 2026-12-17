@@ -88,7 +88,7 @@ def test_descriptor_applies_all_supplied_metadata() -> None:
         _registry("editor.a"),
         categories={"editor.a": "Planning"},
         titles={"editor.a": "Planner"},
-        descriptions={"editor.a": "Planning tools."},
+        descriptions={"editor.a": "Planning tools_properties."},
         tags={"editor.a": ("surgery", "planning")},
     )
 
@@ -96,7 +96,7 @@ def test_descriptor_applies_all_supplied_metadata() -> None:
         editor_id="editor.a",
         title="Planner",
         category="Planning",
-        description="Planning tools.",
+        description="Planning tools_properties.",
         tags=("surgery", "planning"),
     )
 

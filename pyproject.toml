@@ -195,7 +195,7 @@ exclude = [
     ".mypy_cache",
     ".ruff_cache",
     ".pytest_cache",
-    "tools",              # internal packaging tools, not part of the product
+    "tools",              # internal packaging tools_properties, not part of the product
     "scripts",            # development/debug scripts, not part of the product
 ]
 

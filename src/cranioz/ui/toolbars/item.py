@@ -4,7 +4,7 @@ Declarative description of the individual elements that compose a
 Toolbar. Items are data; the Toolbar widget materializes them.
 
 Distinct from ToolbarSpec, which describes the Toolbar as a whole
-(identity, orientation, tools, visibility policy). ToolbarItem
+(identity, orientation, tools_properties, visibility policy). ToolbarItem
 describes a single element inside the Toolbar.
 
 Rules:

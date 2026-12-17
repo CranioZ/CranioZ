@@ -763,7 +763,7 @@ class MPRView(View):
         # Original specs (uncomment to re-enable):
         # return [
         #     ToolbarSpec(
-        #         toolbar_id=f"toolbar.{self.view_id}.tools",
+        #         toolbar_id=f"toolbar.{self.view_id}.tools_properties",
         #         title=f"{self.view_type.capitalize()} Tools",
         #         orientation=ToolbarOrientation.VERTICAL,
         #         position=ToolbarPosition.LEFT,
