@@ -42,7 +42,7 @@ from cranioz.ui.workspace.areas.placement import Placement
 
 
 class FakeView(View):
-    """A View that declares two Toolbars (LEFT tools, RIGHT display)."""
+    """A View that declares two Toolbars (LEFT tools_properties, RIGHT display)."""
 
     def __init__(self, view_id: str) -> None:
         super().__init__(view_id=view_id, view_type="fake")
@@ -57,7 +57,7 @@ class FakeView(View):
     def toolbar_specs(self) -> list[ToolbarSpec]:
         return [
             ToolbarSpec(
-                toolbar_id=f"toolbar.{self.view_id}.tools",
+                toolbar_id=f"toolbar.{self.view_id}.tools_properties",
                 title="Tools",
                 orientation=ToolbarOrientation.VERTICAL,
                 position=ToolbarPosition.LEFT,
@@ -194,7 +194,7 @@ def test_view_container_left_toolbar_position(
     left_toolbar = next(
         tb
         for tb in container.findChildren(Toolbar)
-        if tb.spec.toolbar_id == "toolbar.view.test.tools"
+        if tb.spec.toolbar_id == "toolbar.view.test.tools_properties"
     )
     right_toolbar = next(
         tb
@@ -298,7 +298,7 @@ def test_left_toolbar_has_fixed_96_width(
     left_toolbar = next(
         tb
         for tb in container.findChildren(Toolbar)
-        if tb.spec.toolbar_id == "toolbar.view.test.tools"
+        if tb.spec.toolbar_id == "toolbar.view.test.tools_properties"
     )
     right_toolbar = next(
         tb
@@ -359,7 +359,7 @@ def test_area_layout_renderer_does_not_create_view_toolbars(
     toolbars = area_widget.findChildren(Toolbar)
     assert len(toolbars) == 2
     assert all(
-        tb.spec.toolbar_id in {"toolbar.view.test.tools", "toolbar.view.test.display"}
+        tb.spec.toolbar_id in {"toolbar.view.test.tools_properties", "toolbar.view.test.display"}
         for tb in toolbars
     )
 

@@ -3,7 +3,7 @@
 A Tool is an interaction contract: it describes what the user can
 trigger and when it is available. It does not depend on Qt.
 
-This module lives in ui/tools/registry/ because a Tool is materialized
+This module lives in ui/tools_properties/registry/ because a Tool is materialized
 by a Toolbar, which is a UI component. Tools are declared by Modules,
 but their contract is a UI-facing interaction contract.
 """

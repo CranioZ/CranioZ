@@ -10,7 +10,7 @@ Boot sequence:
    CommandExecutor, TaskManager, TelemetrySink, ModuleRegistry).
 7. Initialize the project subsystem.
 8. Initialize user settings (readable/writable, distinct from config).
-9. Initialize the UI registries (editors, tools) and the theme service.
+9. Initialize the UI registries (editors, tools_properties) and the theme service.
 10. Compile and apply the theme (QSS) before the first window.
 11. Create and show the MainWindow.
 12. Start the Qt event loop.
@@ -319,7 +319,7 @@ def _build_scene_subsystem(
 
 
 def _build_ui_registries() -> tuple[EditorRegistry, ToolRegistry]:
-    """Build the UI registries (editors, tools)."""
+    """Build the UI registries (editors, tools_properties)."""
     editor_registry = EditorRegistry()
     editor_registry.register("editor.professional", ProfessionalEditor)
     editor_registry.register("editor.object_list", ObjectListEditor)

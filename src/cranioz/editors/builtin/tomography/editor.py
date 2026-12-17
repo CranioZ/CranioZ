@@ -387,7 +387,7 @@ class TomographyEditor(Editor):
 
         Block 5.5: temporarily returns an empty list to remove the
         visual noise of the Log and Toggle buttons in the prototype.
-        The original specs (image tools + visibility) are kept as a
+        The original specs (image tools_properties + visibility) are kept as a
         comment below so re-enabling them later is a copy-paste
         change.
         """

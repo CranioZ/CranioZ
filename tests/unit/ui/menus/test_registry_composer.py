@@ -105,9 +105,9 @@ def test_composition_has_stable_group_and_item_order() -> None:
     )
     registry.register_contribution(
         MenuContribution(
-            contribution_id="contribution.tools",
+            contribution_id="contribution.tools_properties",
             target_menu_id="menu.main",
-            group="tools",
+            group="tools_properties",
             order=0,
             items=(
                 _action("tools_base", order=0),

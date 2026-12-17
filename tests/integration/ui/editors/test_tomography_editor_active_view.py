@@ -138,7 +138,7 @@ def test_activating_view_emphasizes_its_view_level_toolbars(qtbot) -> None:
     ]
     by_id = {tb.spec.toolbar_id: tb for tb in view_toolbars}
 
-    axial_tools = by_id["toolbar.view.axial.tools"]
+    axial_tools = by_id["toolbar.view.axial.tools_properties"]
     assert axial_tools.is_emphasized()
 
     editor.dispose()

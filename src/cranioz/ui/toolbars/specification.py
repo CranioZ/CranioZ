@@ -8,7 +8,7 @@ The same Tool may be referenced by multiple Toolbars across Editors.
 Two concepts are separated here:
 
 - ToolbarSpec describes *what* a Toolbar is: identity, orientation,
-  position, tools, and its presentation policy.
+  position, tools_properties, and its presentation policy.
 - ToolbarState (see state.py) describes *whether* a Toolbar is
   currently visible. It is runtime state, not declarative.
 

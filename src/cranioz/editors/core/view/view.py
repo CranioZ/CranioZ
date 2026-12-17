@@ -49,10 +49,10 @@ class View(ABC):
     def toolbar_specs(self) -> list[ToolbarSpec]:
         """Return the Toolbars declared by this View.
 
-        Empty by default. Views that own interaction tools override
+        Empty by default. Views that own interaction tools_properties override
         this method to declare them (typically with
         ``ToolbarVisibilityMode.ACTIVE_ONLY`` so that only the active
-        View shows its tools).
+        View shows its tools_properties).
 
         The declarations are materialized by the ViewLayoutRenderer
         around ``content_widget()``; the View does not create the
