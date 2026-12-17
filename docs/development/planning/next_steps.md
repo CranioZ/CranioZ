@@ -277,9 +277,10 @@ respective ADRs and architecture documents.
 | 16 | 4B.4.7 close-out documentation and baseline | **Done 2026-12-16** | 4B.4 series slices marked complete; baseline and validation evidence recorded |
 | 17 | 4B.5 Viewer layouts (1×1, 2×2, 2 vertical, 2 horizontal, 1×3, 3×1, 3×3, panoramic, ATM) | **Done 2026-12-16** | `TomographyEditor.set_view_layout()` + convenience methods; unit tests pass; visual debug script delivered |
 | 18 | 4B.4.8 Object Properties Editor | Pending | Contextual inspection/editing of object properties per `docs/architecture/editors/object_properties/object_properties.md`: property groups (Information, Visibility, Material, Appearance, Slice Display, Scalars, Clipping, Advanced); composition Object Type + Capabilities + Restrictions; multi-selection batch editing with mixed-value indication; scope-aware persistence (Object / Scene / Viewport / Session); Command → Application Service → Scene flow; depends on 4B.4.1, 4B.4.3 |
-| 19 | 4B.4.9 Tools infrastructure | Pending | `ToolContext` sub-contexts (`selection`, `scene`), `ToolManager`, `ActionTool`/`InteractiveTool` protocols, `Toolbar` dispatch via `CommandDispatcher`, `Tool → Command → CommandBus` integration per `docs/architecture/editors/tools_properties/tools_properties.md`; depends on 4B.4.4 |
-| 20 | 4B.4.10 Tools basic (`Select`, `Move`, `Rotate`) | Pending | `Select`, `Move` (translation), `Rotate` as `InteractiveTool`/`ActionTool`; `ToolSession` lifecycle; `ToolSettings` vs `Command Parameters` separation; depends on 4B.4.9 |
-| 21 | 4B.4.11 Tool Properties Editor | Pending | Editor for configuring properties of the active eligible `InteractiveTool`; declarative property specification; `applyMode` (`immediate` / `nextInteraction`); configuration precedence `Project Override > User Preference > Tool Default`; not part of Command History; depends on 4B.4.10 |
+| 19 | 4B.4.9 Material Editor | Pending | Create, inspect, modify, organize, import, and export Material Definitions per `docs/architecture/editors/material/material_editor.md`: Application Material Catalog (built-in, immutable) and Project Material Library; Material Assignment management via Object Properties Editor; persistence through Project Repository; referential integrity on deletion; undo/redo per definition; depends on 4B.4.1, 4B.4.3 |
+| 20 | 4B.4.10 Tools infrastructure | Pending | `ToolContext` sub-contexts (`selection`, `scene`), `ToolManager`, `ActionTool`/`InteractiveTool` protocols, `Toolbar` dispatch via `CommandDispatcher`, `Tool → Command → CommandBus` integration per `docs/architecture/editors/tools_properties/tools_properties.md`; depends on 4B.4.4 |
+| 21 | 4B.4.11 Tools basic (`Select`, `Move`, `Rotate`) | Pending | `Select`, `Move` (translation), `Rotate` as `InteractiveTool`/`ActionTool`; `ToolSession` lifecycle; `ToolSettings` vs `Command Parameters` separation; depends on 4B.4.10 |
+| 22 | 4B.4.12 Tool Properties Editor | Pending | Editor for configuring properties of the active eligible `InteractiveTool`; declarative property specification; `applyMode` (`immediate` / `nextInteraction`); configuration precedence `Project Override > User Preference > Tool Default`; not part of Command History; depends on 4B.4.11 |
 
 ### 3.1 Provisional decisions in force
 
@@ -487,7 +488,11 @@ Phase-level deferrals and their destinations are maintained only in
 
     docs/development/planning/editor_tab_bar_slice.md
 
+    docs/architecture/objects/objects.md (Object model: Data, Semantic, Components, Capabilities, Tags)
+
     docs/architecture/editors/object_properties/object_properties.md (Object Properties Editor spec)
+
+    docs/architecture/editors/material/material_editor.md (Material Editor spec)
 
     docs/architecture/editors/tools_properties/tools_properties.md (Tool Properties Editor spec)
 
