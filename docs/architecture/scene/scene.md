@@ -1,1129 +1,1018 @@
-# Scene
+# Scene — Architectural Specification
 
-## 1. Overview
+## 1. Purpose and Scope
 
-A **Scene** represents the spatial organization and state of domain
-objects within a specific planning context in CranioZ.
+A **Scene** represents the spatial organization of domain objects within a specific planning context in CranioZ.
 
-The Scene is a **domain-level concept**, independent of UI, rendering
-engine, viewport implementation, and visualization framework.
+It is a domain-level concept, independent of UI, rendering engines, Viewports, and visualization frameworks.
 
-The Scene defines:
+A Scene defines:
 
-- object membership;
-- spatial hierarchy;
-- spatial relationships;
-- object transforms;
-- reference frames;
-- the coordinate system.
+- Object membership.
+- Spatial hierarchy.
+- Scene-specific object transforms.
+- Coordinate-system conventions.
+- Reference-frame associations.
+- Spatial relationships between participating objects.
 
-The Scene does **not** own the lifecycle of domain objects.
+A Scene does not own domain objects, their lifecycle, their intrinsic data, or their visual presentation.
 
-> **The Scene does not own domain objects. It owns the spatial
-> organization of objects within a specific planning context.**
+> **The DomainObjectStore owns objects. The Scene organizes their spatial state within a planning context.**
 
-A domain object represents **what** an object is.
-A Scene represents **where** it exists and **how** it relates to other
-objects.
-A rendering representation represents **how** it is visualized.
-Domain Object ≠ Scene ≠ Rendering Actor ≠ Viewport
+The fundamental distinction is:
 
-text
+| Concept | Responsibility |
+|---|---|
+| Domain Object | What an object is and what data it contains |
+| DomainObjectStore | Canonical object identity and lifecycle |
+| Scene | Where objects participate and how they are spatially organized |
+| Presentation State | How objects are displayed |
+| Rendering Representation | Technical representation used to visualize an object |
+| Viewport | Where a View is presented |
+
+A Domain Object, Scene, Rendering Actor, and Viewport are distinct entities.
 
 ---
 
-## 2. Architectural Role
+## 2. Architectural Position
 
-The Scene belongs to the Domain layer. 
+The Scene belongs to the Domain layer.
 
-    ┌──────────────────────────────────────────┐
-    │ UI │
-    │ Areas · Editors · Toolbars · Overlays │
-    └──────────────────┬───────────────────────┘
-    │
-    ┌──────────────────▼───────────────────────┐
-    │ Application │
-    │ Tools · Commands · Services · Flows │
-    │ Transactions · Event Coordination │
-    └──────────────────┬───────────────────────┘
-    │
-    ┌──────────────────▼───────────────────────┐
-    │ Domain │
-    │ Project │
-    │ ├── DomainObjectStore │
-    │ └── Scenes │
-    │ ├── Membership │
-    │ ├── Hierarchy │
-    │ ├── Transforms │
-    │ └── Relationships │
-    └──────────────────┬───────────────────────┘
-    │
-    ┌──────────────────▼───────────────────────┐
-    │ Infrastructure │
-    │ DICOM · VTK · ITK · OCCT · Storage │
-    │ Rendering Adapters · Spatial Indexes │
-    └──────────────────────────────────────────┘
+The architecture separates:
 
+- **UI:** Areas, Editors, Toolbars, Overlays, and Viewports.
+- **Application:** Tools, Commands, Services, Flows, Transactions, and Event Coordination.
+- **Domain:** Project, DomainObjectStore, Scenes, Domain Objects, and spatial models.
+- **Infrastructure:** Persistence adapters, DICOM, VTK, ITK, geometry libraries, rendering adapters, and spatial indexes.
 
-The UI layer is composed of Areas (structural containers), Editors (functional units hosted in Areas), Toolbars (internal to Editors, see ADR-0002), and Overlays (floating layers managed by the Workspace).
-See ADR-0001 for the relationship between Area and Editor.
+The Scene must not depend on Infrastructure implementations.
 
-A **View** is a visual representation of an aspect of the Scene. It is rendered by a **Viewport**, hosted by an **Editor**, hosted by an **Area**. The Scene does not know about Viewports or Views.
+A View is a visual representation of an aspect of the Scene. It is rendered inside a Viewport, hosted by an Editor, which is hosted by an Area.
+
+The Scene does not know about Views, Viewports, Editors, or Areas.
 
 ---
 
 ## 3. Project and Scene Context
 
-A Scene always belongs to a **Project**, which provides the persistent
-boundary.
+A Scene always belongs to a Project. The Project provides its persistent boundary.
 
-    Project
-    ├── DomainObjectStore
-    └── Scenes
-    ├── Scene A
-    ├── Scene B
-    └── ...
+Conceptually:
 
-The Project is responsible for the complete persistent planning context.
-The Scene is responsible only for its spatial context.
+```text
+Project
+├── DomainObjectStore
+│   ├── Maxilla
+│   ├── Mandible
+│   ├── CT Volume
+│   └── Surgical Splint
+│
+└── Scenes
+    ├── Initial State
+    ├── Surgical Plan
+    └── Simulation
+```
 
+A Project may contain multiple Scenes. Each Scene represents a distinct spatial planning context and may reference the same canonical Domain Objects.
 
-## 4. DomainObjectStore
-
-The **DomainObjectStore** is the canonical registry and lifecycle
-authority for domain objects belonging to a Project.
-
-    Project
-    └── DomainObjectStore
-    ├── Maxilla
-    ├── Mandible
-    ├── Tooth 11
-    ├── Tooth 21
-    ├── CT Volume
-    └── Surgical Splint
-
-
-The DomainObjectStore is **Project-scoped**, not application-global.
-
-This provides:
-
-- isolation between Projects;
-- deterministic object identity;
-- explicit lifecycle boundaries;
-- straightforward persistence;
-- prevention of cross-Project references.
-
-The detailed contract is defined separately.
+The Project is responsible for coordinating the persistence of its complete state. The Scene does not independently manage storage or Project lifecycle.
 
 ---
 
-## 5. Scene and DomainObjectStore
+## 4. DomainObjectStore and Object Identity
 
-The Scene references objects belonging to the DomainObjectStore of the
-same Project.
+The **DomainObjectStore** is the Project-scoped registry and lifecycle authority for Domain Objects.
 
-    Project
-    ├── DomainObjectStore
-    │ ├── Maxilla
-    │ ├── Mandible
-    │ └── Splint
-    │
-    └── Scene
-    ├── object_id → Maxilla
-    ├── object_id → Mandible
-    └── object_id → Splint
+It provides:
 
+- Canonical object identity.
+- Object registration and removal.
+- Object lookup.
+- Project-level lifecycle management.
+- A consistent reference boundary for Scenes.
 
-The Scene does not create canonical copies.
+Object identity must be stable and independent of Scene membership, display name, filesystem path, or rendering representation.
 
-> **While an object is a member of a Scene, its object ID must resolve
-> to a valid domain object in the Project's DomainObjectStore.**
+The same Domain Object may participate in multiple Scenes without creating canonical copies.
 
-This invariant must hold throughout the lifetime of the Scene.
+The detailed DomainObjectStore contract belongs to the Domain Object architecture.
 
 ---
 
-## 6. Ownership vs. Membership
+## 5. Ownership and Membership
 
-**Ownership** and **membership** are distinct concepts.
+Object ownership and Scene membership are distinct.
 
-**Object ownership.** The DomainObjectStore owns the canonical lifecycle.
-Import CT → Create Volume Object → Register in DomainObjectStore → Add to Scene
+**Ownership**
 
+The DomainObjectStore owns the canonical lifecycle of a Domain Object.
 
-**Scene membership.** A domain object participates in the spatial context
-of a Scene. Membership does not transfer ownership.
+**Membership**
 
-    Scene
-    ├── Maxilla
-    ├── Mandible
-    └── Splint
+A Scene references a Domain Object through its stable identifier.
 
-The Scene maintains references through stable identities.
+```text
+DomainObjectStore
+├── Mandible
+├── Maxilla
+└── Splint
 
----
+Scene A
+├── Mandible
+└── Maxilla
 
-## 7. Membership Integrity
+Scene B
+├── Mandible
+└── Splint
+```
 
-Every membership reference must resolve to a valid object in the
-DomainObjectStore.
-Scene Membership → DomainObjectStore.get(object_id) → Valid Domain Object
+A Scene must not duplicate canonical Domain Objects.
 
+Every membership reference must resolve to an object registered in the DomainObjectStore of the same Project.
 
-The Scene must never intentionally contain dangling references.
-
----
-
-## 8. Object Removal vs. Membership Removal
-
-**Remove membership.**
-Scene.remove_object(object_id)
-
-
-
-Removes spatial membership. The domain object remains in the
-DomainObjectStore.
-
-**Remove object from Project.**
-DomainObjectStore.remove(object_id)
-
-
-Removes the canonical domain object.
-
-An object must not be removed from the DomainObjectStore while it is a
-member of any Scene in the same Project.
-
-    Remove Object from Project
-    ↓
-    Check Scene Memberships
-    ↓
-    ┌────┴────┐
-    Exists None
-    │ │
-    ▼ ▼
-    Reject Remove
-
-
-The Application Core coordinates this operation.
+An object may belong to multiple Scenes, with different spatial configurations in each.
 
 ---
 
-## 9. Scene Core
+## 6. Membership Integrity and Removal
 
-The Scene Core contains the fundamental spatial state:
+Scene membership must remain consistent with the DomainObjectStore.
 
-- Scene identity;
-- metadata;
-- object membership;
-- coordinate-system definition;
-- spatial hierarchy;
-- transforms;
-- spatial relationships;
-- persistent reference-frame associations.
+The following operations have different meanings:
 
-The Scene Core must remain deliberately small. It must not become a general-purpose container for Project state.
+```python
+scene.remove_object(object_id)
+```
+
+Removes the object's membership from one Scene. The Domain Object remains in the Project.
+
+```python
+domain_object_store.remove(object_id)
+```
+
+Removes the canonical Domain Object from the Project.
+
+An object cannot be removed from the DomainObjectStore while it remains a member of any Scene.
+
+Project-level object removal must therefore be coordinated by the Application layer:
+
+```text
+Remove Object from Project
+        │
+        ▼
+Check Scene Memberships
+        │
+        ├── Membership exists → Reject or resolve dependencies
+        │
+        └── No membership → Remove from DomainObjectStore
+```
+
+The Scene does not independently coordinate Project-wide object deletion.
 
 ---
 
-## 10. Spatial Hierarchy
+## 7. Scene Core
 
-Spatial hierarchy represents parent-child relationships that affect spatial interpretation.
+The Scene Core contains only the state required to define its spatial context:
 
-    Mandible
+- Scene identity and metadata.
+- Object membership.
+- Spatial hierarchy.
+- Scene-specific transforms.
+- Coordinate-system definition.
+- Persistent reference-frame associations.
+- Spatial relationships.
+
+The Scene must remain deliberately focused. It is not a general-purpose container for Project state.
+
+The following responsibilities remain outside the Scene Core:
+
+- Domain Object lifecycle and intrinsic data.
+- Material definitions and material assignments.
+- Clinical classification and tags.
+- Rendering and presentation state.
+- UI selection and interaction.
+- Project lifecycle and persistence infrastructure.
+- Clinical workflow execution.
+
+---
+
+## 8. Spatial Hierarchy
+
+Spatial hierarchy represents parent-child relationships within a Scene.
+
+It provides a structure for organizing objects and composing their transforms.
+
+Example:
+
+```text
+Scene
+└── Mandible
     ├── Left Segment
     └── Right Segment
-or:
+```
 
-    Patient Reference
+A hierarchy may also include persistent reference objects:
+
+```text
+Scene
+└── Patient Reference
     ├── Maxilla
     └── Mandible
+```
 
-Hierarchy is part of the Scene's spatial domain state.
+Hierarchy belongs to the Scene because the same object may have different spatial parents in different planning contexts.
 
----
+### Hierarchy Constraints
 
-## 11. Parent-Child Rules
-
-An object may have **at most one parent within a given Scene**.
-
-    Scene
-    └── Mandible
-    ├── Left Segment
-    └── Right Segment
-
+- An object may have at most one parent within a Scene.
+- The hierarchy must not contain cycles.
+- Parent and child references must resolve to valid Scene members.
+- An object without a parent is a root member.
+- Hierarchy changes must preserve transform consistency.
 
 Conceptual operations:
 
-    set_parent()
-    get_parent()
-    iter_children()
+```python
+set_parent(child_id, parent_id)
+get_parent(object_id)
+iter_children(object_id)
+iter_subtree(object_id)
+```
 
-
-The hierarchy must not contain cycles.
-
-The parent relationship belongs to the Scene, not to the domain object.
-The same object may participate in different Scenes with different
-parents.
-
-    Scene A Scene B
-    └── Mandible └── Osteotomy Reference
-    └── Segment └── Segment
-
-Only the spatial organization changes.
+The hierarchy does not establish ownership or clinical dependency.
 
 ---
 
-## 12. Transform Composition
+## 9. Scene Transforms
 
-    Parent-child hierarchy provides a basis for transform composition.
-    Scene → Mandible → Left Segment
+The Scene maintains the spatial transforms of its members relative to the Scene coordinate system or their spatial parents.
 
-    T_scene_segment = T_scene_mandible · T_mandible_segment
+A transform is contextual: the same Domain Object may have different transforms in different Scenes.
 
+```text
+Scene A                 Scene B
+└── Mandible            └── Mandible
+    └── Transform A         └── Transform B
+```
 
+Transforms are represented through domain-level geometry abstractions.
 
-For deeper hierarchies:
+For a parent-child hierarchy:
 
-    T_scene_object = T_scene_parent · T_parent_child · T_child_object
+\[
+T_{\text{scene,child}} =
+T_{\text{scene,parent}} \cdot T_{\text{parent,child}}
+\]
 
-The exact mathematical representation belongs to the geometry layer. Scene depends on domain-level transformation abstractions, not directly on NumPy, VTK, or OCCT.
+For deeper hierarchies, the global transform is obtained by composing the transforms along the parent chain.
 
----
+The Scene must not depend directly on NumPy, VTK, OCCT, or another concrete geometry implementation.
 
-## 13. Spatial Relationships
-
-Not every relationship is parent-child hierarchy.
-
-    SpatialRelationship
-    ├── source
-    ├── target
-    ├── type
-    ├── directed
-    └── data
-
-
-Examples:
-
-    Registration(CT, IOS)
-    AttachedTo(Plate, Mandible)
-    DerivedFrom(OsteotomySegment, Mandible)
-
-
-The Scene provides the spatial context. The algorithms that establish relationships belong to domain or application services.
-
----
-
-## 14. Relationship Cardinality
-
-A relationship type defines its own semantic constraints.
-
-A relationship may be:
-
-- directed or symmetric;
-- unique or non-unique;
-- one-to-one, one-to-many, many-to-many.
-
-These properties must be defined by the relationship type.
-
-Duplicate relationships should not be silently created.
-
----
-
-## 15. Relationship Lifecycle
-
-Relationships cannot reference objects that are not valid Scene members.
-
-> **A Scene must not retain an active relationship whose required
-> object references are no longer valid Scene members.**
-
-Relationship cleanup is part of the Scene's structural integrity.
-
----
-
-## 16. Coordinate System
-
-Each Scene defines a global coordinate system.
-
-- Units: **millimetres (mm)**.
-- Handedness, axis orientation, and origin convention must be defined.
-
-The exact anatomical convention is a project-wide geometry decision, defined separately in the geometry documentation and corresponding ADR.
-
----
-
-## 17. Scene Origin and Reference Frames
-
-The Scene origin represents the global technical reference frame.
-
-It must not be confused with clinically meaningful anatomical reference
-frames.
-
-    Scene Coordinate System
-    ├── Patient Reference Frame
-    ├── Cranial Reference Frame
-    ├── Maxillary Reference Frame
-    └── Mandibular Reference Frame
-
-A reference frame with persistent identity and clinical meaning may be a domain object. A transient mathematical frame may exist only as
-temporary state.
-
----
-
-## 18. Object Transforms
-
-Objects may have local coordinate systems and transforms into Scene space.
-Local Object Coordinates → Transform → Scene Coordinate System
-
-
-The Scene maintains the resulting spatial state.
-
----
-
-## 19. Rigid Transformations
+### Rigid Transformations
 
 Rigid transformations are first-class Scene operations.
 
-Appropriate for:
+They are appropriate for spatial movement of:
 
-- bone segments;
-- dental models;
-- implants;
-- plates;
-- splints;
-- surgical guides;
-- reference objects.
+- Bone segments.
+- Dental models.
+- Implants.
+- Plates.
+- Splints.
+- Surgical guides.
+- Reference objects.
 
-A rigid transform preserves distances, angles, and topology.
+A rigid transformation preserves distances, angles, and topology.
 
 The Scene uses a validated domain-level rigid transformation type.
 
----
+### Deformable Transformations
 
-## 20. Deformable Transformations
+Deformation is distinct from rigid Scene transformation.
 
-Deformable transformations are separate from rigid Scene transforms.
-    
-    Base Geometry
-    ├── Rigid Transform
-    └── Deformation Field
+Examples include:
 
+- Displacement fields.
+- Morph targets.
+- Facial rigs.
+- Mesh deformation models.
+- Simulation-specific deformation fields.
 
+The deformation representation belongs to the relevant Domain Object or specialized domain model. The Scene may provide the spatial context and rigid placement in which that representation is interpreted.
 
-A deformation field may be represented by displacement fields,
-deformation fields, morph targets, facial rigs, or other domain-specific
-models.
-
-The deformation representation belongs to the domain object, not to the
-Scene.
+The Scene must not become a general deformation engine.
 
 ---
 
-## 21. Registration
+## 10. Coordinate System and Reference Frames
 
-Registration establishes spatial correspondence between coordinate
-systems.
+Each Scene defines a global technical coordinate system.
 
-    CT
-    │ T_ct_to_scene
-    ▼
-    Scene
-    ▲ T_ios_to_scene
-    │
-    IOS
+The project-wide geometry convention establishes:
 
-Registration algorithms belong to domain services, application services, or infrastructure-backed algorithms.
+- Units.
+- Handedness.
+- Axis orientation.
+- Origin convention.
 
-The Scene stores the resulting transformation and/or spatial relationship.
+CranioZ uses millimetres (mm) for Scene spatial measurements. The canonical internal coordinate convention and transformations between external conventions are defined in the geometry architecture and relevant ADRs.
 
----
+The Scene origin is a technical reference frame. It must not be confused with clinically meaningful anatomical reference frames.
 
-## 22. Derived Objects
+Examples:
 
-Some objects are derived from others.
+```text
+Scene Coordinate System
+├── Patient Reference Frame
+├── Cranial Reference Frame
+├── Maxillary Reference Frame
+└── Mandibular Reference Frame
+```
 
-    CT → Segmentation → Bone Mesh
-    
-    Mandible → Osteotomy → Osteotomy Segment
-    
-    CT + Facial Scan → Registration → Facial Model
+A persistent reference frame with clinical meaning may be represented by a Domain Object. A temporary mathematical frame may exist only as transient computational state.
 
-
-Derived relationships support reproducibility, dependency tracking, invalidation, regeneration, and persistence.
-
-The application/module layer performs the operation. The Scene maintains spatial organization and relevant relationships.
+The Scene stores the associations and transformations required to interpret its spatial context.
 
 ---
 
-## 23. Measurements
+## 11. Spatial Relationships
 
-Measurements are interpreted within the Scene coordinate system unless
-associated with another reference frame.
+Not all relationships are parent-child relationships.
 
-    Distance(PointA, PointB) → mm
+The Scene may maintain spatial relationships between valid Scene members when those relationships are necessary to describe their spatial context.
 
+A conceptual relationship may contain:
 
-Measurement algorithms remain separate domain services.
+```python
+SpatialRelationship:
+    source_id
+    target_id
+    relationship_type
+    directed
+    data
+```
 
----
+Examples include:
 
-## 24. Rendering Independence
+- Spatial registration between imaging datasets.
+- Spatial attachment between a plate and a bone.
+- Alignment between reference frames.
+- Other explicitly defined spatial constraints.
 
-The Scene is completely independent of the rendering engine.
+Relationship types define their own cardinality and validation rules. They may be directed or symmetric, unique or non-unique, and one-to-one or many-to-many.
 
-It must not contain `vtkActor`, `vtkRenderer`, `vtkMapper`, cameras,
-lights, OpenGL state, or viewport objects.
+Duplicate relationships must not be silently created.
 
-The **Editor** consumes Scene state via `SceneQuery` (read-only). The
-**Rendering Adapter** creates visual representations (Views) inside
-Viewports.
+### Relationship Boundaries
 
-    Scene → Editor (SceneQuery) → Rendering Adapter → Viewport → View
+The Scene must not become the repository for every relationship between Domain Objects.
 
+The following distinctions apply:
 
-The Scene does not know about Viewports, Views, or Editors.
+| Relationship | Appropriate responsibility |
+|---|---|
+| Parent-child spatial hierarchy | Scene |
+| Spatial registration | Scene spatial state |
+| Spatial attachment or alignment | Scene, when spatially meaningful |
+| DerivedFrom / provenance | Domain or Project relationship model |
+| Workflow dependency | Application / workflow model |
+| Clinical classification | Domain Object semantics |
+| Object tags | Domain Object metadata |
 
----
+A relationship belongs to the Scene only when it describes spatial organization or spatial interpretation within that Scene.
 
-## 25. Rendering Representation
+### Relationship Integrity
 
-A domain object and its visual representation are separate entities.
+All required relationship endpoints must resolve to valid Scene members.
 
-    Mandible (domain object)
-    │
-    ├── Viewport3DEditor
-    │ └── Viewport → View: surface representation
-    │
-    ├── MPRViewerEditor
-    │ └── Viewport → View: contour/intersection
-    │
-    └── PlanningEditor
-    └── Viewport → View: translucent surface
+Removing membership must remove or explicitly resolve relationships that depend on that membership.
 
-The same domain object may have different Views in different Viewports,
-hosted by different Editors.
-
----
-
-## 26. Rendering Adapter
-
-The Rendering Adapter bridges domain/application state and rendering
-infrastructure. A VTK implementation may contain:
-
-- `VTKActorFactory` — converts domain representations into VTK objects.
-- `ActorRegistry` — maps object IDs to rendering actors.
-- `VTKSceneRenderer` — manages the VTK rendering context.
-- `SceneBridge` — synchronizes Scene events with rendering representations.
-
-These components belong to Infrastructure/UI integration, not the Domain
-layer. The Scene remains unaware of them.
+The Scene must never retain active relationships with invalid endpoints.
 
 ---
 
-## 27. Presentation State
+## 12. Object Data, Regions, and Materials
 
-Presentation concerns include color, opacity, visibility, selection,
-representation mode, shading, and rendering style.
+The Scene organizes objects spatially but does not own their intrinsic data or specialized properties.
 
-These are not Scene properties. The same Scene object may have different
-presentation states in different Viewports.
+**Geometry and imaging data** belong to their respective Domain Objects.
 
----
+**Clinical classification and tags** belong to Domain Object metadata. Tags support filtering and organization and do not influence Scene membership or spatial behavior.
 
-## 28. Membership vs. Visibility
-Scene membership ≠ Viewport visibility
+**Material Assignment** belongs to the Domain Object, not to the Scene. A material assignment remains consistent when an object participates in multiple Scenes.
 
-text
+**Material Definitions** are managed by the Material System and Project Material Library.
 
-An object can remain a Scene member while hidden in one or more
-Viewports. This supports multiple Areas and Viewports without modifying
-domain state.
+**Regions** represent spatial or semantic subdivisions associated with an object. Their representation and lifecycle belong to the appropriate Domain Object or region model. The Scene may provide the coordinate context in which regions are interpreted, but it does not own region-painting or deformation workflows.
+
+These boundaries prevent Scene from becoming a general-purpose container for object properties.
 
 ---
 
-## 29. Selection
+## 13. Registration and Derived Objects
 
-Selection is an Application/UI concern. The Scene does not know which
-object is currently selected. Selection state remains outside the Scene
-Core.
+Registration establishes spatial correspondence between coordinate systems.
 
----
+For example:
 
-## 30. Temporary and Preview Objects
+```text
+CT
+│ T_ct_to_scene
+▼
+Scene
+▲ T_ios_to_scene
+│
+IOS
+```
 
-Temporary objects include cutting planes, boolean operands, collision
-proxies, registration markers, preview osteotomies, temporary splints,
-simulation results, and construction geometry.
+Registration algorithms belong to domain/application services or infrastructure-backed computation. The Scene stores the accepted transformations and relevant spatial relationships.
 
-Temporary objects should not automatically become persistent Project
-objects. Only objects intended to become part of the persistent domain
-model are registered in the DomainObjectStore.
+Derived objects are different from spatial relationships.
 
----
+Examples:
 
-## 31. Scene API
+```text
+CT → Segmentation → Bone Mesh
 
-Conceptual operations:
+Mandible → Osteotomy Operation → Osteotomy Segments
 
-**Core:**
+CT + Facial Scan → Registration → Registered Facial Model
+```
 
-    add_object()
-    remove_object()
-    contains()
-    get_object()
-    iter_objects()
-    get_transform()
-    set_transform()
+The application or module performs these operations.
 
+The Domain Object model or Project relationship model records provenance and derivation dependencies. The Scene maintains the spatial organization of the resulting objects.
 
-**Graph:**
-
-    set_parent()
-    get_parent()
-    iter_children()
-    iter_subtree()
-
-
-**Relationship:**
-
-    add_relationship()
-    remove_relationship()
-    get_relationships()
-    iter_relationships()
-
-The API must remain independent of rendering frameworks.
+This separation supports reproducibility, dependency tracking, invalidation, regeneration, and persistence without making the Scene responsible for clinical algorithms.
 
 ---
 
-## 32. Scene Invariants
+## 14. Measurements
 
-- **Unique identity** — object identity is unique within the Project's
-  DomainObjectStore.
-- **Valid membership** — every membership reference resolves to a valid
-  object.
-- **No dangling membership** — the Scene never retains membership for a
-  removed object.
-- **Valid hierarchy** — no cycles; at most one parent per object per Scene.
-- **Valid relationships** — required endpoints resolve to valid objects.
-- **Valid transforms** — mathematically valid and using the Scene's
-  coordinate conventions.
-- **Consistent units** — mm.
+Measurements are interpreted within the Scene coordinate system unless explicitly associated with another reference frame.
 
----
+Examples include:
 
-## 33. Commands and Scene Mutations
+- Distance.
+- Angle.
+- Plane relationships.
+- Spatial displacement.
 
-Scene mutations should occur through Application Commands.
+Measurement algorithms belong to domain or application services.
 
-Examples: `AddObject`, `RemoveObjectFromScene`, `RemoveObjectFromProject`,
-`SetParent`, `TransformObject`, `AddRelationship`, `RemoveRelationship`,
-`ApplyRigidMovement`.
-Tool → Command → Application Service → DomainObjectStore / Scene → Events
-
-text
-
-This provides validation, transactions, undo/redo, event publication,
-and auditability.
+The Scene provides the spatial context required for consistent interpretation.
 
 ---
 
-## 34. Transactions
+## 15. Presentation and Rendering Independence
 
-Complex planning operations may modify multiple objects and Scene state.
+The Scene is independent of rendering engines and visual presentation.
 
-    Apply Le Fort I Movement
+It must not contain:
 
+- `vtkActor`, `vtkRenderer`, or `vtkMapper`.
+- Cameras, lights, or OpenGL state.
+- Viewport or Editor instances.
+- Rendering-specific visibility or selection state.
 
-may affect the maxillary segment, dental model, cephalometric landmarks,
-and surgical splint.
+Presentation properties include:
 
-Such operations are coordinated by the Application Core as a single logical transaction.
+- Color.
+- Opacity.
+- Visibility.
+- Representation mode.
+- Shading.
+- Edge display.
+- Viewport-specific selection and highlighting.
 
-The Scene does not own transaction orchestration. It provides a state model that allows the Application Core to capture and restore the
-relevant state.
+These properties belong to the appropriate presentation state, not the Scene Core.
 
----
+The same Scene member may have different visual states in different Viewports.
 
-## 35. Transaction and Computation Snapshots
+```text
+Scene
+  │
+  ├── Viewport A → Visible, opaque surface
+  │
+  ├── Viewport B → Hidden
+  │
+  └── Viewport C → Translucent surface
+```
 
-**Transaction snapshot** — optimized for rollback. Contains only the state necessary to restore the affected logical Scene state: membership, hierarchy, transforms, relationships, relevant domain state.
+Scene membership does not imply visibility.
 
-Large geometry payloads should not be unnecessarily duplicated. If a transaction modifies object content (e.g., a recalculated mesh), the snapshot must include enough information to restore it. Immutable
-payloads may be shared by reference.
+Selection is an Application/UI concern and must not be stored as intrinsic Scene state.
 
-**Computation snapshot** — provides stable input to asynchronous processing. Contains geometry, volume data, landmarks, transforms, and relevant metadata.
+### Rendering Architecture
 
-Requirements: stable read access, immutability, safe use by worker threads, efficient transfer or sharing.
+The Editor consumes Scene state through read-only application contracts, such as `SceneQuery`.
 
-The two snapshot mechanisms may share infrastructure but have different contracts.
+A Rendering Adapter translates the relevant domain and application representations into rendering-specific objects.
 
----
+```text
+Scene
+  │
+  ▼
+SceneQuery
+  │
+  ▼
+Editor / Viewport
+  │
+  ▼
+Rendering Adapter
+  │
+  ▼
+Rendering Representation
+  │
+  ▼
+View
+```
 
-## 36. Transaction Rollback Example
+A VTK implementation may include:
 
-    Apply Le Fort I Movement
-    ↓
-    Transaction Started
-    ↓
-    Transform Maxillary Segment
-    ↓
-    Update dependent spatial state
-    ↓
-    Generate / Update Splint
-    ↓
-    Validate Splint
-    ↓
-    Validation Failed
-    ↓
-    Transaction Rolled Back
-    ↓
-    Restore Previous State
+- `VTKActorFactory` — creates VTK representations.
+- `ActorRegistry` — maps object IDs to rendering instances.
+- `VTKSceneRenderer` — coordinates the VTK rendering context.
+- `SceneBridge` — synchronizes committed Scene changes with rendering representations.
 
+These components belong to Infrastructure or UI integration. They do not transfer ownership of spatial state to the rendering layer.
 
-The rendering layer receives the resulting committed state.
-
----
-
-## 37. Scene Events
-
-Meaningful Scene state changes generate semantic events:
-
-    ObjectAdded
-    ObjectRemovedFromScene
-    ObjectTransformed
-    ParentChanged
-    RelationshipAdded
-    RelationshipRemoved
-
-
-Events describe semantic state changes, not UI interactions. `ObjectTransformed` is a domain event. `MouseDragged` is not.
-
-A generic `SceneChanged` event is intentionally avoided.
-
----
-
-## 38. Event Semantics
-
-**State information.** A state-change event provides sufficient
-information for observers to determine what changed.
-
-    ObjectTransformed
-    ├── object_id
-    ├── previous_transform
-    └── new_transform
-
-
-**Transaction boundaries.** Events generated during a transaction are
-not interpreted as committed state until the transaction commits.
-
-    TransactionStarted
-    TransactionCommitted
-    TransactionRolledBack
-
-**Deterministic ordering.** Within a committed transaction, event
-ordering is deterministic. Observers are independent. No observer may
-depend on another observer having processed an event first.
-
-If one operation genuinely depends on another, that dependency must be
-expressed explicitly in the Application layer.
+The same Domain Object may have multiple rendering representations across different Viewports and Editors.
 
 ---
 
-## 39. Spatial Indexing
+## 16. Temporary and Preview Objects
 
-The Scene does not directly manage spatial indexing or rendering performance. It supports external spatial services: spatial indexes, bounding-volume hierarchies, collision detection, nearest-neighbor
-queries, proximity queries, intersection queries, region-of-interest queries.
+Temporary computational objects may include:
 
-    Scene
-    ├── ObjectAdded
-    ├── ObjectRemoved
-    └── ObjectTransformed
-    ↓
-    SpatialIndexService
-    ↓
-    Spatial Index
+- Cutting planes.
+- Boolean operands.
+- Collision proxies.
+- Registration markers.
+- Preview osteotomies.
+- Temporary splints.
+- Simulation results.
+- Construction geometry.
 
+Temporary objects must not automatically become persistent Project objects.
 
+Only objects intended to become part of the persistent domain model are registered in the DomainObjectStore.
 
-The Scene remains independent of the concrete indexing implementation.
-
----
-
-## 40. Spatial Observers
-
-Infrastructure and Application services may observe Scene events:
-`SpatialIndexService`, `RenderingAdapter`, `MeasurementCache`,
-`CollisionService`, `DependencyTracker`.
-
-Observers maintain derived state. They do not acquire ownership.
-
-Authoritative state remains in `DomainObjectStore + Scene`.
+Transient preview state belongs to the relevant application operation, module, or session context. If a temporary object must participate in Scene queries, its lifetime and membership must be explicitly scoped and must not imply persistent registration.
 
 ---
 
-## 41. Concurrency and Threading
+## 17. Scene API and Mutations
 
-The Scene is **application-thread confined by default**.
+The Scene exposes domain operations independent of UI and rendering frameworks.
 
-Domain mutations occur through the Application Core on the designated application thread. Worker threads must not mutate the live Scene.
+Conceptual operations include:
 
-Long-running operations (segmentation, registration, mesh processing, collision computation, deformation simulation) operate on stable computation snapshots.
-    
-    Application Thread → Scene → Computation Snapshot → Worker Thread
-    ↓
-    Processing
-    ↓
-    Result / Command
-    ↓
-    Application Thread ← Scene ←──── commit ──────────────────┘
+**Membership**
 
+```python
+add_object(object_id)
+remove_object(object_id)
+contains(object_id)
+iter_objects()
+```
 
-When concurrent access is required, immutable snapshots or explicitly
-defined read models should be used.
+**Hierarchy**
 
----
+```python
+set_parent(child_id, parent_id)
+get_parent(object_id)
+iter_children(object_id)
+iter_subtree(object_id)
+```
 
-## 42. Serialization
+**Transforms**
 
-Scene state is serialized as part of the Project format.
+```python
+get_transform(object_id)
+set_transform(object_id, transform)
+```
 
-Preserved:
+**Spatial relationships**
 
-- Scene identity;
-- metadata;
-- coordinate-system definition;
-- object membership;
-- hierarchy;
-- transforms;
-- spatial relationships;
-- persistent reference-frame associations;
-- persistent derived-object relationships.
+```python
+add_relationship(relationship)
+remove_relationship(relationship_id)
+get_relationships(object_id)
+iter_relationships()
+```
 
-Large binary assets are managed separately.
+The API must validate membership, hierarchy, transforms, and relationship integrity.
 
-    Scene Data Assets
-    ├── Object IDs      ├── DICOM
-    ├── Hierarchy       ├── STL
-    ├── Transforms      ├── OBJ
-    ├── Relationships   └── other binary data
-    └── Asset References
+Scene mutations should be initiated through Application Commands rather than direct UI manipulation.
 
----
+Examples:
 
-## 43. Serialization References
+- `AddObjectToScene`
+- `RemoveObjectFromScene`
+- `SetParent`
+- `TransformObject`
+- `AddSpatialRelationship`
+- `RemoveSpatialRelationship`
 
-Scene deserialization resolves references between the Project's
-DomainObjectStore and its Scenes.
-
-The deserializer must reject or explicitly handle:
-
-- missing object references;
-- invalid hierarchy references;
-- invalid relationship endpoints;
-- unsupported schema versions;
-- missing required assets.
-
-For backward compatibility, the deserializer may apply schema migrations
-before resolving references. Migration policies belong to the Project
-serialization specification.
+The Application layer coordinates validation, transactions, undo/redo, and event publication.
 
 ---
 
-## 44. Multiple Scenes
+## 18. Transactions and Snapshots
+
+Complex planning operations may modify multiple Domain Objects and Scene state.
+
+For example, a Le Fort I movement may affect:
+
+- Maxillary segment transforms.
+- Dental model alignment.
+- Cephalometric landmarks.
+- Surgical splint geometry.
+- Relevant spatial relationships.
+
+The Application Core coordinates such operations as logical transactions.
+
+The Scene provides a state model that can be captured and restored, but does not own transaction orchestration.
+
+### Transaction Snapshot
+
+A transaction snapshot contains the state necessary to restore the affected logical operation.
+
+It may include:
+
+- Membership changes.
+- Hierarchy changes.
+- Previous transforms.
+- Spatial relationship changes.
+- Modified Domain Object state, when required.
+
+Large geometry payloads should not be duplicated unnecessarily. Immutable payloads may be shared by reference when safe.
+
+### Computation Snapshot
+
+A computation snapshot provides stable input for asynchronous processing.
+
+It may contain:
+
+- Geometry and volume data.
+- Landmarks.
+- Transforms.
+- Reference frames.
+- Relevant metadata.
+
+Requirements include stable read access, immutability, worker-thread safety, and efficient transfer or sharing.
+
+Transaction and computation snapshots may share infrastructure but have distinct contracts.
+
+### Transaction Semantics
+
+Events generated during a transaction are not interpreted as committed state until the transaction succeeds.
+
+A failed operation must restore the affected state without exposing a partially committed planning result.
+
+---
+
+## 19. Scene Events
+
+Meaningful Scene mutations generate semantic events.
+
+Examples:
+
+| Event | Meaning |
+|---|---|
+| `ObjectAddedToScene` | An object became a Scene member |
+| `ObjectRemovedFromScene` | An object ceased to be a Scene member |
+| `ObjectTransformed` | An object's Scene transform changed |
+| `ParentChanged` | Spatial hierarchy changed |
+| `SpatialRelationshipAdded` | A spatial relationship was created |
+| `SpatialRelationshipRemoved` | A spatial relationship was removed |
+
+Events describe accepted state changes, not UI interactions.
+
+For example, `ObjectTransformed` is a semantic event; `MouseDragged` is not.
+
+A generic `SceneChanged` event should not replace meaningful event types.
+
+### Event Semantics
+
+Events should provide sufficient information for observers to identify the committed change.
+
+For example:
+
+```text
+ObjectTransformed
+├── scene_id
+├── object_id
+├── previous_transform
+└── new_transform
+```
+
+Within a committed transaction, event ordering must be deterministic.
+
+Observers must not depend on another observer having processed an event first. If an operation depends on another operation, that dependency belongs in the Application layer.
+
+Transaction boundaries distinguish pending changes from committed state:
+
+```text
+TransactionStarted
+        │
+        ▼
+Scene Mutations
+        │
+        ├── TransactionCommitted
+        │
+        └── TransactionRolledBack
+```
+
+Events are published through the Application Event Bus according to the application's event contracts.
+
+---
+
+## 20. Spatial Services and Concurrency
+
+The Scene does not directly manage spatial indexing or computational performance.
+
+External services may maintain derived spatial structures, including:
+
+- Spatial indexes.
+- Bounding-volume hierarchies.
+- Collision structures.
+- Nearest-neighbor indexes.
+- Proximity and intersection queries.
+- Region-of-interest queries.
+
+These services observe committed Scene changes and update their derived state.
+
+The Scene remains the authority for its spatial domain state; spatial indexes are derived representations.
+
+### Threading
+
+The live Scene is application-thread confined by default.
+
+Worker threads must not mutate the live Scene.
+
+Long-running operations such as segmentation, registration, mesh processing, collision computation, and deformation simulation operate on stable computation snapshots.
+
+```text
+Application Thread
+        │
+        ▼
+      Scene
+        │
+        ▼
+Computation Snapshot
+        │
+        ▼
+    Worker Thread
+        │
+        ▼
+  Computation Result
+        │
+        ▼
+Application Command
+        │
+        ▼
+Application Thread
+        │
+        ▼
+Validated Scene Update
+```
+
+When concurrent access is required, immutable snapshots or explicitly defined read models must be used.
+
+---
+
+## 21. Persistence and Serialization
+
+Scene state is persisted as part of the Project.
+
+The Project Management subsystem coordinates the persistence lifecycle. The Project Repository remains the authoritative persistence abstraction.
+
+The Scene must not access Project Storage, filesystem paths, or persistence infrastructure directly.
+
+The serialized Scene representation includes:
+
+- Scene identity and metadata.
+- Coordinate-system definition.
+- Object membership references.
+- Spatial hierarchy.
+- Scene-specific transforms.
+- Persistent spatial relationships.
+- Persistent reference-frame associations.
+
+Large binary assets, such as DICOM data and mesh payloads, are managed through the corresponding Domain Object and Project persistence contracts.
+
+Conceptually:
+
+```text
+Project Persistence
+├── Domain Object State
+│   ├── Object Identity
+│   ├── Metadata
+│   └── Data Asset References
+│
+└── Scene State
+    ├── Membership
+    ├── Hierarchy
+    ├── Transforms
+    ├── Relationships
+    └── Reference Frames
+```
+
+### Deserialization and Integrity
+
+Deserialization must resolve Scene references against the Project's DomainObjectStore.
+
+It must reject or explicitly handle:
+
+- Missing object references.
+- Cross-Project references.
+- Invalid hierarchy references.
+- Hierarchy cycles.
+- Invalid relationship endpoints.
+- Invalid transforms or coordinate conventions.
+- Unsupported schema versions.
+- Missing required assets.
+
+Schema migration belongs to the Project persistence architecture. The Scene must not independently implement Project schema migration.
+
+---
+
+## 22. Multiple Scenes
 
 A Project may contain multiple Scenes.
 
-    Project
-    ├── DomainObjectStore
-    └── Scenes
-    ├── Initial State
-    ├── Surgical Plan
-    ├── Simulation
-    └── Comparison
+Examples include:
 
+- Initial State.
+- Surgical Plan.
+- Simulation.
+- Postoperative Comparison.
 
+Different Scenes may reference the same Domain Objects while maintaining different memberships, hierarchies, transforms, and spatial relationships.
 
-Different Scenes may contain different memberships, hierarchies, transforms, and relationships while referencing the same objects.
+For example, a Mandible may participate in both an Initial State Scene and a Surgical Plan Scene with different transforms.
 
-For example, a Mandible may be a member of both an "Initial State" Scene and a "Surgical Plan" Scene, with different transforms in each. The DomainObjectStore owns the canonical Mandible; each Scene owns its own spatial organization of that Mandible.
+The DomainObjectStore owns the canonical Mandible. Each Scene maintains its own spatial organization.
 
-The concept of an **active Scene** is application/UI state.
+The active Scene is application/runtime state, not a global property of the Domain Object or an intrinsic property of the Project.
+
+A Flow may operate on one or more Scenes. Flow orchestration remains outside the Scene.
 
 ---
 
-## 45. Scene and Flows
+## 23. Integration with Flows, Modules, and Editors
 
-A Flow may operate on one or more Scenes.
+### Flows
 
-    Orthognathic Flow
-    ├── Tomography
-    ├── Models
-    ├── Cephalometry
-    ├── Registration
-    ├── Osteotomy
-    └── Splint
+A Flow coordinates clinical operations across modules and may consume or modify one or more Scenes.
 
+```text
+Orthognathic Flow
+├── Tomography
+├── Models
+├── Cephalometry
+├── Registration
+├── Osteotomy
+└── Splint
+```
 
+The Flow orchestrates operations. The Scene provides spatial state.
 
-The Flow orchestrates operations. The Scene provides the spatial state.
 The Scene does not know which Flow is executing.
 
----
+### Modules
 
-## 46. Scene and Modules
+Modules create, modify, and consume Scene state through Application Commands and Services.
 
-Modules create, modify, or consume Scene state through Application Commands and Services.
+For example:
 
-    Segmentation Module → Create Bone Object → DomainObjectStore → Add to Scene
+```text
+Segmentation Module
+        │
+        ▼
+Create Bone Object
+        │
+        ▼
+DomainObjectStore
+        │
+        ▼
+Add Object to Scene
 
-    Osteotomy Module → Create Osteotomy Segment → DomainObjectStore → Add to Scene Hierarchy
-    → Apply Transform
+Osteotomy Module
+        │
+        ▼
+Create Osteotomy Segments
+        │
+        ▼
+DomainObjectStore
+        │
+        ▼
+Add to Scene Hierarchy
+        │
+        ▼
+Apply Scene Transforms
+```
 
+Modules must not bypass Domain and Application boundaries by manipulating rendering actors directly.
 
-Modules must not bypass the Domain/Application boundaries by directly
-manipulating rendering actors.
+### Editors
 
----
+Editors consume Scene state through appropriate read contracts and present it through their Viewports.
 
-## 47. Example: Orthognathic Planning
+Multiple Editors may consume the same Scene, each producing different Views.
 
-    Scene (membership references to the DomainObjectStore)
-    │
-    ├── CT Volume
-    ├── Maxilla
-    ├── Mandible
-    ├── Upper Dental Model
-    ├── Lower Dental Model
-    ├── Cephalometric Landmarks
-    ├── Osteotomy Segments
-    ├── Surgical Splint
-    └── Reference Geometry
-
-
-The Scene members are references to objects in the DomainObjectStore. The Scene does not duplicate them; it organizes them spatially.
-
-    DomainObjectStore Scene
-    ├── Mandible └── Mandible
-    ├── Left Segment ├── Left Segment
-    ├── Right Segment └── Right Segment
-    └── Splint
-
----
-
-## 48. Example: Composed Segment Movement
-    
-    Scene → Mandible
-    ├── Left Segment
-    └── Right Segment
-
-    T_scene_left_segment = T_scene_mandible · T_mandible_left_segment
-
-
-After surgical simulation:
-
-    Left Segment → Transform = T_left
-    Right Segment → Transform = T_right
-
-The planning service calculates the transforms. The Scene maintains the resulting configuration. The rendering adapter observes the committed
-state.
+Viewport-specific cameras, orientations, visibility, selection, and representation modes remain outside the Scene.
 
 ---
 
-## 49. Example: Registration
+## 24. Architectural Invariants
 
-    CT
-    │ T_ct_to_scene
-    ▼
-    Scene
-    ▲ T_ios_to_scene
-    │
-    IOS
+The following rules define the mandatory Scene boundaries.
 
-The registration service calculates the transformation. The Scene stores the resulting spatial relationship. The rendering system displays both datasets in the same spatial context, without either domain object becoming dependent on VTK.
-
----
-
-## 50. Example: Multiple Views
-
-The same Scene may be consumed by multiple Editors, each hosting one or
-more Viewports that render different Views of the Scene.
-
-    Scene (spatial state)
-    │
-    ├── Viewport3DEditor
-    │ └── Viewport → View: 3D representation
-    │
-    ├── MPRViewerEditor
-    │ ├── Viewport → View: Axial slice
-    │ ├── Viewport → View: Sagittal slice
-    │ └── Viewport → View: Coronal slice
-    │
-    └── CurvedMPREditor
-    └── Viewport → View: Panoramic reconstruction
-
-Each Viewport may have its own camera, projection, orientation, visibility, representation mode, and selection.
-
-These are not properties of the Scene Core.
-
-All Viewports derive spatial information from the same Scene state. The Scene does not know which Viewports exist.
+1. A Scene belongs to exactly one Project.
+2. The DomainObjectStore is the canonical authority for Domain Object identity and lifecycle.
+3. A Scene references Domain Objects through stable identifiers.
+4. Scene membership does not transfer object ownership.
+5. Every persistent Scene membership reference must resolve to a valid object in the same Project.
+6. An object cannot be removed from the DomainObjectStore while it remains a member of any Scene.
+7. An object may participate in multiple Scenes with different spatial configurations.
+8. Each object may have at most one parent within a Scene.
+9. Scene hierarchy must not contain cycles.
+10. Parent-child relationships and transforms are Scene-specific.
+11. Scene transforms use validated domain-level geometry abstractions.
+12. Deformable representations are not equivalent to rigid Scene transforms.
+13. Spatial relationships must have valid endpoints and explicit relationship semantics.
+14. Non-spatial provenance and workflow dependencies must not be indiscriminately stored in the Scene.
+15. Material Definitions and Material Assignments do not belong to the Scene.
+16. Clinical classification and tags do not define Scene membership or spatial behavior.
+17. Presentation state, selection, and viewport visibility are independent of Scene membership.
+18. The Scene must not depend on rendering engines, UI components, or infrastructure implementations.
+19. Scene mutations are coordinated through Application Commands and Services.
+20. The Application Core owns transaction orchestration and rollback.
+21. Worker threads must not mutate the live Scene.
+22. Scene persistence is coordinated through the Project persistence boundary.
+23. Spatial indexes and rendering representations are derived state, not Scene authorities.
+24. Multiple Scenes may reference the same Domain Objects without duplicating their canonical identity.
 
 ---
 
-## 51. Example: Rendering Synchronization
+## 25. Related Architecture Documents
 
-**When an object is added:**
+This specification should be read together with:
 
-    AddObject
-    ↓
-    DomainObjectStore
-    ↓
-    Scene.add_object()
-    ↓
-    ObjectAdded
-    ↓
-    SceneBridge
-    ↓
-    VTKActorFactory → ActorRegistry → VTKSceneRenderer
+- `project.md` — Project lifecycle and persistence boundary.
+- `objects.md` / Datatypes documentation — Domain Object model and lifecycle.
+- `patient.md` — Patient domain entity.
+- Geometry documentation — Coordinate systems, transforms, and spatial conventions.
+- Material System documentation — Material Definitions and Assignments.
+- Object Properties Editor documentation — Object and presentation property editing.
+- Workspace documentation — Areas, Editors, and runtime organization.
+- Application documentation — Commands, Services, Transactions, and Events.
+- Infrastructure documentation — Persistence, rendering adapters, and spatial services.
+- Flow and Module documentation — Clinical workflow execution.
 
-
-**When an object is transformed:**
-
-    TransformObject
-    ↓
-    Scene.set_transform()
-    ↓
-    ObjectTransformed
-    ↓
-    SceneBridge → Update vtkActor transform
-
-
-The rendering system reacts to committed state.
+Relevant ADRs define the implementation-specific decisions for Scene persistence, spatial relationships, geometry conventions, transactions, and event delivery.
 
 ---
 
-## 52. Example: Spatial Index Synchronization
-
-    ObjectAdded
-    ↓ SpatialIndexService → Insert Object
-    
-    ObjectTransformed
-    ↓ SpatialIndexService → Update Bounds
-    
-    ObjectRemovedFromScene
-    ↓ SpatialIndexService → Remove Object
-
-
-The Scene remains unaware of the concrete spatial-index implementation.
-
----
-
-## 53. Reproducibility
-
-The Scene should be deterministic enough to reconstruct the logical spatial planning state from serialized Project data.
-
-Given `Project Data + Scene Data + Referenced Assets`, CranioZ should reconstruct the same logical spatial configuration.
-
-This supports research reproducibility, planning review, collaboration, version control, automated testing, auditability, and Project migration.
-
----
-
-## 54. What Scene Must Not Do
-
-The Scene must not be responsible for:
-
-- rendering;
-- VTK actors, cameras, lights;
-- layout (Area Layout Tree or Editor Layout Tree);
-- UI selection;
-- dock behavior;
-- toolbar state (see ADR-0002);
-- mouse interaction, keyboard shortcuts;
-- DICOM or STL/OBJ loading;
-- mesh processing algorithms;
-- segmentation algorithms;
-- registration algorithms;
-- cephalometric calculations;
-- surgical planning algorithms;
-- persistence infrastructure;
-- plugin discovery;
-- module lifecycle management;
-- rendering actor management;
-- global Project object lifecycle.
-
-These responsibilities belong to other architectural layers:
-
-- **Editors** own their Toolbars and Toolbar state (ADR-0002).
-- **Areas** own their Editors and their internal Editor Layout Tree
-  (ADR-0001).
-- **Workspace** owns the Area Layout Tree and Overlays.
-- **Application Core** owns Commands, Transactions, and Services.
-- **Infrastructure** owns Rendering Adapters, DICOM loading, and
-  Spatial Indexes.
-
----
-
-## 55. Architectural Summary
+## Architectural Summary
 
 The Scene is the domain-level spatial context of CranioZ.
-Spatial Membership + Spatial Hierarchy + Transforms
 
-Spatial Relationships + Coordinate System + Reference Frames
+```text
+Project
+├── DomainObjectStore
+│   └── Canonical Domain Objects
+│
+└── Scenes
+    ├── Membership
+    ├── Spatial Hierarchy
+    ├── Scene Transforms
+    ├── Reference Frames
+    └── Spatial Relationships
+```
 
-Spatial State
+The architectural responsibilities remain distinct:
 
-text
+| Component | Authority |
+|---|---|
+| Project Manager | Project lifecycle |
+| Project Repository | Authoritative Project persistence |
+| DomainObjectStore | Canonical Domain Object identity and lifecycle |
+| Scene | Spatial organization within a planning context |
+| Application Core | Commands, Services, Transactions, and orchestration |
+| Material System | Material Definitions and Library |
+| Domain Object | Intrinsic data, metadata, and Material Assignment |
+| Presentation State | Visual properties and viewport-specific state |
+| Rendering Adapter | Translation into rendering representations |
+| Viewport | Presentation of a View |
+| Editor | Hosts Viewports and Tools |
+| Area | Hosts Editors |
+| Workspace | Hosts Areas and Overlays |
 
-The Project provides the persistent boundary.
+**The DomainObjectStore owns the objects. The Scene organizes their spatial state. The Application Core coordinates changes. The Project provides the persistence boundary. Rendering and presentation remain independent of the domain model.**
 
-The DomainObjectStore provides canonical object identity and lifecycle.
-
-The Application layer provides Commands, Transactions, Services, Flows,
-and Event Coordination.
-
-Infrastructure implements Application ports (RenderingPort,
-PersistencePort, ExternalComputationPort). The Scene does not depend on
-Infrastructure implementations.
-    
-    ┌──────────────────────────────────────────┐
-    │ Project                                  │
-    │ ┌──────────────────┐ ┌─────────────────┐ │
-    │ │ DomainObjectStore│ │ Scenes          │ │
-    │ │ Canonical Objects│ │ Membership      │ │
-    │ │ Identity         │ │ Hierarchy       │ │
-    │ │ Lifecycle        │ │ Transforms      │ │
-    │ │                    │ │ Relationships │ │
-    │ └────────┬─────────┘ └────────┬────────┘ │
-    └───────────┼─────────────────────┼────────┘
-    │            │
-    └──────────┬──────────┘
-    │
-    Commands / Events / Transactions
-    │
-    ▼
-    ┌─────────────────────┐
-    │ Application Core    │
-    │ Commands            │
-    │ Transactions        │
-    │ Services            │
-    │ Flows               │
-    └──────────┬──────────┘
-                │
-                ▼
-    ┌─────────────────────┐
-    │ Infrastructure      │
-    │ Rendering Adapter   │
-    │ Spatial Index       │
-    │ Persistence         │
-    └─────────────────────┘
-
-The fundamental separation:
-
-    DomainObjectStore → owns canonical domain object lifecycle
-    Scene → owns spatial organization within a planning context
-    Application Core → owns orchestration, commands, and transactions
-    Rendering Adapter → translates domain state into visual representations
-    Viewport → presents a View of the Scene
-    Editor → hosts Viewports and Toolbars
-    Area → hosts Editors
-    Workspace → hosts Areas and Overlays
-
-This separation provides CranioZ with a modular, multi-Scene, rendering-independent spatial architecture suitable for clinical planning, simulation, visualization, and future extensions.
+This separation provides CranioZ with a multi-Scene, rendering-independent spatial architecture suitable for clinical planning, simulation, visualization, and future extensions.

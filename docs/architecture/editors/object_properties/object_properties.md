@@ -1,434 +1,448 @@
-# Object Properties Editor — Architectural Specification
+# Object Properties Editor
 
-**Document Type:** Architectural Specification  
-**Status:** Revised Specification  
-**Scope:** Contextual Object Properties, Property Composition, Editing, Persistence, and Scene Integration.
+## 1. Purpose and Scope
 
-## 1. Purpose
+The Object Properties Editor provides contextual inspection and editing of properties associated with objects in the active workspace.
 
-The Object Properties Editor provides a contextual interface for inspecting and modifying the properties of objects in the active Scene.
+It adapts its content to the selected object, exposing relevant information and controls according to its Object Type, Capabilities, Restrictions, and available property definitions.
 
-Its content adapts dynamically according to the selected object's type, capabilities, and applicable restrictions.
-
-The Editor is responsible for configuring object presentation and other supported object properties. It does not perform clinical processing, modify source data, or implement workflows belonging to specialized Editors.
-
-**Core principle:**
-
-Properties are determined by the object's type, extended by compatible capabilities, and constrained by applicable restrictions.
-
-## 2. Architectural Responsibilities
-
-| Component | Responsibility |
-|---|---|
-| Object Properties Editor | Presents and edits contextual object properties |
-| Object Manager | Provides object selection and navigation |
-| Scene | Maintains authoritative object state and metadata |
-| Object Type Registry | Defines base properties for each object type |
-| Capability Registry | Defines additional properties supported by capabilities |
-| Property Definitions | Describe property metadata, constraints, and presentation |
-| Application Commands | Represent property modifications |
-| Application Services | Validate and coordinate property updates |
-| Viewport | Provides the visual context for viewport-specific properties |
-
-The Editor must not maintain an independent object model or duplicate authoritative Scene state.
-
-Property changes must follow the existing application architecture:
-
-**Editor → Command → Application Service → Scene**
-
-## 3. Contextual Property Model
-
-The available properties are determined through three complementary mechanisms.
-
-### 3.1. Object Type
-
-The Object Type establishes the object's fundamental properties and supported representation.
-
-Examples:
-
-- `ScalarVolume`
-- `Image2D`
-- `Mesh`
-
-Each type defines its base property set and applicable property groups.
-
-### 3.2. Capabilities
-
-Capabilities extend the base property set when an object supports additional functionality.
-
-Examples include:
-
-- Color mapping.
-- Opacity control.
-- Surface display.
-- Vertex color support.
-
-A capability may introduce properties only when they are compatible with the object's fundamental type and representation.
-
-### 3.3. Restrictions
-
-Restrictions remove, disable, or constrain properties that are incompatible with the current object state or context.
-
-Restrictions take precedence over capability extensions.
-
-The resulting property set follows this conceptual rule:
-
-**Object Type → Capability Extensions → Restrictions → Available Properties**
-
-The Editor must not display generic property panels containing controls that are merely hidden or disabled without an applicable property definition.
-
-## 4. Property Organization
-
-Properties should be organized into reusable groups. Each Object Type declares which groups and properties are applicable.
-
-Common groups may include:
-
-- Visibility
-- Opacity
-- Color
-- Color Mapping
-- Display
-
-Not every group applies to every object type.
-
-### 4.1. Scalar Volume
-
-The `ScalarVolume` context may expose:
-
-| Group | Properties |
-|---|---|
-| Display | Visibility, Opacity |
-| Window/Level | Window, Level |
-| Threshold | Minimum and Maximum intensity |
-| Color Mapping | Lookup Table (LUT) |
-
-**Window/Level** controls the mapping of scalar intensity values to displayed brightness and contrast.
-
-**Threshold** defines the visible intensity range. It is a display operation and must not be interpreted as segmentation or modification of voxel data.
-
-**Lookup Table (LUT)** defines the color mapping applied to the volume.
-
-These properties configure visualization only. They must not modify the original voxel data.
-
-### 4.2. Image
-
-Depending on its representation and capabilities, an `Image2D` object may expose:
-
-- Visibility.
-- Opacity.
-- Window/Level, when applicable.
-- Color Mapping, when supported.
-
-### 4.3. Mesh
-
-The `Mesh` context may expose:
-
-| Group | Properties |
-|---|---|
-| Visibility | Visibility |
-| Appearance | Color, Opacity |
-| Display Mode | Surface, Wireframe, Points |
-| Shading | Shading configuration |
-| Surface Options | Edge Visibility, Backface Culling |
-
-Color configuration must account for the available representation:
-
-- **Uniform Color:** Applies one color to the entire object.
-- **Vertex Colors:** Uses per-vertex color data when supported.
-
-The final property catalog remains extensible and must reflect actual object capabilities.
-
-## 5. Object Manager Integration
-
-The Object Manager provides the selected object context to the Object Properties Editor.
-
-This context includes, through established Scene read contracts:
-
-- Object identity.
-- Object Type.
-- Clinical Classification.
-- Available Capabilities.
-- Applicable Restrictions.
-- Relevant metadata.
-- Current property values.
-
-The Object Manager is responsible for object organization and selection. It is not the authoritative source of object state.
-
-The Scene remains authoritative for object membership, classification, metadata, and persisted properties.
-
-The Object Properties Editor must not:
-
-- Parse original import files.
-- Reconstruct object classification.
-- Independently resolve object capabilities.
-- Maintain a conflicting object record.
-- Bypass Scene contracts when modifying properties.
-
-## 6. Multi-Selection
-
-The Editor must support simultaneous selection of multiple compatible objects.
-
-When multiple objects are selected:
-
-- Only properties supported by all selected objects are available for batch editing.
-- Properties with different current values must indicate a mixed state.
-- Properties unsupported by any selected object must be omitted or disabled.
-- A batch operation must validate all targets before applying changes.
-
-Batch modifications must be atomic from the application's perspective: either all selected objects are updated or none are.
-
-A successful batch modification must generate a single logical undo operation.
-
-## 7. Property Editing and State Updates
-
-Property modifications must use the existing command and application service architecture.
-
-The Editor may provide immediate visual feedback, but it must not independently commit authoritative state.
-
-### 7.1. Continuous Controls
-
-Continuous controls, such as sliders, must support real-time visual preview.
-
-During interaction:
-
-1. The Editor updates the visual preview.
-2. Intermediate changes do not create individual undo entries.
-3. The final value is submitted when the interaction ends.
-4. One undo operation restores the value preceding the interaction.
-
-Preview operations must use an appropriate transient update mechanism and must not bypass application-level coordination.
-
-### 7.2. External State Changes
-
-The Editor must remain synchronized with Scene state.
-
-It must react to relevant application notifications, including:
-
-- Selection changes.
-- Object property modifications from other Editors.
-- Object import or removal.
-- Undo and redo operations.
-- Changes to object capabilities or metadata.
-
-The Scene remains authoritative. The Editor must refresh its presentation rather than maintain an independent persistent copy of object state.
-
-## 8. Property Persistence
-
-Property persistence must distinguish three scopes.
-
-### 8.1. Object-Level Properties
-
-Properties associated with the object itself.
-
-Examples:
-
-- Uniform color.
-- Default presentation configuration.
-
-These properties are associated with the object and persisted with its project representation.
-
-### 8.2. Viewport-Level Properties
-
-Properties associated with the presentation of an object in a specific viewport.
-
-Examples:
-
-- Window/Level.
-- LUT.
-- Threshold.
-- Visibility.
-- Opacity, when configured independently per viewport.
-
-The same volume may have different display configurations in different viewports.
-
-Viewport-specific properties must be persisted with the corresponding project view configuration.
-
-### 8.3. Session-Level Properties
-
-Temporary interaction preferences that do not belong to the object or persistent viewport configuration.
-
-These may remain session-only unless explicitly designated for persistence.
-
-The Editor must identify the applicable scope when presenting and modifying a property.
-
-Display configuration must never alter the original imaging or geometric source data.
-
-## 9. Property Definitions and Metadata
-
-Properties must be defined declaratively rather than implemented as isolated controls specific to individual Editors.
-
-A property definition should support:
-
-| Metadata | Purpose |
-|---|---|
-| `id` | Stable property identifier |
-| `label` | Display name |
-| `description` | Explanation of the property |
-| `data_type` | Property value type |
-| `default` | Default value |
-| `minimum` / `maximum` | Allowed numeric range |
-| `unit` | Measurement unit, when applicable |
-| `precision` | Numeric precision |
-| `display_format` | Value presentation format |
-| `dependencies` | Required properties or capabilities |
-| `visibility_conditions` | Conditions for displaying the property |
-| `validation_rules` | Constraints applied to modifications |
-| `object_types` | Applicable Object Types |
-| `required_capabilities` | Required capabilities |
-| `persistence_scope` | Object, viewport, or session |
-| `editable` | Whether the property can be modified |
-
-This model allows the property catalog to evolve without accumulating object-specific conditions inside the Editor implementation.
-
-## 10. Validation and Error Handling
-
-Validation must occur at two levels.
-
-**Interface validation**
-
-Provides immediate feedback and prevents obviously invalid input.
-
-**Application-level validation**
-
-The Application Service and relevant domain contracts perform authoritative validation before committing changes.
-
-For example:
-
-- Threshold minimum must not exceed its maximum.
-- Numeric values must respect declared limits.
-- A property must be supported by every target in a batch operation.
-- The requested value must be compatible with the object's representation and capabilities.
-
-If an operation is rejected:
-
-- The previous valid Scene state must remain unchanged.
-- The Editor must restore the last accepted value.
-- The user must receive appropriate feedback.
-- The failure must be available to the application's diagnostic infrastructure.
-
-The Editor must not assume that a requested change has been accepted before confirmation from the application layer.
-
-## 11. Clinical and Imaging Context
-
-The property model must distinguish different sources of object information.
-
-| Concept | Responsibility |
-|---|---|
-| Object Type | Defines the fundamental object representation and base properties |
-| Capabilities | Define additional supported functionality |
-| Clinical Classification | Provides semantic and clinical context |
-| Imaging Metadata | Describes technical acquisition and modality information |
-| Restrictions | Constrain the properties available in a given context |
-
-Clinical Classification must not be conflated with Imaging Metadata.
-
-For example, CT and CBCT acquisition characteristics may influence available presets or visualization recommendations. However, modality information does not replace the object's type or clinical classification.
-
-Presets may consider acquisition modality, calibration, and volume characteristics when those data are available.
-
-## 12. Relationship with Other Editors
-
-The Object Properties Editor and specialized Editors have distinct responsibilities.
-
-### 12.1. Object Properties Editor
-
-Provides contextual configuration of object properties.
-
-For `ScalarVolume`, this includes:
-
-- Window/Level.
-- Opacity.
-- Threshold.
-- LUT.
-- Visibility.
-
-These controls define how the object is presented.
-
-### 12.2. Tomography Editor
-
-Provides functional workflows related to tomographic imaging.
+The editor does not own objects, geometry, materials, or presentation state. It provides a unified interface for accessing and editing properties through their respective application contracts.
 
 Its responsibilities include:
 
-- Current volume selection.
-- 3D reconstruction.
-- Panoramic reconstruction.
-- Imaging processing tools.
-- Export workflows.
+- Displaying object information and metadata.
+- Editing supported object properties.
+- Managing object-level Material Assignments.
+- Exposing relevant visibility and presentation controls.
+- Supporting multi-selection and mixed property states.
+- Providing contextual access to advanced display features.
 
-It must not duplicate the display properties already provided by the Object Properties Editor.
+The editor does not replace the Object Manager, Material Editor, Transform Editor, or specialized module editors.
 
-The ScalarVolume property context is not a separate Editor. It is the contextual property configuration presented by the generic Object Properties Editor.
+## 2. Architectural Responsibilities
 
-### 12.3. Other Specialized Editors
+The Object Properties Editor is a generic Editor implemented through declarative property definitions and contextual composition.
 
-Specialized Editors may provide operations related to their respective domains, but must use the established application contracts when modifying shared object state.
+Its architecture separates:
 
-## 13. Empty and Unsupported States
+- **Object Type:** establishes the object's fundamental data structure and baseline properties.
+- **Capabilities:** add supported operations and property groups.
+- **Restrictions:** remove, disable, or constrain properties according to object state, context, or compatibility.
+- **Property Definitions:** describe how properties are presented, validated, edited, and persisted.
+- **Property Editor Components:** provide reusable controls for supported data types.
 
-The Editor must handle the following conditions:
+The editor must not contain object-specific business logic or directly manipulate infrastructure, repositories, renderers, or storage.
 
-| Condition | Expected Behavior |
-|---|---|
-| No object selected | Display an empty selection state |
-| Multiple objects selected | Display common properties and mixed values |
-| Unsupported Object Type | Display an appropriate unsupported state |
-| No editable properties | Indicate that no editable properties are available |
-| Missing capability | Exclude properties requiring that capability |
-| Restricted property | Hide or disable the property according to its restriction |
-| Object removed | Clear the selection context and refresh the interface |
+Property composition follows:
 
-The Editor must not expose controls that cannot be executed through the application's supported contracts.
+`Object Type + Capabilities + Restrictions → Available Property Definitions`
 
-## 14. Architectural Invariants
+Restrictions take precedence over capabilities and default property availability.
 
-The following rules are mandatory:
+## 3. Property Scope and Ownership
 
-**Property composition**
-- Object Type defines the base property set.
-- Capabilities extend the property set only when compatible.
-- Restrictions take precedence over capability extensions.
-- Property availability must be derived from declarative definitions and current object context.
+Property ownership depends on its semantic scope. The editor must not assume that all displayed properties belong to the Domain Object or Scene.
 
-**State ownership**
-- Scene is authoritative for object state and persisted properties.
-- Object Manager provides selection and navigation, not independent object ownership.
-- The Editor must not maintain conflicting object state.
-- All committed modifications must follow application contracts.
+| Scope | Authority | Examples |
+|---|---|---|
+| Object | Domain Object / DomainObjectStore | Intrinsic metadata, clinical classification, material assignment |
+| Scene | Scene and its presentation contracts | Scene membership, scene-specific visibility and display state |
+| Viewport | Viewport Presentation State | View-specific visibility, slice display and rendering configuration |
+| Session | Runtime interaction state | Temporary previews and transient editing state |
 
-**Editing**
-- Property changes must use the command and application service architecture.
-- Continuous interactions must support transient preview and consolidated undo.
-- Multi-selection updates must be atomic.
-- Validation must occur at the application level.
+The application layer coordinates access and updates through the appropriate contracts.
 
-**Persistence**
-- Object, viewport, and session scopes must remain distinct.
-- Viewport-specific presentation must not be stored as an intrinsic object property.
-- Display operations must not modify original source data.
+The Object Properties Editor must not access Project Storage or persistence infrastructure directly.
 
-**Separation of responsibilities**
-- Object Properties Editor controls contextual properties.
-- Tomography Editor implements functional imaging workflows.
-- Geometry and Imaging remain independent of clinical classification.
-- Specialized Editors must not duplicate generic object presentation controls.
+## 4. Contextual Property Organization
 
-## 15. Extensibility
+Properties are organized into contextual groups. The groups available for an object depend on its type, capabilities, restrictions, and supported presentation contexts.
 
-The architecture must support new Object Types, Capabilities, Restrictions, property groups, and individual properties without requiring structural changes to the Object Properties Editor.
+The following organization defines the conceptual groups, not a requirement that every object display every group.
 
-New property definitions should reuse existing groups and interaction patterns whenever applicable.
+### 4.1 Information
 
-A new property implementation is required only when its behavior or validation cannot be represented through existing property contracts.
+Provides read-only information about the object's data and geometry.
 
-The property catalog must remain extensible as CranioZ introduces additional geometric, imaging, and clinical object types.
+Common information may include:
 
-## 16. Architectural Summary
+- Data Type
+- Source File
+- Data Size
+- Creation or import metadata
 
-The Object Properties Editor is a generic, contextual Editor that presents and modifies properties according to the selected object's type, capabilities, and restrictions.
+Geometry-dependent information may include:
 
-The Object Manager provides selection context, while the Scene remains authoritative for object state and metadata. Property changes are coordinated through application commands and services, with support for validation, multi-selection, undo/redo, and scope-aware persistence.
+- Surface Area
+- Volume
+- Number of Points
+- Number of Cells
+- Number of Point Scalars
+- Number of Cell Scalars
 
-Its central responsibility is to configure how objects are presented and which supported properties are available, without taking ownership of clinical workflows or source-data processing.
+Volume-dependent information may include:
 
-**Object Properties Editor defines how an object is configured and presented. Specialized Editors define what operations can be performed with that object.**
+- Dimensions
+- Voxel Count
+- Spacing
+- Image Orientation
+- Intensity Range
+
+Information definitions must be specific to the underlying data type. Unsupported measurements must not be displayed as applicable properties.
+
+These values describe the object and its data; they are not editable presentation settings.
+
+### 4.2 Visibility
+
+Controls whether and how an object is presented in the relevant context.
+
+Possible properties include:
+
+- Visibility
+- Presentation Opacity
+- View Assignment
+
+Visibility and opacity are independent properties. An invisible object remains part of the scene and retains its data and assignments.
+
+Presentation opacity is not a replacement for Material Opacity. When both apply:
+
+`Effective Opacity = Material Opacity × Presentation Opacity`
+
+The effective value is resolved by the presentation and rendering pipeline.
+
+Visibility and presentation opacity must be persisted according to their actual scope.
+
+### 4.3 Material
+
+Provides access to the object's Material Assignment.
+
+The group may expose:
+
+- Assigned Material
+- Material Preview
+- Change Material
+- Edit Material
+- Remove Assignment
+
+The Material Editor owns Material Definitions and their library operations. The Object Properties Editor manages assignments to the selected object.
+
+Material Assignment belongs to the Domain Object, not the Scene. Consequently, the same object retains its material assignment when participating in multiple scenes.
+
+Initially, one Material Definition is assigned to an object as a whole. Regional and element-level material assignments are outside the initial scope.
+
+An object without an assignment is valid and uses the application's default appearance. A missing material reference is a distinct recoverable condition and must not be silently replaced.
+
+Material suggestions derived from Semantic or Clinical Classification may be presented as advisory options. Tags must not influence material assignment.
+
+### 4.4 Appearance
+
+Provides display and rendering controls appropriate to the object's data type and rendering capabilities.
+
+For Mesh and Surface objects, possible properties include:
+
+- Representation: Surface, Wireframe, Points
+- Visible Sides: Front, Back, All
+- Edge Visibility
+- Edge Color
+- Point Size
+- Line Width
+- Lighting
+- Interpolation
+- Backface Offset
+
+Advanced lighting parameters may include:
+
+- Ambient
+- Diffuse
+- Specular
+- Specular Power
+
+These controls describe rendering behavior, not Material Definitions.
+
+Material properties such as Base Color, Opacity, Roughness, and Metallic must remain in the Material System. The Appearance group may expose the assigned material preview and assignment controls, but must not duplicate material definitions or their properties.
+
+Advanced renderer-specific parameters should remain optional and contextual rather than being exposed as mandatory controls for every mesh.
+
+For other data types, Appearance must expose only compatible properties.
+
+### 4.5 Slice Display
+
+Controls how an object is represented in slice or sectional views when the object supports such presentation.
+
+Possible properties include:
+
+- Slice Visibility
+- Slice Opacity
+- Intersection Mode
+- Intersection Line Width
+- Intersection Color
+
+These properties concern the representation of an object in a slice context. They do not modify the underlying geometry or image data.
+
+Their persistence scope depends on whether the setting applies to the Scene or to an individual Viewport.
+
+### 4.6 Scalars
+
+Provides visualization controls for scalar attributes associated with supported data.
+
+Possible properties include:
+
+- Scalar Visibility
+- Active Scalar
+- Color Table
+- Scalar Range Mode
+- Displayed Range
+- Threshold
+
+Scalar attributes may be associated with points, cells, or other supported data structures.
+
+Potential applications include:
+
+- Surface distance maps.
+- Geometric displacement.
+- Deformation fields.
+- Bone thickness maps.
+- Simulation results.
+
+The scalar data belongs to the underlying object. Selection of the active scalar, color mapping, displayed range, and visualization settings belongs to the relevant presentation state.
+
+Threshold controls in this group must not be confused with image intensity thresholding or operations that modify source data. Any data-processing operation belongs to its corresponding application or module workflow.
+
+### 4.7 Clipping
+
+Provides access to clipping configurations when supported by the object's presentation capabilities.
+
+Possible controls include:
+
+- Clipping Enablement
+- Clip Reference
+- Cap Visibility
+- Cap Opacity
+- Outline Visibility
+- Keep Only Whole Cells
+- Clipping Operation, such as Union or Intersection
+
+Clipping may depend on external references, clipping objects, planes, or viewport-specific configurations.
+
+The editor may expose contextual controls, but the clipping subsystem owns clipping behavior, relationships, and processing. The editor must not implement clipping logic itself.
+
+### 4.8 Advanced
+
+Contains less frequently used or specialized properties that should not complicate the primary editing workflow.
+
+Examples include:
+
+- Advanced Lighting Parameters
+- Backface Rendering Options
+- Specialized Display Parameters
+- Additional renderer-specific controls
+
+Advanced properties remain subject to the same scope, ownership, validation, and capability rules as other properties.
+
+The Advanced group must not become a general-purpose container for unrelated settings.
+
+## 5. Object Manager and Scene Integration
+
+The Object Manager provides object discovery, hierarchy navigation, selection, and contextual information.
+
+It is not the authority for object identity, intrinsic data, or property persistence.
+
+The Object Properties Editor receives the current selection through application-level contracts and resolves the corresponding property definitions.
+
+Scene membership and scene-specific presentation state are obtained from the Scene subsystem. Intrinsic object properties are obtained from the Domain Object subsystem.
+
+The editor must remain independent of its Workspace location and must not assume that the selected object belongs exclusively to one Scene.
+
+## 6. Property Definitions and Composition
+
+Property definitions describe the properties available to the editor independently of their visual controls.
+
+A definition may contain:
+
+- `id`
+- `label`
+- `description`
+- `data_type`
+- `default`
+- `minimum`
+- `maximum`
+- `step`
+- `unit`
+- `precision`
+- `display_format`
+- `dependencies`
+- `visibility_conditions`
+- `validation_rules`
+- `object_types`
+- `required_capabilities`
+- `restrictions`
+- `persistence_scope`
+- `editable`
+- `editor_hint`
+
+Not every field is required for every property.
+
+Definitions must remain declarative and reusable. Editor components interpret the definitions and provide the appropriate interaction.
+
+Property composition must consider compatibility, dependencies, restrictions, and current application context.
+
+The editor must not infer support solely from the object's data type when a capability or explicit property definition is required.
+
+## 7. Property Editing and State Updates
+
+Property editing follows an application-mediated update flow:
+
+1. The editor reads the current property state.
+2. The user changes a property through its corresponding control.
+3. The editor submits the requested update through an application contract.
+4. The application validates and applies the change through the appropriate authority.
+5. The accepted state is reflected in the editor and affected presentation components.
+
+The editor must not assume that a requested update has been accepted.
+
+### Continuous Controls
+
+Sliders and other continuous controls may use transient preview updates during interaction.
+
+The final accepted value should be committed when the interaction ends, producing one logical undo operation.
+
+If the update is rejected, the editor must restore the last accepted state.
+
+Transient previews must not be confused with persistent domain changes.
+
+### Undo and Redo
+
+Property updates must integrate with the application's undo/redo mechanism.
+
+A logical user operation should produce a coherent undo entry, regardless of how many intermediate preview updates occurred.
+
+The responsible subsystem determines the operation's actual mutation and persistence semantics.
+
+## 8. Multi-Selection
+
+When multiple objects are selected, the editor exposes the intersection of properties supported by all selected objects.
+
+The editor must support:
+
+- Common property presentation.
+- Mixed-value indication.
+- Batch editing when supported.
+- Validation across all affected objects.
+- Atomic application of batch updates.
+
+Properties that are incompatible or unsupported for part of the selection must not be presented as universally editable.
+
+Material Assignment may be exposed for multi-selection when all selected objects support the operation. Mixed assignments must be represented explicitly.
+
+A batch update must be treated as one logical operation where supported by the application layer.
+
+## 9. Validation and Error Handling
+
+Property definitions may provide constraints for presentation and preliminary validation. However, application-level validation remains authoritative.
+
+The editor must handle:
+
+- Unsupported properties.
+- Invalid values.
+- Missing dependencies.
+- Capability changes.
+- Restrictions introduced by object state.
+- Rejected updates.
+- Unavailable presentation contexts.
+- Missing or unresolved references.
+
+When an update fails, the editor must preserve the last accepted state and provide an understandable indication of the failure.
+
+The editor must not silently discard unsupported or unresolved data.
+
+## 10. Property Persistence
+
+Persistence follows property ownership and scope.
+
+- Object properties persist through the Domain Object and Project persistence boundaries.
+- Scene properties persist as part of the corresponding Scene state.
+- Viewport properties persist according to the Viewport Presentation State contract.
+- Session properties remain transient unless explicitly promoted to a persistent scope.
+
+The Object Properties Editor does not own persistence and must not access Project Storage directly.
+
+Project lifecycle and persistence coordination remain responsibilities of the Project Management subsystem. The Project Repository remains the authoritative persistence abstraction.
+
+## 11. Relationship with Other Editors and Subsystems
+
+### Object Manager
+
+Provides selection, navigation, and object context. It does not own object properties.
+
+### Material Editor
+
+Manages Material Definitions and the Material Library. The Object Properties Editor manages Material Assignments.
+
+### Transform Editor
+
+Manages object transformations through its own editing workflow. Transform controls are not part of the Object Properties Editor.
+
+### Tomography Editor
+
+Provides imaging workflows such as reconstruction, processing, panoramic reconstruction, and export.
+
+Volume presentation controls such as Window/Level, Threshold, Lookup Table, and visibility may be exposed in the Object Properties Editor when appropriate. These controls must not modify source voxel data unless an explicit processing operation is invoked.
+
+### Scene and Viewport Systems
+
+Own scene organization and viewport-specific presentation state. The Object Properties Editor accesses their properties through application contracts.
+
+### Rendering System
+
+Consumes visual and presentation properties. It does not own Domain Objects, Material Definitions, or the editor's property model.
+
+### Specialized Modules
+
+Modules may contribute contextual property definitions or capabilities when appropriate. They remain responsible for their own clinical and operational workflows.
+
+## 12. Empty and Unsupported States
+
+The editor must provide clear states when:
+
+- No object is selected.
+- Multiple objects have no common editable properties.
+- The selected object does not support a property group.
+- A required capability is unavailable.
+- A presentation context is not active.
+- A referenced resource is missing.
+
+Unsupported groups should be hidden or explicitly indicated according to the interaction context. The editor must not display inactive controls without explaining their unavailability.
+
+## 13. Architectural Invariants
+
+1. The Object Properties Editor is an interface, not an authority over object data or persistence.
+2. Property ownership is determined by scope.
+3. Domain Objects own intrinsic data, intrinsic metadata, and Material Assignments.
+4. Scene owns scene membership and scene-specific organization and state.
+5. Viewport Presentation State owns viewport-specific presentation settings.
+6. Session state is transient unless explicitly persisted through an appropriate contract.
+7. Property availability is contextual and derived from Object Type, Capabilities, Restrictions, and application context.
+8. Restrictions take precedence over default availability and capabilities.
+9. Material Definitions belong to the Material System; assignments belong to Domain Objects.
+10. Tags are organizational metadata and do not determine material assignment, clinical classification, or capabilities.
+11. The editor must not duplicate specialized workflows or renderer responsibilities.
+12. Application-level validation and accepted state are authoritative.
+13. Persistence is coordinated through the Project persistence boundary, not by the editor.
+14. Multi-selection updates must preserve compatibility and consistency.
+
+## 14. Extensibility
+
+The architecture must allow new object types, capabilities, property definitions, and presentation contexts without requiring structural changes to the editor.
+
+Future extensions may include:
+
+- Additional geometry and imaging properties.
+- Advanced scalar visualization.
+- Specialized rendering controls.
+- Clipping workflows and related presentation features.
+- Additional object-level and scene-level properties.
+- Contextual properties contributed by specialized modules.
+
+Regional properties, deformation constraints, and element-level material assignments are separate architectural concerns. Their future introduction must not be assumed by the initial Object Properties Editor implementation.
+
+New property groups must follow the same principles of explicit ownership, declarative composition, application-mediated updates, validation, and scope-aware persistence.
