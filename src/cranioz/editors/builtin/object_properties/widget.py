@@ -1,0 +1,382 @@
+"""Qt widget for the Object Properties Editor."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QColorDialog,
+    QDoubleSpinBox,
+    QFormLayout,
+    QGroupBox,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QScrollArea,
+    QSlider,
+    QVBoxLayout,
+    QWidget,
+)
+
+from cranioz.editors.builtin.object_properties.model import (
+    MIXED_VALUE,
+    PropertyDefinition,
+    PropertyGroup,
+    PropertyValue,
+)
+
+_SLIDER_STEPS = 100
+
+
+class ObjectPropertiesWidget(QWidget):
+    """Contextual property inspector widget.
+
+    Renders resolved ``PropertyGroup`` entries using declarative
+    ``PropertyDefinition`` metadata. Emits ``property_change_requested``
+    when the user commits a change.
+    """
+
+    property_change_requested = Signal(str, object)
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("object_properties.root")
+
+        root_layout = QVBoxLayout(self)
+        root_layout.setContentsMargins(0, 0, 0, 0)
+        root_layout.setSpacing(0)
+
+        self._empty_label = QLabel("No object selected.", self)
+        self._empty_label.setObjectName("object_properties.empty")
+        self._empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        root_layout.addWidget(self._empty_label)
+
+        self._scroll = QScrollArea(self)
+        self._scroll.setObjectName("object_properties.scroll")
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+
+        self._container = QWidget(self._scroll)
+        self._container_layout = QVBoxLayout(self._container)
+        self._container_layout.setContentsMargins(8, 8, 8, 8)
+        self._container_layout.setSpacing(8)
+        self._container_layout.addStretch(1)
+
+        self._scroll.setWidget(self._container)
+        root_layout.addWidget(self._scroll)
+
+        self._error_label = QLabel(self)
+        self._error_label.setObjectName("object_properties.error")
+        self._error_label.setWordWrap(True)
+        self._error_label.hide()
+        root_layout.addWidget(self._error_label)
+
+        self._updating = False
+        self.set_groups(())
+
+    # ----- Public API -----------------------------------------------
+
+    def set_groups(self, groups: Sequence[PropertyGroup]) -> None:
+        """Render the provided property groups, or show the empty state."""
+        self._clear_groups()
+        self.clear_error()
+
+        if not groups:
+            self._scroll.hide()
+            self._empty_label.show()
+            return
+
+        self._empty_label.hide()
+        self._scroll.show()
+
+        self._updating = True
+        try:
+            # Insert groups before the trailing stretch.
+            for index, group in enumerate(groups):
+                group_box = self._build_group_box(group)
+                self._container_layout.insertWidget(index, group_box)
+        finally:
+            self._updating = False
+
+    def show_error(self, message: str) -> None:
+        """Display a non-modal error banner at the bottom of the inspector."""
+        self._error_label.setText(message)
+        self._error_label.show()
+
+    def clear_error(self) -> None:
+        """Hide the error banner."""
+        self._error_label.clear()
+        self._error_label.hide()
+
+    # ----- Internal rendering ---------------------------------------
+
+    def _clear_groups(self) -> None:
+        while self._container_layout.count() > 1:
+            item = self._container_layout.takeAt(0)
+            widget = item.widget() if item is not None else None
+            if widget is not None:
+                widget.setParent(None)
+                widget.deleteLater()
+
+    def _build_group_box(self, group: PropertyGroup) -> QGroupBox:
+        box = QGroupBox(group.label, self._container)
+        box.setObjectName(f"object_properties.group.{group.id}")
+
+        if not group.available:
+            layout = QVBoxLayout(box)
+            reason = QLabel(group.reason or "Unavailable in current context.", box)
+            reason.setObjectName(f"object_properties.group.{group.id}.reason")
+            reason.setWordWrap(True)
+            reason.setEnabled(False)
+            layout.addWidget(reason)
+            return box
+
+        form = QFormLayout(box)
+        form.setContentsMargins(8, 8, 8, 8)
+        form.setSpacing(6)
+
+        for definition in group.definitions:
+            prop_value = group.value_for(definition.id)
+            control = self._build_control(definition, prop_value, box)
+            label_text = f"{definition.label}:"
+            form.addRow(label_text, control)
+
+        return box
+
+    def _build_control(
+        self,
+        definition: PropertyDefinition,
+        prop_value: PropertyValue | None,
+        parent: QWidget,
+    ) -> QWidget:
+        value = prop_value.value if prop_value is not None else definition.default
+        is_mixed = value is MIXED_VALUE
+        availability = prop_value.availability if prop_value is not None else "editable"
+        editable = definition.editable and availability == "editable"
+
+        if not editable:
+            text = "Mixed" if is_mixed else self._format_read_only(value, definition)
+            label = QLabel(text, parent)
+            label.setObjectName(f"object_properties.value.{definition.id}")
+            label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            if prop_value is not None and prop_value.reason:
+                label.setToolTip(prop_value.reason)
+            return label
+
+        if definition.data_type == "Boolean":
+            return self._build_bool_control(definition, value, is_mixed, parent)
+        if definition.data_type == "Float":
+            return self._build_float_control(definition, value, is_mixed, parent)
+        if definition.data_type == "Color":
+            return self._build_color_control(definition, value, is_mixed, parent)
+        if definition.data_type == "StringList":
+            return self._build_tags_control(definition, value, is_mixed, parent)
+        return self._build_string_control(definition, value, is_mixed, parent)
+
+    def _build_bool_control(
+        self,
+        definition: PropertyDefinition,
+        value: object,
+        is_mixed: bool,
+        parent: QWidget,
+    ) -> QCheckBox:
+        checkbox = QCheckBox(parent)
+        checkbox.setObjectName(f"object_properties.field.{definition.id}")
+        if is_mixed:
+            checkbox.setTristate(True)
+            checkbox.setCheckState(Qt.CheckState.PartiallyChecked)
+        else:
+            checkbox.setChecked(bool(value))
+
+        def _on_toggled(checked: bool) -> None:
+            if self._updating:
+                return
+            checkbox.setTristate(False)
+            self.property_change_requested.emit(definition.id, checked)
+
+        checkbox.clicked.connect(_on_toggled)
+        return checkbox
+
+    def _build_float_control(
+        self,
+        definition: PropertyDefinition,
+        value: object,
+        is_mixed: bool,
+        parent: QWidget,
+    ) -> QWidget:
+        wrapper = QWidget(parent)
+        layout = QHBoxLayout(wrapper)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+
+        minimum = float(definition.minimum) if definition.minimum is not None else 0.0
+        maximum = float(definition.maximum) if definition.maximum is not None else 1.0
+        step = float(definition.step) if definition.step is not None else 0.01
+        precision = definition.precision if definition.precision is not None else 2
+
+        slider = QSlider(Qt.Orientation.Horizontal, wrapper)
+        slider.setObjectName(f"object_properties.slider.{definition.id}")
+        slider.setRange(0, _SLIDER_STEPS)
+
+        spin = QDoubleSpinBox(wrapper)
+        spin.setObjectName(f"object_properties.field.{definition.id}")
+        spin.setRange(minimum, maximum)
+        spin.setSingleStep(step)
+        spin.setDecimals(precision)
+
+        if is_mixed:
+            spin.setSpecialValueText("Mixed")
+            spin.setValue(minimum)
+            slider.setValue(0)
+        else:
+            numeric = float(value) if isinstance(value, (int, float)) else minimum
+            spin.setValue(numeric)
+            ratio = (numeric - minimum) / (maximum - minimum) if maximum > minimum else 0.0
+            slider.setValue(round(max(0.0, min(1.0, ratio)) * _SLIDER_STEPS))
+
+        def _slider_to_float(raw: int) -> float:
+            ratio = raw / _SLIDER_STEPS
+            return round(minimum + ratio * (maximum - minimum), precision)
+
+        def _on_slider_moved(raw: int) -> None:
+            if self._updating:
+                return
+            spin.blockSignals(True)
+            spin.setSpecialValueText("")
+            spin.setValue(_slider_to_float(raw))
+            spin.blockSignals(False)
+
+        def _on_slider_released() -> None:
+            if self._updating:
+                return
+            self.property_change_requested.emit(definition.id, spin.value())
+
+        def _on_spin_finished() -> None:
+            if self._updating:
+                return
+            numeric = spin.value()
+            ratio = (numeric - minimum) / (maximum - minimum) if maximum > minimum else 0.0
+            slider.blockSignals(True)
+            slider.setValue(round(max(0.0, min(1.0, ratio)) * _SLIDER_STEPS))
+            slider.blockSignals(False)
+            self.property_change_requested.emit(definition.id, numeric)
+
+        slider.valueChanged.connect(_on_slider_moved)
+        slider.sliderReleased.connect(_on_slider_released)
+        spin.editingFinished.connect(_on_spin_finished)
+
+        layout.addWidget(slider, stretch=1)
+        layout.addWidget(spin)
+        return wrapper
+
+    def _build_color_control(
+        self,
+        definition: PropertyDefinition,
+        value: object,
+        is_mixed: bool,
+        parent: QWidget,
+    ) -> QWidget:
+        wrapper = QWidget(parent)
+        layout = QHBoxLayout(wrapper)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+
+        color_str = value if isinstance(value, str) else None
+        if is_mixed:
+            button_text = "Mixed"
+        elif color_str:
+            button_text = color_str
+        else:
+            button_text = "Default"
+
+        pick_btn = QPushButton(button_text, wrapper)
+        pick_btn.setObjectName(f"object_properties.field.{definition.id}")
+        if color_str and not is_mixed:
+            pick_btn.setStyleSheet(f"border-left: 12px solid {color_str};")
+
+        clear_btn = QPushButton("Reset", wrapper)
+        clear_btn.setObjectName(f"object_properties.clear.{definition.id}")
+        clear_btn.setEnabled(bool(color_str) or is_mixed)
+
+        def _on_pick() -> None:
+            if self._updating:
+                return
+            initial = QColor(color_str) if color_str else QColor("#ffffff")
+            chosen = QColorDialog.getColor(initial, self, f"Select {definition.label}")
+            if chosen.isValid():
+                self.property_change_requested.emit(definition.id, chosen.name())
+
+        def _on_clear() -> None:
+            if self._updating:
+                return
+            self.property_change_requested.emit(definition.id, None)
+
+        pick_btn.clicked.connect(_on_pick)
+        clear_btn.clicked.connect(_on_clear)
+
+        layout.addWidget(pick_btn, stretch=1)
+        layout.addWidget(clear_btn)
+        return wrapper
+
+    def _build_tags_control(
+        self,
+        definition: PropertyDefinition,
+        value: object,
+        is_mixed: bool,
+        parent: QWidget,
+    ) -> QLineEdit:
+        line = QLineEdit(parent)
+        line.setObjectName(f"object_properties.field.{definition.id}")
+        if is_mixed:
+            line.setPlaceholderText("Mixed")
+        elif isinstance(value, (list, tuple)):
+            line.setText(", ".join(str(tag) for tag in value))
+
+        def _on_finished() -> None:
+            if self._updating:
+                return
+            raw = line.text()
+            if is_mixed and not raw.strip():
+                return
+            parsed = tuple(part.strip() for part in raw.split(",") if part.strip())
+            self.property_change_requested.emit(definition.id, parsed)
+
+        line.editingFinished.connect(_on_finished)
+        return line
+
+    def _build_string_control(
+        self,
+        definition: PropertyDefinition,
+        value: object,
+        is_mixed: bool,
+        parent: QWidget,
+    ) -> QLineEdit:
+        line = QLineEdit(parent)
+        line.setObjectName(f"object_properties.field.{definition.id}")
+        if is_mixed:
+            line.setPlaceholderText("Mixed")
+        elif value is not None:
+            line.setText(str(value))
+
+        def _on_finished() -> None:
+            if self._updating:
+                return
+            text = line.text().strip()
+            if not text:
+                return
+            self.property_change_requested.emit(definition.id, text)
+
+        line.editingFinished.connect(_on_finished)
+        return line
+
+    @staticmethod
+    def _format_read_only(value: object, definition: PropertyDefinition) -> str:
+        if value is None:
+            return "—"
+        if definition.unit:
+            return f"{value} {definition.unit}"
+        return str(value)

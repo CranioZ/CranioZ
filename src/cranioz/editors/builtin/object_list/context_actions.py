@@ -54,6 +54,7 @@ class ObjectActionController:
         selected_object_id: Callable[[], str | None],
         read_selected_flag: Callable[[int, int], bool | None],
         refresh: Callable[[], None],
+        on_mutated: Callable[[], None] | None = None,
     ) -> None:
         self._parent = parent
         self._command_dispatcher = command_dispatcher
@@ -62,6 +63,7 @@ class ObjectActionController:
         self._selected_object_id = selected_object_id
         self._read_selected_flag = read_selected_flag
         self._refresh = refresh
+        self._on_mutated = on_mutated
 
     def context_action_state(self, action: ObjectContextAction) -> MenuActionState:
         return MenuActionState(
@@ -117,7 +119,7 @@ class ObjectActionController:
             object_id,
         )
         try:
-            self._dispatch_object_action(dispatcher, store, action, object_id)
+            mutated = self._dispatch_object_action(dispatcher, store, action, object_id)
         except Exception as exc:
             QMessageBox.critical(
                 self._parent,
@@ -129,6 +131,8 @@ class ObjectActionController:
             )
             return
         self._refresh()
+        if mutated and self._on_mutated is not None:
+            self._on_mutated()
 
     def _dispatch_object_action(
         self,
@@ -136,9 +140,10 @@ class ObjectActionController:
         store: DomainObjectStore,
         action: ObjectContextAction,
         object_id: str,
-    ) -> None:
+    ) -> bool:
         record = store.get_record(object_id)
         action_id = action.action_id
+        mutated = False
         if action_id == "object_list.object.rename":
             new_name, ok = QInputDialog.getText(
                 self._parent,
@@ -146,15 +151,15 @@ class ObjectActionController:
                 self._tr("object_list.menu.rename_new_name", "New name:"),
                 text=record.display_name,
             )
-            if not ok or not new_name.strip():
-                return
-            dispatcher.dispatch(
-                RenameObjectCommand(
-                    object_id=object_id,
-                    old_display_name=record.display_name,
-                    new_display_name=new_name.strip(),
+            if ok and new_name.strip():
+                dispatcher.dispatch(
+                    RenameObjectCommand(
+                        object_id=object_id,
+                        old_display_name=record.display_name,
+                        new_display_name=new_name.strip(),
+                    )
                 )
-            )
+                mutated = True
         elif action_id == "object_list.object.toggle_visibility":
             dispatcher.dispatch(
                 SetObjectVisibilityCommand(
@@ -163,6 +168,7 @@ class ObjectActionController:
                     new_visible=not record.visible,
                 )
             )
+            mutated = True
         elif action_id == "object_list.object.toggle_lock":
             dispatcher.dispatch(
                 SetObjectLockCommand(
@@ -171,8 +177,10 @@ class ObjectActionController:
                     new_locked=not record.manipulation_locked,
                 )
             )
+            mutated = True
         elif action_id == "object_list.object.delete":
             dispatcher.dispatch(DeleteObjectCommand(object_id=object_id))
+            mutated = True
         elif action_id == "object_list.object.duplicate":
             default_name = (
                 f"{record.display_name} (copy)"
@@ -185,15 +193,15 @@ class ObjectActionController:
                 self._tr("object_list.menu.duplicate_new_name", "New name:"),
                 text=default_name,
             )
-            if not ok or not new_name.strip():
-                return
-            dispatcher.dispatch(
-                DuplicateObjectCommand(
-                    source_object_id=object_id,
-                    new_object_id=str(uuid.uuid4()),
-                    new_display_name=new_name.strip(),
+            if ok and new_name.strip():
+                dispatcher.dispatch(
+                    DuplicateObjectCommand(
+                        source_object_id=object_id,
+                        new_object_id=str(uuid.uuid4()),
+                        new_display_name=new_name.strip(),
+                    )
                 )
-            )
+                mutated = True
         else:
             QMessageBox.information(
                 self._parent,
@@ -203,3 +211,4 @@ class ObjectActionController:
                     "This action is not available yet.",
                 ),
             )
+        return mutated

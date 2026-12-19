@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 from typing import TYPE_CHECKING
 
@@ -38,6 +39,7 @@ class Viewport3DEditor(Editor):
         self._viewport = Viewport3DView(view_id=VIEWPORT_3D_VIEW_ID)
         self._context: EditorContext | None = None
         self._volume_object_id: str | None = None
+        self._volume_transform: Transform | None = None
         self._mesh_object_ids: tuple[str, ...] = ()
         self._volume: Volume | None = None
         self._meshes: tuple[Mesh, ...] = ()
@@ -45,11 +47,13 @@ class Viewport3DEditor(Editor):
         self._mesh_property_opacities: dict[str, float] = {}
         self._mesh_property_transforms: dict[str, Transform] = {}
         self._selected_mesh_id: str | None = None
+        self._selection_connected = False
 
     # ----- Lifecycle -------------------------------------------------
 
     def initialize(self, context: EditorContext) -> None:
         self._context = context
+        self._connect_selection()
 
     def activate(self) -> None:
         self.refresh_scene()
@@ -99,6 +103,7 @@ class Viewport3DEditor(Editor):
                 self._viewport.clear_volume()
                 self._volume = None
                 self._volume_object_id = None
+                self._volume_transform = None
             return
 
         object_id, volume = resolved
@@ -110,12 +115,17 @@ class Viewport3DEditor(Editor):
                 self._viewport.clear_volume()
                 self._volume = None
                 self._volume_object_id = None
+                self._volume_transform = None
             return
 
         # Slice 4B.4.4: honor Scene world transform for the Volume.
         world_transform = scene_query.get_world_transform(object_id)
 
-        if object_id == self._volume_object_id and volume is self._volume:
+        if (
+            object_id == self._volume_object_id
+            and volume is self._volume
+            and world_transform == self._volume_transform
+        ):
             return
         try:
             self._viewport.set_volume(volume, transform=world_transform)
@@ -127,6 +137,7 @@ class Viewport3DEditor(Editor):
             return
         self._volume_object_id = object_id
         self._volume = volume
+        self._volume_transform = world_transform
 
     def _sync_mesh(
         self,
@@ -234,12 +245,42 @@ class Viewport3DEditor(Editor):
                 resolved.append((object_id, candidate))
         return tuple(resolved)
 
+    # ----- Selection sync -------------------------------------------
+
+    def _connect_selection(self) -> None:
+        if self._selection_connected or self._context is None:
+            return
+        selection = self._context.selection_service
+        signal = getattr(selection, "selection_changed", None)
+        if signal is not None and hasattr(signal, "connect"):
+            signal.connect(self._on_selection_changed)
+            self._selection_connected = True
+
+    def _disconnect_selection(self) -> None:
+        if not self._selection_connected or self._context is None:
+            return
+        selection = self._context.selection_service
+        signal = getattr(selection, "selection_changed", None)
+        if signal is not None and hasattr(signal, "disconnect"):
+            with contextlib.suppress(TypeError, RuntimeError):
+                signal.disconnect(self._on_selection_changed)
+        self._selection_connected = False
+
+    def _on_selection_changed(self, _object_id: object) -> None:
+        self.refresh_scene()
+
     # ----- Lifecycle (dispose) --------------------------------------
 
     def dispose(self) -> None:
+        self._disconnect_selection()
         super().dispose()
         self._context = None
         self._volume_object_id = None
+        self._volume_transform = None
         self._mesh_object_ids = ()
         self._volume = None
         self._meshes = ()
+        self._mesh_property_colors = {}
+        self._mesh_property_opacities = {}
+        self._mesh_property_transforms = {}
+        self._selected_mesh_id = None

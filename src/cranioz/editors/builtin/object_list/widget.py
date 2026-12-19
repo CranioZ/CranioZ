@@ -74,6 +74,7 @@ class ObjectListWidget(QWidget):
 
     import_requested = Signal()
     object_activated = Signal(str)
+    object_mutated = Signal()
     selection_changed = Signal(object)
 
     def __init__(
@@ -120,6 +121,7 @@ class ObjectListWidget(QWidget):
             selected_object_id=self.selected_object_id,
             read_selected_flag=self._selected_property_flag,
             refresh=self.refresh,
+            on_mutated=self.object_mutated.emit,
         )
         self._renderer: ObjectTreeRenderer | None = None
 
@@ -506,9 +508,7 @@ class ObjectListWidget(QWidget):
         self._filter.setObjectName("object_list.filter")
         self._filter.setClearButtonEnabled(True)
         self._filter.setFixedHeight(28)
-        self._filter.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
-        )
+        self._filter.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         placeholder = self._tr("object_list.search.placeholder", "Filter objects")
         self._filter.setPlaceholderText(placeholder)
         self._filter.setAccessibleName(
@@ -534,9 +534,7 @@ class ObjectListWidget(QWidget):
         self._tag_filter_button.setAccessibleName(
             self._tr("object_list.tag_filter.accessible_name", "Filter objects by tag")
         )
-        self._tag_filter_button.setToolTip(
-            self._tr("object_list.tag_filter.label", "Tags")
-        )
+        self._tag_filter_button.setToolTip(self._tr("object_list.tag_filter.label", "Tags"))
         self._update_tag_filter_button_text()
         layout.addWidget(self._tag_filter_button)
 

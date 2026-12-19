@@ -21,7 +21,7 @@ import contextlib
 import logging
 from dataclasses import dataclass
 
-from cranioz.application.commands.base import CommandResult
+from cranioz.application.commands.base import CommandDispatchError, CommandResult
 from cranioz.application.scene.commands.scene_commands import (
     AddObjectToSceneCommand,
     AddRelationshipCommand,
@@ -33,7 +33,10 @@ from cranioz.application.scene.commands.scene_commands import (
     RemoveObjectFromSceneCommand,
     RenameObjectCommand,
     RestoreObjectCommand,
+    SetObjectColorCommand,
     SetObjectLockCommand,
+    SetObjectOpacityCommand,
+    SetObjectTagsCommand,
     SetObjectVisibilityCommand,
     SetParentCommand,
     TransformObjectCommand,
@@ -125,12 +128,32 @@ class TransformObjectHandler:
     def __init__(self, scene: Scene) -> None:
         self._scene = scene
 
-    def handle(self, command: TransformObjectCommand) -> None:
+    def handle(self, command: TransformObjectCommand) -> CommandResult:
+        # Optimistic concurrency: reject if the current transform no
+        # longer matches the expected base state (transform_editor.md §9.2).
+        current = self._scene.get_transform(command.object_id)
+        if current != command.expected_transform:
+            raise CommandDispatchError(
+                f"Transform conflict for object {command.object_id}: "
+                "the base state has changed since the operation was prepared.",
+                command_id=command.command_id,
+                command_type=command.__class__.__name__,
+            )
+
+        previous = self._scene.get_transform(command.object_id)
         self._scene.set_transform(command.object_id, command.transform)
         _logger.info(
             "Scene object transformed: scene_id=%s object_id=%s",
             self._scene.scene_id,
             command.object_id,
+        )
+        return CommandResult(
+            compensating=TransformObjectCommand(
+                scene_id=command.scene_id,
+                object_id=command.object_id,
+                transform=previous,
+                expected_transform=command.transform,
+            )
         )
 
 
@@ -248,6 +271,75 @@ class SetObjectLockHandler:
                 object_id=command.object_id,
                 old_locked=command.new_locked,
                 new_locked=record.manipulation_locked,
+            )
+        )
+
+
+class SetObjectOpacityHandler:
+    """Change the presentation opacity of a stored object."""
+
+    def __init__(self, store: DomainObjectStore) -> None:
+        self._store = store
+
+    def handle(self, command: SetObjectOpacityCommand) -> CommandResult:
+        record = self._store.get_record(command.object_id)
+        self._store.update_record(command.object_id, opacity=command.new_opacity)
+        _logger.info(
+            "Object opacity changed: object_id=%s opacity=%s",
+            command.object_id,
+            command.new_opacity,
+        )
+        return CommandResult(
+            compensating=SetObjectOpacityCommand(
+                object_id=command.object_id,
+                old_opacity=command.new_opacity,
+                new_opacity=record.opacity,
+            )
+        )
+
+
+class SetObjectColorHandler:
+    """Change the display color override of a stored object."""
+
+    def __init__(self, store: DomainObjectStore) -> None:
+        self._store = store
+
+    def handle(self, command: SetObjectColorCommand) -> CommandResult:
+        record = self._store.get_record(command.object_id)
+        self._store.update_record(command.object_id, color=command.new_color)
+        _logger.info(
+            "Object color changed: object_id=%s color=%s",
+            command.object_id,
+            command.new_color,
+        )
+        return CommandResult(
+            compensating=SetObjectColorCommand(
+                object_id=command.object_id,
+                old_color=command.new_color,
+                new_color=record.color,
+            )
+        )
+
+
+class SetObjectTagsHandler:
+    """Change the organizational tags of a stored object."""
+
+    def __init__(self, store: DomainObjectStore) -> None:
+        self._store = store
+
+    def handle(self, command: SetObjectTagsCommand) -> CommandResult:
+        record = self._store.get_record(command.object_id)
+        self._store.update_record(command.object_id, tags=command.new_tags)
+        _logger.info(
+            "Object tags changed: object_id=%s tags=%s",
+            command.object_id,
+            command.new_tags,
+        )
+        return CommandResult(
+            compensating=SetObjectTagsCommand(
+                object_id=command.object_id,
+                old_tags=command.new_tags,
+                new_tags=record.tags,
             )
         )
 

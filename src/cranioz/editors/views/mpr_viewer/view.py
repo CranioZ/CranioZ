@@ -182,6 +182,16 @@ class MPRView(View):
 
         self._render_slice()
 
+    def clear_volume(self) -> None:
+        """Remove the currently attached volume and clear the rendered slice."""
+        self._volume = None
+        self._volume_set = False
+        self._slice_index = 0
+        self._max_slice = 0
+        self._update_slider_range()
+        if self._image_label is not None:
+            self._image_label.clear()
+
     def set_meshes(
         self,
         meshes: tuple[Mesh, ...],
