@@ -3,9 +3,9 @@
 **Document type:** Active execution handoff
 **Status:** Active
 **Active phase:** Phase 4B - Import & Visualization UI
-**Current task:** Slice 4B.4.8 - Object Properties Editor (pending)
-**Next task:** Slice 4B.4.9 - Tools infrastructure (pending)
-**Last updated:** 2026-12-17
+**Current task:** Slice 4B.4.9 - Material Editor (pending)
+**Next task:** Slice 4B.4.10 - Tools infrastructure (pending)
+**Last updated:** 2026-12-19
 
 ## 1. Responsibility
 
@@ -245,6 +245,44 @@ respective ADRs and architecture documents.
   - Visual debug script:
     `scripts/debug/editors/tomography/visual_debug_view_layouts.py` with
     terminal prints of the layout tree after each switch.
+- **Slice 4B.4.8 is closed (2026-12-19).** Delivered and validated:
+  - Reversible property mutation commands and handlers:
+    `SetObjectOpacityCommand`/`Handler`, `SetObjectColorCommand`/`Handler`,
+    and `SetObjectTagsCommand`/`Handler` in
+    `application/scene/commands/scene_commands.py` and
+    `application/scene/handlers/scene_handlers.py`, registered and
+    unregistered in `MainWindow`.
+  - Builtin `editors/builtin/object_properties/` package:
+    `model.py` (`MIXED_VALUE`, `PropertyDefinition`, `PropertyValue`,
+    `PropertyGroup`, `format_classification`), `composer.py`
+    (`PropertyComposer` with Information, Visibility, Appearance, and
+    unavailable Material groups; multi-selection `MIXED_VALUE` reporting),
+    `widget.py` (`ObjectPropertiesWidget`), and `editor.py`
+    (`ObjectPropertiesEditor(Editor)` connected to `selection_service` and
+    dispatching mutations via `CommandDispatcher.dispatch()`).
+  - Registered `OBJECT_PROPERTIES_EDITOR_ID` (`"editor.object_properties"`,
+    compatible with `Placement.RIGHT`) in `editor_metadata.py`,
+    `MainWindow`, and `__main__.py`.
+  - Unit tests: `test_object_property_handlers.py` and
+    `test_object_properties_editor.py` (25 passed together with
+    `test_object_mutation_handlers.py`). Ruff check and mypy clean on all
+    changed files.
+  - **Object List & View live-sync wiring (2026-12-19):**
+    - `ObjectListEditor.content_widget()` now passes
+      `selection_service=context.selection_service` to `ObjectListWidget`.
+    - `ObjectActionController` returns `bool` (`mutated`) and invokes
+      `on_mutated` -> `ObjectListWidget.object_mutated` ->
+      `ObjectListEditor.scene_changed`; `ObjectPropertiesEditor` also emits
+      `scene_changed` on applied updates. `Workspace` connects
+      `scene_changed` to `refresh_scene_editors`.
+    - `Viewport3DEditor` and `TomographyEditor` now subscribe to
+      `selection_service.selection_changed`, invalidate volume cache on
+      `world_transform` changes, and clear cached mesh/selection state in
+      `dispose()`.
+    - Added `MPRView.clear_volume()` and `TomographyEditor._clear_volume_views()`
+      so hiding or removing a Volume clears all MPR and 3D Views.
+  - Note: wiring `ObjectPropertiesEditor` into `area.right` in
+    `workspace_spec.py` is deferred to the next block.
 - **Current full-suite baseline (2026-12-13, after 4B.4.2):**
     2605 passed, 2 skipped, 4 failed, 34 warnings.
     `ruff check .` reports 3 pre-existing errors in
@@ -276,10 +314,10 @@ respective ADRs and architecture documents.
 | 15 | 4B.4.6 `TaskProgressSurface` overlay in the Object Manager | **Done 2026-12-16** | `ObjectListEditor` shows the `TaskProgressSurface` as an in-place overlay over the `ObjectListWidget` (reparented, resized to cover it, raised on content resize) instead of a floating top-level window; targeted test added |
 | 16 | 4B.4.7 close-out documentation and baseline | **Done 2026-12-16** | 4B.4 series slices marked complete; baseline and validation evidence recorded |
 | 17 | 4B.5 Viewer layouts (1×1, 2×2, 2 vertical, 2 horizontal, 1×3, 3×1, 3×3, panoramic, ATM) | **Done 2026-12-16** | `TomographyEditor.set_view_layout()` + convenience methods; unit tests pass; visual debug script delivered |
-| 18 | 4B.4.8 Object Properties Editor | Pending | Contextual inspection/editing of object properties per `docs/architecture/editors/object_properties/object_properties.md`: property groups (Information, Visibility, Material, Appearance, Slice Display, Scalars, Clipping, Advanced); composition Object Type + Capabilities + Restrictions; multi-selection batch editing with mixed-value indication; scope-aware persistence (Object / Scene / Viewport / Session); Command → Application Service → Scene flow; depends on 4B.4.1, 4B.4.3 |
+| 18 | 4B.4.8 Object Properties Editor | **Done 2026-12-19** | Reversible opacity/color/tags commands + handlers; `PropertyComposer`, `ObjectPropertiesWidget`, `ObjectPropertiesEditor(Editor)` via `CommandDispatcher.dispatch()`; `MIXED_VALUE` multi-selection; registered as `editor.object_properties` (`Placement.RIGHT`); 25 focused tests, ruff, mypy pass (`area.right` default wiring deferred) |
 | 19 | 4B.4.9 Material Editor | Pending | Create, inspect, modify, organize, import, and export Material Definitions per `docs/architecture/editors/material/material_editor.md`: Application Material Catalog (built-in, immutable) and Project Material Library; Material Assignment management via Object Properties Editor; persistence through Project Repository; referential integrity on deletion; undo/redo per definition; depends on 4B.4.1, 4B.4.3 |
-| 20 | 4B.4.10 Tools infrastructure | Pending | `ToolContext` sub-contexts (`selection`, `scene`), `ToolManager`, `ActionTool`/`InteractiveTool` protocols, `Toolbar` dispatch via `CommandDispatcher`, `Tool → Command → CommandBus` integration per `docs/architecture/editors/tools_properties/tools_properties.md`; depends on 4B.4.4 |
-| 21 | 4B.4.11 Tools basic (`Select`, `Move`, `Rotate`) | Pending | `Select`, `Move` (translation), `Rotate` as `InteractiveTool`/`ActionTool`; `ToolSession` lifecycle; `ToolSettings` vs `Command Parameters` separation; depends on 4B.4.10 |
+| 20 | 4B.4.10 Tools infrastructure | Pending | `ToolContext` sub-contexts (`selection`, `scene`), `ToolManager`, `ActionTool`/`InteractiveTool` protocols, `Toolbar` dispatch via `CommandDispatcher`, `Tool → Command → CommandBus` integration per `docs/architecture/editors/tools_properties/tools_properties.md`; Spatial Interaction Framework foundation (Input Adapter, Interaction Event, Target Resolver, Manipulator Registry/Resolver, Handles, Pivot/Coordinate Space, Interaction Session) per `docs/architecture/gizmos/spatial_interaction_framework.md`; depends on 4B.4.4 |
+| 21 | 4B.4.11 Tools basic (`Select`, `Move`, `Rotate`) | Pending | `Select`, `Move` (translation), `Rotate` as `InteractiveTool`/`ActionTool`; `ToolSession` lifecycle; `ToolSettings` vs `Command Parameters` separation; Generic Manipulators (Translation, Rotation, Scale, Combined Transform) per framework §6.1; view-aware handle availability per framework §8; depends on 4B.4.10 |
 | 22 | 4B.4.12 Tool Properties Editor | Pending | Editor for configuring properties of the active eligible `InteractiveTool`; declarative property specification; `applyMode` (`immediate` / `nextInteraction`); configuration precedence `Project Override > User Preference > Tool Default`; not part of Command History; depends on 4B.4.11 |
 
 ### 3.1 Provisional decisions in force
@@ -363,6 +401,28 @@ respective ADRs and architecture documents.
   (QObject) structurally satisfies `SelectionServicePort`. `TomographyEditor`
   and `Viewport3DEditor` read from the service with a legacy fallback to
   the most-recently/first Volume when no selection exists.
+
+**Recorded during Spatial Interaction Framework evaluation (still in force):**
+
+- **Framework adoption is incremental:** The Spatial Interaction Framework
+  (`docs/architecture/gizmos/spatial_interaction_framework.md`, Proposed v3.0)
+  is not a standalone phase. It is delivered across slices 4B.4.10 (foundation:
+  input abstraction, target resolution, manipulator registry/resolver),
+  4B.4.11 (generic manipulators and view-aware handle availability), and Phase 6
+  (specialized manipulators and Anatomical Mode).
+- **Framework invariants are mandatory:** Framework core is independent of
+  VTK/Qt (rendering isolated behind adapters); selection and target resolution
+  precede manipulator resolution; multi-target operations use Global Mode +
+  Global Manipulator; Selected Mode and Effective Mode are distinct; manipulator
+  resolution is deterministic and registration-order independent; preview state
+  remains distinct from committed state; invalidated sessions are cancelled
+  explicitly (see framework §21).
+- **Target resolution consumes `SelectionService`:** The `TargetResolver` in
+  slice 4B.4.10 uses `SelectionService` (per-workspace, UI/Workspace-owned)
+  as its input for selected entities, per framework §4.
+- **Anatomical Mode specialized manipulators belong to Phase 6:** Mandibular,
+  Dental, Implant, Landmark, and Surgical Segment manipulators are designed
+  alongside Phase 6B/6C/6D clinical requirements, not in Phase 4B.
 
 ### 3.2 Full validation
 
@@ -495,6 +555,8 @@ Phase-level deferrals and their destinations are maintained only in
     docs/architecture/editors/material/material_editor.md (Material Editor spec)
 
     docs/architecture/editors/tools_properties/tools_properties.md (Tool Properties Editor spec)
+
+    docs/architecture/gizmos/spatial_interaction_framework.md (Spatial Interaction Framework architectural specification)
 
     ADR-0007 (Commands and Transactions)
 

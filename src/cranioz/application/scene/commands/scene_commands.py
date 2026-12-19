@@ -51,9 +51,24 @@ class SetParentCommand(Command):
 
 @dataclass(frozen=True, kw_only=True)
 class TransformObjectCommand(Command):
+    """Transforms an object in the Scene.
+
+    Carries ``expected_transform`` for optimistic concurrency: if the
+    current transform no longer matches the expected base state, the
+    Command must be rejected as a conflict rather than silently
+    overwriting an external change (transform_editor.md §9.2).
+    """
+
     scene_id: str
     object_id: str
     transform: Transform
+    expected_transform: Transform = field(default_factory=Transform.identity)
+
+    def __post_init__(self) -> None:
+        if not self.scene_id:
+            raise ValueError("scene_id must not be empty")
+        if not self.object_id:
+            raise ValueError("object_id must not be empty")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -138,6 +153,47 @@ class SetObjectLockCommand(Command):
     object_id: str
     old_locked: bool
     new_locked: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class SetObjectOpacityCommand(Command):
+    """Change the presentation opacity of a stored object."""
+
+    object_id: str
+    old_opacity: float
+    new_opacity: float
+
+    def __post_init__(self) -> None:
+        if not self.object_id:
+            raise ValueError("object_id must not be empty")
+        if not (0.0 <= self.new_opacity <= 1.0):
+            raise ValueError("new_opacity must be between 0.0 and 1.0")
+
+
+@dataclass(frozen=True, kw_only=True)
+class SetObjectColorCommand(Command):
+    """Change the display color override of a stored object."""
+
+    object_id: str
+    old_color: str | None
+    new_color: str | None
+
+    def __post_init__(self) -> None:
+        if not self.object_id:
+            raise ValueError("object_id must not be empty")
+
+
+@dataclass(frozen=True, kw_only=True)
+class SetObjectTagsCommand(Command):
+    """Change the organizational tags of a stored object."""
+
+    object_id: str
+    old_tags: tuple[str, ...]
+    new_tags: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        if not self.object_id:
+            raise ValueError("object_id must not be empty")
 
 
 @dataclass(frozen=True, kw_only=True)

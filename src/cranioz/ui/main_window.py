@@ -44,8 +44,12 @@ from cranioz.application.scene.commands.scene_commands import (
     ImportObjectCommand,
     RenameObjectCommand,
     RestoreObjectCommand,
+    SetObjectColorCommand,
     SetObjectLockCommand,
+    SetObjectOpacityCommand,
+    SetObjectTagsCommand,
     SetObjectVisibilityCommand,
+    TransformObjectCommand,
 )
 from cranioz.application.scene.handlers.scene_handlers import (
     ClearParentHandler,
@@ -54,8 +58,12 @@ from cranioz.application.scene.handlers.scene_handlers import (
     ImportObjectHandler,
     RenameObjectHandler,
     RestoreObjectHandler,
+    SetObjectColorHandler,
     SetObjectLockHandler,
+    SetObjectOpacityHandler,
+    SetObjectTagsHandler,
     SetObjectVisibilityHandler,
+    TransformObjectHandler,
 )
 from cranioz.application.selection.contracts import SelectionServicePort
 from cranioz.application.selection.service import WorkspaceSelectionService
@@ -63,7 +71,10 @@ from cranioz.application.tasks.base import CancelToken
 from cranioz.domain.project.project_id import ProjectId
 from cranioz.domain.scene.scene import Scene
 from cranioz.editors.core.editor.editor_catalog import EditorCatalog
-from cranioz.editors.core.editor.editor_metadata import VIEWPORT_3D_EDITOR_ID
+from cranioz.editors.core.editor.editor_metadata import (
+    OBJECT_PROPERTIES_EDITOR_ID,
+    VIEWPORT_3D_EDITOR_ID,
+)
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
 from cranioz.infrastructure.i18n.translation_service import TranslationService
 from cranioz.infrastructure.scene.scene_query_adapter import SceneQueryAdapter
@@ -479,6 +490,7 @@ class MainWindow(QMainWindow):
                 self._tool_registry.register(tool_id, factory)
 
         from cranioz.editors.builtin.object_list import ObjectListEditor  # noqa: PLC0415
+        from cranioz.editors.builtin.object_properties import ObjectPropertiesEditor  # noqa: PLC0415
         from cranioz.editors.builtin.professional import ProfessionalEditor  # noqa: PLC0415
         from cranioz.editors.builtin.tomography.editor import TomographyEditor  # noqa: PLC0415
         from cranioz.editors.builtin.viewport_3d import Viewport3DEditor  # noqa: PLC0415
@@ -486,6 +498,7 @@ class MainWindow(QMainWindow):
         self._editor_registry.register("editor.tomography", TomographyEditor)
         self._editor_registry.register("editor.professional", ProfessionalEditor)
         self._editor_registry.register("editor.object_list", ObjectListEditor)
+        self._editor_registry.register(OBJECT_PROPERTIES_EDITOR_ID, ObjectPropertiesEditor)
         self._editor_registry.register(VIEWPORT_3D_EDITOR_ID, Viewport3DEditor)
         _logger.debug(
             "MainWindow registered editor.tomography -> %s",
@@ -1007,6 +1020,12 @@ class MainWindow(QMainWindow):
             ),
             (SetObjectLockCommand, SetObjectLockHandler(store=self._domain_object_store)),
             (
+                SetObjectOpacityCommand,
+                SetObjectOpacityHandler(store=self._domain_object_store),
+            ),
+            (SetObjectColorCommand, SetObjectColorHandler(store=self._domain_object_store)),
+            (SetObjectTagsCommand, SetObjectTagsHandler(store=self._domain_object_store)),
+            (
                 DeleteObjectCommand,
                 DeleteObjectHandler(scene=scene, store=self._domain_object_store),
             ),
@@ -1018,6 +1037,10 @@ class MainWindow(QMainWindow):
             (
                 DuplicateObjectCommand,
                 DuplicateObjectHandler(scene=scene, store=self._domain_object_store),
+            ),
+            (
+                TransformObjectCommand,
+                TransformObjectHandler(scene=scene),
             ),
         ]
         for command_type, handler in handlers:
@@ -1033,10 +1056,14 @@ class MainWindow(QMainWindow):
             RenameObjectCommand,
             SetObjectVisibilityCommand,
             SetObjectLockCommand,
+            SetObjectOpacityCommand,
+            SetObjectColorCommand,
+            SetObjectTagsCommand,
             DeleteObjectCommand,
             RestoreObjectCommand,
             ClearParentCommand,
             DuplicateObjectCommand,
+            TransformObjectCommand,
         ):
             self._command_bus.unregister(command_type)
         _logger.info("Object handlers unregistered")

@@ -101,6 +101,7 @@ from cranioz.domain.scene.domain_object_store import DomainObjectStore  # noqa: 
 
 # --- Editors ---
 from cranioz.editors.builtin.object_list import ObjectListEditor  # noqa: E402
+from cranioz.editors.builtin.object_properties import ObjectPropertiesEditor  # noqa: E402
 from cranioz.editors.builtin.professional import (  # noqa: E402
     PROFESSIONAL_QUERIES_EXTRA,
     PROFESSIONAL_SETTINGS_EXTRA,
@@ -115,6 +116,7 @@ from cranioz.editors.core.editor.editor_metadata import (  # noqa: E402
     EDITOR_DESCRIPTIONS,
     EDITOR_TAGS,
     EDITOR_TITLES,
+    OBJECT_PROPERTIES_EDITOR_ID,
     VIEWPORT_3D_EDITOR_ID,
 )
 from cranioz.editors.core.editor.editor_registry import EditorRegistry  # noqa: E402
@@ -323,6 +325,7 @@ def _build_ui_registries() -> tuple[EditorRegistry, ToolRegistry]:
     editor_registry = EditorRegistry()
     editor_registry.register("editor.professional", ProfessionalEditor)
     editor_registry.register("editor.object_list", ObjectListEditor)
+    editor_registry.register(OBJECT_PROPERTIES_EDITOR_ID, ObjectPropertiesEditor)
     editor_registry.register("editor.tomography", TomographyEditor)
     editor_registry.register(VIEWPORT_3D_EDITOR_ID, Viewport3DEditor)
 

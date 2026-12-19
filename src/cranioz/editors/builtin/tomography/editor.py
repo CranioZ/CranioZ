@@ -26,10 +26,12 @@ See ADR-0013, scene.md, Medical Imaging Infrastructure §3.2.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 from typing import TYPE_CHECKING, Any
 
 from PySide6.QtWidgets import QHBoxLayout, QSizePolicy, QWidget
+from shiboken6 import isValid
 
 from cranioz.application.selection.contracts import SelectionServicePort
 from cranioz.domain.geometry.mesh import Mesh
@@ -79,6 +81,7 @@ class TomographyEditor(Editor):
         self._content: QWidget | None = None
         self._context: EditorContext | None = None
         self._last_applied_volume_id: str | None = None
+        self._last_applied_volume_transform: Transform | None = None
         self._mesh_object_ids: tuple[str, ...] = ()
         self._meshes: tuple[Mesh, ...] = ()
         self._mesh_property_colors: dict[str, str] = {}
@@ -86,11 +89,13 @@ class TomographyEditor(Editor):
         self._mesh_property_transforms: dict[str, Transform] = {}
         self._editor_toolbars: list[Toolbar] = []
         self._selected_mesh_id: str | None = None
+        self._selection_connected = False
 
     # ----- Lifecycle -------------------------------------------------
 
     def initialize(self, context: EditorContext) -> None:
         self._context = context
+        self._connect_selection()
         _logger.info("Tomography editor initialized: editor_id=%s", self.editor_id)
 
     def activate(self) -> None:
@@ -158,12 +163,11 @@ class TomographyEditor(Editor):
         """
         known_view_ids = {v.view_id for v in self.views()}
         _validate_view_layout_spec(spec, known_view_ids)
+        renderer = self._view_layout_renderer
+        if renderer is not None:
+            renderer.prepare_layout_change()
         self._view_layout = spec
         self._content = None  # force re-render on next content_widget()
-        # Drop the cached renderer so the new layout is materialized
-        # from scratch (the old ViewLayoutRenderer keeps its view
-        # container cache keyed by view_id).
-        self._view_layout_renderer = None
         self.refresh_scene()
 
     def set_single_view(self, view_id: str) -> None:
@@ -444,19 +448,24 @@ class TomographyEditor(Editor):
 
         resolved = self._resolve_active_volume(store, scene_query, selection_service)
         if resolved is None:
+            self._clear_volume_views()
             return
         object_id, volume = resolved
 
         # Slice 4B.4.4: honor per-object visibility from StoredObject.
         record = store.get_record(object_id)
         if not record.visible:
+            self._clear_volume_views()
             return
 
         # Slice 4B.4.4: honor Scene world transform for the Volume.
         world_transform = scene_query.get_world_transform(object_id)
 
-        if object_id == self._last_applied_volume_id:
-            return  # this Volume is already applied
+        if (
+            object_id == self._last_applied_volume_id
+            and world_transform == self._last_applied_volume_transform
+        ):
+            return  # this Volume and transform are already applied
 
         try:
             self._axial.set_volume(volume)
@@ -470,6 +479,39 @@ class TomographyEditor(Editor):
             )
             return
         self._last_applied_volume_id = object_id
+        self._last_applied_volume_transform = world_transform
+
+    def _clear_volume_views(self) -> None:
+        if self._last_applied_volume_id is None:
+            return
+        self._axial.clear_volume()
+        self._coronal.clear_volume()
+        self._sagittal.clear_volume()
+        self._viewport.clear_volume()
+        self._last_applied_volume_id = None
+        self._last_applied_volume_transform = None
+
+    def _connect_selection(self) -> None:
+        if self._selection_connected or self._context is None:
+            return
+        selection = self._context.selection_service
+        signal = getattr(selection, "selection_changed", None)
+        if signal is not None and hasattr(signal, "connect"):
+            signal.connect(self._on_selection_changed)
+            self._selection_connected = True
+
+    def _disconnect_selection(self) -> None:
+        if not self._selection_connected or self._context is None:
+            return
+        selection = self._context.selection_service
+        signal = getattr(selection, "selection_changed", None)
+        if signal is not None and hasattr(signal, "disconnect"):
+            with contextlib.suppress(TypeError, RuntimeError):
+                signal.disconnect(self._on_selection_changed)
+        self._selection_connected = False
+
+    def _on_selection_changed(self, _object_id: object) -> None:
+        self.refresh_scene()
 
     def _try_apply_mesh(self, selected_id: str | None = None) -> None:
         context = self._context
@@ -655,21 +697,32 @@ class TomographyEditor(Editor):
 
     def dispose(self) -> None:
         _logger.info("Tomography editor disposed: editor_id=%s", self.editor_id)
-        if self._content is None:
-            return
-        super().dispose()
+        self._disconnect_selection()
+        content = self._content
         renderer = self._view_layout_renderer
-        if renderer is not None:
-            renderer.clear_cache()
-        self._editor_toolbars.clear()
-        self._content.setParent(None)
-        self._content.deleteLater()
+
         self._content = None
         self._view_layout_renderer = None
+        self._editor_toolbars.clear()
         self._context = None
         self._last_applied_volume_id = None
+        self._last_applied_volume_transform = None
         self._mesh_object_ids = ()
         self._meshes = ()
+        self._mesh_property_colors = {}
+        self._mesh_property_opacities = {}
+        self._mesh_property_transforms = {}
+        self._selected_mesh_id = None
+
+        if renderer is not None:
+            renderer.clear_cache()
+
+        if content is not None and isValid(content):
+            content.hide()
+            content.setParent(None)
+            content.deleteLater()
+
+        super().dispose()
 
 
 def _default_view_layout() -> ViewLayoutSpec:

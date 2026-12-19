@@ -516,6 +516,13 @@ class Workspace(QWidget):
         if import_completed is not None and hasattr(import_completed, "connect"):
             import_completed.connect(self.refresh_scene_editors)
 
+        try:
+            scene_changed = getattr(editor, "scene_changed", None)
+        except SystemError:
+            scene_changed = None
+        if scene_changed is not None and hasattr(scene_changed, "connect"):
+            scene_changed.connect(self.refresh_scene_editors)
+
     def _request_editor_for_area(
         self,
         area: Area,

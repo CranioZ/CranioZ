@@ -23,6 +23,7 @@ class _ObjectListEditorSignals(QObject):
     """Qt signal carrier for ObjectListEditor."""
 
     import_completed = Signal()
+    scene_changed = Signal()
 
 
 class _EmptyAreaDoubleClickFilter(QObject):
@@ -78,6 +79,7 @@ class ObjectListEditor(Editor):
         super().__init__(editor_id=editor_id, title=title)
         self._object_list_signals = _ObjectListEditorSignals()
         self.import_completed = self._object_list_signals.import_completed
+        self.scene_changed = self._object_list_signals.scene_changed
         self._context: EditorContext | None = None
         self._content: ObjectListWidget | None = None
         self._progress_surface: TaskProgressSurface | None = None
@@ -102,8 +104,10 @@ class ObjectListEditor(Editor):
                 icon_provider=context.icon_provider,
                 theme_service=context.theme_service,
                 command_dispatcher=context.command_dispatcher,
+                selection_service=context.selection_service,
             )
             self._content.import_requested.connect(self._on_import_requested)
+            self._content.object_mutated.connect(self.scene_changed.emit)
             self._install_empty_area_double_click_filter(self._content)
         return self._content
 
