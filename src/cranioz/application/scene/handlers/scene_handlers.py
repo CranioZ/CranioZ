@@ -427,6 +427,8 @@ class RestoreObjectHandler:
             manipulation_locked=record.manipulation_locked,
             opacity=record.opacity,
             tags=record.tags,
+            material_id=record.material_id,
+            material_version=record.material_version,
         )
         try:
             self._scene.add_object(object_id)
@@ -496,6 +498,8 @@ class DuplicateObjectHandler:
             manipulation_locked=source_record.manipulation_locked,
             opacity=source_record.opacity,
             tags=source_record.tags,
+            material_id=source_record.material_id,
+            material_version=source_record.material_version,
         )
         try:
             self._scene.add_object(command.new_object_id)

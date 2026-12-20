@@ -139,6 +139,9 @@ from cranioz.infrastructure.i18n.instance import (  # noqa: E402
 from cranioz.infrastructure.i18n.translation_service import (  # noqa: E402
     CatalogTranslationService,
 )
+from cranioz.infrastructure.material.filesystem_persistence import (  # noqa: E402
+    FilesystemMaterialPersistence,
+)
 from cranioz.infrastructure.professional import (  # noqa: E402
     ProfessionalDatabase,
     SqliteProfessionalRepository,
@@ -493,6 +496,9 @@ def main() -> int:
 
     # ----- Scene -----------------------------------------------------
     scene_provider, domain_object_store = _build_scene_subsystem(app_paths)
+    material_persistence = FilesystemMaterialPersistence(
+        projects_root=app_paths.projects_root,
+    )
 
     # ----- User settings (readable/writable, distinct from config) ---
     settings = FilesystemSettingsService(
@@ -541,6 +547,7 @@ def main() -> int:
         command_bus=command_bus,
         scene_provider=scene_provider,
         scene_persistence=scene_provider,
+        material_persistence=material_persistence,
         domain_object_store=domain_object_store,
         translation_service=translation_service,
         editor_context_extras=editor_context_extras,

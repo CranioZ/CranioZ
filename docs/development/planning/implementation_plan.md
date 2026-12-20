@@ -283,8 +283,8 @@ visualization workflows without regressing Phase 4A.
 | 4B.4.5 `import_completed` for late Editors | Connect Editors added after `load_spec` to `import_completed` | **Complete 2026-12-16**; depends on 4B.4.4 |
 | 4B.4.6 `TaskProgressSurface` overlay | Integrate the progress surface as an Object Manager overlay | **Complete 2026-12-16**; depends on 4B.4.5 |
 | 4B.4.7 Close-out | Documentation and baseline for the 4B.4 series | **Complete 2026-12-16** |
-| 4B.4.8 Object Properties Editor | Contextual inspection and editing of object properties (`color`, `opacity`, `visibility`, `tags`, `display_name`, material assignment, appearance, slice display, scalars, clipping) via Command → Application Service → Scene; property groups by Object Type + Capabilities + Restrictions; supports multi-selection batch editing; scope-aware persistence (Object / Scene / Viewport / Session) | Planned; depends on 4B.4.1, 4B.4.3 |
-| 4B.4.9 Material Editor | Create, inspect, modify, organize, import, and export Material Definitions; Application Material Catalog (built-in, immutable) and Project Material Library; Material Assignment management via Object Properties Editor; persistence through Project Repository; referential integrity on deletion; undo/redo per definition | Planned; depends on 4B.4.1, 4B.4.3 |
+| 4B.4.8 Object Properties Editor | Contextual inspection and editing of object properties (`color`, `opacity`, `visibility`, `tags`, `display_name`, material assignment, appearance, slice display, scalars, clipping) via Command → Application Service → Scene; property groups by Object Type + Capabilities + Restrictions; supports multi-selection batch editing; scope-aware persistence (Object / Scene / Viewport / Session) | **Complete 2026-12-19** (Material Assignment integration follows 4B.4.9) |
+| 4B.4.9 Material Editor | Create, inspect, modify, organize, import, and export Material Definitions; Application Material Catalog (built-in, immutable) and Project Material Library; Material Assignment management via Object Properties Editor; persistence through Project Repository; referential integrity on deletion; undo/redo per definition | **In progress**; 4B.4.9-A foundation closed 2026-12-19; 4B.4.9-B UI and 4B.4.9-C packages remain planned |
 | 4B.4.10 Tools infrastructure | `ToolContext` sub-contexts (`selection`, `scene`), `ToolManager`, `ActionTool`/`InteractiveTool` protocols, `Toolbar` dispatch via `CommandDispatcher`, `Tool → Command → CommandBus` integration; Spatial Interaction Framework foundation (Input Adapter, Interaction Event, Target Resolver, Manipulator Registry/Resolver, Handles, Pivot/Coordinate Space, Interaction Session) per `docs/architecture/gizmos/spatial_interaction_framework.md` | Planned; depends on 4B.4.4 |
 | 4B.4.11 Tools basic | `Select`, `Move` (translation), `Rotate` tools as `InteractiveTool`/`ActionTool`; `ToolSession` lifecycle; `ToolSettings` vs `Command Parameters` separation; Generic Manipulators (Translation, Rotation, Scale, Combined Transform) per framework §6.1; view-aware handle availability per framework §8 | Planned; depends on 4B.4.10 |
 | 4B.4.12 Tool Properties Editor | Editor for configuring properties of the active eligible `InteractiveTool`; declarative property specification; `applyMode` (`immediate` / `nextInteraction`); configuration precedence `Project Override > User Preference > Tool Default`; not part of Command History | Planned; depends on 4B.4.11 |
@@ -344,10 +344,10 @@ current limitation explicitly and does not claim cross-session durability.
 - The full validation suite and documentation satisfy the Definition of Done.
 
 Status: In progress. Slices 4B.1, 4B.2, 4B.3 (including 4B.3.4), 4B.4.1,
-4B.4.2, 4B.4.3, 4B.4.4, 4B.4.5, 4B.4.6, 4B.4.7, and 4B.5 are complete
-(2026-12-16). Remaining before Phase 5: 4B.4.8 (Object Properties Editor),
-4B.4.9 (Material Editor), 4B.4.10 (Tools infrastructure), 4B.4.11 (Tools basic),
-and 4B.4.12 (Tool Properties Editor).
+4B.4.2, 4B.4.3, 4B.4.4, 4B.4.5, 4B.4.6, 4B.4.7, 4B.4.8, 4B.4.9-A, and 4B.5
+are complete. Remaining before Phase 5: 4B.4.9-B/C (Material Editor UI and
+packages), 4B.4.10 (Tools infrastructure), 4B.4.11 (Tools basic), and 4B.4.12
+(Tool Properties Editor).
 
 Object List widget layout restructured (2026-12-16): `ObjectListWidget` now
 uses a `QSplitter` with three frames in order — botões (buttons), objetos

@@ -33,6 +33,7 @@ from cranioz.application.importing.contracts import (
 )
 from cranioz.application.importing.registry import ImportRegistry
 from cranioz.application.importing.service import ImportApplicationService
+from cranioz.application.material.session import ProjectMaterialSession
 from cranioz.application.project.catalog import ProjectCatalog
 from cranioz.application.project.context import ProjectContext
 from cranioz.application.project.errors import ProjectError
@@ -116,6 +117,7 @@ from cranioz.ui.workspace.workspace_spec import (
 if TYPE_CHECKING:
     from cranioz.application.commands.bus import CommandBus
     from cranioz.application.commands.dispatcher import CommandDispatcher
+    from cranioz.application.material.persistence import MaterialPersistence
     from cranioz.application.scene.scene_persistence import ScenePersistence
     from cranioz.application.scene.scene_provider import SceneProvider
     from cranioz.application.tasks.base import TaskManager
@@ -236,6 +238,7 @@ class MainWindow(QMainWindow):
         flow_catalog: FlowCatalog | None = None,
         scene_provider: SceneProvider | None = None,
         scene_persistence: ScenePersistence | None = None,
+        material_persistence: MaterialPersistence | None = None,
         domain_object_store: DomainObjectStore | None = None,
         editor_context_extras: dict[str, Any] | None = None,
         workspace_module_specs: Mapping[str, ModuleUISpec] | None = None,
@@ -261,6 +264,7 @@ class MainWindow(QMainWindow):
             flow_catalog=flow_catalog,
             scene_provider=scene_provider,
             scene_persistence=scene_persistence,
+            material_persistence=material_persistence,
             domain_object_store=domain_object_store,
             editor_context_extras=editor_context_extras,
             workspace_module_specs=workspace_module_specs,
@@ -295,6 +299,7 @@ class MainWindow(QMainWindow):
         flow_catalog: FlowCatalog | None,
         scene_provider: SceneProvider | None,
         scene_persistence: ScenePersistence | None,
+        material_persistence: MaterialPersistence | None,
         domain_object_store: DomainObjectStore | None,
         editor_context_extras: dict[str, Any] | None,
         workspace_module_specs: Mapping[str, ModuleUISpec] | None,
@@ -323,6 +328,7 @@ class MainWindow(QMainWindow):
             scene_persistence,
             domain_object_store,
         )
+        self._configure_material_services(material_persistence)
         self._editor_context_extras = dict(editor_context_extras or {})
         self._workspace_module_specs = _resolve_workspace_module_specs(workspace_module_specs)
 
@@ -395,6 +401,28 @@ class MainWindow(QMainWindow):
         self._last_saved_revision: int | None = None
         self._autosave_timer: QTimer | None = None
         if scene_persistence is not None:
+            self._autosave_timer = QTimer(self)
+            self._autosave_timer.setInterval(AUTOSAVE_INTERVAL_MS)
+            self._autosave_timer.timeout.connect(self._on_autosave_tick)
+
+    def _configure_material_services(
+        self,
+        material_persistence: MaterialPersistence | None,
+    ) -> None:
+        self._material_session: ProjectMaterialSession | None = None
+        if (
+            material_persistence is None
+            or self._domain_object_store is None
+            or self._command_dispatcher is None
+        ):
+            return
+        self._material_session = ProjectMaterialSession(
+            object_store=self._domain_object_store,
+            dispatcher=self._command_dispatcher,
+            persistence=material_persistence,
+            command_bus=self._command_bus,
+        )
+        if self._autosave_timer is None:
             self._autosave_timer = QTimer(self)
             self._autosave_timer.setInterval(AUTOSAVE_INTERVAL_MS)
             self._autosave_timer.timeout.connect(self._on_autosave_tick)
@@ -615,6 +643,8 @@ class MainWindow(QMainWindow):
                 self._scene_persistence.set_project(project_id)
             if self._scene_provider is not None:
                 self._last_saved_revision = self._scene_provider.get_scene().revision
+            if self._material_session is not None:
+                self._material_session.open(project_id)
             # Build the per-project import service before the Workspace so
             # the Workspace can inject it into every EditorContext.
             self._build_import_service()
@@ -635,6 +665,8 @@ class MainWindow(QMainWindow):
             )
             if self._scene_persistence is not None:
                 self._scene_persistence.clear()
+            if self._material_session is not None:
+                self._material_session.close()
             self._import_service = None
             self._last_saved_revision = None
             self._manager.close_project(self._actor, project_id)
@@ -894,7 +926,9 @@ class MainWindow(QMainWindow):
         return self._scene_provider.get_scene().revision != self._last_saved_revision
 
     def _start_autosave_timer(self) -> None:
-        if self._autosave_timer is not None and self._scene_provider is not None:
+        if self._autosave_timer is not None and (
+            self._scene_provider is not None or self._material_session is not None
+        ):
             self._autosave_timer.start()
 
     def _stop_autosave_timer(self) -> None:
@@ -903,6 +937,11 @@ class MainWindow(QMainWindow):
 
     def _on_autosave_tick(self) -> None:
         self._save_scene_if_dirty("autosave")
+        if self._material_session is not None:
+            try:
+                self._material_session.save_if_dirty()
+            except Exception:
+                _logger.exception("Material autosave failed")
 
     def _save_scene_if_dirty(self, reason: str) -> bool:
         if (
@@ -961,6 +1000,11 @@ class MainWindow(QMainWindow):
 
         self._stop_autosave_timer()
         self._save_scene_if_dirty("project close")
+        if self._material_session is not None:
+            try:
+                self._material_session.close()
+            except Exception:
+                _logger.exception("Material session close failed")
         self._manager.close_project(self._actor, self._current_project_id)
         # Object handlers hold references to the project's Scene and
         # DomainObjectStore; unregister them before the project is
