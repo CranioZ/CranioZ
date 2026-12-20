@@ -49,9 +49,7 @@ def _create_store() -> DomainObjectStore:
         "obj-implant",
         _make_mesh(),
         display_name="Implant",
-        classification=ObjectClassification(
-            category="dental_implants", subcategory="implants"
-        ),
+        classification=ObjectClassification(category="dental_implants", subcategory="implants"),
         tags=("Dentes", "Implantes"),
     )
     store.add(
@@ -133,11 +131,7 @@ def test_tag_filter_combines_with_text_search(qtbot) -> None:
 
     # Tag "Ossos" AND text "maxilla" -> only Maxilla
     ossos_rows = [row for row in rows if "Ossos" in row.properties.tags]
-    combined = [
-        row
-        for row in ossos_rows
-        if ObjectRowProvider.matches(row, "maxilla")
-    ]
+    combined = [row for row in ossos_rows if ObjectRowProvider.matches(row, "maxilla")]
     assert len(combined) == 1
     assert combined[0].object_id == "obj-maxilla"
 
@@ -155,19 +149,11 @@ def test_deselect_all_returns_to_all_tags(qtbot) -> None:
     rows = widget._collect_rows()  # noqa: SLF001
 
     active_tags = frozenset({"Ossos"})
-    filtered = [
-        row
-        for row in rows
-        if set(row.properties.tags) & active_tags
-    ]
+    filtered = [row for row in rows if set(row.properties.tags) & active_tags]
     assert len(filtered) == 2
 
     active_tags = frozenset()
-    all_rows = [
-        row
-        for row in rows
-        if not active_tags or set(row.properties.tags) & active_tags
-    ]
+    all_rows = [row for row in rows if not active_tags or set(row.properties.tags) & active_tags]
     assert len(all_rows) == len(rows)
 
 
@@ -184,9 +170,5 @@ def test_empty_tag_filter_shows_all_rows(qtbot) -> None:
     rows = widget._collect_rows()  # noqa: SLF001
     active_tags = frozenset()
 
-    filtered = [
-        row
-        for row in rows
-        if not active_tags or set(row.properties.tags) & active_tags
-    ]
+    filtered = [row for row in rows if not active_tags or set(row.properties.tags) & active_tags]
     assert len(filtered) == len(rows)

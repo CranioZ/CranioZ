@@ -53,12 +53,6 @@ def test_object_list_widget_does_not_import_scene_mutating_apis() -> None:
     target = SRC_ROOT / "editors" / "builtin" / "object_list" / "widget.py"
     imports = _get_imports(target)
 
-    # Allowed read-only contracts.
-    allowed = {
-        "cranioz.application.scene.scene_query",
-        "cranioz.domain.scene.domain_object_store",
-    }
-
     # Scene mutation APIs are forbidden in the widget.
     forbidden_scene = {
         "cranioz.domain.scene.scene.Scene.add_object",
@@ -73,17 +67,13 @@ def test_object_list_widget_does_not_import_scene_mutating_apis() -> None:
 
     for imp in imports:
         assert imp not in forbidden_scene, (
-            f"{target.name} imports '{imp}'. "
-            f"Tag filter must not mutate Scene membership."
+            f"{target.name} imports '{imp}'. Tag filter must not mutate Scene membership."
         )
         assert imp not in forbidden_store_mutators, (
-            f"{target.name} imports '{imp}'. "
-            f"Tag filter must not mutate DomainObjectStore records."
+            f"{target.name} imports '{imp}'. Tag filter must not mutate DomainObjectStore records."
         )
 
     # Read-only contracts must remain available.
-    assert any(
-        imp.startswith("cranioz.application.scene.scene_query") for imp in imports
-    ), (
+    assert any(imp.startswith("cranioz.application.scene.scene_query") for imp in imports), (
         f"{target.name} must import SceneQuery for read-only Scene access."
     )

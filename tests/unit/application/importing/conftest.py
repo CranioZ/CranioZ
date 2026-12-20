@@ -52,16 +52,18 @@ def fake_registry() -> ImportRegistry:
     )
 
     def _fake_process(request, progress, cancel_token):
-        return (PreparedImportObject(
-            payload=object(),
-            geometric_type=GeometricType.MESH,
-            metadata=ImportMetadata(
-                source_name="arch.stl",
-                source_format="stl",
-                source_reference="arch.stl",
-                imported_at=datetime(2026, 12, 7),
+        return (
+            PreparedImportObject(
+                payload=object(),
+                geometric_type=GeometricType.MESH,
+                metadata=ImportMetadata(
+                    source_name="arch.stl",
+                    source_format="stl",
+                    source_reference="arch.stl",
+                    imported_at=datetime(2026, 12, 7),
+                ),
             ),
-        ),)
+        )
 
     handler = MagicMock(name="scans_handler")
     handler.process.side_effect = _fake_process
