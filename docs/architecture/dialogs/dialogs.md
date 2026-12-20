@@ -275,21 +275,23 @@ dialog; persistent validation belongs to the Application or Domain layer.
 
 ### 6.2 Window Chrome
 
-The initial implementation uses the native `QDialog` window decoration. This
-is the normative baseline for the first dialog implementation.
+Native `QDialog` window decoration remains the default. Dialogs that need a
+compact in-window header may opt into the shared frameless mode implemented by
+`BaseDialog`. This mode provides one draggable header with expand and close
+controls and is disabled unless explicitly requested by the concrete dialog.
 
-A custom in-window header with edit and close actions is deferred. It requires
-an approved prototype or ADR and must be implemented once by the shared dialog
-shell. Individual dialogs must not introduce custom decoration independently.
+The header must remain implemented once by the shared dialog shell. Individual
+dialogs must not introduce their own drag, expand, close, or decoration
+behavior.
 
 Concrete dialogs must not implement their own drag, close, or decoration
 behavior.
 
-Every dialog uses the packaged expand icon by default. A caller may provide a
-different `QIcon` through `BaseDialog`; it replaces the default icon. The shell
-applies the resolved icon with `setWindowIcon()` while native decoration is in
-use. If a custom in-window header is approved later, the same icon slot is
-rendered in that header rather than reproduced by each dialog.
+Every dialog uses the packaged expand icon as its window icon by default. A
+caller may provide a different `QIcon` through `BaseDialog`; it replaces the
+default icon. The in-window header uses themed `dialog.expand` and
+`dialog.close` icons when supplied by the opening controller, with packaged
+fallbacks owned by the shell.
 
 ---
 

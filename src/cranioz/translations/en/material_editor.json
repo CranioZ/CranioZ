@@ -11,9 +11,23 @@
     }
   },
   "browser": {
+    "window_title": {
+      "message": "Material presets",
+      "description": "Window title for the floating Material presets browser."
+    },
     "search": {
       "message": "Search materials",
       "description": "Placeholder for the Material Library search field."
+    },
+    "search_toggle": {
+      "show": {
+        "message": "Show material search",
+        "description": "Tooltip for revealing the Material Library search field."
+      },
+      "hide": {
+        "message": "Hide material search",
+        "description": "Tooltip for hiding the Material Library search field."
+      }
     },
     "filter": {
       "accessible_name": {
@@ -121,6 +135,12 @@
     }
   },
   "inspector": {
+    "action": {
+      "open_presets": {
+        "message": "Open material presets",
+        "description": "Opens the floating Material presets window."
+      }
+    },
     "empty": {
       "message": "Select or create a material.",
       "description": "Inspector empty state."
@@ -142,6 +162,10 @@
     "immutable_notice": {
       "message": "Built-in materials are read-only. Duplicate this material to customize it.",
       "description": "Notice shown for immutable built-in materials."
+    },
+    "read_only_badge": {
+      "message": "Read-only",
+      "description": "Compact badge shown beside the title of a built-in material."
     },
     "version_value": {
       "message": "Version {version} · Revision {revision}",
@@ -253,6 +277,10 @@
       "optional": {
         "message": "Optional",
         "description": "Placeholder for optional fields."
+      },
+      "mechanical_enabled": {
+        "message": "Include mechanical properties",
+        "description": "Checkbox label enabling optional mechanical properties."
       }
     },
     "group": {

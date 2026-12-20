@@ -5,9 +5,10 @@ from __future__ import annotations
 from math import isfinite
 from typing import Any
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QColor, QIcon, QPixmap
 from PySide6.QtWidgets import (
+    QCheckBox,
     QColorDialog,
     QDoubleSpinBox,
     QFormLayout,
@@ -18,6 +19,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
+    QSlider,
     QVBoxLayout,
     QWidget,
 )
@@ -32,6 +34,91 @@ from cranioz.domain.material.definition import (
 )
 from cranioz.editors.builtin.material.preview import MaterialPreviewWidget
 from cranioz.infrastructure.i18n.translation_service import TranslationService
+from cranioz.ui.icons.provider import IconProvider
+from cranioz.ui.icons.state import IconState
+from cranioz.ui.widgets.sections import CollapsibleSection
+
+
+class _NormalizedValueControl(QWidget):
+    """Edit a normalized unit value while presenting it on a 0-100 scale."""
+
+    value_changed = Signal(float)
+
+    _SLIDER_RANGE = 1000
+    _PERCENT_SCALE = 100.0
+
+    def __init__(
+        self,
+        *,
+        object_name: str,
+        accessible_name: str,
+        suffix: str = "",
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self.setObjectName(f"{object_name}.control")
+        self.setAccessibleName(accessible_name)
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+
+        self._slider = QSlider(Qt.Orientation.Horizontal, self)
+        self._slider.setObjectName(f"{object_name}.slider")
+        self._slider.setAccessibleName(accessible_name)
+        self._slider.setRange(0, self._SLIDER_RANGE)
+        self._slider.setSingleStep(1)
+        self._slider.setPageStep(100)
+
+        self._spin = QDoubleSpinBox(self)
+        self._spin.setObjectName(object_name)
+        self._spin.setAccessibleName(accessible_name)
+        self._spin.setRange(0.0, self._PERCENT_SCALE)
+        self._spin.setDecimals(2)
+        self._spin.setSingleStep(0.1)
+        self._spin.setSuffix(suffix)
+        self._spin.setMinimumWidth(82)
+
+        layout.addWidget(self._slider, 1)
+        layout.addWidget(self._spin)
+
+        self._slider.valueChanged.connect(self._on_slider_changed)
+        self._spin.valueChanged.connect(self._on_spin_changed)
+
+    def normalized_value(self) -> float:
+        """Return the current UI value converted to the domain representation."""
+        return self._spin.value() / self._PERCENT_SCALE
+
+    def set_normalized_value(self, value: float) -> None:
+        """Set a domain value without emitting ``value_changed``."""
+        percent = max(0.0, min(self._PERCENT_SCALE, value * self._PERCENT_SCALE))
+        slider_value = round(value * self._SLIDER_RANGE)
+        self._slider.blockSignals(True)
+        self._spin.blockSignals(True)
+        try:
+            self._spin.setValue(percent)
+            self._slider.setValue(max(0, min(self._SLIDER_RANGE, slider_value)))
+        finally:
+            self._slider.blockSignals(False)
+            self._spin.blockSignals(False)
+
+    def _on_slider_changed(self, value: int) -> None:
+        percent = value * self._PERCENT_SCALE / self._SLIDER_RANGE
+        self._spin.blockSignals(True)
+        try:
+            self._spin.setValue(percent)
+        finally:
+            self._spin.blockSignals(False)
+        self.value_changed.emit(value / self._SLIDER_RANGE)
+
+    def _on_spin_changed(self, value: float) -> None:
+        slider_value = round(value * self._SLIDER_RANGE / self._PERCENT_SCALE)
+        self._slider.blockSignals(True)
+        try:
+            self._slider.setValue(slider_value)
+        finally:
+            self._slider.blockSignals(False)
+        self.value_changed.emit(value / self._PERCENT_SCALE)
 
 
 class MaterialDefinitionInspector(QWidget):
@@ -39,17 +126,20 @@ class MaterialDefinitionInspector(QWidget):
 
     apply_requested = Signal()
     revert_requested = Signal()
+    open_presets_requested = Signal()
     dirty_changed = Signal(bool)
 
     def __init__(
         self,
         *,
         translation_service: TranslationService | None = None,
+        icon_provider: IconProvider | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self.setObjectName("material_editor.inspector")
         self._translation_service = translation_service
+        self._icon_provider = icon_provider
         self._definition: MaterialDefinition | None = None
         self._is_new = False
         self._immutable = False
@@ -86,20 +176,28 @@ class MaterialDefinitionInspector(QWidget):
         self._header_label = QLabel(self._editor_container)
         self._header_label.setObjectName("material_editor.inspector.header")
         self._header_label.setProperty("role", "title")
-        editor_layout.addWidget(self._header_label)
 
+        immutable_description = self._tr(
+            "inspector.immutable_notice",
+            "Built-in materials are read-only. Duplicate this material to customize it.",
+        )
         self._immutable_notice = QLabel(
-            self._tr(
-                "inspector.immutable_notice",
-                "Built-in materials are read-only. Duplicate this material to customize it.",
-            ),
+            self._tr("inspector.read_only_badge", "Read-only"),
             self._editor_container,
         )
         self._immutable_notice.setObjectName("material_editor.inspector.immutable_notice")
-        self._immutable_notice.setProperty("role", "subtitle")
-        self._immutable_notice.setWordWrap(True)
+        self._immutable_notice.setProperty("role", "caption")
+        self._immutable_notice.setToolTip(immutable_description)
+        self._immutable_notice.setAccessibleDescription(immutable_description)
         self._immutable_notice.hide()
-        editor_layout.addWidget(self._immutable_notice)
+
+        header = QHBoxLayout()
+        header.setContentsMargins(0, 0, 0, 0)
+        header.setSpacing(8)
+        header.addWidget(self._header_label)
+        header.addWidget(self._immutable_notice)
+        header.addStretch(1)
+        editor_layout.addLayout(header)
 
         self._build_preview(editor_layout)
         self._build_form(editor_layout)
@@ -139,17 +237,24 @@ class MaterialDefinitionInspector(QWidget):
         form_layout.setContentsMargins(0, 0, 6, 0)
         form_layout.setSpacing(8)
 
-        self._build_general_group(form_layout)
-        self._build_visual_group(form_layout)
-        self._build_mechanical_group(form_layout)
-        self._build_metadata_group(form_layout)
+        self._sections_container = QWidget(form_container)
+        self._sections_container.setObjectName("material_editor.inspector.sections")
+        self._sections_layout = QVBoxLayout(self._sections_container)
+        self._sections_layout.setContentsMargins(0, 0, 0, 0)
+        self._sections_layout.setSpacing(8)
+
+        self._build_general_section()
+        self._build_visual_section()
+        self._build_mechanical_section()
+        self._build_metadata_section()
+        form_layout.addWidget(self._sections_container)
         form_layout.addStretch(1)
 
         self._scroll.setWidget(form_container)
         layout.addWidget(self._scroll, 1)
 
-    def _build_general_group(self, form_layout: QVBoxLayout) -> None:
-        self._general_group, form = self._create_group(
+    def _build_general_section(self) -> None:
+        self._general_section, form = self._create_section(
             "general",
             self._tr("inspector.group.general", "General"),
         )
@@ -165,12 +270,12 @@ class MaterialDefinitionInspector(QWidget):
                 "Metallic > Titanium > Grade 5",
             )
         )
-        self._description_field = QPlainTextEdit(self._general_group)
+        self._description_field = QPlainTextEdit(self._general_section)
         self._description_field.setObjectName("material_editor.inspector.field.description")
         self._description_field.setMaximumHeight(68)
         self._origin_field = self._line_edit("material_editor.inspector.field.origin")
         self._origin_field.setReadOnly(True)
-        self._version_label = QLabel(self._general_group)
+        self._version_label = QLabel(self._general_section)
         self._version_label.setObjectName("material_editor.inspector.field.version")
 
         form.addRow(self._tr("inspector.field.id", "Identifier"), self._id_field)
@@ -185,22 +290,28 @@ class MaterialDefinitionInspector(QWidget):
         )
         form.addRow(self._tr("inspector.field.origin", "Origin"), self._origin_field)
         form.addRow(self._tr("inspector.field.version", "Version"), self._version_label)
-        form_layout.addWidget(self._general_group)
+        self._sections_layout.addWidget(self._general_section)
 
-    def _build_visual_group(self, form_layout: QVBoxLayout) -> None:
-        self._visual_group, form = self._create_group(
+    def _build_visual_section(self) -> None:
+        self._visual_section, form = self._create_section(
             "visual",
             self._tr("inspector.group.visual", "Visual properties"),
         )
-        self._color_button = QPushButton(self._visual_group)
+        self._color_button = QPushButton(self._visual_section)
         self._color_button.setObjectName("material_editor.inspector.field.base_color")
         self._color_button.clicked.connect(self._choose_color)
-        self._opacity_spin = self._unit_spin("material_editor.inspector.field.opacity")
-        self._roughness_spin = self._unit_spin(
-            "material_editor.inspector.field.roughness"
+        self._opacity_control = self._unit_control(
+            "material_editor.inspector.field.opacity",
+            self._tr("inspector.field.opacity", "Opacity"),
+            suffix="%",
         )
-        self._metallic_spin = self._unit_spin(
-            "material_editor.inspector.field.metallic"
+        self._roughness_control = self._unit_control(
+            "material_editor.inspector.field.roughness",
+            self._tr("inspector.field.roughness", "Roughness"),
+        )
+        self._metallic_control = self._unit_control(
+            "material_editor.inspector.field.metallic",
+            self._tr("inspector.field.metallic", "Metallic"),
         )
 
         form.addRow(
@@ -209,45 +320,55 @@ class MaterialDefinitionInspector(QWidget):
         )
         form.addRow(
             self._tr("inspector.field.opacity", "Opacity"),
-            self._opacity_spin,
+            self._opacity_control,
         )
         form.addRow(
             self._tr("inspector.field.roughness", "Roughness"),
-            self._roughness_spin,
+            self._roughness_control,
         )
         form.addRow(
             self._tr("inspector.field.metallic", "Metallic"),
-            self._metallic_spin,
+            self._metallic_control,
         )
-        form_layout.addWidget(self._visual_group)
+        self._sections_layout.addWidget(self._visual_section)
 
-    def _build_mechanical_group(self, form_layout: QVBoxLayout) -> None:
-        self._mechanical_group, form = self._create_group(
+    def _build_mechanical_section(self) -> None:
+        self._mechanical_section, form = self._create_section(
             "mechanical",
             self._tr("inspector.group.mechanical", "Mechanical properties"),
         )
-        self._mechanical_group.setCheckable(True)
+        self._mechanical_enabled = QCheckBox(
+            self._tr(
+                "inspector.field.mechanical_enabled",
+                "Include mechanical properties",
+            ),
+            self._mechanical_section,
+        )
+        self._mechanical_enabled.setObjectName(
+            "material_editor.inspector.field.mechanical_enabled"
+        )
         self._young_modulus_field = self._optional_line_edit(
             "material_editor.inspector.field.young_modulus",
-            self._mechanical_group,
+            self._mechanical_section,
         )
         self._poisson_ratio_field = self._optional_line_edit(
             "material_editor.inspector.field.poisson_ratio",
-            self._mechanical_group,
+            self._mechanical_section,
         )
         self._density_field = self._optional_line_edit(
             "material_editor.inspector.field.density",
-            self._mechanical_group,
+            self._mechanical_section,
         )
         self._constitutive_model_field = self._optional_line_edit(
             "material_editor.inspector.field.constitutive_model",
-            self._mechanical_group,
+            self._mechanical_section,
         )
         self._anisotropy_field = self._optional_line_edit(
             "material_editor.inspector.field.anisotropy",
-            self._mechanical_group,
+            self._mechanical_section,
         )
 
+        form.addRow(self._mechanical_enabled)
         form.addRow(
             self._tr("inspector.field.young_modulus", "Young's modulus (Pa)"),
             self._young_modulus_field,
@@ -268,38 +389,46 @@ class MaterialDefinitionInspector(QWidget):
             self._tr("inspector.field.anisotropy", "Anisotropy"),
             self._anisotropy_field,
         )
-        form_layout.addWidget(self._mechanical_group)
+        self._mechanical_fields = (
+            self._young_modulus_field,
+            self._poisson_ratio_field,
+            self._density_field,
+            self._constitutive_model_field,
+            self._anisotropy_field,
+        )
+        self._set_mechanical_fields_enabled(False)
+        self._sections_layout.addWidget(self._mechanical_section)
 
-    def _build_metadata_group(self, form_layout: QVBoxLayout) -> None:
-        self._metadata_group, form = self._create_group(
+    def _build_metadata_section(self) -> None:
+        self._metadata_section, form = self._create_section(
             "metadata",
             self._tr("inspector.group.metadata", "Metadata and provenance"),
         )
         self._manufacturer_field = self._optional_line_edit(
             "material_editor.inspector.field.manufacturer",
-            self._metadata_group,
+            self._metadata_section,
         )
         self._supplier_field = self._optional_line_edit(
             "material_editor.inspector.field.supplier",
-            self._metadata_group,
+            self._metadata_section,
         )
         self._standard_field = self._optional_line_edit(
             "material_editor.inspector.field.standard",
-            self._metadata_group,
+            self._metadata_section,
         )
         self._commercial_designation_field = self._optional_line_edit(
             "material_editor.inspector.field.commercial_designation",
-            self._metadata_group,
+            self._metadata_section,
         )
         self._source_reference_field = self._optional_line_edit(
             "material_editor.inspector.field.source_reference",
-            self._metadata_group,
+            self._metadata_section,
         )
         self._author_field = self._optional_line_edit(
             "material_editor.inspector.field.author",
-            self._metadata_group,
+            self._metadata_section,
         )
-        self._notes_field = QPlainTextEdit(self._metadata_group)
+        self._notes_field = QPlainTextEdit(self._metadata_section)
         self._notes_field.setObjectName("material_editor.inspector.field.notes")
         self._notes_field.setMaximumHeight(68)
         self._notes_field.setPlaceholderText(
@@ -342,12 +471,39 @@ class MaterialDefinitionInspector(QWidget):
             self._tr("inspector.field.derived_from", "Derived from"),
             self._derived_from_field,
         )
-        form_layout.addWidget(self._metadata_group)
+        self._sections_layout.addWidget(self._metadata_section)
 
     def _build_footer(self, layout: QVBoxLayout) -> None:
         footer = QHBoxLayout()
         footer.setContentsMargins(0, 0, 0, 0)
         footer.setSpacing(6)
+
+        self._presets_button = QPushButton(self._editor_container)
+        self._presets_button.setObjectName("material_editor.inspector.action.presets")
+        self._presets_button.setProperty("class", "icon")
+        self._presets_button.setFlat(True)
+        self._presets_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._presets_button.setIconSize(QSize(18, 18))
+        presets_label = self._tr(
+            "inspector.action.open_presets",
+            "Open material presets",
+        )
+        self._presets_button.setToolTip(presets_label)
+        self._presets_button.setAccessibleName(presets_label)
+        self._presets_button.clicked.connect(self._emit_open_presets)
+        if self._icon_provider is not None:
+            icon = self._icon_provider.icon(
+                "material.search",
+                size=18,
+                state=IconState.DEFAULT,
+            )
+            if not icon.isNull():
+                self._presets_button.setIcon(icon)
+            else:
+                self._presets_button.setText("⌕")
+        else:
+            self._presets_button.setText("⌕")
+        footer.addWidget(self._presets_button)
         footer.addStretch(1)
 
         self._revert_button = QPushButton(
@@ -387,18 +543,30 @@ class MaterialDefinitionInspector(QWidget):
             line_edit.textChanged.connect(self._on_form_changed)
         for text_edit in (self._description_field, self._notes_field):
             text_edit.textChanged.connect(self._on_form_changed)
-        self._opacity_spin.valueChanged.connect(self._on_opacity_changed)
-        self._roughness_spin.valueChanged.connect(self._on_roughness_changed)
-        self._metallic_spin.valueChanged.connect(self._on_metallic_changed)
-        self._mechanical_group.toggled.connect(self._on_form_changed)
+        self._opacity_control.value_changed.connect(self._on_opacity_changed)
+        self._roughness_control.value_changed.connect(self._on_roughness_changed)
+        self._metallic_control.value_changed.connect(self._on_metallic_changed)
+        self._mechanical_enabled.toggled.connect(self._on_mechanical_toggled)
 
-    def _create_group(self, group_id: str, title: str) -> tuple[QGroupBox, QFormLayout]:
-        group = QGroupBox(title, self._editor_container)
-        group.setObjectName(f"material_editor.inspector.group.{group_id}")
-        form = QFormLayout(group)
-        form.setContentsMargins(8, 8, 8, 8)
+    def _create_section(
+        self,
+        group_id: str,
+        title: str,
+    ) -> tuple[CollapsibleSection, QFormLayout]:
+        section = CollapsibleSection(
+            title,
+            expanded=False,
+            icon_provider=self._icon_provider,
+        )
+        section.setObjectName(f"material_editor.inspector.group.{group_id}")
+
+        body = QWidget(section)
+        body.setObjectName(f"material_editor.inspector.section_body.{group_id}")
+        form = QFormLayout(body)
+        form.setContentsMargins(0, 0, 0, 0)
         form.setSpacing(6)
-        return group, form
+        section.set_body_widget(body)
+        return section, form
 
     def _line_edit(self, object_name: str) -> QLineEdit:
         widget = QLineEdit(self._editor_container)
@@ -411,13 +579,34 @@ class MaterialDefinitionInspector(QWidget):
         widget.setPlaceholderText(self._tr("inspector.field.optional", "Optional"))
         return widget
 
-    def _unit_spin(self, object_name: str) -> QDoubleSpinBox:
-        spin = QDoubleSpinBox(self._editor_container)
-        spin.setObjectName(object_name)
-        spin.setRange(0.0, 1.0)
-        spin.setSingleStep(0.01)
-        spin.setDecimals(6)
-        return spin
+    def _unit_control(
+        self,
+        object_name: str,
+        accessible_name: str,
+        *,
+        suffix: str = "",
+    ) -> _NormalizedValueControl:
+        return _NormalizedValueControl(
+            object_name=object_name,
+            accessible_name=accessible_name,
+            suffix=suffix,
+            parent=self._editor_container,
+        )
+
+    def _set_mechanical_fields_enabled(self, enabled: bool) -> None:
+        for field in self._mechanical_fields:
+            field.setEnabled(enabled)
+
+    def _set_sections_editable(self, editable: bool) -> None:
+        for section in (
+            self._general_section,
+            self._visual_section,
+            self._mechanical_section,
+            self._metadata_section,
+        ):
+            body = section.body_widget
+            if body is not None:
+                body.setEnabled(editable)
 
     # ----- Public API -----------------------------------------------
 
@@ -477,10 +666,7 @@ class MaterialDefinitionInspector(QWidget):
             self._editor_container.show()
             self._populate_fields(definition)
             editable = not self._immutable
-            self._general_group.setEnabled(editable)
-            self._visual_group.setEnabled(editable)
-            self._mechanical_group.setEnabled(editable)
-            self._metadata_group.setEnabled(editable)
+            self._set_sections_editable(editable)
             self._immutable_notice.setVisible(self._immutable)
             self._update_header()
             self._update_preview()
@@ -531,7 +717,7 @@ class MaterialDefinitionInspector(QWidget):
 
         mechanical = (
             self._mechanical_from_fields()
-            if self._mechanical_group.isChecked()
+            if self._mechanical_enabled.isChecked()
             else None
         )
         raw_description = self._description_field.toPlainText()
@@ -592,12 +778,14 @@ class MaterialDefinitionInspector(QWidget):
         visual = definition.visual_properties
         self._base_color = visual.base_color
         self._update_color_button()
-        self._opacity_spin.setValue(visual.opacity)
-        self._roughness_spin.setValue(visual.roughness)
-        self._metallic_spin.setValue(visual.metallic)
+        self._opacity_control.set_normalized_value(visual.opacity)
+        self._roughness_control.set_normalized_value(visual.roughness)
+        self._metallic_control.set_normalized_value(visual.metallic)
 
         mechanical = definition.mechanical_properties or MechanicalProperties()
-        self._mechanical_group.setChecked(definition.mechanical_properties is not None)
+        self._mechanical_enabled.setChecked(
+            definition.mechanical_properties is not None
+        )
         self._set_text(
             self._young_modulus_field,
             self._format_optional_number(mechanical.young_modulus),
@@ -667,17 +855,17 @@ class MaterialDefinitionInspector(QWidget):
                 else base.base_color
             ),
             opacity=(
-                self._opacity_spin.value()
+                self._opacity_control.normalized_value()
                 if "opacity" in self._edited_visual_fields
                 else base.opacity
             ),
             roughness=(
-                self._roughness_spin.value()
+                self._roughness_control.normalized_value()
                 if "roughness" in self._edited_visual_fields
                 else base.roughness
             ),
             metallic=(
-                self._metallic_spin.value()
+                self._metallic_control.normalized_value()
                 if "metallic" in self._edited_visual_fields
                 else base.metallic
             ),
@@ -805,6 +993,10 @@ class MaterialDefinitionInspector(QWidget):
         self._edited_visual_fields.add("metallic")
         self._on_form_changed()
 
+    def _on_mechanical_toggled(self, checked: bool) -> None:
+        self._set_mechanical_fields_enabled(checked)
+        self._on_form_changed()
+
     def _on_form_changed(self, *_args: object) -> None:
         if self._loading or self._definition is None:
             return
@@ -842,10 +1034,10 @@ class MaterialDefinitionInspector(QWidget):
             self._classification_field.text(),
             self._description_field.toPlainText(),
             self._base_color,
-            self._opacity_spin.value(),
-            self._roughness_spin.value(),
-            self._metallic_spin.value(),
-            self._mechanical_group.isChecked(),
+            self._opacity_control.normalized_value(),
+            self._roughness_control.normalized_value(),
+            self._metallic_control.normalized_value(),
+            self._mechanical_enabled.isChecked(),
             self._young_modulus_field.text(),
             self._poisson_ratio_field.text(),
             self._density_field.text(),
@@ -865,6 +1057,9 @@ class MaterialDefinitionInspector(QWidget):
 
     def _emit_revert(self, _checked: bool = False) -> None:
         self.revert_requested.emit()
+
+    def _emit_open_presets(self, _checked: bool = False) -> None:
+        self.open_presets_requested.emit()
 
     # ----- Helpers ---------------------------------------------------
 
@@ -894,9 +1089,10 @@ class MaterialDefinitionInspector(QWidget):
         return value or None
 
     @staticmethod
-    def _set_text(widget: QLineEdit, value: str) -> None:
-        if widget.text() != value:
-            widget.setText(value)
+    def _set_text(widget: QLineEdit, value: str | None) -> None:
+        normalized = value or ""
+        if widget.text() != normalized:
+            widget.setText(normalized)
 
     @staticmethod
     def _set_plain_text(widget: QPlainTextEdit, value: str) -> None:

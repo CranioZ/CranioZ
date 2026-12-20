@@ -6,15 +6,21 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QApplication,
+    QCheckBox,
+    QComboBox,
     QDoubleSpinBox,
-    QGroupBox,
     QLabel,
     QLineEdit,
     QPushButton,
+    QSlider,
+    QSplitter,
     QTreeWidget,
 )
+from tests.conftest import make_icon_provider
 
 from cranioz.application.material.contracts import MaterialApplicationService
 from cranioz.domain.material.assignment import MaterialAssignment
@@ -30,7 +36,13 @@ from cranioz.domain.material.errors import (
     MaterialDefinitionInUse,
     MaterialRevisionConflict,
 )
-from cranioz.editors.builtin.material import MaterialEditor, MaterialEditorWidget
+from cranioz.editors.builtin.material import (
+    MaterialEditor,
+    MaterialEditorWidget,
+    MaterialPresetsDialog,
+)
+from cranioz.editors.builtin.material.browser import MaterialLibraryBrowser
+from cranioz.editors.builtin.material.inspector import MaterialDefinitionInspector
 from cranioz.editors.core.editor.base_editor import Editor
 from cranioz.editors.core.editor.editor_context import EditorContext
 from cranioz.editors.core.editor.editor_metadata import (
@@ -45,6 +57,7 @@ from cranioz.infrastructure.i18n.translation_service import (
     CatalogTranslationService,
     IdentityTranslationService,
 )
+from cranioz.ui.widgets.sections import CollapsibleSection
 from cranioz.ui.workspace.areas.placement import Placement
 
 
@@ -193,6 +206,8 @@ def _definition(
 
 def _initialize_editor(
     service: _FakeMaterialService,
+    *,
+    open_presets: bool = True,
 ) -> tuple[MaterialEditor, MaterialEditorWidget]:
     editor = MaterialEditor()
     editor.initialize(
@@ -200,11 +215,29 @@ def _initialize_editor(
             editor_id=MATERIAL_EDITOR_ID,
             material_service=service,
             translation_service=IdentityTranslationService(),
+            icon_provider=make_icon_provider(),
         )
     )
     widget = editor.content_widget()
     assert isinstance(widget, MaterialEditorWidget)
+    if open_presets:
+        assert editor.open_presets() is True
+        dialog = editor.presets_dialog
+        assert dialog is not None
+        dialog.hide()
     return editor, widget
+
+
+def _active_inspector(editor: MaterialEditor) -> MaterialDefinitionInspector:
+    inspector = editor.inspector
+    assert inspector is not None
+    return inspector
+
+
+def _active_browser(editor: MaterialEditor) -> MaterialLibraryBrowser:
+    dialog = editor.presets_dialog
+    assert dialog is not None
+    return dialog.browser
 
 
 def test_material_editor_implements_editor_contract_and_lists_library(
@@ -230,7 +263,7 @@ def test_material_editor_implements_editor_contract_and_lists_library(
     assert isinstance(editor, Editor)
     assert editor.editor_id == MATERIAL_EDITOR_ID
     assert editor.current_definition == custom
-    assert widget.browser.visible_material_ids() == (bone.id, custom.id)
+    assert _active_browser(editor).visible_material_ids() == (bone.id, custom.id)
 
     tree = widget.findChild(QTreeWidget, "material_editor.browser.tree")
     assert tree is not None
@@ -238,6 +271,59 @@ def test_material_editor_implements_editor_contract_and_lists_library(
     assert tree.topLevelItem(0).text(0) == "Built-in (1)"
     assert tree.topLevelItem(1).text(0) == "Project (1)"
     assert tree.topLevelItem(1).child(0).text(2) == "In use (1)"
+    editor.dispose()
+
+
+def test_material_editor_opens_floating_presets_from_search_action(
+    qapp: QApplication,
+) -> None:
+    del qapp
+    custom = _definition("material.custom", "Custom")
+    service = _FakeMaterialService(project=(custom,))
+    editor, widget = _initialize_editor(service, open_presets=False)
+
+    assert widget.findChild(QSplitter) is None
+    assert editor.presets_dialog is None
+    inspect_button = widget.findChild(
+        QPushButton,
+        "material_editor.inspector.action.presets",
+    )
+    assert inspect_button is not None
+    assert inspect_button.icon().isNull() is False
+
+    QTest.mouseClick(inspect_button, Qt.MouseButton.LeftButton)
+
+    dialog = editor.presets_dialog
+    assert isinstance(dialog, MaterialPresetsDialog)
+    assert dialog.isVisible() is True
+    assert dialog.windowModality() is Qt.WindowModality.NonModal
+    assert dialog.close_button is not None
+    assert dialog.expand_button is not None
+    assert dialog.close_button.icon().isNull() is False
+    assert dialog.expand_button.icon().isNull() is False
+    assert dialog.browser.selected_material_id() == custom.id
+    editor.dispose()
+
+
+def test_closing_presets_preserves_inspector_edits(
+    qapp: QApplication,
+) -> None:
+    del qapp
+    custom = _definition("material.custom", "Custom")
+    service = _FakeMaterialService(project=(custom,))
+    editor, widget = _initialize_editor(service)
+    dialog = editor.presets_dialog
+    assert dialog is not None
+    dialog.show()
+    close_button = dialog.close_button
+    assert close_button is not None
+    name = widget.findChild(QLineEdit, "material_editor.inspector.field.name")
+    assert name is not None
+    name.setText("Changed")
+
+    QTest.mouseClick(close_button, Qt.MouseButton.LeftButton)
+    assert editor.presets_dialog is None
+    assert _active_inspector(editor).has_unsaved_changes is True
     editor.dispose()
 
 
@@ -260,6 +346,7 @@ def test_material_editor_handles_missing_material_service(
     status = widget.findChild(QLabel, "material_editor.status")
     assert status is not None
     assert "not available" in status.text()
+    assert editor.open_presets() is True
     new_button = widget.findChild(QPushButton, "material_editor.browser.new")
     assert new_button is not None
     assert new_button.isEnabled() is False
@@ -314,14 +401,61 @@ def test_browser_filters_by_search_and_classification(
         built_in=(bone,),
         project=(peek, titanium),
     )
+    editor, _widget = _initialize_editor(service)
+
+    browser = _active_browser(editor)
+    browser.set_search_text("titan")
+    assert browser.visible_material_ids() == (titanium.id,)
+
+    browser.set_search_text("")
+    browser.set_classification_filter("Polymer > PEEK")
+    assert browser.visible_material_ids() == (peek.id,)
+    editor.dispose()
+
+
+def test_browser_search_starts_as_icon_and_toggles(
+    qapp: QApplication,
+) -> None:
+    del qapp
+    bone = _definition("builtin.material.bone", "Bone")
+    service = _FakeMaterialService(built_in=(bone,))
     editor, widget = _initialize_editor(service)
 
-    widget.browser.set_search_text("titan")
-    assert widget.browser.visible_material_ids() == (titanium.id,)
+    search_button = widget.findChild(
+        QPushButton,
+        "material_editor.browser.search_button",
+    )
+    search_edit = widget.findChild(
+        QLineEdit,
+        "material_editor.browser.search",
+    )
+    classification_filter = widget.findChild(
+        QComboBox,
+        "material_editor.browser.classification_filter",
+    )
+    assert search_button is not None
+    assert search_edit is not None
+    assert classification_filter is not None
+    assert search_button.icon().isNull() is False
+    assert search_edit.isHidden() is True
+    assert classification_filter.isHidden() is False
 
-    widget.browser.set_search_text("")
-    widget.browser.set_classification_filter("Polymer > PEEK")
-    assert widget.browser.visible_material_ids() == (peek.id,)
+    search_button.click()
+
+    assert search_edit.isHidden() is False
+    assert classification_filter.isHidden() is False
+    assert search_button.toolTip() == "Hide material search"
+
+    search_edit.setText("bone")
+    assert _active_browser(editor).visible_material_ids() == (bone.id,)
+
+    QTest.keyClick(search_edit, Qt.Key.Key_Escape)
+
+    assert search_edit.isHidden() is True
+    assert search_edit.text() == ""
+    assert classification_filter.isHidden() is False
+    assert search_button.toolTip() == "Show material search"
+    assert _active_browser(editor).visible_material_ids() == (bone.id,)
     editor.dispose()
 
 
@@ -336,8 +470,8 @@ def test_create_draft_commits_validated_definition(qapp: QApplication) -> None:
 
     assert draft is not None
     assert draft.id.startswith("material.")
-    assert widget.inspector.is_new is True
-    assert widget.inspector.has_unsaved_changes is True
+    assert _active_inspector(editor).is_new is True
+    assert _active_inspector(editor).has_unsaved_changes is True
 
     name = widget.findChild(QLineEdit, "material_editor.inspector.field.name")
     classification = widget.findChild(
@@ -345,8 +479,8 @@ def test_create_draft_commits_validated_definition(qapp: QApplication) -> None:
         "material_editor.inspector.field.classification",
     )
     mechanical = widget.findChild(
-        QGroupBox,
-        "material_editor.inspector.group.mechanical",
+        QCheckBox,
+        "material_editor.inspector.field.mechanical_enabled",
     )
     young_modulus = widget.findChild(
         QLineEdit,
@@ -366,10 +500,12 @@ def test_create_draft_commits_validated_definition(qapp: QApplication) -> None:
     assert young_modulus is not None
     assert poisson_ratio is not None
     assert density is not None
+    assert young_modulus.isEnabled() is False
 
     name.setText("Custom Implant")
     classification.setText("Metallic > Titanium > Grade 5")
     mechanical.setChecked(True)
+    assert young_modulus.isEnabled() is True
     young_modulus.setText("110000000000")
     poisson_ratio.setText("0.34")
     density.setText("4430")
@@ -386,7 +522,7 @@ def test_create_draft_commits_validated_definition(qapp: QApplication) -> None:
     assert created.mechanical_properties.poisson_ratio == pytest.approx(0.34)
     assert created.mechanical_properties.density == pytest.approx(4430.0)
     assert editor.current_definition == created
-    assert widget.inspector.has_unsaved_changes is False
+    assert _active_inspector(editor).has_unsaved_changes is False
     assert changed == [True]
 
     status = widget.findChild(QLabel, "material_editor.status")
@@ -434,10 +570,14 @@ def test_builtin_material_is_read_only_and_can_be_duplicated(
     service = _FakeMaterialService(built_in=(bone,))
     editor, widget = _initialize_editor(service)
 
-    assert widget.inspector.is_editable is False
+    assert _active_inspector(editor).is_editable is False
     notice = widget.findChild(QLabel, "material_editor.inspector.immutable_notice")
     assert notice is not None
     assert notice.isHidden() is False
+    assert notice.text() == "Read-only"
+    assert notice.toolTip() == (
+        "Built-in materials are read-only. Duplicate this material to customize it."
+    )
 
     apply_button = widget.findChild(
         QPushButton,
@@ -480,12 +620,12 @@ def test_stale_update_reloads_current_definition(qapp: QApplication) -> None:
     name = widget.findChild(QLineEdit, "material_editor.inspector.field.name")
     assert name is not None
     name.setText("Stale edit")
-    assert widget.inspector.has_unsaved_changes is True
+    assert _active_inspector(editor).has_unsaved_changes is True
 
     assert editor.apply_current() is False
 
     assert editor.current_definition == original
-    assert widget.inspector.has_unsaved_changes is False
+    assert _active_inspector(editor).has_unsaved_changes is False
     status = widget.findChild(QLabel, "material_editor.status")
     assert status is not None
     assert "changed elsewhere" in status.text()
@@ -505,7 +645,7 @@ def test_delete_is_blocked_while_material_is_in_use(qapp: QApplication) -> None:
     assert delete_button.isEnabled() is False
 
     assert editor.delete_material(custom.id) is False
-    status = widget.findChild(QLabel, "material_editor.status")
+    status = widget.findChild(QLabel, "material_editor.presets_dialog.status")
     assert status is not None
     assert "object.mandible" in status.text()
     assert service.project == [custom]
@@ -533,16 +673,210 @@ def test_preview_tracks_visual_property_edits(qapp: QApplication) -> None:
     service = _FakeMaterialService(project=(custom,))
     editor, widget = _initialize_editor(service)
 
-    assert widget.inspector.preview.properties == custom.visual_properties
+    assert _active_inspector(editor).preview.properties == custom.visual_properties
+    assert _active_inspector(editor).preview.minimumHeight() == 160
+    assert _active_inspector(editor).preview.sizeHint().height() == 168
     opacity_spin = widget.findChild(
         QDoubleSpinBox,
         "material_editor.inspector.field.opacity",
     )
+    opacity_slider = widget.findChild(
+        QSlider,
+        "material_editor.inspector.field.opacity.slider",
+    )
     assert opacity_spin is not None
-    opacity_spin.setValue(0.42)
+    assert opacity_slider is not None
+    assert opacity_spin.value() == pytest.approx(90.0)
+    assert opacity_spin.suffix() == "%"
+    assert opacity_slider.value() == 900
 
-    preview_properties = widget.inspector.preview.properties
+    opacity_slider.setValue(420)
+
+    preview_properties = _active_inspector(editor).preview.properties
     assert preview_properties is not None
     assert preview_properties.opacity == pytest.approx(0.42)
-    assert widget.inspector.has_unsaved_changes is True
+    assert opacity_spin.value() == pytest.approx(42.0)
+    assert _active_inspector(editor).has_unsaved_changes is True
+    editor.dispose()
+
+
+def test_visual_properties_convert_between_percent_ui_and_domain(
+    qapp: QApplication,
+) -> None:
+    del qapp
+    custom = _definition(
+        "material.custom",
+        "Custom",
+        visual=VisualProperties(
+            opacity=0.25,
+            roughness=0.5,
+            metallic=0.75,
+        ),
+    )
+    service = _FakeMaterialService(project=(custom,))
+    editor, widget = _initialize_editor(service)
+
+    opacity_spin = widget.findChild(
+        QDoubleSpinBox,
+        "material_editor.inspector.field.opacity",
+    )
+    roughness_spin = widget.findChild(
+        QDoubleSpinBox,
+        "material_editor.inspector.field.roughness",
+    )
+    metallic_spin = widget.findChild(
+        QDoubleSpinBox,
+        "material_editor.inspector.field.metallic",
+    )
+    roughness_slider = widget.findChild(
+        QSlider,
+        "material_editor.inspector.field.roughness.slider",
+    )
+    assert opacity_spin is not None
+    assert roughness_spin is not None
+    assert metallic_spin is not None
+    assert roughness_slider is not None
+
+    assert opacity_spin.value() == pytest.approx(25.0)
+    assert opacity_spin.suffix() == "%"
+    assert roughness_spin.value() == pytest.approx(50.0)
+    assert roughness_spin.suffix() == ""
+    assert metallic_spin.value() == pytest.approx(75.0)
+
+    opacity_spin.setValue(42.5)
+    roughness_slider.setValue(333)
+    metallic_spin.setValue(64.25)
+
+    preview = _active_inspector(editor).preview.properties
+    assert preview is not None
+    assert preview.opacity == pytest.approx(0.425)
+    assert preview.roughness == pytest.approx(0.333)
+    assert preview.metallic == pytest.approx(0.6425)
+    assert roughness_spin.value() == pytest.approx(33.3)
+
+    assert editor.apply_current() is True
+    saved = service.project[0].visual_properties
+    assert saved.opacity == pytest.approx(0.425)
+    assert saved.roughness == pytest.approx(0.333)
+    assert saved.metallic == pytest.approx(0.6425)
+    editor.dispose()
+
+
+def test_unedited_visual_values_preserve_domain_precision(
+    qapp: QApplication,
+) -> None:
+    del qapp
+    custom = _definition(
+        "material.custom",
+        "Custom",
+        visual=VisualProperties(
+            opacity=0.123456,
+            roughness=0.876543,
+            metallic=0.333333,
+        ),
+    )
+    service = _FakeMaterialService(project=(custom,))
+    editor, widget = _initialize_editor(service)
+
+    opacity_spin = widget.findChild(
+        QDoubleSpinBox,
+        "material_editor.inspector.field.opacity",
+    )
+    name = widget.findChild(
+        QLineEdit,
+        "material_editor.inspector.field.name",
+    )
+    assert opacity_spin is not None
+    assert name is not None
+    assert opacity_spin.value() == pytest.approx(12.35)
+
+    name.setText("Renamed")
+    assert editor.apply_current() is True
+
+    saved = service.project[0].visual_properties
+    assert saved.opacity == pytest.approx(0.123456)
+    assert saved.roughness == pytest.approx(0.876543)
+    assert saved.metallic == pytest.approx(0.333333)
+    editor.dispose()
+
+
+def test_inspector_sections_start_collapsed_and_preserve_expansion(
+    qapp: QApplication,
+) -> None:
+    del qapp
+    custom = _definition("material.custom", "Custom")
+    other = _definition("material.other", "Other")
+    service = _FakeMaterialService(project=(custom,))
+    editor, widget = _initialize_editor(service)
+
+    sections = {
+        section.objectName(): section
+        for section in widget.findChildren(CollapsibleSection)
+    }
+    assert set(sections) == {
+        "material_editor.inspector.group.general",
+        "material_editor.inspector.group.visual",
+        "material_editor.inspector.group.mechanical",
+        "material_editor.inspector.group.metadata",
+    }
+    assert all(section.expanded is False for section in sections.values())
+    assert all(section.draggable is False for section in sections.values())
+
+    general = sections["material_editor.inspector.group.general"]
+    general.set_expanded(True)
+    _active_inspector(editor).set_definition(other)
+
+    assert general.expanded is True
+    assert _active_inspector(editor).has_unsaved_changes is False
+    editor.dispose()
+
+
+def test_inspector_sections_use_svg_icons(qapp: QApplication) -> None:
+    del qapp
+    custom = _definition("material.custom", "Custom")
+    service = _FakeMaterialService(project=(custom,))
+    editor, widget = _initialize_editor(service)
+
+    arrows = widget.findChildren(
+        QLabel,
+        "CraniozCollapsibleSectionArrow",
+    )
+
+    assert len(arrows) == 4
+    assert all(arrow.text() == "" for arrow in arrows)
+    assert all(arrow.pixmap().isNull() is False for arrow in arrows)
+    editor.dispose()
+
+
+def test_builtin_sections_remain_interactive_while_controls_are_read_only(
+    qapp: QApplication,
+) -> None:
+    del qapp
+    bone = _definition(
+        "builtin.material.bone",
+        "Bone",
+        origin=MaterialOrigin.BUILT_IN,
+    )
+    service = _FakeMaterialService(built_in=(bone,))
+    editor, widget = _initialize_editor(service)
+
+    visual_section = widget.findChild(
+        CollapsibleSection,
+        "material_editor.inspector.group.visual",
+    )
+    opacity_slider = widget.findChild(
+        QSlider,
+        "material_editor.inspector.field.opacity.slider",
+    )
+    assert visual_section is not None
+    assert opacity_slider is not None
+
+    assert visual_section.isEnabled() is True
+    assert visual_section.expanded is False
+    assert opacity_slider.isEnabled() is False
+
+    visual_section.toggle()
+
+    assert visual_section.expanded is True
+    assert _active_inspector(editor).has_unsaved_changes is False
     editor.dispose()

@@ -5,7 +5,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QEvent, QModelIndex, QObject, QSize, Qt, Signal
+from PySide6.QtGui import QKeyEvent
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
@@ -22,6 +23,8 @@ from PySide6.QtWidgets import (
 
 from cranioz.domain.material.definition import MaterialDefinition
 from cranioz.infrastructure.i18n.translation_service import TranslationService
+from cranioz.ui.icons.provider import IconProvider
+from cranioz.ui.icons.state import IconState
 
 _MATERIAL_ID_ROLE = int(Qt.ItemDataRole.UserRole)
 
@@ -50,15 +53,18 @@ class MaterialLibraryBrowser(QWidget):
         self,
         *,
         translation_service: TranslationService | None = None,
+        icon_provider: IconProvider | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self.setObjectName("material_editor.browser")
         self._translation_service = translation_service
+        self._icon_provider = icon_provider
         self._entries: tuple[MaterialBrowserEntry, ...] = ()
         self._entries_by_id: dict[str, MaterialBrowserEntry] = {}
         self._available = True
         self._updating = False
+        self._search_active = False
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -73,20 +79,54 @@ class MaterialLibraryBrowser(QWidget):
     # ----- UI construction ------------------------------------------
 
     def _build_filter_controls(self, root: QVBoxLayout) -> None:
-        self._search = QLineEdit(self)
-        self._search.setObjectName("material_editor.browser.search")
-        self._search.setClearButtonEnabled(True)
-        self._search.setPlaceholderText(self._tr("browser.search", "Search materials"))
-        self._search.textChanged.connect(self._rebuild_tree)
-        root.addWidget(self._search)
+        controls = QHBoxLayout()
+        controls.setContentsMargins(0, 0, 0, 0)
+        controls.setSpacing(6)
+
+        self._search_button = QPushButton(self)
+        self._search_button.setObjectName("material_editor.browser.search_button")
+        self._search_button.setProperty("class", "icon")
+        self._search_button.setFlat(True)
+        self._search_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._search_button.setIconSize(QSize(18, 18))
+        self._search_button.clicked.connect(self._toggle_search)
+        if self._icon_provider is not None:
+            icon = self._icon_provider.icon(
+                "material.filter",
+                size=18,
+                state=IconState.DEFAULT,
+            )
+            if not icon.isNull():
+                self._search_button.setIcon(icon)
+            else:
+                self._search_button.setText("⌕")
+        else:
+            self._search_button.setText("⌕")
+        controls.addWidget(self._search_button)
 
         self._classification_filter = QComboBox(self)
-        self._classification_filter.setObjectName("material_editor.browser.classification_filter")
+        self._classification_filter.setObjectName(
+            "material_editor.browser.classification_filter"
+        )
         self._classification_filter.setAccessibleName(
             self._tr("browser.filter.accessible_name", "Filter by classification")
         )
         self._classification_filter.currentIndexChanged.connect(self._rebuild_tree)
-        root.addWidget(self._classification_filter)
+        controls.addWidget(self._classification_filter, 1)
+
+        self._search = QLineEdit(self)
+        self._search.setObjectName("material_editor.browser.search")
+        self._search.setClearButtonEnabled(True)
+        search_label = self._tr("browser.search", "Search materials")
+        self._search.setPlaceholderText(search_label)
+        self._search.setAccessibleName(search_label)
+        self._search.textChanged.connect(self._rebuild_tree)
+        self._search.installEventFilter(self)
+        self._search.hide()
+        controls.addWidget(self._search, 1)
+
+        root.addLayout(controls)
+        self._update_search_controls()
 
     def _build_tree(self, root: QVBoxLayout) -> None:
         self._tree = QTreeWidget(self)
@@ -158,6 +198,7 @@ class MaterialLibraryBrowser(QWidget):
     def set_available(self, available: bool) -> None:
         """Enable or disable library actions according to service availability."""
         self._available = bool(available)
+        self._search_button.setEnabled(self._available)
         self._search.setEnabled(self._available)
         self._classification_filter.setEnabled(self._available)
         self._tree.setEnabled(self._available)
@@ -188,12 +229,12 @@ class MaterialLibraryBrowser(QWidget):
         self._updating = True
         try:
             if material_id is None:
-                self._tree.setCurrentItem(None)
+                self._tree.setCurrentIndex(QModelIndex())
                 self._tree.clearSelection()
             else:
                 item = self._find_item(material_id)
                 if item is None:
-                    self._tree.setCurrentItem(None)
+                    self._tree.setCurrentIndex(QModelIndex())
                     self._tree.clearSelection()
                 else:
                     self._tree.setCurrentItem(item)
@@ -206,6 +247,8 @@ class MaterialLibraryBrowser(QWidget):
     def set_search_text(self, text: str) -> None:
         """Set the browser search query."""
         self._search.setText(text)
+        if text and not self._search_active and self._available:
+            self._open_search()
 
     def set_classification_filter(self, classification: str | None) -> None:
         """Set the exact classification path filter, or ``None`` for all."""
@@ -230,6 +273,53 @@ class MaterialLibraryBrowser(QWidget):
         return tuple(ids)
 
     # ----- Rendering ------------------------------------------------
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802
+        if (
+            watched is self._search
+            and event.type() == QEvent.Type.KeyPress
+            and isinstance(event, QKeyEvent)
+            and event.key() == Qt.Key.Key_Escape
+        ):
+            self._close_search()
+            event.accept()
+            return True
+        return super().eventFilter(watched, event)
+
+    def _toggle_search(self, _checked: bool = False) -> None:
+        if not self._available:
+            return
+        if self._search_active:
+            self._close_search()
+        else:
+            self._open_search()
+
+    def _open_search(self) -> None:
+        self._search_active = True
+        self._search.show()
+        self._update_search_controls()
+        self._search.setFocus(Qt.FocusReason.ShortcutFocusReason)
+
+    def _close_search(self) -> None:
+        self._search_active = False
+        self._search.clear()
+        self._search.hide()
+        self._update_search_controls()
+        self._search_button.setFocus(Qt.FocusReason.ShortcutFocusReason)
+
+    def _update_search_controls(self) -> None:
+        if self._search_active:
+            label = self._tr(
+                "browser.search_toggle.hide",
+                "Hide material search",
+            )
+        else:
+            label = self._tr(
+                "browser.search_toggle.show",
+                "Show material search",
+            )
+        self._search_button.setToolTip(label)
+        self._search_button.setAccessibleName(label)
 
     def _populate_classification_filter(self) -> None:
         current = self._classification_filter.currentData()

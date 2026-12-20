@@ -15,7 +15,7 @@ class MaterialPreviewWidget(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("material_editor.preview.canvas")
-        self.setMinimumHeight(124)
+        self.setMinimumHeight(160)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._properties: VisualProperties | None = None
         self._placeholder = ""
@@ -40,7 +40,7 @@ class MaterialPreviewWidget(QWidget):
         self.update()
 
     def sizeHint(self) -> QSize:  # noqa: N802
-        return QSize(240, 132)
+        return QSize(320, 168)
 
     def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802
         del event

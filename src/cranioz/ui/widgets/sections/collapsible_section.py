@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from cranioz.ui.icons.provider import IconProvider
+from cranioz.ui.icons.state import IconState
 from cranioz.ui.widgets.lists.drag_handle import DragHandle
 
 
@@ -27,6 +28,7 @@ class _SectionHeader(QWidget):
         self,
         title: str,
         drag_handle: DragHandle,
+        icon_provider: IconProvider | None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -35,15 +37,19 @@ class _SectionHeader(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
         self._drag_handle = drag_handle
+        self._icon_provider = icon_provider
         self._arrow = QLabel(self)
+        self._arrow.setObjectName("CraniozCollapsibleSectionArrow")
+        self._arrow.setFixedSize(16, 16)
+        self._arrow.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._title = QLabel(self)
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(4, 2, 4, 2)
         layout.setSpacing(4)
-        layout.addWidget(self._drag_handle)
         layout.addWidget(self._arrow)
         layout.addWidget(self._title, 1)
+        layout.addWidget(self._drag_handle)
 
         self.set_title(title)
 
@@ -52,8 +58,23 @@ class _SectionHeader(QWidget):
         self.setAccessibleName(title or self.tr("Section"))
 
     def set_expanded(self, expanded: bool) -> None:
-        self._arrow.setText("▼" if expanded else "▶")
+        self._set_arrow_icon(expanded)
         self.setAccessibleDescription(self.tr("Expanded") if expanded else self.tr("Collapsed"))
+
+    def _set_arrow_icon(self, expanded: bool) -> None:
+        if self._icon_provider is not None:
+            icon_name = "arrow_drop_down" if expanded else "arrow_right"
+            icon = self._icon_provider.icon(
+                icon_name,
+                size=16,
+                state=IconState.DEFAULT,
+            )
+            if not icon.isNull():
+                self._arrow.clear()
+                self._arrow.setPixmap(icon.pixmap(16, 16))
+                return
+        self._arrow.clear()
+        self._arrow.setText("▼" if expanded else "▶")
 
     @override
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
@@ -77,7 +98,7 @@ class CollapsibleSection(QFrame):
 
     Signals:
         expanded_changed(bool): emitted when the expanded state changes.
-        drag_started: forwarded from the optional left-side drag handle.
+        drag_started: forwarded from the optional right-side drag handle.
     """
 
     expanded_changed = Signal(bool)
@@ -98,7 +119,12 @@ class CollapsibleSection(QFrame):
         self._expanded = bool(expanded)
         self._draggable = bool(draggable)
         self._drag_handle = DragHandle(icon_provider, self)
-        self._header = _SectionHeader(title, self._drag_handle, self)
+        self._header = _SectionHeader(
+            title,
+            self._drag_handle,
+            icon_provider,
+            self,
+        )
 
         self._body_container = QWidget(self)
         self._body_layout = QVBoxLayout(self._body_container)

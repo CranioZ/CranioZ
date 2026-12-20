@@ -11,9 +11,23 @@
     }
   },
   "browser": {
+    "window_title": {
+      "message": "Presets de materiais",
+      "description": "Título da janela flutuante de presets de materiais."
+    },
     "search": {
       "message": "Pesquisar materiais",
       "description": "Placeholder do campo de pesquisa da biblioteca de materiais."
+    },
+    "search_toggle": {
+      "show": {
+        "message": "Mostrar pesquisa de materiais",
+        "description": "Tooltip para exibir o campo de pesquisa da biblioteca de materiais."
+      },
+      "hide": {
+        "message": "Ocultar pesquisa de materiais",
+        "description": "Tooltip para ocultar o campo de pesquisa da biblioteca de materiais."
+      }
     },
     "filter": {
       "accessible_name": {
@@ -121,6 +135,16 @@
     }
   },
   "inspector": {
+    "action": {
+      "open_presets": {
+        "message": "Abrir presets de materiais",
+        "description": "Abre a janela flutuante de presets de materiais."
+      }
+    },
+    "read_only_badge": {
+      "message": "Somente leitura",
+      "description": "Indicador compacto exibido ao lado do título de um material embutido."
+    },
     "empty": {
       "message": "Selecione ou crie um material.",
       "description": "Estado vazio do inspetor."
@@ -253,6 +277,10 @@
       "optional": {
         "message": "Opcional",
         "description": "Placeholder para campos opcionais."
+      },
+      "mechanical_enabled": {
+        "message": "Incluir propriedades mecânicas",
+        "description": "Rótulo da caixa de seleção que habilita propriedades mecânicas opcionais."
       }
     },
     "group": {
