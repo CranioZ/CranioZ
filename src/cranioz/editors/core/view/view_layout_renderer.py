@@ -175,6 +175,24 @@ class ViewLayoutRenderer:
         """Render the ViewLayoutSpec and return the root widget."""
         return self._render_node(spec, views_by_id)
 
+    def prepare_layout_change(self) -> None:
+        """Detach reusable View containers from the current layout tree.
+
+        The layout skeleton may be owned by a parent widget that is
+        destroyed before this renderer materializes the replacement
+        layout. Its View containers must survive that destruction
+        because Views retain references to their content widgets.
+
+        Detach the containers while ``_view_containers`` still owns
+        them, then release the skeleton cache. A subsequent ``render()``
+        reuses the detached containers and places them in the new tree.
+        """
+        self._restore_maximized_view()
+        for container in self._view_containers.values():
+            container.setParent(None)
+        self._split_widgets.clear()
+        self._grid_widgets.clear()
+
     def clear_cache(self) -> None:
         """Discard all cached widgets."""
         self._restore_maximized_view()
