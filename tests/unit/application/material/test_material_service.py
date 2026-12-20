@@ -1,6 +1,7 @@
 """Tests for material commands, session lifecycle, and undo/redo."""
 
 from dataclasses import replace
+from uuid import UUID
 
 import pytest
 
@@ -10,6 +11,7 @@ from cranioz.application.commands.in_memory_bus import InMemoryCommandBus
 from cranioz.application.commands.stack import InMemoryCommandStack
 from cranioz.application.commands.transaction import InMemoryTransactionManager
 from cranioz.application.event_bus import EventBus
+from cranioz.application.material.identity import new_project_material_id
 from cranioz.application.material.persistence import MaterialPersistedState
 from cranioz.application.material.session import ProjectMaterialSession
 from cranioz.domain.material.assignment import MaterialAssignment
@@ -352,3 +354,39 @@ def test_session_preserves_referential_integrity_across_two_files() -> None:
         ("assignments", ()),
         ("library", ()),
     ]
+
+
+def test_service_reports_objects_referencing_a_material() -> None:
+    persistence = _InMemoryMaterialPersistence()
+    session, store, _executor = _build_session(persistence)
+    store.add("object.mandible", object())
+    store.add("object.plate", object())
+    service = session.service
+    created = service.create_definition(_definition())
+
+    service.assign_material("object.mandible", created.id)
+    service.assign_material("object.plate", created.id)
+
+    assert service.list_referencing_object_ids(created.id) == (
+        "object.mandible",
+        "object.plate",
+    )
+
+    service.remove_assignment("object.plate")
+    assert service.list_referencing_object_ids(created.id) == ("object.mandible",)
+
+
+def test_project_material_ids_retry_after_collision(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    first = UUID(int=1)
+    second = UUID(int=2)
+    values = iter((first, second))
+    monkeypatch.setattr(
+        "cranioz.application.material.identity.uuid.uuid4",
+        lambda: next(values),
+    )
+
+    generated = new_project_material_id({f"material.{first.hex}"})
+
+    assert generated == f"material.{second.hex}"

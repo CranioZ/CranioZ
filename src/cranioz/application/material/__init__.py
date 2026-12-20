@@ -12,6 +12,7 @@ from cranioz.application.material.commands import (
     UpdateMaterialDefinitionCommand,
 )
 from cranioz.application.material.contracts import MaterialApplicationService
+from cranioz.application.material.identity import new_project_material_id
 from cranioz.application.material.service import ProjectMaterialService
 
 __all__ = [
@@ -24,4 +25,5 @@ __all__ = [
     "RemoveMaterialAssignmentCommand",
     "UpdateMaterialDefinitionCommand",
     "builtin_material_catalog",
+    "new_project_material_id",
 ]

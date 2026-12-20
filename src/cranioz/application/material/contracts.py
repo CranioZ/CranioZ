@@ -53,6 +53,10 @@ class MaterialApplicationService(Protocol):
         """Delete an unreferenced Project-owned material definition."""
         ...
 
+    def list_referencing_object_ids(self, material_id: str) -> tuple[str, ...]:
+        """Return identifiers of objects referencing a material definition."""
+        ...
+
     def get_assignment(self, object_id: str) -> MaterialAssignment | None:
         """Return the material assignment of an active Domain Object."""
         ...

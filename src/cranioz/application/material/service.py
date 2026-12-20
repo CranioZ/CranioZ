@@ -156,6 +156,10 @@ class ProjectMaterialService:
         self._resolve_project_definition(material_id)
         self._dispatcher.dispatch(DeleteMaterialDefinitionCommand(material_id=material_id))
 
+    def list_referencing_object_ids(self, material_id: str) -> tuple[str, ...]:
+        """Return objects that currently reference ``material_id``."""
+        return self._object_store.material_reference_ids(material_id)
+
     def get_assignment(self, object_id: str) -> MaterialAssignment | None:
         if not self._object_store.contains(object_id):
             return None
