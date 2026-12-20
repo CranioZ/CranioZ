@@ -1,0 +1,457 @@
+{
+  "_metadata": {
+    "module": "material_editor",
+    "language": "pt-BR",
+    "format_version": 1
+  },
+  "defaults": {
+    "new_material_name": {
+      "message": "Novo material",
+      "description": "Nome padrão para um novo material do projeto."
+    }
+  },
+  "browser": {
+    "search": {
+      "message": "Pesquisar materiais",
+      "description": "Placeholder do campo de pesquisa da biblioteca de materiais."
+    },
+    "filter": {
+      "accessible_name": {
+        "message": "Filtrar por classificação",
+        "description": "Nome acessível do filtro de classificação."
+      },
+      "all_classifications": {
+        "message": "Todas as classificações",
+        "description": "Opção que desativa o filtro de classificação."
+      }
+    },
+    "column": {
+      "name": {
+        "message": "Material",
+        "description": "Cabeçalho da coluna de nome do material."
+      },
+      "classification": {
+        "message": "Classificação",
+        "description": "Cabeçalho da coluna de classificação do material."
+      },
+      "usage": {
+        "message": "Uso",
+        "description": "Cabeçalho da coluna de uso do material."
+      }
+    },
+    "group": {
+      "built_in": {
+        "message": "Embutidos ({count})",
+        "description": "Cabeçalho do grupo de materiais embutidos."
+      },
+      "project": {
+        "message": "Projeto ({count})",
+        "description": "Cabeçalho do grupo de materiais do projeto."
+      }
+    },
+    "usage": {
+      "in_use": {
+        "message": "Em uso ({count})",
+        "description": "Rótulo de uso quando o material está atribuído a objetos."
+      },
+      "unused": {
+        "message": "Sem uso",
+        "description": "Rótulo de uso quando o material não está atribuído."
+      }
+    },
+    "origin": {
+      "built_in": {
+        "message": "Embutido",
+        "description": "Rótulo de origem de material embutido."
+      },
+      "project": {
+        "message": "Projeto",
+        "description": "Rótulo de origem de material do projeto."
+      }
+    },
+    "action": {
+      "new": {
+        "message": "Novo",
+        "description": "Cria um rascunho de definição de material."
+      },
+      "duplicate": {
+        "message": "Duplicar",
+        "description": "Duplica a definição de material selecionada."
+      },
+      "delete": {
+        "message": "Excluir",
+        "description": "Exclui a definição de material do projeto selecionada."
+      }
+    },
+    "empty": {
+      "message": "Nenhum material disponível.",
+      "description": "Exibido quando a biblioteca de materiais está vazia."
+    },
+    "no_matches": {
+      "message": "Nenhum material corresponde aos filtros atuais.",
+      "description": "Exibido quando nenhum material corresponde aos filtros."
+    },
+    "delete": {
+      "blocked_built_in": {
+        "message": "Materiais embutidos são imutáveis e não podem ser excluídos.",
+        "description": "Tooltip do botão Excluir para materiais embutidos."
+      },
+      "blocked_in_use": {
+        "message": "Este material está atribuído a objetos ativos.",
+        "description": "Tooltip do botão Excluir para materiais em uso."
+      }
+    },
+    "tooltip": {
+      "id": {
+        "message": "Identificador",
+        "description": "Rótulo de identificador no tooltip do material."
+      },
+      "origin": {
+        "message": "Origem",
+        "description": "Rótulo de origem no tooltip do material."
+      },
+      "classification": {
+        "message": "Classificação",
+        "description": "Rótulo de classificação no tooltip do material."
+      },
+      "used_by": {
+        "message": "Usado por: {objects}",
+        "description": "Tooltip listando os objetos que referenciam o material."
+      }
+    }
+  },
+  "inspector": {
+    "empty": {
+      "message": "Selecione ou crie um material.",
+      "description": "Estado vazio do inspetor."
+    },
+    "header": {
+      "new": {
+        "message": "Novo material",
+        "description": "Título do inspetor para um novo rascunho de material."
+      },
+      "edit": {
+        "message": "Editar material",
+        "description": "Título do inspetor para um material do projeto."
+      },
+      "built_in": {
+        "message": "Material embutido",
+        "description": "Título do inspetor para um material embutido."
+      }
+    },
+    "immutable_notice": {
+      "message": "Materiais embutidos são somente leitura. Duplique este material para personalizá-lo.",
+      "description": "Aviso exibido para materiais embutidos imutáveis."
+    },
+    "version_value": {
+      "message": "Versão {version} · Revisão {revision}",
+      "description": "Exibição de versão e revisão."
+    },
+    "field": {
+      "id": {
+        "message": "Identificador",
+        "description": "Rótulo do campo de identificador do material."
+      },
+      "name": {
+        "message": "Nome",
+        "description": "Rótulo do campo de nome do material."
+      },
+      "classification": {
+        "message": "Classificação",
+        "description": "Rótulo do campo de classificação do material.",
+        "placeholder": {
+          "message": "Metálico > Titânio > Grau 5",
+          "description": "Exemplo para o campo de classificação."
+        }
+      },
+      "description": {
+        "message": "Descrição",
+        "description": "Rótulo do campo de descrição do material."
+      },
+      "origin": {
+        "message": "Origem",
+        "description": "Rótulo do campo de origem do material."
+      },
+      "version": {
+        "message": "Versão",
+        "description": "Rótulo do campo de versão do material."
+      },
+      "base_color": {
+        "message": "Cor base",
+        "description": "Rótulo do campo de cor base do material."
+      },
+      "color": {
+        "choose_title": {
+          "message": "Selecionar cor base",
+          "description": "Título do seletor de cor base."
+        }
+      },
+      "opacity": {
+        "message": "Opacidade",
+        "description": "Rótulo do campo de opacidade do material."
+      },
+      "roughness": {
+        "message": "Rugosidade",
+        "description": "Rótulo do campo de rugosidade do material."
+      },
+      "metallic": {
+        "message": "Metalicidade",
+        "description": "Rótulo do campo de metalicidade do material."
+      },
+      "young_modulus": {
+        "message": "Módulo de Young (Pa)",
+        "description": "Rótulo do campo de módulo de Young."
+      },
+      "poisson_ratio": {
+        "message": "Coeficiente de Poisson",
+        "description": "Rótulo do campo de coeficiente de Poisson."
+      },
+      "density": {
+        "message": "Densidade (kg/m³)",
+        "description": "Rótulo do campo de densidade."
+      },
+      "constitutive_model": {
+        "message": "Modelo constitutivo",
+        "description": "Rótulo do campo de modelo constitutivo."
+      },
+      "anisotropy": {
+        "message": "Anisotropia",
+        "description": "Rótulo do campo de anisotropia."
+      },
+      "manufacturer": {
+        "message": "Fabricante",
+        "description": "Rótulo do campo de fabricante."
+      },
+      "supplier": {
+        "message": "Fornecedor",
+        "description": "Rótulo do campo de fornecedor."
+      },
+      "standard": {
+        "message": "Norma do material",
+        "description": "Rótulo do campo de norma do material."
+      },
+      "commercial_designation": {
+        "message": "Designação comercial",
+        "description": "Rótulo do campo de designação comercial."
+      },
+      "source_reference": {
+        "message": "Referência de origem",
+        "description": "Rótulo do campo de referência de origem."
+      },
+      "author": {
+        "message": "Autor",
+        "description": "Rótulo do campo de autor."
+      },
+      "notes": {
+        "message": "Notas",
+        "description": "Rótulo do campo de notas."
+      },
+      "derived_from": {
+        "message": "Derivado de",
+        "description": "Rótulo do campo de origem de derivação."
+      },
+      "optional": {
+        "message": "Opcional",
+        "description": "Placeholder para campos opcionais."
+      }
+    },
+    "group": {
+      "general": {
+        "message": "Geral",
+        "description": "Grupo de propriedades gerais do material."
+      },
+      "visual": {
+        "message": "Propriedades visuais",
+        "description": "Grupo de propriedades visuais do material."
+      },
+      "mechanical": {
+        "message": "Propriedades mecânicas",
+        "description": "Grupo opcional de propriedades mecânicas."
+      },
+      "metadata": {
+        "message": "Metadados e proveniência",
+        "description": "Grupo de metadados e proveniência do material."
+      }
+    }
+  },
+  "preview": {
+    "title": {
+      "message": "Pré-visualização",
+      "description": "Título do painel de pré-visualização do material."
+    },
+    "empty": {
+      "message": "Nenhum material selecionado.",
+      "description": "Placeholder exibido quando nenhum material está selecionado."
+    },
+    "accessible_name": {
+      "message": "Pré-visualização do material",
+      "description": "Nome acessível da pré-visualização do material."
+    }
+  },
+  "action": {
+    "apply": {
+      "message": "Aplicar",
+      "description": "Aplica alterações ao material do projeto."
+    },
+    "create": {
+      "message": "Criar",
+      "description": "Cria um novo material do projeto."
+    },
+    "revert": {
+      "message": "Reverter",
+      "description": "Reverte alterações não aplicadas do material."
+    },
+    "discard": {
+      "message": "Descartar",
+      "description": "Descarta um rascunho de material."
+    }
+  },
+  "origin": {
+    "built_in": {
+      "message": "Embutido",
+      "description": "Origem de material embutido."
+    },
+    "project": {
+      "message": "Projeto",
+      "description": "Origem de material do projeto."
+    },
+    "imported": {
+      "message": "Importado",
+      "description": "Origem de material importado."
+    },
+    "derived": {
+      "message": "Derivado",
+      "description": "Origem de material derivado."
+    },
+    "unknown": {
+      "message": "Desconhecida",
+      "description": "Origem de material desconhecida."
+    }
+  },
+  "status": {
+    "unavailable": {
+      "message": "A biblioteca de materiais do projeto não está disponível.",
+      "description": "Exibido quando o serviço de materiais não está disponível."
+    },
+    "load_failed": {
+      "message": "Não foi possível carregar a biblioteca de materiais: {detail}",
+      "description": "Exibido quando o carregamento dos materiais falha."
+    },
+    "created": {
+      "message": "Material criado.",
+      "description": "Mensagem de sucesso após criar um material."
+    },
+    "updated": {
+      "message": "Material atualizado.",
+      "description": "Mensagem de sucesso após atualizar um material."
+    },
+    "duplicated": {
+      "message": "Material duplicado.",
+      "description": "Mensagem de sucesso após duplicar um material."
+    },
+    "deleted": {
+      "message": "Material excluído.",
+      "description": "Mensagem de sucesso após excluir um material."
+    },
+    "discarded": {
+      "message": "Rascunho descartado.",
+      "description": "Mensagem após descartar um rascunho de material."
+    },
+    "built_in_immutable": {
+      "message": "Materiais embutidos são imutáveis e não podem ser excluídos.",
+      "description": "Exibido quando um material embutido é alvo de mutação."
+    },
+    "conflict": {
+      "message": "O material foi alterado em outro local. A definição atual foi recarregada.",
+      "description": "Exibido após conflito de concorrência otimista."
+    },
+    "material_not_found": {
+      "message": "O material não foi encontrado.",
+      "description": "Exibido quando uma definição de material não pode ser resolvida."
+    },
+    "material_already_exists": {
+      "message": "Já existe um material com este identificador.",
+      "description": "Exibido quando um identificador de material já existe."
+    },
+    "operation_failed": {
+      "message": "A operação falhou: {detail}",
+      "description": "Exibido quando uma operação de material falha."
+    },
+    "unexpected_error": {
+      "message": "A operação de material falhou: {detail}",
+      "description": "Exibido para um erro inesperado em operação de material."
+    }
+  },
+  "validation": {
+    "name_required": {
+      "message": "O nome é obrigatório.",
+      "description": "Mensagem de validação para nome de material vazio."
+    },
+    "classification_required": {
+      "message": "A classificação é obrigatória.",
+      "description": "Mensagem de validação para classificação vazia."
+    },
+    "invalid_number": {
+      "message": "{field} deve ser um número válido.",
+      "description": "Mensagem de validação para entrada numérica inválida."
+    },
+    "young_modulus_positive": {
+      "message": "O módulo de Young deve ser maior que zero.",
+      "description": "Mensagem de validação para módulo de Young não positivo."
+    },
+    "poisson_ratio_range": {
+      "message": "O coeficiente de Poisson deve estar entre -1,0 e 0,5.",
+      "description": "Mensagem de validação para coeficiente de Poisson inválido."
+    },
+    "density_positive": {
+      "message": "A densidade deve ser maior que zero.",
+      "description": "Mensagem de validação para densidade não positiva."
+    },
+    "no_definition": {
+      "message": "Nenhum material selecionado.",
+      "description": "Mensagem de validação sem definição carregada."
+    }
+  },
+  "dialog": {
+    "delete": {
+      "title": {
+        "message": "Excluir material",
+        "description": "Título da confirmação de exclusão de material."
+      },
+      "message": {
+        "message": "Excluir o material “{name}” da biblioteca do projeto?",
+        "description": "Mensagem de confirmação para excluir um material."
+      }
+    },
+    "duplicate": {
+      "title": {
+        "message": "Duplicar material",
+        "description": "Título do diálogo de duplicação de material."
+      },
+      "prompt": {
+        "message": "Nome do material duplicado:",
+        "description": "Prompt para o nome do material duplicado."
+      },
+      "default_name": {
+        "message": "{name} Cópia",
+        "description": "Nome padrão para um material duplicado."
+      }
+    },
+    "material_in_use": {
+      "message": {
+        "message": "O material “{name}” está atribuído a: {objects}",
+        "description": "Mensagem explicando por que um material não pode ser excluído."
+      }
+    },
+    "unsaved": {
+      "title": {
+        "message": "Alterações não aplicadas",
+        "description": "Título da confirmação de alterações não aplicadas."
+      },
+      "message": {
+        "message": "Descartar as alterações não aplicadas do material atual?",
+        "description": "Confirmação exibida antes de descartar edições do material."
+      }
+    }
+  }
+}

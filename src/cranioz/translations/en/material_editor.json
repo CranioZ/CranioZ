@@ -1,0 +1,457 @@
+{
+  "_metadata": {
+    "module": "material_editor",
+    "language": "en",
+    "format_version": 1
+  },
+  "defaults": {
+    "new_material_name": {
+      "message": "New material",
+      "description": "Default name for a newly created Project material."
+    }
+  },
+  "browser": {
+    "search": {
+      "message": "Search materials",
+      "description": "Placeholder for the Material Library search field."
+    },
+    "filter": {
+      "accessible_name": {
+        "message": "Filter by classification",
+        "description": "Accessible name for the classification filter."
+      },
+      "all_classifications": {
+        "message": "All classifications",
+        "description": "Option that disables classification filtering."
+      }
+    },
+    "column": {
+      "name": {
+        "message": "Material",
+        "description": "Material name column header."
+      },
+      "classification": {
+        "message": "Classification",
+        "description": "Material classification column header."
+      },
+      "usage": {
+        "message": "Usage",
+        "description": "Material usage column header."
+      }
+    },
+    "group": {
+      "built_in": {
+        "message": "Built-in ({count})",
+        "description": "Built-in material group header."
+      },
+      "project": {
+        "message": "Project ({count})",
+        "description": "Project material group header."
+      }
+    },
+    "usage": {
+      "in_use": {
+        "message": "In use ({count})",
+        "description": "Material usage label when assigned to objects."
+      },
+      "unused": {
+        "message": "Unused",
+        "description": "Material usage label when not assigned."
+      }
+    },
+    "origin": {
+      "built_in": {
+        "message": "Built-in",
+        "description": "Built-in material origin label."
+      },
+      "project": {
+        "message": "Project",
+        "description": "Project material origin label."
+      }
+    },
+    "action": {
+      "new": {
+        "message": "New",
+        "description": "Creates a new Material Definition draft."
+      },
+      "duplicate": {
+        "message": "Duplicate",
+        "description": "Duplicates the selected Material Definition."
+      },
+      "delete": {
+        "message": "Delete",
+        "description": "Deletes the selected Project Material Definition."
+      }
+    },
+    "empty": {
+      "message": "No materials are available.",
+      "description": "Shown when the material library is empty."
+    },
+    "no_matches": {
+      "message": "No materials match the current filters.",
+      "description": "Shown when no material matches the browser filters."
+    },
+    "delete": {
+      "blocked_built_in": {
+        "message": "Built-in materials are immutable and cannot be deleted.",
+        "description": "Delete button tooltip for built-in materials."
+      },
+      "blocked_in_use": {
+        "message": "This material is assigned to active objects.",
+        "description": "Delete button tooltip for materials in use."
+      }
+    },
+    "tooltip": {
+      "id": {
+        "message": "Identifier",
+        "description": "Material tooltip identifier label."
+      },
+      "origin": {
+        "message": "Origin",
+        "description": "Material tooltip origin label."
+      },
+      "classification": {
+        "message": "Classification",
+        "description": "Material tooltip classification label."
+      },
+      "used_by": {
+        "message": "Used by: {objects}",
+        "description": "Material tooltip listing referencing objects."
+      }
+    }
+  },
+  "inspector": {
+    "empty": {
+      "message": "Select or create a material.",
+      "description": "Inspector empty state."
+    },
+    "header": {
+      "new": {
+        "message": "New material",
+        "description": "Inspector heading for a new material draft."
+      },
+      "edit": {
+        "message": "Edit material",
+        "description": "Inspector heading for a Project material."
+      },
+      "built_in": {
+        "message": "Built-in material",
+        "description": "Inspector heading for a built-in material."
+      }
+    },
+    "immutable_notice": {
+      "message": "Built-in materials are read-only. Duplicate this material to customize it.",
+      "description": "Notice shown for immutable built-in materials."
+    },
+    "version_value": {
+      "message": "Version {version} · Revision {revision}",
+      "description": "Version and revision display."
+    },
+    "field": {
+      "id": {
+        "message": "Identifier",
+        "description": "Material identifier field label."
+      },
+      "name": {
+        "message": "Name",
+        "description": "Material name field label."
+      },
+      "classification": {
+        "message": "Classification",
+        "description": "Material classification field label.",
+        "placeholder": {
+          "message": "Metallic > Titanium > Grade 5",
+          "description": "Classification field example."
+        }
+      },
+      "description": {
+        "message": "Description",
+        "description": "Material description field label."
+      },
+      "origin": {
+        "message": "Origin",
+        "description": "Material provenance origin field label."
+      },
+      "version": {
+        "message": "Version",
+        "description": "Material version field label."
+      },
+      "base_color": {
+        "message": "Base color",
+        "description": "Material base color field label."
+      },
+      "color": {
+        "choose_title": {
+          "message": "Select base color",
+          "description": "Title of the base color picker."
+        }
+      },
+      "opacity": {
+        "message": "Opacity",
+        "description": "Material opacity field label."
+      },
+      "roughness": {
+        "message": "Roughness",
+        "description": "Material roughness field label."
+      },
+      "metallic": {
+        "message": "Metallic",
+        "description": "Material metallic field label."
+      },
+      "young_modulus": {
+        "message": "Young's modulus (Pa)",
+        "description": "Young's modulus field label."
+      },
+      "poisson_ratio": {
+        "message": "Poisson's ratio",
+        "description": "Poisson's ratio field label."
+      },
+      "density": {
+        "message": "Density (kg/m³)",
+        "description": "Density field label."
+      },
+      "constitutive_model": {
+        "message": "Constitutive model",
+        "description": "Constitutive model field label."
+      },
+      "anisotropy": {
+        "message": "Anisotropy",
+        "description": "Anisotropy field label."
+      },
+      "manufacturer": {
+        "message": "Manufacturer",
+        "description": "Manufacturer metadata field label."
+      },
+      "supplier": {
+        "message": "Supplier",
+        "description": "Supplier metadata field label."
+      },
+      "standard": {
+        "message": "Material standard",
+        "description": "Material standard metadata field label."
+      },
+      "commercial_designation": {
+        "message": "Commercial designation",
+        "description": "Commercial designation metadata field label."
+      },
+      "source_reference": {
+        "message": "Source reference",
+        "description": "Source reference metadata field label."
+      },
+      "author": {
+        "message": "Author",
+        "description": "Author metadata field label."
+      },
+      "notes": {
+        "message": "Notes",
+        "description": "Notes metadata field label."
+      },
+      "derived_from": {
+        "message": "Derived from",
+        "description": "Derivation source field label."
+      },
+      "optional": {
+        "message": "Optional",
+        "description": "Placeholder for optional fields."
+      }
+    },
+    "group": {
+      "general": {
+        "message": "General",
+        "description": "General material properties group."
+      },
+      "visual": {
+        "message": "Visual properties",
+        "description": "Visual material properties group."
+      },
+      "mechanical": {
+        "message": "Mechanical properties",
+        "description": "Optional mechanical material properties group."
+      },
+      "metadata": {
+        "message": "Metadata and provenance",
+        "description": "Material metadata and provenance group."
+      }
+    }
+  },
+  "preview": {
+    "title": {
+      "message": "Preview",
+      "description": "Material preview panel title."
+    },
+    "empty": {
+      "message": "No material selected.",
+      "description": "Placeholder shown when no material is selected."
+    },
+    "accessible_name": {
+      "message": "Material preview",
+      "description": "Accessible name for the material preview."
+    }
+  },
+  "action": {
+    "apply": {
+      "message": "Apply",
+      "description": "Applies Project material edits."
+    },
+    "create": {
+      "message": "Create",
+      "description": "Creates a new Project material."
+    },
+    "revert": {
+      "message": "Revert",
+      "description": "Reverts unsaved material edits."
+    },
+    "discard": {
+      "message": "Discard",
+      "description": "Discards a new material draft."
+    }
+  },
+  "origin": {
+    "built_in": {
+      "message": "Built-in",
+      "description": "Built-in material origin."
+    },
+    "project": {
+      "message": "Project",
+      "description": "Project-owned material origin."
+    },
+    "imported": {
+      "message": "Imported",
+      "description": "Imported material origin."
+    },
+    "derived": {
+      "message": "Derived",
+      "description": "Derived material origin."
+    },
+    "unknown": {
+      "message": "Unknown",
+      "description": "Unknown material origin."
+    }
+  },
+  "status": {
+    "unavailable": {
+      "message": "The Project Material Library is not available.",
+      "description": "Shown when the material service is unavailable."
+    },
+    "load_failed": {
+      "message": "The material library could not be loaded: {detail}",
+      "description": "Shown when loading material definitions fails."
+    },
+    "created": {
+      "message": "Material created.",
+      "description": "Success message after creating a material."
+    },
+    "updated": {
+      "message": "Material updated.",
+      "description": "Success message after updating a material."
+    },
+    "duplicated": {
+      "message": "Material duplicated.",
+      "description": "Success message after duplicating a material."
+    },
+    "deleted": {
+      "message": "Material deleted.",
+      "description": "Success message after deleting a material."
+    },
+    "discarded": {
+      "message": "Draft discarded.",
+      "description": "Message after discarding a new material draft."
+    },
+    "built_in_immutable": {
+      "message": "Built-in materials are immutable and cannot be deleted.",
+      "description": "Shown when a built-in material is targeted by mutation."
+    },
+    "conflict": {
+      "message": "The material was changed elsewhere. The current definition has been reloaded.",
+      "description": "Shown after an optimistic concurrency conflict."
+    },
+    "material_not_found": {
+      "message": "The material was not found.",
+      "description": "Shown when a material definition cannot be resolved."
+    },
+    "material_already_exists": {
+      "message": "A material with this identifier already exists.",
+      "description": "Shown when a generated material identifier already exists."
+    },
+    "operation_failed": {
+      "message": "Operation failed: {detail}",
+      "description": "Shown when a material operation fails."
+    },
+    "unexpected_error": {
+      "message": "The material operation failed: {detail}",
+      "description": "Shown for an unexpected material operation error."
+    }
+  },
+  "validation": {
+    "name_required": {
+      "message": "Name is required.",
+      "description": "Validation message for an empty material name."
+    },
+    "classification_required": {
+      "message": "Classification is required.",
+      "description": "Validation message for an empty classification."
+    },
+    "invalid_number": {
+      "message": "{field} must be a valid number.",
+      "description": "Validation message for invalid numeric input."
+    },
+    "young_modulus_positive": {
+      "message": "Young's modulus must be greater than zero.",
+      "description": "Validation message for non-positive Young's modulus."
+    },
+    "poisson_ratio_range": {
+      "message": "Poisson's ratio must be between -1.0 and 0.5.",
+      "description": "Validation message for an invalid Poisson's ratio."
+    },
+    "density_positive": {
+      "message": "Density must be greater than zero.",
+      "description": "Validation message for non-positive density."
+    },
+    "no_definition": {
+      "message": "No material is selected.",
+      "description": "Validation message when building without a definition."
+    }
+  },
+  "dialog": {
+    "delete": {
+      "title": {
+        "message": "Delete material",
+        "description": "Title of the delete material confirmation."
+      },
+      "message": {
+        "message": "Delete material “{name}” from the Project library?",
+        "description": "Confirmation message for deleting a material."
+      }
+    },
+    "duplicate": {
+      "title": {
+        "message": "Duplicate material",
+        "description": "Title of the duplicate material dialog."
+      },
+      "prompt": {
+        "message": "Name for the duplicated material:",
+        "description": "Prompt for the duplicate material name."
+      },
+      "default_name": {
+        "message": "{name} Copy",
+        "description": "Default name for a duplicated material."
+      }
+    },
+    "material_in_use": {
+      "message": {
+        "message": "Material “{name}” is assigned to: {objects}",
+        "description": "Message explaining why a material cannot be deleted."
+      }
+    },
+    "unsaved": {
+      "title": {
+        "message": "Unsaved changes",
+        "description": "Title of the unsaved material changes confirmation."
+      },
+      "message": {
+        "message": "Discard unsaved changes to the current material?",
+        "description": "Confirmation shown before discarding material edits."
+      }
+    }
+  }
+}

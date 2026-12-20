@@ -73,6 +73,7 @@ from cranioz.domain.project.project_id import ProjectId
 from cranioz.domain.scene.scene import Scene
 from cranioz.editors.core.editor.editor_catalog import EditorCatalog
 from cranioz.editors.core.editor.editor_metadata import (
+    MATERIAL_EDITOR_ID,
     OBJECT_PROPERTIES_EDITOR_ID,
     VIEWPORT_3D_EDITOR_ID,
 )
@@ -517,6 +518,7 @@ class MainWindow(QMainWindow):
             if not self._tool_registry.contains(tool_id):
                 self._tool_registry.register(tool_id, factory)
 
+        from cranioz.editors.builtin.material import MaterialEditor  # noqa: PLC0415
         from cranioz.editors.builtin.object_list import ObjectListEditor  # noqa: PLC0415
         from cranioz.editors.builtin.object_properties import ObjectPropertiesEditor  # noqa: PLC0415
         from cranioz.editors.builtin.professional import ProfessionalEditor  # noqa: PLC0415
@@ -527,6 +529,7 @@ class MainWindow(QMainWindow):
         self._editor_registry.register("editor.professional", ProfessionalEditor)
         self._editor_registry.register("editor.object_list", ObjectListEditor)
         self._editor_registry.register(OBJECT_PROPERTIES_EDITOR_ID, ObjectPropertiesEditor)
+        self._editor_registry.register(MATERIAL_EDITOR_ID, MaterialEditor)
         self._editor_registry.register(VIEWPORT_3D_EDITOR_ID, Viewport3DEditor)
         _logger.debug(
             "MainWindow registered editor.tomography -> %s",
@@ -691,6 +694,11 @@ class MainWindow(QMainWindow):
         if self._scene_provider is not None:
             scene = self._scene_provider.get_scene()
             scene_query = SceneQueryAdapter(scene)
+        material_service = (
+            self._material_session.service
+            if self._material_session is not None and self._material_session.is_open
+            else None
+        )
 
         workspace = Workspace(
             editor_registry=self._editor_registry,
@@ -708,6 +716,7 @@ class MainWindow(QMainWindow):
             editor_context_extras=self._editor_context_extras,
             import_registry=self._import_registry,
             import_service=self._import_service,
+            material_service=material_service,
             selection_service=selection_service,
         )
 

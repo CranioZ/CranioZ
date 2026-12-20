@@ -10,6 +10,7 @@ from __future__ import annotations
 
 # Standard Library
 from datetime import UTC, datetime
+from unittest.mock import MagicMock
 
 # Third-Party Libraries
 import pytest
@@ -23,6 +24,7 @@ from cranioz.application.commands.transaction import (
     InMemoryTransactionManager,
 )
 from cranioz.application.event_bus import EventBus
+from cranioz.application.material.contracts import MaterialApplicationService
 from cranioz.application.project.context import ProjectContext
 from cranioz.application.scene.scene_query import InMemorySceneQuery
 from cranioz.application.tasks.noop_task_manager import NoOpTaskManager
@@ -74,6 +76,7 @@ def test_every_editor_receives_all_context_fields(
     translation_service = IdentityTranslationService()
     theme_service = make_theme_service(ThemeMode.DARK)
     icon_provider = make_icon_provider(theme_service)
+    material_service = MagicMock(spec=MaterialApplicationService)
 
     # --- Build the Workspace ---
     editor_registry = EditorRegistry()
@@ -93,6 +96,7 @@ def test_every_editor_receives_all_context_fields(
         command_dispatcher=command_dispatcher,
         scene_query=scene_query,
         event_subscription=None,  # optional
+        material_service=material_service,
         translation_service=translation_service,
     )
     qtbot.addWidget(workspace)
@@ -133,6 +137,7 @@ def test_every_editor_receives_all_context_fields(
     assert context.translation_service is translation_service
     assert context.theme_service is theme_service  # Sprint C
     assert context.icon_provider is icon_provider  # Sprint C
+    assert context.material_service is material_service
 
 
 def _minimal_project_context() -> ProjectContext:

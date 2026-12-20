@@ -118,6 +118,7 @@ from cranioz.ui.workspace.specs.module_ui_spec import ModuleUISpec
 if TYPE_CHECKING:
     from cranioz.application.commands.dispatcher import CommandDispatcher
     from cranioz.application.events.base import EventSubscription
+    from cranioz.application.material.contracts import MaterialApplicationService
     from cranioz.application.scene.scene_query import SceneQuery
     from cranioz.application.tasks.base import TaskManager
     from cranioz.application.telemetry.base import TelemetrySink
@@ -170,6 +171,7 @@ class Workspace(QWidget):
         editor_context_extras: dict[str, Any] | None = None,
         import_registry: ImportRegistry | None = None,
         import_service: ImportServicePort | None = None,
+        material_service: MaterialApplicationService | None = None,
         selection_service: SelectionServicePort | None = None,
         debug_colors: bool = False,
         parent: QWidget | None = None,
@@ -201,6 +203,7 @@ class Workspace(QWidget):
         self._editor_context_extras = dict(editor_context_extras or {})
         self._import_registry = import_registry
         self._import_service = import_service
+        self._material_service = material_service
         self._selection_service = selection_service or WorkspaceSelectionService()
         self._debug_colors = debug_colors
 
@@ -283,6 +286,7 @@ class Workspace(QWidget):
                 "tool_registry": self._tool_registry,
                 "import_registry": self._import_registry,
                 "import_service": self._import_service,
+                "material_service": self._material_service,
                 "selection_service": self._selection_service,
                 "project_id": ImportProjectId(self._project_context.project_id.value),
             },
@@ -614,6 +618,7 @@ class Workspace(QWidget):
             tool_registry=self._tool_registry,
             import_registry=self._import_registry,
             import_service=self._import_service,
+            material_service=self._material_service,
             selection_service=self._selection_service,
             project_id=ImportProjectId(self._project_context.project_id.value),
             domain_object_store=self._domain_object_store,
