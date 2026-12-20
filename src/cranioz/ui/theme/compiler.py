@@ -461,8 +461,15 @@ QWidget[class="editor-stack-tab"] {{
 QWidget[class="editor-stack-switcher"][docked="true"] {{
     background-color: {area_side_bg};
     border: none;
-    border-bottom: {b.width_default}px solid {c.border_subtle};
     border-radius: 0;
+}}
+
+QWidget[class="editor-stack-switcher"][docked="true"][orientation="top"] {{
+    border-bottom: {b.width_default}px solid {c.border_subtle};
+}}
+
+QWidget[class="editor-stack-switcher"][docked="true"][orientation="right"] {{
+    border-left: {b.width_default}px solid {c.border_subtle};
 }}
 
 QPushButton[role="editor-tab"] {{
@@ -476,6 +483,11 @@ QPushButton[role="editor-tab"] {{
     padding: 0 {s.sm}px;
     font-size: {t.size_caption}pt;
     font-weight: {t.weight_medium};
+}}
+
+QPushButton[role="editor-tab"][tab_position="east"] {{
+    min-height: 0px;
+    max-height: 16777215px;
 }}
 
 QPushButton[role="editor-tab"]:hover {{

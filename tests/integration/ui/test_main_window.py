@@ -13,8 +13,8 @@ Exercise the Home <-> Workspace navigation cycle (ADR-0006):
   and leaves the HomePage as the current widget.
 
 Uses InMemoryProjectRepository to avoid filesystem I/O, a real EventBus,
-and AllowAllProjectAccessPolicy. No real Workspace spec is loaded
-beyond the default placeholder, so the tests do not depend on layouts.
+and AllowAllProjectAccessPolicy. The Workspace tests use the default
+composition without depending on project persistence.
 
 Block 5.6.1: the HomeTopBar's window controls (minimize, maximize,
 close) are wired end-to-end via the MainWindow. These tests use
@@ -285,12 +285,12 @@ def test_open_project_loads_default_spec(
     window: MainWindow,
     seeded_manager: ProjectManager,
 ) -> None:
-    """The Workspace is loaded with the default (placeholder) spec.
+    """The Workspace is loaded with the default composition.
 
     The default spec declares all four Areas (the prototype), each
-    hosting the placeholder Editor. Left, Right and Bottom start
-    hidden; the Central Area is always visible. The Top Bar toggles
-    bring the lateral Areas on.
+    hosting its configured Editor. Left, Right and Bottom start hidden;
+    the Central Area is always visible. The Top Bar toggles bring the
+    lateral Areas on.
     """
     del seeded_manager
     window.home().refresh()
@@ -305,6 +305,16 @@ def test_open_project_loads_default_spec(
         "area.central",
         "area.right",
         "area.bottom",
+    }
+    editors_by_area = {
+        area.area_id: tuple(editor.editor_id for editor in area.editors())
+        for area in workspace.areas()
+    }
+    assert editors_by_area == {
+        "area.left": ("editor.object_list",),
+        "area.central": ("editor.tomography",),
+        "area.right": ("editor.material",),
+        "area.bottom": ("editor.placeholder.no_flow",),
     }
     for area in workspace.areas():
         if area.placement is Placement.CENTRAL:

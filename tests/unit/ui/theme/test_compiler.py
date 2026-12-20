@@ -275,6 +275,36 @@ def test_qss_contains_reusable_floating_glass_surface() -> None:
         assert "QFrame#top_overlay" not in qss
 
 
+def test_qss_styles_docked_editor_switchers_by_orientation() -> None:
+    compiler = ThemeCompiler()
+
+    for tokens in (DARK_TOKENS, LIGHT_TOKENS):
+        qss = compiler.compile(tokens).qss
+
+        top_selector = (
+            'QWidget[class="editor-stack-switcher"]'
+            '[docked="true"][orientation="top"]'
+        )
+        top_rule = qss.split(top_selector, 1)[1].split("}", 1)[0]
+        assert f"border-bottom: {tokens.borders.width_default}px solid" in top_rule
+
+        right_selector = (
+            'QWidget[class="editor-stack-switcher"]'
+            '[docked="true"][orientation="right"]'
+        )
+        right_rule = qss.split(right_selector, 1)[1].split("}", 1)[0]
+        assert f"border-left: {tokens.borders.width_default}px solid" in right_rule
+
+
+def test_qss_allows_font_driven_height_for_east_editor_tabs() -> None:
+    qss = ThemeCompiler().compile(DARK_TOKENS).qss
+    selector = 'QPushButton[role="editor-tab"][tab_position="east"]'
+    rule = qss.split(selector, 1)[1].split("}", 1)[0]
+
+    assert "min-height: 0px;" in rule
+    assert "max-height: 16777215px;" in rule
+
+
 def test_qss_contains_compact_collapsible_section_padding() -> None:
     qss = ThemeCompiler().compile(DARK_TOKENS).qss
 

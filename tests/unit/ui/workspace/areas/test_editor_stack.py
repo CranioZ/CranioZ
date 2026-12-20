@@ -1,5 +1,5 @@
 import pytest
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QPoint, QSize, Qt
 from PySide6.QtWidgets import QLabel, QPushButton, QSizePolicy, QTabWidget
 
 from cranioz.editors.core.editor.base_editor import Editor
@@ -291,6 +291,47 @@ def test_docked_top_switcher_reserves_a_full_width_bar(qtbot, editors):
     assert switcher.geometry().top() == 0
     assert switcher.width() == stack.width()
     assert switcher.geometry().bottom() < stack._stack.geometry().top()
+
+
+def test_docked_right_switcher_reserves_a_vertical_column(qtbot, editors):
+    stack = EditorStack(
+        editors,
+        EditorStackOrientation.RIGHT,
+        docked_switcher=True,
+    )
+    qtbot.addWidget(stack)
+    stack.resize(640, 420)
+    stack.show()
+    qtbot.wait(0)
+
+    switcher = stack.findChild(EditorStackSwitcher)
+    assert switcher is not None
+    assert switcher.property("docked") is True
+    assert switcher.property("orientation") == "right"
+    assert switcher.property("surface") is None
+    assert switcher.geometry().left() > stack._stack.geometry().right()
+    assert switcher.geometry().top() == 0
+    assert switcher.geometry().bottom() == stack.height() - 1
+
+    tab_a = switcher._tabs["editor.a"]
+    tab_b = switcher._tabs["editor.b"]
+    select_a = switcher._buttons["editor.a"]
+    expand_a = switcher._expand_buttons["editor.a"]
+    add_button = switcher._add_button
+    assert tab_a.geometry().left() == tab_b.geometry().left()
+    assert tab_a.geometry().top() < tab_b.geometry().top()
+    assert select_a.property("tab_position") == "east"
+    assert select_a.width() == 24
+    assert select_a.height() >= select_a.fontMetrics().horizontalAdvance(select_a.text())
+    assert expand_a.geometry().top() > select_a.geometry().bottom()
+
+    last_tab_bottom = tab_b.mapTo(
+        switcher,
+        QPoint(0, tab_b.height() - 1),
+    ).y()
+    add_button_top = add_button.mapTo(switcher, QPoint(0, 0)).y()
+    assert last_tab_bottom < add_button_top <= last_tab_bottom + 4
+    assert add_button_top < switcher.height() // 2
 
 
 def test_switcher_can_be_hidden_without_hiding_editor_content(qtbot, editors):
