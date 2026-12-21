@@ -60,6 +60,7 @@ class ObjectActionController:
         domain_object_store: DomainObjectStore | None,
         tr: Callable[..., str],
         selected_object_id: Callable[[], str | None],
+        selected_object_ids: Callable[[], tuple[str, ...]],
         read_selected_flag: Callable[[int, int], bool | None],
         refresh: Callable[[], None],
         on_mutated: Callable[[], None] | None = None,
@@ -70,41 +71,56 @@ class ObjectActionController:
         self._domain_object_store = domain_object_store
         self._tr = tr
         self._selected_object_id = selected_object_id
+        self._selected_object_ids = selected_object_ids
         self._read_selected_flag = read_selected_flag
         self._refresh = refresh
         self._on_mutated = on_mutated
         self._scene_query = scene_query
 
     def context_action_state(self, action: ObjectContextAction) -> MenuActionState:
+        selected_ids = self._selected_object_ids()
+        if not action.requires_selection:
+            enabled = True
+        elif action.allows_multiple:
+            enabled = len(selected_ids) >= 1
+        else:
+            enabled = len(selected_ids) == 1
         return MenuActionState(
-            enabled=self._selected_object_id() is not None,
+            enabled=enabled,
             shortcut=action.shortcut or None,
             label=self.context_action_label(action),
         )
 
     def context_action_label(self, action: ObjectContextAction) -> str:
-        visibility = self._read_selected_flag(_VISIBILITY_COLUMN, _VISIBILITY_ROLE)
-        if action.action_id == "object_list.object.toggle_visibility" and visibility is not None:
-            if visibility:
-                return self._tr("object_list.menu.hide", "Hide")
-            return self._tr("object_list.menu.show", "Show")
-        locked = self._read_selected_flag(_LOCK_COLUMN, _LOCKED_ROLE)
-        if action.action_id == "object_list.object.toggle_lock" and locked is not None:
-            if locked:
-                return self._tr("object_list.menu.unlock", "Unlock")
-            return self._tr("object_list.menu.lock", "Lock")
+        if len(self._selected_object_ids()) == 1:
+            visibility = self._read_selected_flag(_VISIBILITY_COLUMN, _VISIBILITY_ROLE)
+            if (
+                action.action_id == "object_list.object.toggle_visibility"
+                and visibility is not None
+            ):
+                if visibility:
+                    return self._tr("object_list.menu.hide", "Hide")
+                return self._tr("object_list.menu.show", "Show")
+            locked = self._read_selected_flag(_LOCK_COLUMN, _LOCKED_ROLE)
+            if action.action_id == "object_list.object.toggle_lock" and locked is not None:
+                if locked:
+                    return self._tr("object_list.menu.unlock", "Unlock")
+                return self._tr("object_list.menu.lock", "Lock")
         return self._tr(action.label_key, action.label_source)
 
     def invoke_context_action(self, action: ObjectContextAction) -> None:
-        object_id = self._selected_object_id()
-        if object_id is None:
-            return
+        object_ids = self._selected_object_ids()
+        if action.requires_selection:
+            if not object_ids:
+                return
+            if not action.allows_multiple and len(object_ids) != 1:
+                return
         action_id = action.action_id
         if action_id in _UNIMPLEMENTED_ACTIONS:
             _logger.info(
-                "Object Manager action requested: action_id=%s object_id=%s",
+                "Object Manager action requested: action_id=%s object_ids=%s",
                 action_id,
-                object_id,
+                object_ids,
             )
             QMessageBox.information(
                 self._parent,
@@ -124,12 +140,27 @@ class ObjectActionController:
             )
             return
         _logger.info(
-            "Object Manager action requested: action_id=%s object_id=%s",
+            "Object Manager action requested: action_id=%s object_ids=%s",
             action_id,
-            object_id,
+            object_ids,
         )
         try:
-            mutated = self._dispatch_object_action(dispatcher, store, action, object_id)
+            if not action.requires_selection:
+                mutated = self._dispatch_selection_independent(dispatcher, store, action)
+            elif action.allows_multiple:
+                mutated = self._dispatch_multi_object_action(
+                    dispatcher,
+                    store,
+                    action,
+                    object_ids,
+                )
+            else:
+                mutated = self._dispatch_object_action(
+                    dispatcher,
+                    store,
+                    action,
+                    object_ids[0],
+                )
         except Exception as exc:
             QMessageBox.critical(
                 self._parent,
@@ -269,15 +300,6 @@ class ObjectActionController:
                     )
                 )
                 mutated = True
-        elif action_id == "object_list.object.toggle_visibility":
-            dispatcher.dispatch(self._toggle_visibility_command(object_id, record))
-            mutated = True
-        elif action_id == "object_list.object.toggle_lock":
-            dispatcher.dispatch(self._toggle_lock_command(object_id, record))
-            mutated = True
-        elif action_id == "object_list.object.delete":
-            dispatcher.dispatch(DeleteObjectCommand(object_id=object_id))
-            mutated = True
         elif action_id == "object_list.object.duplicate":
             default_name = (
                 f"{record.display_name} (copy)"
@@ -301,10 +323,6 @@ class ObjectActionController:
                 mutated = True
         elif action_id == "object_list.object.copy":
             self._copy_object(store, object_id)
-        elif action_id == "object_list.object.paste":
-            mutated = self._paste_object(dispatcher, store, action)
-        elif action_id == "object_list.object.create_group":
-            mutated = self._create_group(dispatcher, store, object_id, action)
         elif action_id == "object_list.object.show_in_explorer":
             self._show_in_explorer(store, object_id, action)
         else:
@@ -317,6 +335,40 @@ class ObjectActionController:
                 ),
             )
         return mutated
+
+    def _dispatch_selection_independent(
+        self,
+        dispatcher: CommandDispatcher,
+        store: DomainObjectStore,
+        action: ObjectContextAction,
+    ) -> bool:
+        return self._paste_object(dispatcher, store, action)
+
+    def _dispatch_multi_object_action(
+        self,
+        dispatcher: CommandDispatcher,
+        store: DomainObjectStore,
+        action: ObjectContextAction,
+        object_ids: tuple[str, ...],
+    ) -> bool:
+        action_id = action.action_id
+        if action_id == "object_list.object.delete":
+            for object_id in object_ids:
+                dispatcher.dispatch(DeleteObjectCommand(object_id=object_id))
+            return True
+        if action_id == "object_list.object.toggle_visibility":
+            for object_id in object_ids:
+                record = store.get_record(object_id)
+                dispatcher.dispatch(self._toggle_visibility_command(object_id, record))
+            return True
+        if action_id == "object_list.object.toggle_lock":
+            for object_id in object_ids:
+                record = store.get_record(object_id)
+                dispatcher.dispatch(self._toggle_lock_command(object_id, record))
+            return True
+        if action_id == "object_list.object.create_group":
+            return self._create_group(dispatcher, store, object_ids, action)
+        return False
 
     def _copy_object(self, store: DomainObjectStore, object_id: str) -> None:
         record = store.get_record(object_id)
@@ -377,7 +429,7 @@ class ObjectActionController:
         self,
         dispatcher: CommandDispatcher,
         store: DomainObjectStore,
-        object_id: str,
+        object_ids: tuple[str, ...],
         action: ObjectContextAction,
     ) -> bool:
         scene_id = (
@@ -403,17 +455,18 @@ class ObjectActionController:
                 display_name=group_name,
             )
         )
-        dispatcher.dispatch(
-            SetParentCommand(
-                scene_id=scene_id,
-                child_id=object_id,
-                parent_id=group_id,
+        for object_id in object_ids:
+            dispatcher.dispatch(
+                SetParentCommand(
+                    scene_id=scene_id,
+                    child_id=object_id,
+                    parent_id=group_id,
+                )
             )
-        )
         _logger.info(
-            "Object group created: group_id=%s child_id=%s",
+            "Object group created: group_id=%s child_ids=%s",
             group_id,
-            object_id,
+            object_ids,
         )
         return True
 

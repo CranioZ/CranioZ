@@ -55,7 +55,12 @@ class ObjectTreeRenderer:
     # ----- Public ------------------------------------------------------
 
     def render(
-        self, visible_rows: list[ObjectRow], selected_id: str | None, total_row_count: int
+        self,
+        visible_rows: list[ObjectRow],
+        selected_id: str | None,
+        total_row_count: int,
+        *,
+        selected_ids: tuple[str, ...] = (),
     ) -> None:
         rows_by_id = {row.object_id: row for row in visible_rows}
         children: dict[str | None, list[ObjectRow]] = defaultdict(list)
@@ -104,6 +109,10 @@ class ObjectTreeRenderer:
             selected_item = self.items_by_object_id.get(selected_id)
             if selected_item is not None:
                 self._tree.setCurrentItem(selected_item)
+        for object_id in selected_ids:
+            selected_item = self.items_by_object_id.get(object_id)
+            if selected_item is not None:
+                selected_item.setSelected(True)
 
     def _add_object_item(
         self,

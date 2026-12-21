@@ -6,7 +6,7 @@ import logging
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
-from PySide6.QtCore import QPoint, QSize, Qt, Signal
+from PySide6.QtCore import QItemSelectionModel, QPoint, QSize, Qt, Signal
 from PySide6.QtGui import QAction, QActionGroup, QIcon, QResizeEvent
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -107,6 +107,8 @@ class ObjectListWidget(QWidget):
         self._menu_presenter: QtMenuPresenter | None = None
         self._fallback_sort_actions: dict[ObjectListSortMode, QAction] = {}
         self._fallback_context_actions: dict[str, QAction] = {}
+        self._last_selected_object_id: str | None = None
+        self._suppress_selection_sync = False
 
         self._row_provider = ObjectRowProvider(
             scene_query=scene_query,
@@ -120,6 +122,7 @@ class ObjectListWidget(QWidget):
             domain_object_store=domain_object_store,
             tr=self._tr,
             selected_object_id=self.selected_object_id,
+            selected_object_ids=self.selected_object_ids,
             read_selected_flag=self._selected_property_flag,
             refresh=self.refresh,
             on_mutated=self.object_mutated.emit,
@@ -140,6 +143,7 @@ class ObjectListWidget(QWidget):
     def refresh(self) -> None:
         """Rebuild the list from the current Scene membership."""
         selected_id = self.selected_object_id()
+        selected_ids = self.selected_object_ids()
         rows = self._collect_rows()
         self._rebuild_tag_menu(rows)
 
@@ -152,8 +156,13 @@ class ObjectListWidget(QWidget):
         ]
         visible_rows = self._row_provider.sorted_rows(visible_rows, self._sort_mode)
         assert self._renderer is not None  # noqa: S101
-        self._renderer.render(visible_rows, selected_id, len(rows))
+        self._suppress_selection_sync = True
+        try:
+            self._renderer.render(visible_rows, selected_id, len(rows), selected_ids=selected_ids)
+        finally:
+            self._suppress_selection_sync = False
         self._items_by_object_id = self._renderer.items_by_object_id
+        self._sync_selection()
         _logger.debug(
             "Object Manager refreshed: object_count=%d, tag_filter=%s",
             len(self._items_by_object_id),
@@ -162,11 +171,25 @@ class ObjectListWidget(QWidget):
         self.updateGeometry()
 
     def selected_object_id(self) -> str | None:
-        item = self._tree.currentItem()
-        if item is None or item.parent() is None:
+        selected_ids = self.selected_object_ids()
+        if not selected_ids:
             return None
-        value = item.data(0, _OBJECT_ID_ROLE)
-        return value if isinstance(value, str) else None
+        item = self._tree.currentItem()
+        if item is not None and item.parent() is not None:
+            value = item.data(0, _OBJECT_ID_ROLE)
+            if isinstance(value, str) and value in selected_ids:
+                return value
+        return selected_ids[0]
+
+    def selected_object_ids(self) -> tuple[str, ...]:
+        selected_ids: list[str] = []
+        for item in self._tree.selectedItems():
+            if item.parent() is None:
+                continue
+            value = item.data(0, _OBJECT_ID_ROLE)
+            if isinstance(value, str):
+                selected_ids.append(value)
+        return tuple(selected_ids)
 
     def tree_widget(self) -> QTreeWidget:
         return self._tree
@@ -656,7 +679,7 @@ class ObjectListWidget(QWidget):
         self._tree.setAlternatingRowColors(True)
         self._tree.setIconSize(QSize(16, 16))
         self._tree.setAllColumnsShowFocus(True)
-        self._tree.setSelectionMode(QTreeWidget.SelectionMode.SingleSelection)
+        self._tree.setSelectionMode(QTreeWidget.SelectionMode.ExtendedSelection)
         self._tree.setAccessibleName(
             self._tr("object_list.tree.accessible_name", "Objects in the scene")
         )
@@ -679,6 +702,7 @@ class ObjectListWidget(QWidget):
             )
         )
         self._tree.currentItemChanged.connect(self._on_current_item_changed)
+        self._tree.itemSelectionChanged.connect(self._on_tree_selection_changed)
         self._tree.itemClicked.connect(self._on_item_clicked)
         self._tree.itemDoubleClicked.connect(self._on_item_double_clicked)
         self._tree.customContextMenuRequested.connect(self._on_context_menu_requested)
@@ -734,22 +758,40 @@ class ObjectListWidget(QWidget):
             action.setVisible(state.visible)
 
     def _on_context_menu_requested(self, position: QPoint) -> None:
-        item = self._tree.itemAt(position)
-        if item is None or item.parent() is None:
-            return
-        self._tree.setCurrentItem(item)
+        item = self._tree.itemAt(position) if position.x() >= 0 and position.y() >= 0 else None
+        if item is not None and item.parent() is not None:
+            if item.isSelected():
+                selection_model = self._tree.selectionModel()
+                selection_model.setCurrentIndex(
+                    self._tree.indexFromItem(item),
+                    QItemSelectionModel.SelectionFlag.NoUpdate,
+                )
+                self._sync_selection()
+            else:
+                self._tree.setCurrentItem(item)
+        self._popup_context_menu(self._tree.viewport(), position)
+
+    def _on_empty_context_menu_requested(self, position: QPoint) -> None:
+        self._popup_context_menu(self._empty, position)
+
+    def _popup_context_menu(self, anchor: QWidget, position: QPoint) -> None:
         menu = self._context_menu
         if menu is None:
             return
         if self._menu_presenter is not None:
             self._menu_presenter.refresh(menu)
-        menu.popup(self._tree.viewport().mapToGlobal(position))
+        local_position = position
+        if local_position.x() < 0 or local_position.y() < 0:
+            local_position = anchor.rect().center()
+        menu.popup(anchor.mapToGlobal(local_position))
 
     def _build_empty_state(self) -> QLabel:
         self._empty = QLabel()
         self._empty.setObjectName("object_list.empty")
         self._empty.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         self._empty.setWordWrap(True)
+        self._empty.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self._empty.customContextMenuRequested.connect(self._on_empty_context_menu_requested)
         self._empty.hide()
         return self._empty
 
@@ -826,27 +868,56 @@ class ObjectListWidget(QWidget):
         current: QTreeWidgetItem | None,
         _previous: QTreeWidgetItem | None,
     ) -> None:
-        if current is None or current.parent() is None:
-            self.selection_changed.emit(None)
-            if self._selection_service is not None:
-                self._selection_service.clear_selection()
+        if self._suppress_selection_sync:
             return
-        value = current.data(0, _OBJECT_ID_ROLE)
-        object_id = value if isinstance(value, str) else None
+        if current is None and self._tree.selectedItems():
+            self._tree.clearSelection()
+
+    def _on_tree_selection_changed(self) -> None:
+        self._sync_selection()
+
+    def _sync_selection(self) -> None:
+        if self._suppress_selection_sync:
+            return
+        object_id = self.selected_object_id()
+        if object_id == self._last_selected_object_id:
+            return
+        self._last_selected_object_id = object_id
         self.selection_changed.emit(object_id)
-        if self._selection_service is not None:
+        if self._selection_service is None:
+            return
+        if object_id is None:
+            self._selection_service.clear_selection()
+        else:
             self._selection_service.set_selected_object_id(object_id)
 
     def _on_service_selection_changed(self, object_id: object) -> None:
         """Sync tree selection when selection changes externally via service."""
         if object_id is None:
-            self._tree.setCurrentItem(None)  # type: ignore[call-overload]
+            if self.selected_object_id() is None and not self._tree.selectedItems():
+                return
+            self._suppress_selection_sync = True
+            try:
+                self._tree.setCurrentItem(None)  # type: ignore[call-overload]
+                self._tree.clearSelection()
+            finally:
+                self._suppress_selection_sync = False
+            self._sync_selection()
+            return
+        target_id = str(object_id)
+        if target_id == self.selected_object_id():
             return
         # Find the tree item matching this object_id and select it.
-        item = self._items_by_object_id.get(str(object_id))
+        item = self._items_by_object_id.get(target_id)
         if item is not None:
-            self._tree.setCurrentItem(item)
-            self._tree.scrollToItem(item)
+            self._suppress_selection_sync = True
+            try:
+                self._tree.clearSelection()
+                self._tree.setCurrentItem(item)
+                self._tree.scrollToItem(item)
+            finally:
+                self._suppress_selection_sync = False
+            self._sync_selection()
 
     def _on_item_clicked(self, item: QTreeWidgetItem, column: int) -> None:
         if item.parent() is None:

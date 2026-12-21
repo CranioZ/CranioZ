@@ -237,6 +237,45 @@ respective ADRs and architecture documents.
     color reset in the list; `TransformEditor` still has no UI surface; while
     an object is locked, compensating `TransformObjectCommand` undo/redo is
     also rejected.
+- **Object List context-menu availability and local multi-selection
+  (2026-12-21).** Delivered and validated:
+  - **Context menu without selection:** `ObjectContextAction.requires_selection`
+    (default `True`) keeps selection-independent actions enabled without a
+    selection; `paste` sets `requires_selection=False`. The tree context menu
+    opens over blank space and section headers, and the empty-state label has a
+    custom context menu. The menu is always positioned via the tree viewport or
+    anchor fallback.
+  - **Multi-selection (Option A):** the Object List tree uses
+    `ExtendedSelection` and exposes `selected_object_ids()`. The scope stays
+    local to the Object List: `SelectionServicePort` and
+    `WorkspaceSelectionService` remain single-object, `selected_object_id()`
+    returns the active object (`str | None`), and external service selection
+    replaces any multi-selection with one object. The widget emits only the
+    active object id through `selection_changed`.
+  - **Context action applicability:** `ObjectContextAction.allows_multiple`
+    (default `True`) classifies actions:
+    - all selected objects: `delete`, `create_group`, `toggle_visibility`,
+      `toggle_lock` (`create_group` creates one group containing every selected
+      object);
+    - exactly one selected object: `copy`, `duplicate`, `rename`, `export`,
+      `show_in_explorer`, `boolean`;
+    - no selection required: `paste`.
+    With multiple selected objects, visibility and lock labels use their base
+    labels ("Show / Hide", "Lock / Unlock").
+  - **Selection preservation and row-local properties:** `refresh()` restores
+    the full selected id set and active object. Right-clicking an already
+    selected object preserves the multi-selection and makes it active. Clicking
+    a visibility, color, or lock property cell still affects only the clicked
+    row.
+  - **Tests:** new
+    `tests/unit/editors/object_list/test_object_list_multi_selection.py`
+    (11 tests); updated
+    `tests/unit/ui/editors/object_list/test_object_list_editor.py` and
+    `test_object_list_context_actions.py` for the no-selection menu and paste.
+    Focused run: 157 passed including `tests/architecture/`.
+  - **Known limitation:** multi-selection is local to the Object List; other
+    editors continue to receive only the active object through the
+    single-object selection service.
 - **Slice 4B.4.3 is closed (2026-12-14).** Delivered and validated:
   - **`SelectionServicePort` protocol** in
     `application/selection/contracts.py` — runtime-checkable Protocol
@@ -586,6 +625,24 @@ supersedes the current recorded baseline.
 
 ## 4. Validation Evidence
 
+**Object List context-menu availability and local multi-selection (2026-12-21):**
+
+    uv run pytest tests/unit/editors/object_list
+      tests/unit/ui/editors/object_list tests/architecture -q:
+      157 passed in 7.32s
+    uv run pytest tests/integration/ui/workspace/test_object_list_workspace.py
+      tests/integration/ui/workspace/test_object_list_import_reconciliation.py
+      tests/unit/application/selection -q:
+      14 passed in 1.64s
+
+    ruff check: All checks passed on affected source and test files.
+    ruff format --check: 7 changed files already formatted.
+    mypy src/cranioz/editors/builtin/object_list/: Success; 10 source files.
+    git diff --check: clean.
+
+This is focused validation evidence; the full suite was not rerun and the
+recorded full-suite baseline below is unchanged.
+
 **Object List property-cell interactions and transform lock enforcement
 (2026-12-21):**
 
@@ -733,6 +790,8 @@ Object List layout fix (2026-12-16):
 | `ImportMetadata` is not persisted on `StoredObject` | Deferred to Phase 8 | ImportObjectCommand carries it; handler ignores it |
 | Object List context actions `export` and `boolean` | Pending (not scheduled) | `editors/builtin/object_list/context_actions.py` (`_UNIMPLEMENTED_ACTIONS`); placeholder message |
 | Object List opacity and tags remain read-only; no color reset to default from the list | Pending (not scheduled) | `editors/builtin/object_list/{widget,context_actions}.py` |
+| Multi-object selection propagated through `SelectionServicePort` | Deferred (Option A scope) | `application/selection/`; the Object List publishes only the active object id |
+| Object List multi-selection batch property editing | Pending (not scheduled) | Property-cell clicks act only on the clicked row (`object_list/widget.py`) |
 | Lock enforcement rejects compensating undo/redo `TransformObjectCommand` while an object is locked | Deferred technical follow-up | `application/scene/handlers/scene_handlers.py`; needs compensation context in `CommandExecutor` |
 | `TransformEditor` has no UI surface; locked-object controls are not visually disabled | Pending | `editors/builtin/transform/editor.py`; `transform_editor.md` §13 |
 | Source file path/provenance is not persisted on `StoredObject`; `show_in_explorer` resolves only in-session payload/provenance references | Deferred to Phase 8 persistence (requires architectural approval) | `StoredObject`, `scene.json`; `import_objects.md` §15; same root cause as `ImportMetadata` row |

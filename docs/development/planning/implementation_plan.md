@@ -370,6 +370,18 @@ architecture tests); ruff check clean; mypy reports only pre-existing errors
 in untouched files. This is focused evidence and does not supersede the
 recorded full-suite baseline.
 
+Object List context-menu availability and local multi-selection (Option A) were
+delivered on 2026-12-21 as part of 4B.4.2 follow-up work. The context menu opens
+without a selection and `paste` remains enabled without one. The tree uses
+`ExtendedSelection`; `delete`, `create_group`, `toggle_visibility`, and
+`toggle_lock` apply to all selected objects, while single-object actions are
+enabled only with exactly one selection. `SelectionServicePort` remains
+single-object and other editors receive only the active object; `refresh()`
+preserves the full selection. Focused validation: 157 Object List/architecture
+tests and 14 selection/workspace integration tests passed; ruff, format, and
+mypy checks were clean on affected files. This is focused evidence and does
+not supersede the recorded full-suite baseline.
+
 Slice 4B.4.9-B1 delivered the Material Editor UI and was refined on
 2026-12-20. The final composition keeps the Material Definition Inspector
 embedded in the Editor and presents the Material Library Browser as a

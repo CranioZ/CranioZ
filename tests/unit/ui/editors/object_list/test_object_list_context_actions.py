@@ -113,6 +113,28 @@ def test_copy_and_paste_duplicate_selected_object(qtbot) -> None:
 
 
 @pytest.mark.qt
+def test_paste_without_selected_object_duplicates_clipboard_object(qtbot) -> None:
+    scene = Scene(scene_id="scene.test")
+    store = DomainObjectStore()
+    store.add("obj.1", _NamedObject("Object 1"), display_name="Object 1")
+    scene.add_object("obj.1")
+    widget = _make_widget(qtbot, scene, store, _build_executor(scene, store))
+    tree = widget.tree_widget()
+    tree.setCurrentItem(tree.topLevelItem(0).child(0))
+
+    _select_action(widget, "object_list.object.copy").trigger()
+    tree.setCurrentItem(None)
+    assert widget.selected_object_id() is None
+
+    _select_action(widget, "object_list.object.paste").trigger()
+
+    assert len(store) == 2
+    assert len(scene) == 2
+    names = {store.get_record(object_id).display_name for object_id in scene.list_objects()}
+    assert names == {"Object 1", "Object 1 (copy)"}
+
+
+@pytest.mark.qt
 def test_paste_without_copied_object_shows_information(
     qtbot,
     monkeypatch,
