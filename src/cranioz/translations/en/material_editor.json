@@ -11,10 +11,6 @@
     }
   },
   "browser": {
-    "window_title": {
-      "message": "Material presets",
-      "description": "Window title for the floating Material presets browser."
-    },
     "search": {
       "message": "Search materials",
       "description": "Placeholder for the Material Library search field."
@@ -135,12 +131,6 @@
     }
   },
   "inspector": {
-    "action": {
-      "open_presets": {
-        "message": "Open material presets",
-        "description": "Opens the floating Material presets window."
-      }
-    },
     "empty": {
       "message": "Select or create a material.",
       "description": "Inspector empty state."
@@ -284,6 +274,10 @@
       }
     },
     "group": {
+      "library": {
+        "message": "Library",
+        "description": "Header for the embedded material library section."
+      },
       "general": {
         "message": "General",
         "description": "General material properties group."
@@ -303,10 +297,6 @@
     }
   },
   "preview": {
-    "title": {
-      "message": "Preview",
-      "description": "Material preview panel title."
-    },
     "empty": {
       "message": "No material selected.",
       "description": "Placeholder shown when no material is selected."

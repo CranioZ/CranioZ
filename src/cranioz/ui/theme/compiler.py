@@ -1252,25 +1252,15 @@ QTableCornerButton::section {{
 
 /* ----- Material Editor (compact density) ------------------------- */
 QWidget#material_editor\\.root QLabel,
-QDialog#material_editor\\.presets_dialog QLabel,
 QWidget#material_editor\\.root QPushButton,
-QDialog#material_editor\\.presets_dialog QPushButton,
 QWidget#material_editor\\.root QLineEdit,
-QDialog#material_editor\\.presets_dialog QLineEdit,
 QWidget#material_editor\\.root QPlainTextEdit,
-QDialog#material_editor\\.presets_dialog QPlainTextEdit,
 QWidget#material_editor\\.root QComboBox,
-QDialog#material_editor\\.presets_dialog QComboBox,
 QWidget#material_editor\\.root QDoubleSpinBox,
-QDialog#material_editor\\.presets_dialog QDoubleSpinBox,
 QWidget#material_editor\\.root QCheckBox,
-QDialog#material_editor\\.presets_dialog QCheckBox,
 QWidget#material_editor\\.root QTreeWidget,
-QDialog#material_editor\\.presets_dialog QTreeWidget,
 QWidget#material_editor\\.root QHeaderView,
-QDialog#material_editor\\.presets_dialog QHeaderView,
-QWidget#material_editor\\.root QGroupBox,
-QDialog#material_editor\\.presets_dialog QGroupBox {{
+QWidget#material_editor\\.root QGroupBox {{
     font-size: {t.size_caption}pt;
 }}
 
@@ -1278,15 +1268,7 @@ QWidget#material_editor\\.root QHeaderView::section {{
     font-size: {t.size_caption}pt;
 }}
 
-QDialog#material_editor\\.presets_dialog QHeaderView::section {{
-    font-size: {t.size_caption}pt;
-}}
-
 QWidget#material_editor\\.root QLabel[role="title"] {{
-    font-size: {t.size_label}pt;
-}}
-
-QDialog#material_editor\\.presets_dialog QLabel[role="title"] {{
     font-size: {t.size_label}pt;
 }}
 

@@ -5,7 +5,7 @@
 **Active phase:** Phase 4B - Import & Visualization UI
 **Current task:** Slice 4B.4.9-B2 - Material Assignment integration (pending)
 **Next task:** Slice 4B.4.9-C - Material packages (pending)
-**Last updated:** 2026-12-20
+**Last updated:** 2026-12-21
 
 ## 1. Responsibility
 
@@ -26,7 +26,8 @@ respective ADRs and architecture documents.
   integration are implemented.
 - Integrated Editor refinements include a canonical Scene-connected standalone
   3D viewport, an Object List with display properties and responsive
-  compact/expanded layouts, and double-click expansion of an MPR or 3D view.
+  compact/expanded layouts, double-click expansion of an MPR or 3D view, and
+  empty-space double-click expansion in the Object Manager and Material Editor.
 - Delivery 4 is closed (2026-12-06).
 - **Slice 4B.3.0 is closed (2026-12-06).** `TaskProgressSurface` and
   `TaskProgressState` in `ui/widgets/advanced/task_progress_surface.py`.
@@ -304,7 +305,7 @@ respective ADRs and architecture documents.
   persistence, recovery snapshots, and project paths. They were not executed
   in this task because validation is performed manually.
 - **Slice 4B.4.9-B1 is closed (2026-12-19; UI refinement completed
-  2026-12-20).**
+  2026-12-21).**
   The Material Editor UI was implemented without Object Properties assignment
   integration:
   - `MaterialEditor` is now a concrete `Editor`, registered as
@@ -322,15 +323,23 @@ respective ADRs and architecture documents.
     reload after optimistic-concurrency conflicts.
   - `MaterialPreviewWidget` provides a lightweight palette-aware preview from
     renderer-independent `VisualProperties`, without VTK.
-  - The Material presets browser is presented in a non-modal floating
-    `BaseDialog` window while the Material Definition Inspector remains
-    embedded in the Editor. The optional in-window dialog header provides
-    drag, expand/restore, and close controls.
-  - The inspector includes compact collapsible sections, a 160 px preview, a
-    `Read-only` indicator for built-in definitions, and Material-scoped
-    compact typography. The presets window owns searching, filtering, and the
+  - The Material Editor uses one embedded surface. The floating
+    `MaterialPresetsDialog` flow was removed, and the Material Library Browser
+    now lives in the Editor content area with its search, filtering, usage, and
     create/duplicate/delete actions.
-  - The final Material UI refinement was committed as `df6ba4d`.
+  - A fixed Material Preview appears above the vertically scrollable section
+    stack. The sections are ordered as Library, General, Visual Properties,
+    Mechanical Properties, and Metadata/Provenance. Only Visual Properties is
+    expanded by default; all other sections are collapsed.
+  - Built-in definitions remain read-only, with the `Read-only` indicator and
+    selected-material context shown inside the Library section.
+  - Double-clicking empty space in the Material Editor toggles expanded-editor
+    presentation in the Right Area. The gesture reuses the shared
+    `EmptyAreaDoubleClickFilter` also used by the Object Manager, while
+    interactive controls and populated list items retain their own behavior.
+  - The earlier floating-window refinement was committed as `df6ba4d`. The
+    2026-12-21 refinement supersedes that composition with the embedded
+    Library and Right Area expansion gesture.
   - `MaterialApplicationService` exposes
     `list_referencing_object_ids()` for usage display and deletion gating;
     Project material identifiers are generated in the application layer.
@@ -339,9 +348,13 @@ respective ADRs and architecture documents.
     `tests/unit/editors/material/test_material_editor.py`,
     `tests/unit/application/material/test_material_service.py`, and
     `tests/integration/ui/workspace/test_editor_context_propagation.py`.
-    The 2026-12-20 refinement validation ran 118 focused tests successfully,
-    with Ruff clean on the affected files and mypy clean on 11 affected source
-    files. The full test suite was not rerun by this refinement.
+    Regression coverage for the embedded composition and Right Area gesture
+    was added to `tests/unit/editors/material/test_material_editor.py` and
+    `tests/integration/ui/workspace/test_material_workspace.py`.
+    The earlier 2026-12-20 floating-window validation ran 118 focused tests
+    successfully. Automated tests covering the 2026-12-21 refinement were not
+    executed because validation is performed manually; the visual result was
+    accepted manually on 2026-12-21.
   - Do not mark 4B.4.9 complete: 4B.4.9-B2 (Object Properties Material
     Assignment integration, `area.right` wiring, and Edit Material navigation)
     and 4B.4.9-C (portable packages) remain pending.
@@ -377,7 +390,7 @@ respective ADRs and architecture documents.
 | 16 | 4B.4.7 close-out documentation and baseline | **Done 2026-12-16** | 4B.4 series slices marked complete; baseline and validation evidence recorded |
 | 17 | 4B.5 Viewer layouts (1×1, 2×2, 2 vertical, 2 horizontal, 1×3, 3×1, 3×3, panoramic, ATM) | **Done 2026-12-16** | `TomographyEditor.set_view_layout()` + convenience methods; unit tests pass; visual debug script delivered |
 | 18 | 4B.4.8 Object Properties Editor | **Done 2026-12-19** | Reversible opacity/color/tags commands + handlers; `PropertyComposer`, `ObjectPropertiesWidget`, `ObjectPropertiesEditor(Editor)` via `CommandDispatcher.dispatch()`; `MIXED_VALUE` multi-selection; registered as `editor.object_properties` (`Placement.RIGHT`); 25 focused tests, ruff, mypy pass (`area.right` default wiring deferred) |
-| 19 | 4B.4.9 Material Editor | **In progress; 4B.4.9-A and 4B.4.9-B1 closed; B1 UI refinement completed 2026-12-20 (`df6ba4d`)** | Create, inspect, modify, organize, import, and export Material Definitions per `docs/architecture/editors/material/material_editor.md`: Application Material Catalog (built-in, immutable) and Project Material Library; Material Assignment management via Object Properties Editor; persistence through Project Repository; referential integrity on deletion; undo/redo per definition; depends on 4B.4.1, 4B.4.3 |
+| 19 | 4B.4.9 Material Editor | **In progress; 4B.4.9-A and 4B.4.9-B1 closed; B1 embedded-Library refinement completed 2026-12-21** | Create, inspect, modify, organize, import, and export Material Definitions per `docs/architecture/editors/material/material_editor.md`: Application Material Catalog (built-in, immutable) and Project Material Library; Material Assignment management via Object Properties Editor; persistence through Project Repository; referential integrity on deletion; undo/redo per definition; depends on 4B.4.1, 4B.4.3 |
 | 20 | 4B.4.10 Tools infrastructure | Pending | `ToolContext` sub-contexts (`selection`, `scene`), `ToolManager`, `ActionTool`/`InteractiveTool` protocols, `Toolbar` dispatch via `CommandDispatcher`, `Tool → Command → CommandBus` integration per `docs/architecture/editors/tools_properties/tools_properties_editor.md`; Spatial Interaction Framework foundation (Input Adapter, Interaction Event, Target Resolver, Manipulator Registry/Resolver, Handles, Pivot/Coordinate Space, Interaction Session) per `docs/architecture/gizmos/spatial_interaction_framework.md`; depends on 4B.4.4 |
 | 21 | 4B.4.11 Tools basic (`Select`, `Move`, `Rotate`) | Pending | `Select`, `Move` (translation), `Rotate` as `InteractiveTool`/`ActionTool`; `ToolSession` lifecycle; `ToolSettings` vs `Command Parameters` separation; Generic Manipulators (Translation, Rotation, Scale, Combined Transform) per framework §6.1; view-aware handle availability per framework §8; depends on 4B.4.10 |
 | 22 | 4B.4.12 Tool Properties Editor | Pending | Editor for configuring properties of the active eligible `InteractiveTool`; declarative property specification; `applyMode` (`immediate` / `nextInteraction`); configuration precedence `Project Override > User Preference > Tool Default`; not part of Command History; depends on 4B.4.11 |
@@ -510,6 +523,20 @@ Update the baseline in implementation_plan.md only if the new evidence
 supersedes the current recorded baseline.
 
 ## 4. Validation Evidence
+
+**4B.4.9-B1 embedded-Library refinement (2026-12-21):**
+
+    Automated tests were not executed for this refinement; validation is
+    performed manually. The Material Editor layout and Right Area expand/restore
+    gesture were accepted during manual visual inspection.
+
+    ruff check: clean on affected source and test files.
+    mypy: clean on affected Material, Object List, and shared filter modules.
+    git diff --check: clean.
+
+This entry covers the embedded Material Library composition, fixed preview,
+default section states, and empty-space double-click expansion. It does not
+replace the earlier automated validation or the full-suite baseline.
 
 **4B.4.9-B1 focused validation (2026-12-20, commit `df6ba4d`):**
 
@@ -654,19 +681,21 @@ Phase-level deferrals and their destinations are maintained only in
     `material_id`/`material_version` reference, while pending references are
     retained until object payloads are rehydrated.
 
-    4B.4.9-B1 is closed (2026-12-19; UI refinement completed 2026-12-20). The
-    Material Editor UI, service injection,
-    built-in/Project browsing, usage display, draft editing, revision-conflict
-    recovery, lightweight preview, translations, focused tests, and visual
-    debugging script were delivered. The final UI composition keeps the
-    inspector embedded in the Editor and presents Material presets in a
-    non-modal floating `BaseDialog` with an optional in-window header. Commit
-    `df6ba4d` contains the refinement, documentation, and tests. Focused
-    validation on 2026-12-20 passed 118 tests; Ruff was clean on affected
-    files and mypy was clean on 11 source files. The full suite was not rerun.
-    Do not mark 4B.4.9 complete: 4B.4.9-B2 (Object Properties Material Assignment
-    integration, `area.right` wiring, and Edit Material navigation) and
-    4B.4.9-C (portable package import/export and conflict resolution) remain
+    4B.4.9-B1 is closed (2026-12-19; UI refinement completed 2026-12-21). The
+    Material Editor UI, service injection, built-in/Project browsing, usage
+    display, draft editing, revision-conflict recovery, lightweight preview,
+    translations, focused tests, and visual debugging script were delivered.
+    The final UI composition uses one embedded surface: a fixed preview above
+    the scrollable sections, with Library first and the former floating presets
+    dialog removed. Only Visual Properties starts expanded. Double-clicking
+    empty space in the Right Area Material Editor toggles expand/restore through
+    the same shared filter used by the Object Manager. The earlier 2026-12-20
+    refinement was committed as `df6ba4d` and passed 118 focused tests. The
+    2026-12-21 refinement was validated manually and with focused static checks;
+    its automated tests were added but not executed. The full suite was not
+    rerun. Do not mark 4B.4.9 complete: 4B.4.9-B2 (Object Properties Material
+    Assignment integration, `area.right` wiring, and Edit Material navigation)
+    and 4B.4.9-C (portable package import/export and conflict resolution) remain
     pending.
 
     The current full-suite baseline is 2642 passed, 2 skipped, 17 failed,

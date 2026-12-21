@@ -11,10 +11,6 @@
     }
   },
   "browser": {
-    "window_title": {
-      "message": "Presets de materiais",
-      "description": "Título da janela flutuante de presets de materiais."
-    },
     "search": {
       "message": "Pesquisar materiais",
       "description": "Placeholder do campo de pesquisa da biblioteca de materiais."
@@ -135,12 +131,6 @@
     }
   },
   "inspector": {
-    "action": {
-      "open_presets": {
-        "message": "Abrir presets de materiais",
-        "description": "Abre a janela flutuante de presets de materiais."
-      }
-    },
     "read_only_badge": {
       "message": "Somente leitura",
       "description": "Indicador compacto exibido ao lado do título de um material embutido."
@@ -284,6 +274,10 @@
       }
     },
     "group": {
+      "library": {
+        "message": "Biblioteca",
+        "description": "Cabeçalho da seção de biblioteca de materiais incorporada."
+      },
       "general": {
         "message": "Geral",
         "description": "Grupo de propriedades gerais do material."
@@ -303,10 +297,6 @@
     }
   },
   "preview": {
-    "title": {
-      "message": "Pré-visualização",
-      "description": "Título do painel de pré-visualização do material."
-    },
     "empty": {
       "message": "Nenhum material selecionado.",
       "description": "Placeholder exibido quando nenhum material está selecionado."

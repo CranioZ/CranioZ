@@ -3,17 +3,19 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
 
 from PySide6.QtCore import QEvent, QObject, Qt, Signal
-from PySide6.QtGui import QMouseEvent, QResizeEvent
-from PySide6.QtWidgets import QDialog, QLabel, QTreeWidget, QWidget
+from PySide6.QtGui import QResizeEvent
+from PySide6.QtWidgets import QDialog, QLabel, QWidget
 
 from cranioz.editors.builtin.object_list.widget import ObjectListWidget
 from cranioz.editors.core.editor.base_editor import Editor
 from cranioz.editors.core.editor.editor_context import EditorContext
 from cranioz.editors.core.editor.editor_metadata import OBJECT_LIST_EDITOR_ID
 from cranioz.ui.dialogs.system.import_objects_dialog import ImportObjectsDialog
+from cranioz.ui.widgets.advanced.empty_area_double_click_filter import (
+    EmptyAreaDoubleClickFilter,
+)
 from cranioz.ui.widgets.advanced.task_progress_surface import TaskProgressSurface
 
 _logger = logging.getLogger(__name__)
@@ -24,48 +26,6 @@ class _ObjectListEditorSignals(QObject):
 
     import_completed = Signal()
     scene_changed = Signal()
-
-
-class _EmptyAreaDoubleClickFilter(QObject):
-    """Toggle Editor expansion only for double-clicks on empty space."""
-
-    def __init__(
-        self,
-        *,
-        content: QWidget,
-        tree: QTreeWidget,
-        empty_state: QLabel,
-        callback: Callable[[], None],
-    ) -> None:
-        super().__init__(content)
-        self._content = content
-        self._tree = tree
-        self._viewport = tree.viewport()
-        self._empty_state = empty_state
-        self._callback = callback
-
-    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802
-        if (
-            event.type() != QEvent.Type.MouseButtonDblClick
-            or not isinstance(event, QMouseEvent)
-            or event.button() != Qt.MouseButton.LeftButton
-        ):
-            return False
-
-        position = event.position().toPoint()
-        if watched is self._viewport:
-            if self._tree.itemAt(position) is not None:
-                return False
-        elif watched is self._content:
-            child = self._content.childAt(position)
-            if child is not None and child is not self._empty_state:
-                return False
-        elif watched is not self._empty_state:
-            return False
-
-        self._callback()
-        event.accept()
-        return True
 
 
 class ObjectListEditor(Editor):
@@ -84,7 +44,7 @@ class ObjectListEditor(Editor):
         self._content: ObjectListWidget | None = None
         self._progress_surface: TaskProgressSurface | None = None
         self._progress_overlay_filter: QObject | None = None
-        self._empty_area_double_click_filter: _EmptyAreaDoubleClickFilter | None = None
+        self._empty_area_double_click_filter: EmptyAreaDoubleClickFilter | None = None
 
     def initialize(self, context: EditorContext) -> None:
         self._context = context
@@ -135,15 +95,22 @@ class ObjectListEditor(Editor):
             _logger.warning("Object Manager empty-state widget was not materialized")
             return
 
-        event_filter = _EmptyAreaDoubleClickFilter(
-            content=content,
-            tree=content.tree_widget(),
-            empty_state=empty_state,
+        tree = content.tree_widget()
+        event_filter = EmptyAreaDoubleClickFilter(
             callback=self._request_expansion_toggle,
+            parent=content,
         )
-        content.installEventFilter(event_filter)
-        content.tree_widget().viewport().installEventFilter(event_filter)
-        empty_state.installEventFilter(event_filter)
+        event_filter.watch(
+            content,
+            is_empty=lambda widget, position: (
+                widget.childAt(position) is None or widget.childAt(position) is empty_state
+            ),
+        )
+        event_filter.watch(
+            tree.viewport(),
+            is_empty=lambda _widget, position: tree.itemAt(position) is None,
+        )
+        event_filter.watch(empty_state)
         self._empty_area_double_click_filter = event_filter
 
     def _request_expansion_toggle(self) -> None:

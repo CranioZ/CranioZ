@@ -128,6 +128,12 @@ The Workspace is a split tree of Areas, not a fixed set of panels.
 
 Every visible rectangle is an Area. Each Area hosts its own Editor Layout Tree, containing the Editors assigned to it.
 
+Double-clicking empty space in an Editor hosted in the Right Area toggles the
+same expanded-editor presentation controlled by the expand action. A second
+double-click restores the normal Area layout. This follows the empty-space
+gesture used by the Object Manager in the Left Area: interactive controls and
+populated list items keep their own double-click behavior.
+
 The Workspace does not define a default layout. It is an empty skeleton until a Module declares the UI composition it wants.
 
 Who decides how many and which Areas exist is the Module loaded by the Flow:

@@ -5,20 +5,18 @@ from __future__ import annotations
 from math import isfinite
 from typing import Any
 
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
     QColorDialog,
     QDoubleSpinBox,
     QFormLayout,
-    QGroupBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QPlainTextEdit,
     QPushButton,
-    QScrollArea,
     QSlider,
     QVBoxLayout,
     QWidget,
@@ -32,10 +30,8 @@ from cranioz.domain.material.definition import (
     MechanicalProperties,
     VisualProperties,
 )
-from cranioz.editors.builtin.material.preview import MaterialPreviewWidget
 from cranioz.infrastructure.i18n.translation_service import TranslationService
 from cranioz.ui.icons.provider import IconProvider
-from cranioz.ui.icons.state import IconState
 from cranioz.ui.widgets.sections import CollapsibleSection
 
 
@@ -124,10 +120,8 @@ class _NormalizedValueControl(QWidget):
 class MaterialDefinitionInspector(QWidget):
     """Inspect and edit a selected or draft Material Definition."""
 
-    apply_requested = Signal()
-    revert_requested = Signal()
-    open_presets_requested = Signal()
     dirty_changed = Signal(bool)
+    preview_changed = Signal(object)
 
     def __init__(
         self,
@@ -173,71 +167,18 @@ class MaterialDefinitionInspector(QWidget):
         editor_layout.setSpacing(6)
         root.addWidget(self._editor_container, 1)
 
-        self._header_label = QLabel(self._editor_container)
-        self._header_label.setObjectName("material_editor.inspector.header")
-        self._header_label.setProperty("role", "title")
-
-        immutable_description = self._tr(
-            "inspector.immutable_notice",
-            "Built-in materials are read-only. Duplicate this material to customize it.",
-        )
-        self._immutable_notice = QLabel(
-            self._tr("inspector.read_only_badge", "Read-only"),
-            self._editor_container,
-        )
-        self._immutable_notice.setObjectName("material_editor.inspector.immutable_notice")
-        self._immutable_notice.setProperty("role", "caption")
-        self._immutable_notice.setToolTip(immutable_description)
-        self._immutable_notice.setAccessibleDescription(immutable_description)
-        self._immutable_notice.hide()
-
-        header = QHBoxLayout()
-        header.setContentsMargins(0, 0, 0, 0)
-        header.setSpacing(8)
-        header.addWidget(self._header_label)
-        header.addWidget(self._immutable_notice)
-        header.addStretch(1)
-        editor_layout.addLayout(header)
-
-        self._build_preview(editor_layout)
         self._build_form(editor_layout)
-        self._build_footer(editor_layout)
         self._connect_field_signals()
 
         self._editor_container.hide()
         self._empty_label.show()
 
-    def _build_preview(self, layout: QVBoxLayout) -> None:
-        group = QGroupBox(self._tr("preview.title", "Preview"), self._editor_container)
-        group.setObjectName("material_editor.preview")
-        group_layout = QVBoxLayout(group)
-        group_layout.setContentsMargins(6, 6, 6, 6)
-
-        self._preview = MaterialPreviewWidget(group)
-        self._preview.setAccessibleName(
-            self._tr("preview.accessible_name", "Material preview")
-        )
-        self._preview.set_placeholder(
-            self._tr("preview.empty", "No material selected.")
-        )
-        group_layout.addWidget(self._preview)
-        layout.addWidget(group)
-
     def _build_form(self, layout: QVBoxLayout) -> None:
-        self._scroll = QScrollArea(self._editor_container)
-        self._scroll.setObjectName("material_editor.inspector.scroll")
-        self._scroll.setWidgetResizable(True)
-        self._scroll.setHorizontalScrollBarPolicy(
-            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
-        )
-
-        form_container = QWidget(self._scroll)
-        form_container.setObjectName("material_editor.inspector.form")
-        form_layout = QVBoxLayout(form_container)
+        form_layout = QVBoxLayout()
         form_layout.setContentsMargins(0, 0, 6, 0)
         form_layout.setSpacing(8)
 
-        self._sections_container = QWidget(form_container)
+        self._sections_container = QWidget(self._editor_container)
         self._sections_container.setObjectName("material_editor.inspector.sections")
         self._sections_layout = QVBoxLayout(self._sections_container)
         self._sections_layout.setContentsMargins(0, 0, 0, 0)
@@ -248,10 +189,7 @@ class MaterialDefinitionInspector(QWidget):
         self._build_mechanical_section()
         self._build_metadata_section()
         form_layout.addWidget(self._sections_container)
-        form_layout.addStretch(1)
-
-        self._scroll.setWidget(form_container)
-        layout.addWidget(self._scroll, 1)
+        layout.addLayout(form_layout)
 
     def _build_general_section(self) -> None:
         self._general_section, form = self._create_section(
@@ -296,6 +234,7 @@ class MaterialDefinitionInspector(QWidget):
         self._visual_section, form = self._create_section(
             "visual",
             self._tr("inspector.group.visual", "Visual properties"),
+            expanded=True,
         )
         self._color_button = QPushButton(self._visual_section)
         self._color_button.setObjectName("material_editor.inspector.field.base_color")
@@ -473,57 +412,6 @@ class MaterialDefinitionInspector(QWidget):
         )
         self._sections_layout.addWidget(self._metadata_section)
 
-    def _build_footer(self, layout: QVBoxLayout) -> None:
-        footer = QHBoxLayout()
-        footer.setContentsMargins(0, 0, 0, 0)
-        footer.setSpacing(6)
-
-        self._presets_button = QPushButton(self._editor_container)
-        self._presets_button.setObjectName("material_editor.inspector.action.presets")
-        self._presets_button.setProperty("class", "icon")
-        self._presets_button.setFlat(True)
-        self._presets_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._presets_button.setIconSize(QSize(18, 18))
-        presets_label = self._tr(
-            "inspector.action.open_presets",
-            "Open material presets",
-        )
-        self._presets_button.setToolTip(presets_label)
-        self._presets_button.setAccessibleName(presets_label)
-        self._presets_button.clicked.connect(self._emit_open_presets)
-        if self._icon_provider is not None:
-            icon = self._icon_provider.icon(
-                "material.search",
-                size=18,
-                state=IconState.DEFAULT,
-            )
-            if not icon.isNull():
-                self._presets_button.setIcon(icon)
-            else:
-                self._presets_button.setText("⌕")
-        else:
-            self._presets_button.setText("⌕")
-        footer.addWidget(self._presets_button)
-        footer.addStretch(1)
-
-        self._revert_button = QPushButton(
-            self._tr("action.revert", "Revert"),
-            self._editor_container,
-        )
-        self._revert_button.setObjectName("material_editor.inspector.action.revert")
-        self._revert_button.setProperty("class", "secondary")
-        self._revert_button.clicked.connect(self._emit_revert)
-        footer.addWidget(self._revert_button)
-
-        self._apply_button = QPushButton(
-            self._tr("action.apply", "Apply"),
-            self._editor_container,
-        )
-        self._apply_button.setObjectName("material_editor.inspector.action.apply")
-        self._apply_button.clicked.connect(self._emit_apply)
-        footer.addWidget(self._apply_button)
-        layout.addLayout(footer)
-
     def _connect_field_signals(self) -> None:
         for line_edit in (
             self._name_field,
@@ -552,10 +440,12 @@ class MaterialDefinitionInspector(QWidget):
         self,
         group_id: str,
         title: str,
+        *,
+        expanded: bool = False,
     ) -> tuple[CollapsibleSection, QFormLayout]:
         section = CollapsibleSection(
             title,
-            expanded=False,
+            expanded=expanded,
             icon_provider=self._icon_provider,
         )
         section.setObjectName(f"material_editor.inspector.group.{group_id}")
@@ -616,11 +506,6 @@ class MaterialDefinitionInspector(QWidget):
         return self._definition
 
     @property
-    def preview(self) -> MaterialPreviewWidget:
-        """Return the material preview widget."""
-        return self._preview
-
-    @property
     def is_new(self) -> bool:
         """Return whether the inspector represents an unsaved new material."""
         return self._is_new
@@ -656,10 +541,9 @@ class MaterialDefinitionInspector(QWidget):
             if definition is None:
                 self._editor_container.hide()
                 self._empty_label.show()
-                self._preview.set_properties(None)
+                self.preview_changed.emit(None)
                 self._dirty = False
                 self._baseline_snapshot = ()
-                self._update_actions()
                 return
 
             self._empty_label.hide()
@@ -667,15 +551,12 @@ class MaterialDefinitionInspector(QWidget):
             self._populate_fields(definition)
             editable = not self._immutable
             self._set_sections_editable(editable)
-            self._immutable_notice.setVisible(self._immutable)
-            self._update_header()
             self._update_preview()
         finally:
             self._loading = False
 
         self._baseline_snapshot = self._form_snapshot() if definition is not None else ()
         self._set_dirty(False, emit=False)
-        self._update_actions()
 
     def build_definition(self) -> MaterialDefinition:
         """Validate the form values and return an immutable definition object."""
@@ -739,25 +620,6 @@ class MaterialDefinitionInspector(QWidget):
         )
 
     # ----- Data binding ---------------------------------------------
-
-    def _update_header(self) -> None:
-        if self._is_new:
-            title_key, fallback = "inspector.header.new", "New material"
-        elif self._immutable:
-            title_key, fallback = "inspector.header.built_in", "Built-in material"
-        else:
-            title_key, fallback = "inspector.header.edit", "Edit material"
-        self._header_label.setText(self._tr(title_key, fallback))
-        self._apply_button.setText(
-            self._tr("action.create", "Create")
-            if self._is_new
-            else self._tr("action.apply", "Apply")
-        )
-        self._revert_button.setText(
-            self._tr("action.discard", "Discard")
-            if self._is_new
-            else self._tr("action.revert", "Revert")
-        )
 
     def _populate_fields(self, definition: MaterialDefinition) -> None:
         self._set_text(self._id_field, definition.id)
@@ -1004,7 +866,7 @@ class MaterialDefinitionInspector(QWidget):
         self._set_dirty(self._form_snapshot() != self._baseline_snapshot)
 
     def _update_preview(self) -> None:
-        self._preview.set_properties(self._current_visual_properties())
+        self.preview_changed.emit(self._current_visual_properties())
 
     def _update_color_button(self) -> None:
         color = QColor.fromRgbF(*self._base_color)
@@ -1015,18 +877,10 @@ class MaterialDefinitionInspector(QWidget):
 
     def _set_dirty(self, dirty: bool, *, emit: bool = True) -> None:
         if dirty == self._dirty:
-            self._update_actions()
             return
         self._dirty = dirty
-        self._update_actions()
         if emit:
             self.dirty_changed.emit(dirty)
-
-    def _update_actions(self) -> None:
-        editable = self.is_editable
-        changed = self._dirty or self._is_new
-        self._apply_button.setEnabled(editable and changed)
-        self._revert_button.setEnabled(editable and changed)
 
     def _form_snapshot(self) -> tuple[object, ...]:
         return (
@@ -1051,15 +905,6 @@ class MaterialDefinitionInspector(QWidget):
             self._author_field.text(),
             self._notes_field.toPlainText(),
         )
-
-    def _emit_apply(self, _checked: bool = False) -> None:
-        self.apply_requested.emit()
-
-    def _emit_revert(self, _checked: bool = False) -> None:
-        self.revert_requested.emit()
-
-    def _emit_open_presets(self, _checked: bool = False) -> None:
-        self.open_presets_requested.emit()
 
     # ----- Helpers ---------------------------------------------------
 

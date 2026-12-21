@@ -291,15 +291,15 @@ The Material Editor is an independent Editor that may be placed in any compatibl
 
 It is not embedded exclusively in the Object Properties Editor and does not depend on a specific Workspace location.
 
-Its interface has two principal regions. The Material Definition Inspector
-remains in the Editor content area. The Material Library Browser is presented
-as a separate non-modal floating presets window owned by the Editor and opened
-through the presets action.
+Its content is composed of a fixed Material Preview above a vertically
+scrollable section stack. The sections are ordered as Library, General, Visual
+Properties, Mechanical Properties, and Metadata and Provenance. Only Visual
+Properties is expanded by default; all other sections are collapsed.
 
-Only one presets window may be active for a Material Editor instance.
-Selecting another material in that window updates the embedded inspector.
-Closing the presets window preserves the current inspector and its pending
-edits; closing the Editor releases both surfaces.
+The Library section contains the selected material context and the Material
+Library Browser. Selecting another material in the Library updates the preview
+and the property groups. The editor uses one embedded surface and does not open
+a floating Material presets window.
 
 ### 5.1 Material Library Browser
 
@@ -352,7 +352,10 @@ Groups should be displayed according to the definition and supported properties.
 
 ### 5.3 Material Preview
 
-The Editor should provide a visual preview using standardized preview geometry or another controlled presentation method.
+The Editor should provide a visual preview using standardized preview geometry
+or another controlled presentation method. The preview is hosted above the
+scrollable section stack and remains visible while that stack is scrolled or
+when the Library section is collapsed.
 
 The preview consumes the same renderer-independent Visual Properties used by the application.
 

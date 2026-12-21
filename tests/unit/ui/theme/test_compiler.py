@@ -332,14 +332,6 @@ def test_qss_styles_optional_in_window_dialog_header() -> None:
     assert r"QPushButton#cranioz\.dialog\.close:hover" in qss
 
 
-def test_qss_scopes_compact_typography_to_floating_material_presets() -> None:
-    qss = ThemeCompiler().compile(DARK_TOKENS).qss
-    selector = r"QDialog#material_editor\.presets_dialog QLabel,"
-    rule = qss.split(selector, 1)[1].split("}", 1)[0]
-
-    assert f"font-size: {DARK_TOKENS.typography.size_caption}pt;" in rule
-
-
 # ----- apply: with QApplication (uses qapp fixture) ------------------
 
 
