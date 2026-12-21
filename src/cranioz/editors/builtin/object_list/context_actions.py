@@ -477,7 +477,13 @@ class ObjectActionController:
         action: ObjectContextAction,
     ) -> None:
         record = store.get_record(object_id)
-        reference = _source_reference(record.payload)
+        reference: str | None = None
+        if record.import_metadata is not None:
+            # Import provenance is the canonical source location.
+            reference = record.import_metadata.source_reference
+        else:
+            # Fall back to payload inspection for legacy/placeholder objects.
+            reference = _source_reference(record.payload)
         if reference is None:
             QMessageBox.information(
                 self._parent,

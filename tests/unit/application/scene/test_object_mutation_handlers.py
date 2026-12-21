@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 import pytest
 
 from cranioz.application.commands.base import CommandDispatchError, CommandResult
@@ -10,6 +12,7 @@ from cranioz.application.commands.in_memory_bus import InMemoryCommandBus
 from cranioz.application.commands.stack import InMemoryCommandStack
 from cranioz.application.commands.transaction import InMemoryTransactionManager
 from cranioz.application.event_bus import EventBus
+from cranioz.application.importing.contracts import ImportMetadata
 from cranioz.application.scene.commands.scene_commands import (
     ClearParentCommand,
     CreateGroupCommand,
@@ -258,6 +261,76 @@ def test_duplicate_handler_source_missing() -> None:
                 new_display_name="Dup",
             )
         )
+
+
+# ----- Import metadata preservation -----
+
+
+def _provenance_metadata() -> ImportMetadata:
+    return ImportMetadata(
+        source_name="arch.stl",
+        source_format="stl",
+        source_reference="/data/scans/arch.stl",
+        imported_at=datetime(2026, 12, 7, tzinfo=UTC),
+    )
+
+
+def test_restore_handler_preserves_import_metadata() -> None:
+    store = DomainObjectStore()
+    scene = Scene()
+    store.add(
+        "obj.1",
+        object(),
+        display_name="Object 1",
+        classification=_classification(),
+        import_metadata=_provenance_metadata(),
+    )
+    scene.add_object("obj.1")
+    handler = DeleteObjectHandler(scene, store)
+    result = handler.handle(DeleteObjectCommand(object_id="obj.1"))
+
+    restore_handler = RestoreObjectHandler(scene, store)
+    restore_handler.handle(result.compensating)
+
+    assert store.contains("obj.1")
+    assert scene.contains("obj.1")
+    record = store.get_record("obj.1")
+    assert record.import_metadata is not None
+    assert record.import_metadata.source_reference == "/data/scans/arch.stl"
+    assert record.import_metadata.source_name == "arch.stl"
+
+
+def test_duplicate_handler_preserves_import_metadata() -> None:
+    store = DomainObjectStore()
+    scene = Scene()
+    store.add(
+        "src",
+        object(),
+        display_name="Source",
+        classification=_classification(),
+        import_metadata=_provenance_metadata(),
+    )
+    scene.add_object("src")
+    handler = DuplicateObjectHandler(scene, store)
+
+    result = handler.handle(
+        DuplicateObjectCommand(
+            source_object_id="src",
+            new_object_id="dup.1",
+            new_display_name="Source (copy)",
+        )
+    )
+    assert store.contains("dup.1")
+    assert scene.contains("dup.1")
+    record = store.get_record("dup.1")
+    assert record.import_metadata is not None
+    assert record.import_metadata.source_reference == "/data/scans/arch.stl"
+    assert record.import_metadata.source_name == "arch.stl"
+
+    compensating = result.compensating
+    assert compensating is not None
+    assert isinstance(compensating, DeleteObjectCommand)
+    assert compensating.object_id == "dup.1"
 
 
 # ----- Create group -----

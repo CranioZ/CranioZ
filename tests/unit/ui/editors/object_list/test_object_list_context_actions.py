@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -14,6 +15,7 @@ from cranioz.application.commands.in_memory_bus import InMemoryCommandBus
 from cranioz.application.commands.stack import InMemoryCommandStack
 from cranioz.application.commands.transaction import InMemoryTransactionManager
 from cranioz.application.event_bus import EventBus
+from cranioz.application.importing.contracts import ImportMetadata
 from cranioz.application.scene.commands.scene_commands import (
     CreateGroupCommand,
     DeleteObjectCommand,
@@ -260,3 +262,39 @@ def test_show_in_explorer_without_source_reference_shows_information(
             "The source location is not available for this object.",
         )
     ]
+
+
+@pytest.mark.qt
+def test_show_in_explorer_resolves_from_record_import_metadata(
+    qtbot,
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    source_file = tmp_path / "arch.stl"
+    source_file.write_bytes(b"solid arch\nendsolid arch\n")
+    scene = Scene(scene_id="scene.test")
+    store = DomainObjectStore()
+    store.add(
+        "obj.mesh",
+        _NamedObject("Arch"),
+        display_name="Arch",
+        import_metadata=ImportMetadata(
+            source_name="arch.stl",
+            source_format="stl",
+            source_reference=str(source_file),
+            imported_at=datetime(2026, 12, 7, tzinfo=UTC),
+        ),
+    )
+    scene.add_object("obj.mesh")
+    widget = _make_widget(qtbot, scene, store, _build_executor(scene, store))
+    tree = widget.tree_widget()
+    tree.setCurrentItem(tree.topLevelItem(0).child(0))
+    revealed: list[Path] = []
+    monkeypatch.setattr(
+        "cranioz.editors.builtin.object_list.context_actions._reveal_in_file_explorer",
+        revealed.append,
+    )
+
+    _select_action(widget, "object_list.object.show_in_explorer").trigger()
+
+    assert revealed == [source_file]

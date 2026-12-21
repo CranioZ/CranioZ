@@ -195,6 +195,10 @@ class ImportObjectHandler:
     re-raised. This keeps store and Scene consistent even though the
     Transaction contract does not expose cross-aggregate compensation.
 
+    The command's ``import_metadata`` is propagated to
+    ``DomainObjectStore.add()`` so the provenance (source reference,
+    timestamp, hash, ...) is retained on ``StoredObject``.
+
     See import_objects.md §26, §29.
     """
 
@@ -208,6 +212,7 @@ class ImportObjectHandler:
             command.payload,
             display_name=command.display_name,
             classification=command.classification,
+            import_metadata=command.import_metadata,
         )
         try:
             self._scene.add_object(command.object_id)
@@ -477,6 +482,7 @@ class RestoreObjectHandler:
             tags=record.tags,
             material_id=record.material_id,
             material_version=record.material_version,
+            import_metadata=record.import_metadata,
         )
         try:
             self._scene.add_object(object_id)
@@ -548,6 +554,7 @@ class DuplicateObjectHandler:
             tags=source_record.tags,
             material_id=source_record.material_id,
             material_version=source_record.material_version,
+            import_metadata=source_record.import_metadata,
         )
         try:
             self._scene.add_object(command.new_object_id)

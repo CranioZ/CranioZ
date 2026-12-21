@@ -197,6 +197,27 @@ def test_submit_commits_and_returns_result(
     assert command.is_reversible is False
 
 
+def test_dispatched_command_carries_handler_metadata(
+    fake_registry: ImportRegistry,
+    noop_task_manager: NoOpTaskManager,
+    stl_file: Path,
+) -> None:
+    prepared = _prepared(stl_file)
+    _install_handler(fake_registry, _FakeHandler(prepared))
+    dispatcher = _RecordingDispatcher()
+    service = _service(fake_registry, noop_task_manager, dispatcher)
+    results: list = []
+
+    service.submit(_request(stl_file), on_result=results.append)
+
+    assert len(results) == 1
+    assert len(dispatcher.commands) == 1
+    command = dispatcher.commands[0]
+    assert isinstance(command, ImportObjectCommand)
+    assert command.import_metadata == prepared.metadata
+    assert command.import_metadata.source_reference == str(stl_file)
+
+
 def test_geometric_type_mismatch_is_compatibility_error(
     fake_registry: ImportRegistry,
     noop_task_manager: NoOpTaskManager,
