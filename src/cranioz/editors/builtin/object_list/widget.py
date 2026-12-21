@@ -122,6 +122,7 @@ class ObjectListWidget(QWidget):
             read_selected_flag=self._selected_property_flag,
             refresh=self.refresh,
             on_mutated=self.object_mutated.emit,
+            scene_query=scene_query,
         )
         self._renderer: ObjectTreeRenderer | None = None
 

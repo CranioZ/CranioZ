@@ -40,6 +40,7 @@ from cranioz.application.project.errors import ProjectError
 from cranioz.application.project.manager import ProjectManager
 from cranioz.application.scene.commands.scene_commands import (
     ClearParentCommand,
+    CreateGroupCommand,
     DeleteObjectCommand,
     DuplicateObjectCommand,
     ImportObjectCommand,
@@ -50,10 +51,12 @@ from cranioz.application.scene.commands.scene_commands import (
     SetObjectOpacityCommand,
     SetObjectTagsCommand,
     SetObjectVisibilityCommand,
+    SetParentCommand,
     TransformObjectCommand,
 )
 from cranioz.application.scene.handlers.scene_handlers import (
     ClearParentHandler,
+    CreateGroupHandler,
     DeleteObjectHandler,
     DuplicateObjectHandler,
     ImportObjectHandler,
@@ -64,6 +67,7 @@ from cranioz.application.scene.handlers.scene_handlers import (
     SetObjectOpacityHandler,
     SetObjectTagsHandler,
     SetObjectVisibilityHandler,
+    SetParentHandler,
     TransformObjectHandler,
 )
 from cranioz.application.selection.contracts import SelectionServicePort
@@ -1087,6 +1091,11 @@ class MainWindow(QMainWindow):
                 RestoreObjectHandler(scene=scene, store=self._domain_object_store),
             ),
             (ClearParentCommand, ClearParentHandler(scene=scene)),
+            (SetParentCommand, SetParentHandler(scene=scene)),
+            (
+                CreateGroupCommand,
+                CreateGroupHandler(scene=scene, store=self._domain_object_store),
+            ),
             (
                 DuplicateObjectCommand,
                 DuplicateObjectHandler(scene=scene, store=self._domain_object_store),
@@ -1115,6 +1124,8 @@ class MainWindow(QMainWindow):
             DeleteObjectCommand,
             RestoreObjectCommand,
             ClearParentCommand,
+            SetParentCommand,
+            CreateGroupCommand,
             DuplicateObjectCommand,
             TransformObjectCommand,
         ):

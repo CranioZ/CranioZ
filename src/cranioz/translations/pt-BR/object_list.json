@@ -24,6 +24,9 @@
     "unlock": { "message": "Desbloquear", "description": "Desbloqueia a manipulação do objeto selecionado." },
     "boolean_operations": { "message": "Operações booleanas", "description": "Abre as operações booleanas de objetos." },
     "action_unavailable": { "message": "Esta ação ainda não está disponível.", "description": "Exibida quando uma ação de contexto não possui implementação." },
+    "paste_unavailable": { "message": "A área de transferência não contém um objeto do CranioZ.", "description": "Exibida ao colar sem um objeto copiado." },
+    "source_not_available": { "message": "O local de origem não está disponível para este objeto.", "description": "Exibida quando Exibir no Explorer não encontra uma referência de origem." },
+    "source_not_found": { "message": "Origem não encontrada: {path}", "description": "Exibida quando o arquivo de origem referenciado não existe mais." },
     "sort": { "message": "Ordenação", "description": "Submenu para escolher a ordenação dos objetos." },
     "sort_alphabetical": { "message": "Ordem alfabética", "description": "Ordena os objetos pelo nome." },
     "sort_newest_first": { "message": "Recentes primeiro", "description": "Coloca os arquivos criados por último no topo da lista." },
@@ -51,11 +54,14 @@
   "group": {
     "volumes": { "message": "Volumes", "description": "Grupo de volumes de imagem." },
     "meshes": { "message": "Malhas", "description": "Grupo de malhas de superfície." },
-    "others": { "message": "Outros objetos", "description": "Grupo de objetos sem agrupamento especializado." }
+    "groups": { "message": "Grupos", "description": "Grupo de grupos organizacionais." },
+    "others": { "message": "Outros objetos", "description": "Grupo de objetos sem agrupamento especializado." },
+    "default_name": { "message": "Grupo", "description": "Nome padrão de um novo grupo de objetos." }
   },
   "type": {
     "volume": { "message": "Volume", "description": "Tipo de volume de imagem." },
     "mesh": { "message": "Malha", "description": "Tipo de malha de superfície." },
+    "group": { "message": "Grupo", "description": "Tipo de grupo organizacional." },
     "object": { "message": "Objeto", "description": "Tipo padrão." }
   },
   "property": {

@@ -150,8 +150,9 @@ respective ADRs and architecture documents.
   - **UI wiring:** `ObjectListWidget._invoke_context_action` now dispatches
     implemented actions (rename, visibility, lock, delete, duplicate) with
     `refresh()` on success and error handling; not-implemented actions
-    (copy, paste, export, show in explorer, create group, boolean) keep the
-    placeholder message.
+    (export and boolean) keep the placeholder message. (copy, paste,
+    create_group, and show_in_explorer were implemented in the 2026-12-21
+    follow-up below.)
   - **Bug fix:** added missing `Volume` import in
     `editors/builtin/object_list/widget.py` that raised `NameError` in
     `_kind_key`.
@@ -175,6 +176,37 @@ respective ADRs and architecture documents.
     store+Scene+CommandBus+executor undo/redo integration). Updated
     `tests/unit/ui/editors/object_list/test_object_list_editor.py` to use a
     still-placeholder action (`boolean`) for the unimplemented-action test.
+- **Slice 4B.4.2 follow-up: remaining Object List context actions
+  (2026-12-21).** Delivered and validated:
+  - **`copy` / `paste`:** `copy` writes JSON `{object_id, display_name}` to
+    the clipboard with MIME type `application/x-cranioz-object-id`; `paste`
+    validates the id in `DomainObjectStore` and dispatches
+    `DuplicateObjectCommand` with name `"{name} (copy)"`. An empty or
+    non-CranioZ clipboard shows an informative message.
+  - **`create_group`:** new `CreateGroupCommand`/`CreateGroupHandler` in
+    `application/scene/` creates an `ObjectGroup`
+    (`domain/scene/object_group.py`) in the store and Scene with a
+    compensating `DeleteObjectCommand`; registered/unregistered in
+    `MainWindow`. `SetParentCommand` nests the selected object under the
+    group. `SceneQuery.get_parent()` was added to the protocol and
+    `SceneQueryAdapter`; `ObjectRow.parent_id` feeds a hierarchical
+    `ObjectTreeRenderer` (children nested under their parent within type
+    sections; new `Groups` section, EN/pt-BR translations).
+  - **`show_in_explorer`:** reveals the in-session source reference
+    (`provenance.source_reference`, `metadata.source_reference`,
+    `source_path`, `file_path`, `path`) in Explorer/Finder/file manager;
+    shows informative messages when no reference exists or the file is
+    missing.
+  - **Placeholders:** `export` and `boolean` remain unimplemented.
+  - **Tests:** new
+    `tests/unit/ui/editors/object_list/test_object_list_context_actions.py`
+    (5 tests), `test_object_mutation_handlers.py` +2,
+    `test_scene_query_adapter.py` +1.
+  - **Known limitations:** source path/provenance is not persisted on
+    `StoredObject` (Phase 8), and `Mesh` payloads carry no provenance, so
+    `show_in_explorer` works only in-session when a source reference is
+    present. Persisting source paths requires an architectural/data-model
+    decision and explicit approval; see Section 5.
 - **Slice 4B.4.3 is closed (2026-12-14).** Delivered and validated:
   - **`SelectionServicePort` protocol** in
     `application/selection/contracts.py` — runtime-checkable Protocol
@@ -524,6 +556,33 @@ supersedes the current recorded baseline.
 
 ## 4. Validation Evidence
 
+**4B.4.2 follow-up Object List context actions (2026-12-21):**
+
+    85 passed:
+      tests/unit/application/scene/test_object_mutation_handlers.py
+      tests/infrastructure/scene/test_scene_query_adapter.py
+      tests/unit/ui/editors/object_list/
+      tests/unit/editors/object_list/
+      tests/architecture/test_dependency_boundaries.py
+      tests/architecture/test_object_list_tag_filter_boundary.py
+      tests/integration/i18n/
+    tests/architecture/test_no_hardcoded_strings_in_shell_widgets.py:
+      16 passed
+
+    ruff check: clean on affected source and test files.
+    ruff format --check: 15 affected files already formatted.
+    mypy: clean on 24 affected source files.
+
+    Full `mypy src` and `ruff check .` were not clean due to pre-existing
+    issues in untouched files (domain/scene/domain_object_store.py,
+    infrastructure/material/filesystem_persistence.py,
+    editors/builtin/object_properties/composer.py, and the pre-existing
+    file_navigator.py findings), unrelated to this follow-up. The complete
+    test suite was not rerun.
+
+This is focused validation evidence for the Object List context actions
+follow-up. It does not replace the full-suite baseline recorded below.
+
 **4B.4.9-B1 embedded-Library refinement (2026-12-21):**
 
     Automated tests were not executed for this refinement; validation is
@@ -618,6 +677,9 @@ Object List layout fix (2026-12-16):
 | Editors added after `load_spec` not connected to `import_completed` | **Resolved 2026-12-16** | Workspace._connect_editor_import_completed (called from _wire_area_editors and _request_editor_for_area) |
 | `TaskProgressSurface` overlay in Object Manager | **Resolved 2026-12-16 (4B.4.6)** | `ObjectListEditor` shows the surface as an in-place overlay over the `ObjectListWidget` |
 | `ImportMetadata` is not persisted on `StoredObject` | Deferred to Phase 8 | ImportObjectCommand carries it; handler ignores it |
+| Object List context actions `export` and `boolean` | Pending (not scheduled) | `editors/builtin/object_list/context_actions.py` (`_UNIMPLEMENTED_ACTIONS`); placeholder message |
+| Source file path/provenance is not persisted on `StoredObject`; `show_in_explorer` resolves only in-session payload/provenance references | Deferred to Phase 8 persistence (requires architectural approval) | `StoredObject`, `scene.json`; `import_objects.md` §15; same root cause as `ImportMetadata` row |
+| `Mesh` objects carry no provenance/source reference, so `show_in_explorer` cannot locate their source | Pending architectural decision | `domain/geometry/mesh.py`, `object_list/context_actions.py::_source_reference` |
 | `meshes.toml` diverges from the canonical catalog (`generic_mesh`/`stl_mesh` vs. `objects_3d`/`meshes.mesh`) | **Resolved 2026-12-15** | `meshes.toml` now declares `objects_3d`/`meshes.mesh`; `objects_3d_online` added for online origin |
 | Definition model does not expose `default_tags` | Deferred to 4B.3.5+ | import_objects.md §5.10; definitions/model.py |
 | `ImportResult` represents one object, not a collection | Deferred until a second handler needs it | import_objects.md §8.5 |
@@ -738,6 +800,22 @@ Phase-level deferrals and their destinations are maintained only in
       test_object_mutation_handlers.py`, 15 tests) and an integration test
       exercising store + Scene + `CommandBus` + undo/redo.
     - Bug fix: missing `Volume` import in `object_list/widget.py`.
+
+    4B.4.2 follow-up (2026-12-21): copy, paste, create_group, and
+    show_in_explorer are implemented; export and boolean remain placeholders.
+    copy/paste use the dedicated `application/x-cranioz-object-id` clipboard
+    MIME type and `DuplicateObjectCommand`; create_group adds
+    `CreateGroupCommand`/`CreateGroupHandler` and `ObjectGroup`, and the
+    Object List renders the Scene parent/child hierarchy via
+    `SceneQuery.get_parent()`. Pending items (also tracked in Section 5):
+    `export` and `boolean` are not implemented; source file path/provenance
+    is not persisted on `StoredObject` (deferred to Phase 8, requires an
+    architectural decision and approval), so `show_in_explorer` works only
+    in-session when a source reference is present; `Mesh` payloads carry no
+    provenance, so show_in_explorer cannot resolve a source for meshes.
+    Focused validation: 85 passed (handlers, scene query, object_list,
+    dependency/tag boundary and i18n tests) plus 16 architecture tests;
+    ruff check/format and mypy clean on affected files. Full suite not rerun.
 
     Slice 4B.4.3 (Selection model) is closed (2026-12-14). It delivered:
 

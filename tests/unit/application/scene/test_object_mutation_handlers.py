@@ -12,6 +12,7 @@ from cranioz.application.commands.transaction import InMemoryTransactionManager
 from cranioz.application.event_bus import EventBus
 from cranioz.application.scene.commands.scene_commands import (
     ClearParentCommand,
+    CreateGroupCommand,
     DeleteObjectCommand,
     DuplicateObjectCommand,
     RenameObjectCommand,
@@ -22,6 +23,7 @@ from cranioz.application.scene.commands.scene_commands import (
 )
 from cranioz.application.scene.handlers.scene_handlers import (
     ClearParentHandler,
+    CreateGroupHandler,
     DeleteObjectHandler,
     DuplicateObjectHandler,
     RenameObjectHandler,
@@ -35,6 +37,7 @@ from cranioz.domain.scene.domain_object_store import (
     ObjectNotFound,
 )
 from cranioz.domain.scene.object_classification import ObjectClassification
+from cranioz.domain.scene.object_group import ObjectGroup
 from cranioz.domain.scene.scene import Scene
 from cranioz.domain.scene.transform import Transform
 
@@ -253,6 +256,49 @@ def test_duplicate_handler_source_missing() -> None:
                 new_display_name="Dup",
             )
         )
+
+
+# ----- Create group -----
+
+
+def test_create_group_handler_adds_group_to_store_and_scene() -> None:
+    store = DomainObjectStore()
+    scene = Scene()
+    handler = CreateGroupHandler(scene, store)
+
+    result = handler.handle(
+        CreateGroupCommand(scene_id="scene", group_id="group.1", display_name="Group")
+    )
+
+    assert scene.contains("group.1")
+    assert store.contains("group.1")
+    record = store.get_record("group.1")
+    assert record.display_name == "Group"
+    assert record.classification == ObjectClassification(category="group", subcategory="group")
+    assert isinstance(record.payload, ObjectGroup)
+    assert result.compensating is not None
+    assert isinstance(result.compensating, DeleteObjectCommand)
+
+    DeleteObjectHandler(scene, store).handle(result.compensating)
+    assert not scene.contains("group.1")
+    assert not store.contains("group.1")
+
+
+def test_create_group_handler_rolls_back_store_when_scene_add_fails() -> None:
+    class _FailingScene(Scene):
+        def add_object(self, object_id: str) -> None:
+            raise RuntimeError("scene failure")
+
+    store = DomainObjectStore()
+    scene = _FailingScene()
+    handler = CreateGroupHandler(scene, store)
+
+    with pytest.raises(RuntimeError, match="scene failure"):
+        handler.handle(
+            CreateGroupCommand(scene_id="scene", group_id="group.1", display_name="Group")
+        )
+
+    assert not store.contains("group.1")
 
 
 # ----- Clear parent -----

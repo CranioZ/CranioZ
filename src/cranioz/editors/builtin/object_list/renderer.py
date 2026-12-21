@@ -57,8 +57,16 @@ class ObjectTreeRenderer:
     def render(
         self, visible_rows: list[ObjectRow], selected_id: str | None, total_row_count: int
     ) -> None:
-        grouped: dict[str, list[ObjectRow]] = defaultdict(list)
+        rows_by_id = {row.object_id: row for row in visible_rows}
+        children: dict[str | None, list[ObjectRow]] = defaultdict(list)
         for row in visible_rows:
+            parent_id = row.parent_id
+            if parent_id == row.object_id or parent_id not in rows_by_id:
+                parent_id = None
+            children[parent_id].append(row)
+
+        grouped: dict[str, list[ObjectRow]] = defaultdict(list)
+        for row in children.get(None, ()):
             grouped[row.kind_key].append(row)
 
         self._tree.clear()
@@ -75,32 +83,7 @@ class ObjectTreeRenderer:
             self._tree.addTopLevelItem(group_item)
 
             for row in grouped[kind_key]:
-                object_item = QTreeWidgetItem([row.display_name, "", "", "", "", ""])
-                object_item.setData(0, _OBJECT_ID_ROLE, row.object_id)
-                self.apply_properties(object_item, row)
-                object_item.setToolTip(
-                    0,
-                    self._tr(
-                        "object_list.object.properties_tooltip",
-                        "{name}\nID: {id}\nType: {type}\n"
-                        "Visibility: {visibility}\nColor: {color}\n"
-                        "Manipulation: {manipulation}\nOpacity: {opacity}\n"
-                        "Tags: {tags}",
-                        name=row.display_name,
-                        id=row.object_id,
-                        type=row.kind_label,
-                        visibility=self.visibility_label(row.properties.visible),
-                        color=row.properties.color.upper(),
-                        manipulation=self.lock_label(row.properties.manipulation_locked),
-                        opacity=f"{round(row.properties.opacity * 100)}%",
-                        tags=self._tags_text(row.properties.tags),
-                    ),
-                )
-                icon = self._object_icon(row.kind_key)
-                if icon is not None:
-                    object_item.setIcon(0, icon)
-                group_item.addChild(object_item)
-                self.items_by_object_id[row.object_id] = object_item
+                self._add_object_item(group_item, row, children, set())
             group_item.setExpanded(True)
 
         self._tree.setVisible(bool(visible_rows))
@@ -121,6 +104,46 @@ class ObjectTreeRenderer:
             selected_item = self.items_by_object_id.get(selected_id)
             if selected_item is not None:
                 self._tree.setCurrentItem(selected_item)
+
+    def _add_object_item(
+        self,
+        parent_item: QTreeWidgetItem,
+        row: ObjectRow,
+        children: dict[str | None, list[ObjectRow]],
+        visited: set[str],
+    ) -> QTreeWidgetItem:
+        object_item = QTreeWidgetItem([row.display_name, "", "", "", "", ""])
+        object_item.setData(0, _OBJECT_ID_ROLE, row.object_id)
+        self.apply_properties(object_item, row)
+        object_item.setToolTip(
+            0,
+            self._tr(
+                "object_list.object.properties_tooltip",
+                "{name}\nID: {id}\nType: {type}\n"
+                "Visibility: {visibility}\nColor: {color}\n"
+                "Manipulation: {manipulation}\nOpacity: {opacity}\n"
+                "Tags: {tags}",
+                name=row.display_name,
+                id=row.object_id,
+                type=row.kind_label,
+                visibility=self.visibility_label(row.properties.visible),
+                color=row.properties.color.upper(),
+                manipulation=self.lock_label(row.properties.manipulation_locked),
+                opacity=f"{round(row.properties.opacity * 100)}%",
+                tags=self._tags_text(row.properties.tags),
+            ),
+        )
+        icon = self._object_icon(row.kind_key)
+        if icon is not None:
+            object_item.setIcon(0, icon)
+        parent_item.addChild(object_item)
+        self.items_by_object_id[row.object_id] = object_item
+        visited.add(row.object_id)
+        for child in children.get(row.object_id, ()):
+            if child.object_id not in visited:
+                self._add_object_item(object_item, child, children, visited)
+        object_item.setExpanded(True)
+        return object_item
 
     def apply_properties(
         self,
@@ -202,7 +225,7 @@ class ObjectTreeRenderer:
     # ----- Internals ---------------------------------------------------
 
     def _kind_order(self, grouped: dict[str, list[ObjectRow]]) -> tuple[str, ...]:
-        preferred = tuple(key for key in ("volume", "mesh", "object") if key in grouped)
+        preferred = tuple(key for key in ("group", "volume", "mesh", "object") if key in grouped)
         remaining = tuple(sorted(set(grouped) - set(preferred)))
         return preferred + remaining
 
@@ -211,6 +234,8 @@ class ObjectTreeRenderer:
             return self._tr("object_list.group.volumes", "Volumes")
         if kind_key == "mesh":
             return self._tr("object_list.group.meshes", "Meshes")
+        if kind_key == "group":
+            return self._tr("object_list.group.groups", "Groups")
         return self._tr("object_list.group.others", "Other objects")
 
     def _tags_text(self, tags: tuple[str, ...]) -> str:

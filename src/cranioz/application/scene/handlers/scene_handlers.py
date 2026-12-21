@@ -26,6 +26,7 @@ from cranioz.application.scene.commands.scene_commands import (
     AddObjectToSceneCommand,
     AddRelationshipCommand,
     ClearParentCommand,
+    CreateGroupCommand,
     DeleteObjectCommand,
     DuplicateObjectCommand,
     ImportObjectCommand,
@@ -45,6 +46,8 @@ from cranioz.domain.scene.domain_object_store import (
     DomainObjectStore,
     ObjectAlreadyExists,
 )
+from cranioz.domain.scene.object_classification import ObjectClassification
+from cranioz.domain.scene.object_group import ObjectGroup
 from cranioz.domain.scene.scene import ObjectNotInScene, Scene
 from cranioz.domain.scene.transform import Transform
 
@@ -203,6 +206,38 @@ class ImportObjectHandler:
             self._scene.scene_id,
             command.object_id,
         )
+
+
+class CreateGroupHandler:
+    """Create an organizational group object in the store and Scene.
+
+    Reversible: the compensating command deletes the group (children
+    are detached by ``Scene.remove_object``).
+    """
+
+    def __init__(self, scene: Scene, store: DomainObjectStore) -> None:
+        self._scene = scene
+        self._store = store
+
+    def handle(self, command: CreateGroupCommand) -> CommandResult:
+        classification = ObjectClassification(category="group", subcategory="group")
+        self._store.add(
+            command.group_id,
+            ObjectGroup(),
+            display_name=command.display_name,
+            classification=classification,
+        )
+        try:
+            self._scene.add_object(command.group_id)
+        except Exception:
+            self._store.remove(command.group_id)
+            raise
+        _logger.info(
+            "Object group created: scene_id=%s group_id=%s",
+            self._scene.scene_id,
+            command.group_id,
+        )
+        return CommandResult(compensating=DeleteObjectCommand(object_id=command.group_id))
 
 
 class RenameObjectHandler:

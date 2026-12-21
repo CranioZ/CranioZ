@@ -2,19 +2,27 @@
 
 from __future__ import annotations
 
+import json
 import logging
+import os
+import sys
 import uuid
-from collections.abc import Callable
-from typing import TYPE_CHECKING
+from collections.abc import Callable, Mapping
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
-from PySide6.QtWidgets import QInputDialog, QMessageBox, QWidget
+from PySide6.QtCore import QByteArray, QMimeData, QProcess, QUrl
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox, QWidget
 
 from cranioz.application.scene.commands.scene_commands import (
+    CreateGroupCommand,
     DeleteObjectCommand,
     DuplicateObjectCommand,
     RenameObjectCommand,
     SetObjectLockCommand,
     SetObjectVisibilityCommand,
+    SetParentCommand,
 )
 from cranioz.domain.scene.domain_object_store import DomainObjectStore
 from cranioz.editors.builtin.object_list.context_menu import ObjectContextAction
@@ -28,15 +36,14 @@ from cranioz.ui.menus import MenuActionState
 
 if TYPE_CHECKING:
     from cranioz.application.commands.dispatcher import CommandDispatcher
+    from cranioz.application.scene.scene_query import SceneQuery
 
 _logger = logging.getLogger(__name__)
 
+_CLIPBOARD_MIME_TYPE = "application/x-cranioz-object-id"
+
 _UNIMPLEMENTED_ACTIONS = {
-    "object_list.object.copy",
-    "object_list.object.paste",
     "object_list.object.export",
-    "object_list.object.show_in_explorer",
-    "object_list.object.create_group",
     "object_list.object.boolean",
 }
 
@@ -55,6 +62,7 @@ class ObjectActionController:
         read_selected_flag: Callable[[int, int], bool | None],
         refresh: Callable[[], None],
         on_mutated: Callable[[], None] | None = None,
+        scene_query: SceneQuery | None = None,
     ) -> None:
         self._parent = parent
         self._command_dispatcher = command_dispatcher
@@ -64,6 +72,7 @@ class ObjectActionController:
         self._read_selected_flag = read_selected_flag
         self._refresh = refresh
         self._on_mutated = on_mutated
+        self._scene_query = scene_query
 
     def context_action_state(self, action: ObjectContextAction) -> MenuActionState:
         return MenuActionState(
@@ -202,6 +211,14 @@ class ObjectActionController:
                     )
                 )
                 mutated = True
+        elif action_id == "object_list.object.copy":
+            self._copy_object(store, object_id)
+        elif action_id == "object_list.object.paste":
+            mutated = self._paste_object(dispatcher, store, action)
+        elif action_id == "object_list.object.create_group":
+            mutated = self._create_group(dispatcher, store, object_id, action)
+        elif action_id == "object_list.object.show_in_explorer":
+            self._show_in_explorer(store, object_id, action)
         else:
             QMessageBox.information(
                 self._parent,
@@ -212,3 +229,209 @@ class ObjectActionController:
                 ),
             )
         return mutated
+
+    def _copy_object(self, store: DomainObjectStore, object_id: str) -> None:
+        record = store.get_record(object_id)
+        payload = json.dumps(
+            {"object_id": object_id, "display_name": record.display_name},
+            ensure_ascii=False,
+        ).encode("utf-8")
+        mime = QMimeData()
+        mime.setData(_CLIPBOARD_MIME_TYPE, QByteArray(payload))
+        QApplication.clipboard().setMimeData(mime)
+        _logger.info("Object copied to clipboard: object_id=%s", object_id)
+
+    def _paste_object(
+        self,
+        dispatcher: CommandDispatcher,
+        store: DomainObjectStore,
+        action: ObjectContextAction,
+    ) -> bool:
+        payload = _read_clipboard_object()
+        source_id = payload.get("object_id") if payload is not None else None
+        if not isinstance(source_id, str) or not store.contains(source_id):
+            QMessageBox.information(
+                self._parent,
+                self.context_action_label(action),
+                self._tr(
+                    "object_list.menu.paste_unavailable",
+                    "The clipboard does not contain a CranioZ object.",
+                ),
+            )
+            return False
+        record = store.get_record(source_id)
+        clipboard_name = payload.get("display_name") if payload is not None else None
+        source_name = (
+            clipboard_name
+            if isinstance(clipboard_name, str) and clipboard_name.strip()
+            else record.display_name
+        )
+        if not source_name or source_name == source_id:
+            new_name = f"{source_id} (copy)"
+        else:
+            new_name = f"{source_name} (copy)"
+        new_object_id = str(uuid.uuid4())
+        dispatcher.dispatch(
+            DuplicateObjectCommand(
+                source_object_id=source_id,
+                new_object_id=new_object_id,
+                new_display_name=new_name,
+            )
+        )
+        _logger.info(
+            "Object pasted from clipboard: source_id=%s new_object_id=%s",
+            source_id,
+            new_object_id,
+        )
+        return True
+
+    def _create_group(
+        self,
+        dispatcher: CommandDispatcher,
+        store: DomainObjectStore,
+        object_id: str,
+        action: ObjectContextAction,
+    ) -> bool:
+        scene_id = (
+            getattr(self._scene_query, "scene_id", None) if self._scene_query is not None else None
+        )
+        if not isinstance(scene_id, str) or not scene_id:
+            QMessageBox.information(
+                self._parent,
+                self.context_action_label(action),
+                self._tr(
+                    "object_list.menu.action_unavailable",
+                    "This action is not available yet.",
+                ),
+            )
+            return False
+        group_id = str(uuid.uuid4())
+        base_name = self._tr("object_list.group.default_name", "Group")
+        group_name = _unique_name(store, base_name)
+        dispatcher.dispatch(
+            CreateGroupCommand(
+                scene_id=scene_id,
+                group_id=group_id,
+                display_name=group_name,
+            )
+        )
+        dispatcher.dispatch(
+            SetParentCommand(
+                scene_id=scene_id,
+                child_id=object_id,
+                parent_id=group_id,
+            )
+        )
+        _logger.info(
+            "Object group created: group_id=%s child_id=%s",
+            group_id,
+            object_id,
+        )
+        return True
+
+    def _show_in_explorer(
+        self,
+        store: DomainObjectStore,
+        object_id: str,
+        action: ObjectContextAction,
+    ) -> None:
+        record = store.get_record(object_id)
+        reference = _source_reference(record.payload)
+        if reference is None:
+            QMessageBox.information(
+                self._parent,
+                self.context_action_label(action),
+                self._tr(
+                    "object_list.menu.source_not_available",
+                    "The source location is not available for this object.",
+                ),
+            )
+            return
+        path = Path(reference)
+        if not path.exists():
+            QMessageBox.information(
+                self._parent,
+                self.context_action_label(action),
+                self._tr(
+                    "object_list.menu.source_not_found",
+                    "Source not found: {path}",
+                ).format(path=reference),
+            )
+            return
+        _reveal_in_file_explorer(path)
+        _logger.info("Object source revealed: object_id=%s path=%s", object_id, path)
+
+
+def _read_clipboard_object() -> dict[str, Any] | None:
+    mime = QApplication.clipboard().mimeData()
+    if mime is None or not mime.hasFormat(_CLIPBOARD_MIME_TYPE):
+        return None
+    try:
+        raw = bytes(mime.data(_CLIPBOARD_MIME_TYPE).data()).decode("utf-8")
+        parsed = json.loads(raw)
+    except (UnicodeDecodeError, ValueError, TypeError):
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
+def _unique_name(store: DomainObjectStore, base_name: str) -> str:
+    existing = {store.get_record(object_id).display_name for object_id in store.list_ids()}
+    if base_name not in existing:
+        return base_name
+    suffix = 1
+    while f"{base_name} {suffix}" in existing:
+        suffix += 1
+    return f"{base_name} {suffix}"
+
+
+def _source_reference(payload: Any) -> str | None:
+    owners: list[Any] = [payload]
+    for attribute in ("provenance", "metadata", "import_metadata"):
+        nested = _safe_attribute(payload, attribute)
+        if nested is not None:
+            owners.append(nested)
+    for owner in owners:
+        if owner is None:
+            continue
+        for attribute in ("source_reference", "source_path", "file_path", "path"):
+            value = _safe_member(owner, attribute)
+            if isinstance(value, Path):
+                return str(value)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+    return None
+
+
+def _safe_attribute(value: Any, name: str) -> Any:
+    if value is None:
+        return None
+    try:
+        return getattr(value, name, None)
+    except Exception:
+        return None
+
+
+def _safe_member(value: Any, name: str) -> Any:
+    if isinstance(value, Mapping):
+        try:
+            return value.get(name)
+        except Exception:
+            return None
+    return _safe_attribute(value, name)
+
+
+def _reveal_in_file_explorer(path: Path) -> None:
+    if sys.platform == "win32":
+        if path.is_dir():
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
+        else:
+            QProcess.startDetached(
+                "explorer.exe",
+                [f"/select,{os.path.normpath(str(path))}"],
+            )
+    elif sys.platform == "darwin":
+        arguments = ["-R", str(path)] if path.is_file() else [str(path)]
+        QProcess.startDetached("open", arguments)
+    else:
+        target = path if path.is_dir() else path.parent
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(target)))

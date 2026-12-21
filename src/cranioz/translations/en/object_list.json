@@ -24,6 +24,9 @@
     "unlock": { "message": "Unlock", "description": "Unlock manipulation of the selected object." },
     "boolean_operations": { "message": "Boolean operations", "description": "Open object boolean operations." },
     "action_unavailable": { "message": "This action is not available yet.", "description": "Shown when a context action has no implementation." },
+    "paste_unavailable": { "message": "The clipboard does not contain a CranioZ object.", "description": "Shown when Paste is invoked without a copied object." },
+    "source_not_available": { "message": "The source location is not available for this object.", "description": "Shown when Show in Explorer cannot find a source reference." },
+    "source_not_found": { "message": "Source not found: {path}", "description": "Shown when the referenced source file no longer exists." },
     "sort": { "message": "Sort", "description": "Submenu for choosing object ordering." },
     "sort_alphabetical": { "message": "Alphabetical", "description": "Sort objects by name." },
     "sort_newest_first": { "message": "Newest first", "description": "Place files created most recently at the top of the list." },
@@ -43,11 +46,14 @@
   "group": {
     "volumes": { "message": "Volumes", "description": "Object group for imaging volumes." },
     "meshes": { "message": "Meshes", "description": "Object group for surface meshes." },
-    "others": { "message": "Other objects", "description": "Object group for objects without a specialized group." }
+    "groups": { "message": "Groups", "description": "Object group for organizational groups." },
+    "others": { "message": "Other objects", "description": "Object group for objects without a specialized group." },
+    "default_name": { "message": "Group", "description": "Default display name for a newly created object group." }
   },
   "type": {
     "volume": { "message": "Volume", "description": "Type label for imaging volumes." },
     "mesh": { "message": "Mesh", "description": "Type label for surface meshes." },
+    "group": { "message": "Group", "description": "Type label for organizational groups." },
     "object": { "message": "Object", "description": "Fallback type label." }
   },
   "property": {
