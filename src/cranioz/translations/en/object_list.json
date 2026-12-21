@@ -66,7 +66,9 @@
     "hidden": { "message": "Hidden", "description": "Hidden object property value." },
     "locked": { "message": "Locked", "description": "Locked manipulation property value." },
     "unlocked": { "message": "Unlocked", "description": "Unlocked manipulation property value." },
-    "none": { "message": "—", "description": "Empty property value." }
+    "none": { "message": "—", "description": "Empty property value." },
+    "color_picker": { "message": "Select object color", "description": "Title of the color picker opened from the color column." },
+    "update_failed_title": { "message": "Could not update property", "description": "Title shown when changing a property from the list fails." }
   },
   "object": {
     "tooltip": { "message": "{name}\nID: {id}\nType: {type}", "description": "Tooltip for a Scene object row." },

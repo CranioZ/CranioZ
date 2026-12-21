@@ -74,7 +74,9 @@
     "hidden": { "message": "Oculto", "description": "Valor de objeto oculto." },
     "locked": { "message": "Bloqueada", "description": "Valor de manipulação bloqueada." },
     "unlocked": { "message": "Livre", "description": "Valor de manipulação livre." },
-    "none": { "message": "—", "description": "Valor de propriedade vazio." }
+    "none": { "message": "—", "description": "Valor de propriedade vazio." },
+    "color_picker": { "message": "Selecionar cor do objeto", "description": "Título do seletor de cor aberto pela coluna de cor." },
+    "update_failed_title": { "message": "Não foi possível alterar a propriedade", "description": "Título exibido quando a alteração de uma propriedade pela lista falha." }
   },
   "object": {
     "tooltip": { "message": "{name}\nID: {id}\nTipo: {type}", "description": "Dica de um item da lista de objetos." },

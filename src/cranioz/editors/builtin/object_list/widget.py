@@ -39,6 +39,7 @@ from cranioz.editors.builtin.object_list.menus import ObjectListMenuActionProvid
 from cranioz.editors.builtin.object_list.model import (
     _ACTION_GLYPHS,
     _COLOR_COLUMN,
+    _COLOR_ROLE,
     _FULL_PROPERTY_COLUMNS_MIN_WIDTH,
     _LOCK_COLUMN,
     _MORE_MENU_ID,
@@ -678,6 +679,7 @@ class ObjectListWidget(QWidget):
             )
         )
         self._tree.currentItemChanged.connect(self._on_current_item_changed)
+        self._tree.itemClicked.connect(self._on_item_clicked)
         self._tree.itemDoubleClicked.connect(self._on_item_double_clicked)
         self._tree.customContextMenuRequested.connect(self._on_context_menu_requested)
         self._context_menu = self._create_context_menu(self._tree)
@@ -845,6 +847,23 @@ class ObjectListWidget(QWidget):
         if item is not None:
             self._tree.setCurrentItem(item)
             self._tree.scrollToItem(item)
+
+    def _on_item_clicked(self, item: QTreeWidgetItem, column: int) -> None:
+        if item.parent() is None:
+            return
+        value = item.data(0, _OBJECT_ID_ROLE)
+        if not isinstance(value, str):
+            return
+        if column == _VISIBILITY_COLUMN:
+            self._action_controller.toggle_visibility(value)
+        elif column == _LOCK_COLUMN:
+            self._action_controller.toggle_lock(value)
+        elif column == _COLOR_COLUMN:
+            current = item.data(_COLOR_COLUMN, _COLOR_ROLE)
+            self._action_controller.pick_color(
+                value,
+                current if isinstance(current, str) else None,
+            )
 
     def _on_item_double_clicked(self, item: QTreeWidgetItem, _column: int) -> None:
         if item.parent() is None:

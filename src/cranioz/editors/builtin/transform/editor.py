@@ -12,13 +12,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from cranioz.application.scene.commands.scene_commands import TransformObjectCommand
+from cranioz.domain.scene.transform import Quaternion, Transform, Vector3
+
 if TYPE_CHECKING:
     from cranioz.application.commands.dispatcher import CommandDispatcher
-    from cranioz.application.scene.commands.scene_commands import TransformObjectCommand
     from cranioz.application.scene.scene_query import SceneQuery
     from cranioz.application.selection.contracts import SelectionServicePort
     from cranioz.domain.scene.domain_object_store import DomainObjectStore
-    from cranioz.domain.scene.transform import Quaternion, Transform, Vector3
     from cranioz.infrastructure.i18n.translation_service import TranslationService
 
 
@@ -147,11 +148,20 @@ class TransformEditor:
         """Commit pending transform values as a TransformObjectCommand.
 
         Returns True when a Command was dispatched, False when there is
-        nothing to commit (no selection, no pending values, or no change).
+        nothing to commit (no selection, no pending values, no change, or
+        the selected object is locked for manipulation).
         """
         selected_id = self._selected_object_id
         if selected_id is None or self._pending_values is None:
             return False
+
+        # Transformability constraint (transform_editor.md §13): a locked
+        # object must not be transformed.
+        if self._domain_object_store.contains(selected_id):
+            record = self._domain_object_store.get_record(selected_id)
+            if record.manipulation_locked:
+                self._pending_values = None
+                return False
 
         transform = Transform(
             translation=Vector3(

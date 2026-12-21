@@ -12,14 +12,15 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import QByteArray, QMimeData, QProcess, QUrl
-from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox, QWidget
+from PySide6.QtGui import QColor, QDesktopServices
+from PySide6.QtWidgets import QApplication, QColorDialog, QInputDialog, QMessageBox, QWidget
 
 from cranioz.application.scene.commands.scene_commands import (
     CreateGroupCommand,
     DeleteObjectCommand,
     DuplicateObjectCommand,
     RenameObjectCommand,
+    SetObjectColorCommand,
     SetObjectLockCommand,
     SetObjectVisibilityCommand,
     SetParentCommand,
@@ -143,6 +144,105 @@ class ObjectActionController:
         if mutated and self._on_mutated is not None:
             self._on_mutated()
 
+    # ----- Direct property-cell mutations ---------------------------
+
+    def toggle_visibility(self, object_id: str) -> None:
+        """Toggle the visibility of a stored object from its property cell."""
+        self._mutate_object(object_id, self._toggle_visibility_command)
+
+    def toggle_lock(self, object_id: str) -> None:
+        """Toggle the manipulation lock of a stored object from its property cell."""
+        self._mutate_object(object_id, self._toggle_lock_command)
+
+    def pick_color(self, object_id: str, current_color: str | None = None) -> None:
+        """Open a color picker and persist the chosen display color."""
+        store = self._domain_object_store
+        if store is None or not store.contains(object_id):
+            _logger.warning(
+                "Object Manager cannot change color of %s: store missing or object unknown",
+                object_id,
+            )
+            return
+        record = store.get_record(object_id)
+        initial = QColor(current_color) if current_color else QColor()
+        if not initial.isValid():
+            initial = QColor(record.color) if record.color else QColor("#ffffff")
+        chosen = QColorDialog.getColor(
+            initial,
+            self._parent,
+            self._tr("object_list.property.color_picker", "Select object color"),
+        )
+        if not chosen.isValid():
+            return
+        new_color = chosen.name()
+        if new_color == record.color:
+            return
+        self._apply_property_command(
+            SetObjectColorCommand(
+                object_id=object_id,
+                old_color=record.color,
+                new_color=new_color,
+            )
+        )
+
+    @staticmethod
+    def _toggle_visibility_command(object_id: str, record: Any) -> SetObjectVisibilityCommand:
+        return SetObjectVisibilityCommand(
+            object_id=object_id,
+            old_visible=record.visible,
+            new_visible=not record.visible,
+        )
+
+    @staticmethod
+    def _toggle_lock_command(object_id: str, record: Any) -> SetObjectLockCommand:
+        return SetObjectLockCommand(
+            object_id=object_id,
+            old_locked=record.manipulation_locked,
+            new_locked=not record.manipulation_locked,
+        )
+
+    def _mutate_object(
+        self,
+        object_id: str,
+        build_command: Callable[[str, Any], Any],
+    ) -> None:
+        store = self._domain_object_store
+        if store is None or not store.contains(object_id):
+            _logger.warning(
+                "Object Manager cannot mutate %s: store missing or object unknown",
+                object_id,
+            )
+            return
+        self._apply_property_command(build_command(object_id, store.get_record(object_id)))
+
+    def _apply_property_command(self, command: Any) -> None:
+        dispatcher = self._command_dispatcher
+        if dispatcher is None:
+            _logger.warning(
+                "Object Manager cannot dispatch %s: dispatcher missing",
+                type(command).__name__,
+            )
+            return
+        try:
+            dispatcher.dispatch(command)
+        except Exception as exc:
+            _logger.exception("Object Manager failed to apply %s", type(command).__name__)
+            QMessageBox.critical(
+                self._parent,
+                self._tr(
+                    "object_list.property.update_failed_title",
+                    "Could not update property",
+                ),
+                self._tr(
+                    "object_list.menu.action_failed",
+                    "Action failed: {error}",
+                ).format(error=str(exc)),
+            )
+            return
+        self._refresh()
+        if self._on_mutated is not None:
+            self._on_mutated()
+
     def _dispatch_object_action(
         self,
         dispatcher: CommandDispatcher,
@@ -170,22 +270,10 @@ class ObjectActionController:
                 )
                 mutated = True
         elif action_id == "object_list.object.toggle_visibility":
-            dispatcher.dispatch(
-                SetObjectVisibilityCommand(
-                    object_id=object_id,
-                    old_visible=record.visible,
-                    new_visible=not record.visible,
-                )
-            )
+            dispatcher.dispatch(self._toggle_visibility_command(object_id, record))
             mutated = True
         elif action_id == "object_list.object.toggle_lock":
-            dispatcher.dispatch(
-                SetObjectLockCommand(
-                    object_id=object_id,
-                    old_locked=record.manipulation_locked,
-                    new_locked=not record.manipulation_locked,
-                )
-            )
+            dispatcher.dispatch(self._toggle_lock_command(object_id, record))
             mutated = True
         elif action_id == "object_list.object.delete":
             dispatcher.dispatch(DeleteObjectCommand(object_id=object_id))

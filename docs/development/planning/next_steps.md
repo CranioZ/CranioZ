@@ -207,6 +207,36 @@ respective ADRs and architecture documents.
     `show_in_explorer` works only in-session when a source reference is
     present. Persisting source paths requires an architectural/data-model
     decision and explicit approval; see Section 5.
+- **Object List property-cell interactions and transform lock enforcement
+  (2026-12-21).** Delivered and validated:
+  - **Interactive property cells:** `ObjectActionController` gained
+    `toggle_visibility(object_id)`, `toggle_lock(object_id)`, and
+    `pick_color(object_id)`; `ObjectListWidget._on_item_clicked` maps
+    `_VISIBILITY_COLUMN`, `_COLOR_COLUMN`, and `_LOCK_COLUMN` to them and
+    ignores group rows and column 0. Without a dispatcher/store the click is
+    a logged no-op.
+  - **Color picker:** `QColorDialog.getColor` seeded from the row color;
+    cancel or unchanged color is a no-op; a chosen color is persisted through
+    `SetObjectColorCommand` (`#rrggbb`). Visibility and lock toggles reuse the
+    same command builders as the context menu.
+  - **Translations:** `object_list.property.color_picker` and
+    `object_list.property.update_failed_title` added to EN and pt-BR catalogs.
+  - **Lock enforcement:** `TransformObjectHandler` now takes
+    `DomainObjectStore` and rejects `TransformObjectCommand` with
+    `CommandDispatchError` when `manipulation_locked` is true (registered with
+    the store in `MainWindow`); `TransformEditor.commit()` returns `False` for
+    locked objects without dispatching (`transform_editor.md` §13). Runtime
+    imports in `transform/editor.py` fixed (`NameError` on the commit path).
+  - **Tests:** new
+    `tests/unit/editors/object_list/test_object_list_property_interaction.py`
+    (6 tests), +2 lock tests in
+    `tests/unit/application/scene/test_object_mutation_handlers.py`, and new
+    `tests/unit/editors/builtin/transform/test_transform_editor.py` (2 tests).
+    Focused run: 163 passed including `tests/architecture/`.
+  - **Known limitations:** opacity and tags remain read-only; there is no
+    color reset in the list; `TransformEditor` still has no UI surface; while
+    an object is locked, compensating `TransformObjectCommand` undo/redo is
+    also rejected.
 - **Slice 4B.4.3 is closed (2026-12-14).** Delivered and validated:
   - **`SelectionServicePort` protocol** in
     `application/selection/contracts.py` — runtime-checkable Protocol
@@ -556,6 +586,30 @@ supersedes the current recorded baseline.
 
 ## 4. Validation Evidence
 
+**Object List property-cell interactions and transform lock enforcement
+(2026-12-21):**
+
+    uv run pytest tests/unit/editors/object_list
+      tests/unit/ui/editors/object_list
+      tests/unit/application/scene/test_object_mutation_handlers.py
+      tests/unit/editors/builtin/transform tests/architecture -q:
+      163 passed in 6.04s
+
+    ruff check: All checks passed on affected source and test files.
+    ruff format --check: 7 of 8 affected files already formatted;
+      src/cranioz/editors/builtin/transform/editor.py is reported as
+      unformatted due to pre-existing CRLF line endings (HEAD is CRLF too);
+      no write-mode format was applied to avoid a whole-file diff.
+    mypy src: 5 pre-existing errors in untouched files
+      (domain/scene/domain_object_store.py,
+      infrastructure/material/filesystem_persistence.py,
+      editors/builtin/object_properties/composer.py,
+      ui/workspace/workspace.py); none in the files changed here.
+    git diff --check: clean.
+
+This is focused validation evidence; the full suite was not rerun and the
+recorded full-suite baseline below is unchanged.
+
 **4B.4.2 follow-up Object List context actions (2026-12-21):**
 
     85 passed:
@@ -678,6 +732,9 @@ Object List layout fix (2026-12-16):
 | `TaskProgressSurface` overlay in Object Manager | **Resolved 2026-12-16 (4B.4.6)** | `ObjectListEditor` shows the surface as an in-place overlay over the `ObjectListWidget` |
 | `ImportMetadata` is not persisted on `StoredObject` | Deferred to Phase 8 | ImportObjectCommand carries it; handler ignores it |
 | Object List context actions `export` and `boolean` | Pending (not scheduled) | `editors/builtin/object_list/context_actions.py` (`_UNIMPLEMENTED_ACTIONS`); placeholder message |
+| Object List opacity and tags remain read-only; no color reset to default from the list | Pending (not scheduled) | `editors/builtin/object_list/{widget,context_actions}.py` |
+| Lock enforcement rejects compensating undo/redo `TransformObjectCommand` while an object is locked | Deferred technical follow-up | `application/scene/handlers/scene_handlers.py`; needs compensation context in `CommandExecutor` |
+| `TransformEditor` has no UI surface; locked-object controls are not visually disabled | Pending | `editors/builtin/transform/editor.py`; `transform_editor.md` §13 |
 | Source file path/provenance is not persisted on `StoredObject`; `show_in_explorer` resolves only in-session payload/provenance references | Deferred to Phase 8 persistence (requires architectural approval) | `StoredObject`, `scene.json`; `import_objects.md` §15; same root cause as `ImportMetadata` row |
 | `Mesh` objects carry no provenance/source reference, so `show_in_explorer` cannot locate their source | Pending architectural decision | `domain/geometry/mesh.py`, `object_list/context_actions.py::_source_reference` |
 | `meshes.toml` diverges from the canonical catalog (`generic_mesh`/`stl_mesh` vs. `objects_3d`/`meshes.mesh`) | **Resolved 2026-12-15** | `meshes.toml` now declares `objects_3d`/`meshes.mesh`; `objects_3d_online` added for online origin |
@@ -735,6 +792,16 @@ Phase-level deferrals and their destinations are maintained only in
     ADR-0016 (Project Catalog Synchronization)
 
 ## 7. Handoff Notes
+
+    Object List property cells (visibility, color, lock) and transform lock
+    enforcement were delivered on 2026-12-21. Visibility and lock clicks toggle
+    the canonical flags and refresh the icons; the color swatch opens
+    `QColorDialog` and dispatches `SetObjectColorCommand`.
+    `TransformObjectHandler` rejects transformations of locked objects and
+    `TransformEditor.commit()` returns False for them. Focused validation:
+    163 passed, ruff check clean, mypy clean on changed files. The full suite
+    was not rerun. Pending follow-ups are tracked in Section 5 (opacity/tags
+    read-only, undo/redo compensation under lock, TransformEditor without UI).
 
     4B.4.9-A is closed (2026-12-19). Automated validation was not executed in
     this task because the project performs validation manually. The active

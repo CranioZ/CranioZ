@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from cranioz.application.commands.base import CommandResult
+from cranioz.application.commands.base import CommandDispatchError, CommandResult
 from cranioz.application.commands.executor import CommandExecutor
 from cranioz.application.commands.in_memory_bus import InMemoryCommandBus
 from cranioz.application.commands.stack import InMemoryCommandStack
@@ -20,6 +20,7 @@ from cranioz.application.scene.commands.scene_commands import (
     SetObjectLockCommand,
     SetObjectVisibilityCommand,
     SetParentCommand,
+    TransformObjectCommand,
 )
 from cranioz.application.scene.handlers.scene_handlers import (
     ClearParentHandler,
@@ -31,6 +32,7 @@ from cranioz.application.scene.handlers.scene_handlers import (
     SetObjectLockHandler,
     SetObjectVisibilityHandler,
     SetParentHandler,
+    TransformObjectHandler,
 )
 from cranioz.domain.scene.domain_object_store import (
     DomainObjectStore,
@@ -39,7 +41,7 @@ from cranioz.domain.scene.domain_object_store import (
 from cranioz.domain.scene.object_classification import ObjectClassification
 from cranioz.domain.scene.object_group import ObjectGroup
 from cranioz.domain.scene.scene import Scene
-from cranioz.domain.scene.transform import Transform
+from cranioz.domain.scene.transform import Transform, Vector3
 
 
 def _classification() -> ObjectClassification:
@@ -351,6 +353,44 @@ def test_set_parent_handler_compensation() -> None:
     handler2 = ClearParentHandler(scene)
     handler2.handle(compensating)
     assert scene.get_parent("b") is None
+
+
+# ----- Transform lock enforcement -----
+
+
+def test_transform_handler_rejects_locked_object() -> None:
+    store = _make_store_with_object("obj.1")
+    store.update_record("obj.1", manipulation_locked=True)
+    scene = _make_scene_with_object("obj.1")
+    handler = TransformObjectHandler(scene, store)
+
+    with pytest.raises(CommandDispatchError):
+        handler.handle(
+            TransformObjectCommand(
+                scene_id=scene.scene_id,
+                object_id="obj.1",
+                transform=Transform(translation=Vector3(x=5.0)),
+            )
+        )
+
+    assert scene.get_transform("obj.1").is_identity()
+
+
+def test_transform_handler_allows_unlocked_object() -> None:
+    store = _make_store_with_object("obj.1")
+    scene = _make_scene_with_object("obj.1")
+    handler = TransformObjectHandler(scene, store)
+    target = Transform(translation=Vector3(x=5.0))
+
+    handler.handle(
+        TransformObjectCommand(
+            scene_id=scene.scene_id,
+            object_id="obj.1",
+            transform=target,
+        )
+    )
+
+    assert scene.get_transform("obj.1") == target
 
 
 # ----- Integration: executor + bus + stack -----

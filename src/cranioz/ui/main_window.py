@@ -1102,7 +1102,7 @@ class MainWindow(QMainWindow):
             ),
             (
                 TransformObjectCommand,
-                TransformObjectHandler(scene=scene),
+                TransformObjectHandler(scene=scene, store=self._domain_object_store),
             ),
         ]
         for command_type, handler in handlers:

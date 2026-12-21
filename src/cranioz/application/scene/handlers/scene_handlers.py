@@ -128,10 +128,23 @@ class SetParentHandler:
 
 
 class TransformObjectHandler:
-    def __init__(self, scene: Scene) -> None:
+    def __init__(self, scene: Scene, store: DomainObjectStore) -> None:
         self._scene = scene
+        self._store = store
 
     def handle(self, command: TransformObjectCommand) -> CommandResult:
+        # Transformability constraint (transform_editor.md §13): a locked
+        # object must not be transformed.
+        if self._store.contains(command.object_id):
+            record = self._store.get_record(command.object_id)
+            if record.manipulation_locked:
+                raise CommandDispatchError(
+                    f"Transform rejected for object {command.object_id}: "
+                    "the object is locked for manipulation.",
+                    command_id=command.command_id,
+                    command_type=command.__class__.__name__,
+                )
+
         # Optimistic concurrency: reject if the current transform no
         # longer matches the expected base state (transform_editor.md §9.2).
         current = self._scene.get_transform(command.object_id)
