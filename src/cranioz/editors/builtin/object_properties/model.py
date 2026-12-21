@@ -72,6 +72,8 @@ class PropertyValue:
     scope: PropertyScope = "object"
     availability: PropertyAvailability = "editable"
     reason: str = ""
+    options: tuple[str, ...] = ()
+    """Optional enumeration of selectable values (e.g. available material ids)."""
 
 
 @dataclass(frozen=True)

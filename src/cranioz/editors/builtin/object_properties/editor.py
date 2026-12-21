@@ -17,6 +17,10 @@ from typing import TYPE_CHECKING, Any
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QWidget
 
+from cranioz.application.material.commands import (
+    AssignMaterialCommand,
+    RemoveMaterialAssignmentCommand,
+)
 from cranioz.application.scene.commands.scene_commands import (
     RenameObjectCommand,
     SetObjectColorCommand,
@@ -25,6 +29,7 @@ from cranioz.application.scene.commands.scene_commands import (
     SetObjectTagsCommand,
     SetObjectVisibilityCommand,
 )
+from cranioz.domain.material.assignment import MaterialAssignment
 from cranioz.editors.builtin.object_properties.composer import PropertyComposer
 from cranioz.editors.builtin.object_properties.model import (
     PropertyDefinition,
@@ -38,6 +43,7 @@ from cranioz.editors.core.editor.editor_metadata import OBJECT_PROPERTIES_EDITOR
 
 if TYPE_CHECKING:
     from cranioz.application.commands.dispatcher import CommandDispatcher
+    from cranioz.application.material.contracts import MaterialApplicationService
     from cranioz.application.selection.contracts import SelectionServicePort
     from cranioz.domain.scene.domain_object_store import DomainObjectStore
 
@@ -55,6 +61,7 @@ class _ObjectPropertiesEditorSignals(QObject):
     """Qt signal carrier for ObjectPropertiesEditor."""
 
     scene_changed = Signal()
+    edit_material_requested = Signal(str)
 
 
 class ObjectPropertiesEditor(Editor):
@@ -72,16 +79,21 @@ class ObjectPropertiesEditor(Editor):
         domain_object_store: DomainObjectStore | None = None,
         selection_service: SelectionServicePort | None = None,
         command_dispatcher: CommandDispatcher | None = None,
+        material_service: MaterialApplicationService | None = None,
     ) -> None:
         super().__init__(editor_id=editor_id, title=title)
         self._property_signals = _ObjectPropertiesEditorSignals()
         self.scene_changed = self._property_signals.scene_changed
+        self.edit_material_requested = self._property_signals.edit_material_requested
         self._context: EditorContext | None = None
         self._domain_object_store = domain_object_store
         self._selection_service = selection_service
         self._command_dispatcher = command_dispatcher
+        self._material_service: MaterialApplicationService | None = None
         self._composer: PropertyComposer | None = (
-            PropertyComposer(domain_object_store) if domain_object_store is not None else None
+            PropertyComposer(domain_object_store, material_service)
+            if domain_object_store is not None
+            else None
         )
         self._property_groups: tuple[PropertyGroup, ...] = ()
         self._active_object_ids: tuple[str, ...] = ()
@@ -94,11 +106,16 @@ class ObjectPropertiesEditor(Editor):
         self._context = context
         if self._domain_object_store is None and context.domain_object_store is not None:
             self._domain_object_store = context.domain_object_store
-            self._composer = PropertyComposer(context.domain_object_store)
         if self._selection_service is None and context.selection_service is not None:
             self._selection_service = context.selection_service
         if self._command_dispatcher is None and context.command_dispatcher is not None:
             self._command_dispatcher = context.command_dispatcher
+        if self._material_service is None and context.material_service is not None:
+            self._material_service = context.material_service
+        if self._domain_object_store is not None:
+            self._composer = PropertyComposer(
+                self._domain_object_store, material_service=self._material_service
+            )
         self._connect_selection()
         _logger.info("Object Properties editor initialized: editor_id=%s", self.editor_id)
 
@@ -154,6 +171,8 @@ class ObjectPropertiesEditor(Editor):
         ids = tuple(object_ids)
         self._active_object_ids = ids
         self._property_groups = self._composer.compose(ids)
+        if self._content is not None:
+            self._content.set_object_id(ids[0] if len(ids) == 1 else None)
         return self._property_groups
 
     def get_groups(self) -> tuple[PropertyGroup, ...]:
@@ -212,6 +231,62 @@ class ObjectPropertiesEditor(Editor):
             self.scene_changed.emit()
         return applied
 
+    # ----- Material assignment ---------------------------------------
+
+    def set_material_service(self, material_service: MaterialApplicationService) -> None:
+        """Attach or replace the Material Application Service."""
+        self._material_service = material_service
+        if self._domain_object_store is not None:
+            self._composer = PropertyComposer(
+                self._domain_object_store, material_service=self._material_service
+            )
+
+    def get_assignment(self, object_id: str) -> MaterialAssignment | None:
+        """Return the current material assignment of an object, if any."""
+        if self._material_service is None:
+            return None
+        return self._material_service.get_assignment(object_id)
+
+    def assign_material(self, object_id: str, material_id: str) -> bool:
+        """Assign a material definition to an object through the command bus."""
+        if self._command_dispatcher is None:
+            _logger.warning(
+                "Cannot assign material %r to %r: no CommandDispatcher",
+                material_id,
+                object_id,
+            )
+            return False
+        try:
+            self._command_dispatcher.dispatch(
+                AssignMaterialCommand(object_id=object_id, material_id=material_id)
+            )
+        except Exception as exc:
+            _logger.exception(
+                "Material assignment rejected: object_id=%s material_id=%s",
+                object_id,
+                material_id,
+            )
+            if self._content is not None:
+                self._content.show_error(f"Could not assign material: {exc}")
+            return False
+        self.scene_changed.emit()
+        return True
+
+    def remove_assignment(self, object_id: str) -> bool:
+        """Remove the material assignment of an object through the command bus."""
+        if self._command_dispatcher is None:
+            _logger.warning("Cannot remove material from %r: no CommandDispatcher", object_id)
+            return False
+        try:
+            self._command_dispatcher.dispatch(RemoveMaterialAssignmentCommand(object_id=object_id))
+        except Exception as exc:
+            _logger.exception("Material removal rejected: object_id=%s", object_id)
+            if self._content is not None:
+                self._content.show_error(f"Could not remove material assignment: {exc}")
+            return False
+        self.scene_changed.emit()
+        return True
+
     # ----- Internal helpers -----------------------------------------
 
     def _connect_selection(self) -> None:
@@ -235,6 +310,16 @@ class ObjectPropertiesEditor(Editor):
         self.refresh_scene()
 
     def _on_property_change_requested(self, definition_id: str, value: object) -> None:
+        if definition_id == "edit_material":
+            material_id = str(value) if value is not None else None
+            if material_id:
+                self.edit_material_requested.emit(material_id)
+            return
+        if definition_id == "remove_material":
+            object_id = str(value) if value is not None else None
+            if object_id:
+                self.remove_assignment(object_id)
+            return
         self.update_property(definition_id, value)
 
     def _find_definition(self, definition_id: str) -> PropertyDefinition | None:
@@ -326,6 +411,14 @@ def _build_tags_command(object_id: str, record: Any, value: Any) -> Any:
     )
 
 
+def _build_change_material_command(object_id: str, record: Any, value: Any) -> Any:
+    new_material_id = str(value).strip() if value is not None else None
+    current_material_id = record.material_id if record is not None else None
+    if not new_material_id or new_material_id == current_material_id:
+        return None
+    return AssignMaterialCommand(object_id=object_id, material_id=new_material_id)
+
+
 _COMMAND_BUILDERS: dict[str, Callable[[str, Any, Any], Any]] = {
     "display_name": _build_rename_command,
     "visible": _build_visibility_command,
@@ -333,4 +426,5 @@ _COMMAND_BUILDERS: dict[str, Callable[[str, Any, Any], Any]] = {
     "opacity": _build_opacity_command,
     "color": _build_color_command,
     "tags": _build_tags_command,
+    "change_material": _build_change_material_command,
 }

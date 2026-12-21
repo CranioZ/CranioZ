@@ -91,6 +91,7 @@ from cranioz.application.selection.service import WorkspaceSelectionService
 from cranioz.editors.core.editor.base_editor import Editor
 from cranioz.editors.core.editor.editor_catalog import EditorCatalog
 from cranioz.editors.core.editor.editor_context import EditorContext
+from cranioz.editors.core.editor.editor_metadata import MATERIAL_EDITOR_ID
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
 from cranioz.infrastructure.i18n import tr
 from cranioz.ui.dialogs.workspace import AddEditorDialog
@@ -500,6 +501,19 @@ class Workspace(QWidget):
             # (Object List, 3D Viewport, Tomography 3D).
             for editor in area.editors():
                 self._connect_editor_import_completed(editor)
+                try:
+                    edit_material_requested = getattr(editor, "edit_material_requested", None)
+                except SystemError:
+                    edit_material_requested = None
+                if edit_material_requested is not None and hasattr(
+                    edit_material_requested, "connect"
+                ):
+                    area_manager = result.area_manager
+
+                    def _on_edit_material(material_id: str, am=area_manager) -> None:
+                        self._on_edit_material_requested(material_id, am)
+
+                    edit_material_requested.connect(_on_edit_material)
 
     def _connect_editor_import_completed(self, editor: Editor) -> None:
         """Connect an Editor's ``import_completed`` signal to the Scene refresh.
@@ -526,6 +540,33 @@ class Workspace(QWidget):
             scene_changed = None
         if scene_changed is not None and hasattr(scene_changed, "connect"):
             scene_changed.connect(self.refresh_scene_editors)
+
+    def _on_edit_material_requested(
+        self, material_id: str, area_manager: AreaManager
+    ) -> None:
+        """Open/focus the Material Editor and select the given material.
+
+        Handles the ``edit_material_requested`` signal emitted by the
+        Object Properties Editor (Slice 4B.4.9-B2).
+        """
+        if not material_id:
+            return
+        area = area_manager.get("area.right")
+        if area is None:
+            return
+        material_editor = area.get_editor(MATERIAL_EDITOR_ID)
+        if material_editor is None:
+            return
+        area.set_active_editor(MATERIAL_EDITOR_ID)
+        select_material = getattr(material_editor, "select_material", None)
+        if select_material is None:
+            return
+        try:
+            select_material(material_id)
+        except Exception:
+            _logger.exception(
+                "Failed to select material %s in Material Editor", material_id
+            )
 
     def _request_editor_for_area(
         self,

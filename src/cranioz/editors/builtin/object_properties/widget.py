@@ -9,6 +9,7 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QCheckBox,
     QColorDialog,
+    QComboBox,
     QDoubleSpinBox,
     QFormLayout,
     QGroupBox,
@@ -76,6 +77,8 @@ class ObjectPropertiesWidget(QWidget):
         root_layout.addWidget(self._error_label)
 
         self._updating = False
+        self._object_id: str | None = None
+        self._assigned_material_id: str | None = None
         self.set_groups(())
 
     # ----- Public API -----------------------------------------------
@@ -112,6 +115,19 @@ class ObjectPropertiesWidget(QWidget):
         self._error_label.clear()
         self._error_label.hide()
 
+    def set_object_id(self, object_id: str | None) -> None:
+        """Record the selected object id used by Material Assignment actions."""
+        self._object_id = object_id
+
+    def _on_edit_material_clicked(self) -> None:
+        material_id = self._assigned_material_id
+        if material_id:
+            self.property_change_requested.emit("edit_material", material_id)
+
+    def _on_remove_material_clicked(self) -> None:
+        if self._object_id is not None:
+            self.property_change_requested.emit("remove_material", self._object_id)
+
     # ----- Internal rendering ---------------------------------------
 
     def _clear_groups(self) -> None:
@@ -145,6 +161,21 @@ class ObjectPropertiesWidget(QWidget):
             label_text = f"{definition.label}:"
             form.addRow(label_text, control)
 
+        if group.id == "material":
+            button_layout = QHBoxLayout()
+            button_layout.setContentsMargins(0, 8, 0, 0)
+            button_layout.setSpacing(6)
+            edit_button = QPushButton("Edit Material", box)
+            edit_button.setObjectName("object_properties.material.edit")
+            edit_button.clicked.connect(self._on_edit_material_clicked)
+            remove_button = QPushButton("Remove Assignment", box)
+            remove_button.setObjectName("object_properties.material.remove")
+            remove_button.clicked.connect(self._on_remove_material_clicked)
+            button_layout.addStretch(1)
+            button_layout.addWidget(edit_button)
+            button_layout.addWidget(remove_button)
+            form.addRow(button_layout)
+
         return box
 
     def _build_control(
@@ -154,28 +185,35 @@ class ObjectPropertiesWidget(QWidget):
         parent: QWidget,
     ) -> QWidget:
         value = prop_value.value if prop_value is not None else definition.default
+        if definition.id == "assigned_material" and prop_value is not None:
+            self._assigned_material_id = (
+                prop_value.value if isinstance(prop_value.value, str) else None
+            )
         is_mixed = value is MIXED_VALUE
         availability = prop_value.availability if prop_value is not None else "editable"
         editable = definition.editable and availability == "editable"
 
+        control: QWidget
         if not editable:
             text = "Mixed" if is_mixed else self._format_read_only(value, definition)
-            label = QLabel(text, parent)
-            label.setObjectName(f"object_properties.value.{definition.id}")
-            label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            control = QLabel(text, parent)
+            control.setObjectName(f"object_properties.value.{definition.id}")
+            control.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             if prop_value is not None and prop_value.reason:
-                label.setToolTip(prop_value.reason)
-            return label
-
-        if definition.data_type == "Boolean":
-            return self._build_bool_control(definition, value, is_mixed, parent)
-        if definition.data_type == "Float":
-            return self._build_float_control(definition, value, is_mixed, parent)
-        if definition.data_type == "Color":
-            return self._build_color_control(definition, value, is_mixed, parent)
-        if definition.data_type == "StringList":
-            return self._build_tags_control(definition, value, is_mixed, parent)
-        return self._build_string_control(definition, value, is_mixed, parent)
+                control.setToolTip(prop_value.reason)
+        elif definition.data_type == "Boolean":
+            control = self._build_bool_control(definition, value, is_mixed, parent)
+        elif definition.data_type == "Float":
+            control = self._build_float_control(definition, value, is_mixed, parent)
+        elif definition.data_type == "Color":
+            control = self._build_color_control(definition, value, is_mixed, parent)
+        elif definition.data_type == "StringList":
+            control = self._build_tags_control(definition, value, is_mixed, parent)
+        elif definition.data_type == "Material":
+            control = self._build_material_control(definition, prop_value, is_mixed, parent)
+        else:
+            control = self._build_string_control(definition, value, is_mixed, parent)
+        return control
 
     def _build_bool_control(
         self,
@@ -347,6 +385,42 @@ class ObjectPropertiesWidget(QWidget):
 
         line.editingFinished.connect(_on_finished)
         return line
+
+    def _build_material_control(
+        self,
+        definition: PropertyDefinition,
+        prop_value: PropertyValue | None,
+        is_mixed: bool,
+        parent: QWidget,
+    ) -> QWidget:
+        wrapper = QWidget(parent)
+        wrapper.setObjectName(f"object_properties.field.{definition.id}")
+        layout = QHBoxLayout(wrapper)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+
+        combo = QComboBox(wrapper)
+        combo.setObjectName(f"object_properties.combo.{definition.id}")
+        combo.addItem("—", None)
+        options = prop_value.options if prop_value is not None else ()
+        current = prop_value.value if prop_value is not None else None
+        selected_index = 0
+        for index, option in enumerate(options, start=1):
+            combo.addItem(option, option)
+            if option == current:
+                selected_index = index
+        combo.setCurrentIndex(selected_index)
+        combo.setEnabled(not is_mixed and bool(options))
+
+        def _on_changed(index: int) -> None:
+            if self._updating:
+                return
+            material_id = combo.itemData(index)
+            self.property_change_requested.emit(definition.id, material_id)
+
+        combo.currentIndexChanged.connect(_on_changed)
+        layout.addWidget(combo, stretch=1)
+        return wrapper
 
     def _build_string_control(
         self,

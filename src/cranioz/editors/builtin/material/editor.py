@@ -204,6 +204,26 @@ class MaterialEditor(Editor):
         selected = self._definition_for(self._selected_id)
         content.show_definition(selected)
 
+    def select_material(self, material_id: str) -> bool:
+        """Select a material definition by id and show it in the inspector.
+
+        Used for "Edit Material" navigation from the Object Properties Editor.
+        """
+        if self._content is None:
+            return False
+        definition = self._definition_for(material_id)
+        if definition is None and self._service is not None:
+            definition = self._service.get_definition(material_id)
+        if definition is None:
+            return False
+        self._selected_id = material_id
+        self._new_draft = None
+        self._sync_browser()
+        self._content.select_material(material_id)
+        self._content.show_definition(definition)
+        self._content.clear_status()
+        return True
+
     def create_draft(self, *, confirm: bool = True) -> MaterialDefinition | None:
         """Start a new Project-owned definition draft in the inspector."""
         content = self._content

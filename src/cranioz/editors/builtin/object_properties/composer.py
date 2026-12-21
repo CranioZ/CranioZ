@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from cranioz.domain.geometry.mesh import Mesh
 from cranioz.domain.imaging.volume import Volume
@@ -16,6 +16,9 @@ from cranioz.editors.builtin.object_properties.model import (
     PropertyValue,
     format_classification,
 )
+
+if TYPE_CHECKING:
+    from cranioz.application.material.contracts import MaterialApplicationService
 
 
 def _collapse_values(values: Sequence[Any]) -> Any:
@@ -37,8 +40,13 @@ class PropertyComposer:
         + Application Context -> Available Property Definitions
     """
 
-    def __init__(self, domain_object_store: DomainObjectStore) -> None:
+    def __init__(
+        self,
+        domain_object_store: DomainObjectStore,
+        material_service: MaterialApplicationService | None = None,
+    ) -> None:
         self._store = domain_object_store
+        self._material_service = material_service
 
     def compose(self, object_ids: Sequence[str]) -> tuple[PropertyGroup, ...]:
         """Compose contextual property groups for ``object_ids``."""
@@ -54,7 +62,7 @@ class PropertyComposer:
             self._build_information_group(records),
             self._build_visibility_group(records),
             self._build_appearance_group(records),
-            self._build_material_group(),
+            self._build_material_group(records),
         ]
         return tuple(groups)
 
@@ -315,15 +323,73 @@ class PropertyComposer:
             values=values,
         )
 
-    # ----- Material (pending Slice 4B.4.9) --------------------------
+    # ----- Material ---------------------------------------------------
 
-    @staticmethod
-    def _build_material_group() -> PropertyGroup:
+    def _build_material_group(
+        self,
+        records: Sequence[tuple[str, StoredObject]],
+    ) -> PropertyGroup:
+        """Resolve the Material Assignment group for the selected object(s)."""
+        if self._material_service is None or len(records) != 1:
+            return PropertyGroup(
+                id="material",
+                label="Material",
+                definitions=(),
+                values=(),
+                available=False,
+                reason=(
+                    "Material assignment requires a single selected object and "
+                    "an active Material Application Service."
+                ),
+            )
+
+        object_id, _record = records[0]
+        assignment = self._material_service.get_assignment(object_id)
+
+        definition_id = "assigned_material"
+        change_definition_id = "change_material"
+
+        available_ids: list[str] = []
+        for definition in self._material_service.list_definitions():
+            available_ids.append(definition.id)
+        for definition in self._material_service.list_built_in_definitions():
+            if definition.id not in available_ids:
+                available_ids.append(definition.id)
+
+        assigned_name = "—"
+        if assignment is not None and assignment.material_id is not None:
+            definition = self._material_service.get_definition(assignment.material_id)
+            assigned_name = definition.name if definition is not None else assignment.material_id
+
+        definitions = (
+            PropertyDefinition(
+                id=definition_id,
+                label="Assigned Material",
+                data_type="String",
+                persistence_scope="object",
+                editable=False,
+            ),
+            PropertyDefinition(
+                id=change_definition_id,
+                label="Change Material",
+                data_type="Material",
+                persistence_scope="object",
+                editable=True,
+            ),
+        )
+        values = (
+            PropertyValue(definition_id, assigned_name, "object", "read_only"),
+            PropertyValue(
+                change_definition_id,
+                assignment.material_id if assignment is not None else None,
+                "object",
+                "editable",
+                options=tuple(available_ids),
+            ),
+        )
         return PropertyGroup(
             id="material",
             label="Material",
-            definitions=(),
-            values=(),
-            available=False,
-            reason="Material assignment is pending Material Editor integration (Slice 4B.4.9).",
+            definitions=definitions,
+            values=values,
         )
