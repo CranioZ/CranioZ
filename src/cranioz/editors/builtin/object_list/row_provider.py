@@ -426,7 +426,8 @@ class ObjectRowProvider:
     def kind_key(cls, record: StoredObject) -> str:
         classification = record.classification
         if classification is not None:
-            return classification.subcategory or classification.category
+            # Use category for grouping, subcategory for display
+            return classification.category
         if isinstance(record.payload, Volume):
             return "volume"
         if isinstance(record.payload, Mesh):
@@ -458,13 +459,20 @@ class ObjectRowProvider:
         return label
 
     def group_label(self, kind_key: str) -> str:
-        if kind_key == "volume":
-            return self._tr("object_list.group.volumes", "Volumes")
-        if kind_key == "mesh":
-            return self._tr("object_list.group.meshes", "Meshes")
-        if kind_key == "group":
-            return self._tr("object_list.group.groups", "Groups")
-        return self._tr("object_list.group.others", "Other objects")
+        # Map category keys to group labels
+        group_map = {
+            "scans": self._tr("object_list.group.scans", "Scans"),
+            "volume": self._tr("object_list.group.volumes", "Volumes"),
+            "teeth": self._tr("object_list.group.teeth", "Teeth"),
+            "radiographs": self._tr("object_list.group.radiographs", "Radiographs"),
+            "photographs": self._tr("object_list.group.photographs", "Photographs"),
+            "meshes": self._tr("object_list.group.meshes", "Meshes"),
+            "graphics": self._tr("object_list.group.graphics", "Graphics"),
+            "facial_implants": self._tr("object_list.group.facial_implants", "Facial Implants"),
+            "dental_implants": self._tr("object_list.group.dental_implants", "Dental Implants"),
+            "group": self._tr("object_list.group.groups", "Groups"),
+        }
+        return group_map.get(kind_key, self._tr("object_list.group.others", "Other objects"))
 
     @staticmethod
     def kind_order(grouped: dict[str, list[ObjectRow]]) -> tuple[str, ...]:
