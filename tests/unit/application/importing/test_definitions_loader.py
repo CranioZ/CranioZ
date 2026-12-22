@@ -67,3 +67,70 @@ def test_packaged_categories_load() -> None:
     ids = {c.id for c in cats}
     assert "scans" in ids
     assert "volume" in ids
+
+
+VALID_WITH_TAGS = """
+id = "scans"
+label = "Scans"
+
+[[subcategory]]
+id = "arches"
+label = "Arches"
+enabled = false
+handler = "stl_mesh"
+geometric_type = "mesh"
+accepted_formats = ["stl"]
+source_structure = "file"
+source_types = ["file"]
+default_tags = ["scan", "arch"]
+"""
+
+
+def test_loads_default_tags(tmp_path: Path) -> None:
+    _write(tmp_path, "scans.toml", VALID_WITH_TAGS)
+    cats = load_categories(base_path=tmp_path)
+    sub = cats[0].subcategories[0]
+    assert sub.default_tags == ("scan", "arch")
+
+
+def test_default_tags_absent_yields_empty(tmp_path: Path) -> None:
+    _write(tmp_path, "scans.toml", VALID)
+    cats = load_categories(base_path=tmp_path)
+    sub = cats[0].subcategories[0]
+    assert sub.default_tags == ()
+
+
+def _write_bad_tags(tmp_path: Path, default_tags_value: str) -> None:
+    _write(
+        tmp_path,
+        "bad.toml",
+        "\n".join(
+            [
+                'id = "x"',
+                'label = "X"',
+                "",
+                "[[subcategory]]",
+                'id = "s"',
+                'label = "S"',
+                "enabled = false",
+                'handler = "h"',
+                'geometric_type = "mesh"',
+                'accepted_formats = ["stl"]',
+                'source_structure = "file"',
+                f"default_tags = {default_tags_value}",
+                "",
+            ]
+        ),
+    )
+
+
+def test_default_tags_invalid_type_raises(tmp_path: Path) -> None:
+    _write_bad_tags(tmp_path, "42")
+    with pytest.raises(ImportDefinitionError, match=r"bad\.toml"):
+        load_categories(base_path=tmp_path)
+
+
+def test_default_tags_non_string_items_raise(tmp_path: Path) -> None:
+    _write_bad_tags(tmp_path, '["a", 1, "b"]')
+    with pytest.raises(ImportDefinitionError, match=r"bad\.toml"):
+        load_categories(base_path=tmp_path)

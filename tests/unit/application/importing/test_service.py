@@ -114,6 +114,7 @@ def _request(path: Path) -> ImportRequest:
 def _prepared(
     path: Path,
     geometric_type: GeometricType = GeometricType.MESH,
+    tags: tuple[str, ...] = (),
 ) -> PreparedImportObject:
     return PreparedImportObject(
         payload=object(),
@@ -124,6 +125,7 @@ def _prepared(
             source_reference=str(path),
             imported_at=datetime(2026, 12, 7),
         ),
+        tags=tags,
     )
 
 
@@ -195,6 +197,52 @@ def test_submit_commits_and_returns_result(
     assert command.scene_id == "scene-1"
     assert command.display_name == "arch.stl"
     assert command.is_reversible is False
+    assert command.tags == ()
+
+
+def test_tags_merge_definition_and_handler_tags(
+    fake_registry: ImportRegistry,
+    noop_task_manager: NoOpTaskManager,
+    stl_file: Path,
+) -> None:
+    prepared = _prepared(
+        stl_file,
+        tags=("handler-tag", "arch"),
+    )
+    category = ImportCategoryDefinition(
+        id="scans",
+        label="Scans",
+        subcategories=(
+            ImportSubcategoryDefinition(
+                id="arches",
+                label="Arches",
+                enabled=True,
+                handler=HandlerId("scans.arches"),
+                geometric_type=GeometricType.MESH,
+                accepted_formats=("stl",),
+                source_structure=SourceStructure.FILE,
+                default_tags=("def-tag", "arch"),
+            ),
+        ),
+    )
+    registry = ImportRegistry(
+        categories=(category,),
+        handlers={HandlerId("scans.arches"): _FakeHandler(prepared)},
+    )
+    dispatcher = _RecordingDispatcher()
+    service = ImportApplicationService(
+        registry=registry,
+        task_manager=noop_task_manager,
+        dispatch_command=dispatcher,
+        scene_id="scene-1",
+    )
+    results: list = []
+    service.submit(_request(stl_file), on_result=results.append)
+
+    command = dispatcher.commands[0]
+    assert isinstance(command, ImportObjectCommand)
+    # Definition tags first, then handler tags, deduplicated preserving order.
+    assert command.tags == ("def-tag", "arch", "handler-tag")
 
 
 def test_dispatched_command_carries_handler_metadata(

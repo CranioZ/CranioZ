@@ -134,6 +134,15 @@ def test_volume_handler_uses_series_description_as_source_name(
     assert prepared.metadata.source_name == "Mandible CBCT"
 
 
+def test_volume_handler_default_tags_are_empty(tmp_path: Path) -> None:
+    series_uid = "1.2.3.4.5"
+    for i in range(3):
+        _write_synthetic_dcm(tmp_path / f"slice_{i:03d}.dcm", series_uid, i, float(i))
+
+    prepared = _run(VolumeImportHandler(), tmp_path)
+    assert prepared.tags == ()
+
+
 def test_volume_handler_rejects_missing_directory(tmp_path: Path) -> None:
     missing = tmp_path / "does-not-exist"
     with pytest.raises(ImportSourceError):
