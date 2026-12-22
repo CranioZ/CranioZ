@@ -213,6 +213,7 @@ class ImportObjectHandler:
             display_name=command.display_name,
             classification=command.classification,
             import_metadata=command.import_metadata,
+            tags=command.tags,
         )
         try:
             self._scene.add_object(command.object_id)

@@ -116,6 +116,7 @@ class ImportObjectCommand(Command):
     payload: Any
     classification: ObjectClassification
     import_metadata: ImportMetadata
+    tags: tuple[str, ...] = ()
     is_reversible: bool = False
 
     def __post_init__(self) -> None:
