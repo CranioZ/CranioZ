@@ -176,6 +176,27 @@ class ObjectPropertyDelegate(QStyledItemDelegate):
         )
         painter.restore()
 
+    @staticmethod
+    def _derive_tag_palette(theme_service: ThemeService | None) -> list[QColor]:
+        """Derive pastel tag colors from existing tokens (no new tokens)."""
+        if theme_service is None:
+            return []
+        c = theme_service.tokens().colors
+        base_colors = [
+            QColor(c.feedback_success),  # green
+            QColor(c.feedback_warning),  # yellow/amber
+            QColor(c.feedback_information),  # blue
+        ]
+        bg = QColor(c.background_panel)
+        pastels = []
+        for bc in base_colors:
+            # Blend with background_panel for pastel effect
+            r = int(bc.red() * 0.3 + bg.red() * 0.7)
+            g = int(bc.green() * 0.3 + bg.green() * 0.7)
+            b = int(bc.blue() * 0.3 + bg.blue() * 0.7)
+            pastels.append(QColor(r, g, b))
+        return pastels
+
     def _paint_tags(
         self,
         painter: QPainter,
@@ -188,30 +209,56 @@ class ObjectPropertyDelegate(QStyledItemDelegate):
             self._paint_text(painter, option, index)
             return
 
+        # Get or compute tag palette
+        if not hasattr(self, "_tag_palette"):
+            self._tag_palette = self._derive_tag_palette(self._theme_service)
+        tag_palette = self._tag_palette
+
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         font_metrics = QFontMetrics(option.font)
-        chip_height = min(18, option.rect.height() - 6)
+        chip_height = min(20, option.rect.height() - 6)
         x = option.rect.left() + 4
         right = option.rect.right() - 4
-        for tag in tags:
+
+        is_selected = bool(option.state & QStyle.StateFlag.State_Selected)
+        text_color = (
+            option.palette.color(QPalette.ColorRole.HighlightedText)
+            if is_selected
+            else self._theme_color("text_primary", QPalette.ColorRole.Text)
+        )
+
+        for idx, tag in enumerate(tags):
             remaining = right - x
             if remaining < 16:
                 break
             text = font_metrics.elidedText(str(tag), Qt.TextElideMode.ElideRight, remaining - 10)
-            chip_width = min(remaining, font_metrics.horizontalAdvance(text) + 10)
+            chip_width = min(remaining, font_metrics.horizontalAdvance(text) + 14)
             chip = QRectF(
                 x,
                 option.rect.center().y() - chip_height / 2,
                 chip_width,
                 chip_height,
             )
-            painter.setPen(self._theme_color("border_default", QPalette.ColorRole.Mid))
-            painter.setBrush(
-                self._theme_color("background_input", QPalette.ColorRole.AlternateBase)
+
+            color = (
+                tag_palette[idx % len(tag_palette)]
+                if tag_palette
+                else self._theme_color("interactive_default", QPalette.ColorRole.Highlight)
             )
-            painter.drawRoundedRect(chip, 3, 3)
-            painter.setPen(self._text_color(option))
+            is_dark = (
+                self._theme_service is not None and self._theme_service.theme().value == "dark"
+            )
+
+            if is_selected:
+                painter.setPen(color.darker(130))
+                painter.setBrush(color.lighter(110) if is_dark else color.darker(110))
+            else:
+                painter.setPen(color.darker(120) if is_dark else color.darker(110))
+                painter.setBrush(color)
+
+            painter.drawRoundedRect(chip, 4, 4)
+            painter.setPen(text_color)
             painter.drawText(chip, Qt.AlignmentFlag.AlignCenter, text)
             x += chip_width + 4
         painter.restore()
