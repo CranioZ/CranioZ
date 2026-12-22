@@ -34,6 +34,7 @@ class ImportSubcategoryDefinition:
     source_structure: SourceStructure
     source_types: tuple[str, ...] = field(default_factory=tuple)
     origins: tuple[ImportOrigin, ...] | None = None
+    default_tags: tuple[str, ...] = field(default_factory=tuple)
 
     def __post_init__(self) -> None:
         if not self.id:
@@ -50,6 +51,11 @@ class ImportSubcategoryDefinition:
                     raise TypeError(
                         f"origins must contain ImportOrigin values, got {type(origin).__name__}"
                     )
+        for tag in self.default_tags:
+            if not isinstance(tag, str):
+                raise TypeError(f"default_tags must contain strings, got {type(tag).__name__}")
+            if not tag.strip():
+                raise ValueError("default_tags must not contain empty or whitespace-only items")
 
 
 @dataclass(frozen=True, kw_only=True)
