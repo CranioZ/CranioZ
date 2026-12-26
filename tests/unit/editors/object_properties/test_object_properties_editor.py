@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication, QCheckBox, QLabel
+from PySide6.QtWidgets import QApplication, QCheckBox, QLabel, QScrollArea
 
 from cranioz.application.scene.commands.scene_commands import (
     RenameObjectCommand,
@@ -136,7 +136,11 @@ def test_editor_reacts_to_selection_and_dispatches_commands(qapp: QApplication) 
 
     empty_label = widget.findChild(QLabel, "object_properties.empty")
     assert empty_label is not None
-    assert not empty_label.isHidden()
+    # No object selected: content is rendered but inactive, not an empty panel.
+    assert empty_label.isHidden()
+    scroll = widget.findChild(QScrollArea, "object_properties.scroll")
+    assert scroll is not None
+    assert not scroll.isEnabled()
 
     selection.set_selected_object_id("mesh-1")
     assert len(editor.get_groups()) == 4
