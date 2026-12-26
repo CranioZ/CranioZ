@@ -2,10 +2,11 @@
 
 Provides the spec used when a project is opened without an active
 Flow (Bloco 9 not implemented yet). The Central Area hosts the
-TomographyEditor (axial, coronal, sagittal, 3D Views). The lateral
-Areas are declared but hidden by default; the user toggles them
-from the Top Bar. When Bloco 9 delivers the Flow Catalog, the
-Workspace will receive the Flow's ModuleUISpec instead.
+TomographyEditor (axial, coronal, sagittal, 3D Views), the Left Area
+hosts the ObjectListEditor, and the Right Area hosts the MaterialEditor.
+The lateral Areas are hidden by default; the user toggles them from the
+Top Bar. When Bloco 9 delivers the Flow Catalog, the Workspace will
+receive the Flow's ModuleUISpec instead.
 
 Sprint H adds DEBUG_STACK to validate the EditorStack visually.
 """
@@ -13,6 +14,7 @@ Sprint H adds DEBUG_STACK to validate the EditorStack visually.
 from __future__ import annotations
 
 from cranioz.editors.core.editor.editor_metadata import (
+    MATERIAL_EDITOR_ID,
     OBJECT_LIST_EDITOR_ID,
     VIEWPORT_3D_EDITOR_ID,
 )
@@ -58,7 +60,7 @@ DEFAULT: ModuleUISpec = ModuleUISpec(
             area_id="area.right",
             title="Right",
             placement=Placement.RIGHT,
-            editor_layout=EditorLayoutSpec.leaf(PLACEHOLDER_EDITOR_ID),
+            editor_layout=EditorLayoutSpec.leaf(MATERIAL_EDITOR_ID),
         ),
         AreaSpec(
             area_id="area.bottom",

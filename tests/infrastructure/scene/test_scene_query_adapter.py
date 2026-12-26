@@ -86,3 +86,15 @@ def test_get_transform_and_get_world_transform_consistent_for_root() -> None:
     adapter = SceneQueryAdapter(scene)
     assert adapter.get_transform("root") == t
     assert adapter.get_world_transform("root") == t
+
+
+def test_get_parent_returns_parent_or_none() -> None:
+    scene = Scene(scene_id="scene.test")
+    scene.add_object("parent")
+    scene.add_object("child")
+    scene.set_parent("child", "parent")
+    adapter = SceneQueryAdapter(scene)
+
+    assert adapter.get_parent("child") == "parent"
+    assert adapter.get_parent("parent") is None
+    assert adapter.get_parent("missing") is None

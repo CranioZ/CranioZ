@@ -11,13 +11,26 @@ OBJECT_CONTEXT_MENU_ID = "object_list.context"
 
 @dataclass(frozen=True)
 class ObjectContextAction:
-    """Metadata for a contextual object action."""
+    """Metadata for a contextual object action.
+
+    ``requires_selection`` declares whether the action operates on the
+    selected object. Actions that do not require a selection (for example,
+    ``paste``) remain enabled when the context menu is opened over empty
+    space.
+
+    ``allows_multiple`` declares whether the action applies to every
+    selected object. Actions that need a single object (for example,
+    dialogs or single-object clipboard payloads) are enabled only when
+    exactly one object is selected.
+    """
 
     action_id: str
     label_key: str
     label_source: str
     icon_id: str
     shortcut: str
+    requires_selection: bool = True
+    allows_multiple: bool = True
 
 
 CONTEXT_ACTIONS: tuple[ObjectContextAction, ...] = (
@@ -27,6 +40,7 @@ CONTEXT_ACTIONS: tuple[ObjectContextAction, ...] = (
         label_source="Copy",
         icon_id="object_list_copy",
         shortcut="Ctrl+C",
+        allows_multiple=False,
     ),
     ObjectContextAction(
         action_id="object_list.object.paste",
@@ -34,6 +48,7 @@ CONTEXT_ACTIONS: tuple[ObjectContextAction, ...] = (
         label_source="Paste",
         icon_id="object_list_paste",
         shortcut="Ctrl+V",
+        requires_selection=False,
     ),
     ObjectContextAction(
         action_id="object_list.object.duplicate",
@@ -41,6 +56,7 @@ CONTEXT_ACTIONS: tuple[ObjectContextAction, ...] = (
         label_source="Duplicate",
         icon_id="object_list_duplicate",
         shortcut="Ctrl+D",
+        allows_multiple=False,
     ),
     ObjectContextAction(
         action_id="object_list.object.rename",
@@ -48,6 +64,7 @@ CONTEXT_ACTIONS: tuple[ObjectContextAction, ...] = (
         label_source="Rename",
         icon_id="object_list_rename",
         shortcut="Shift+F2",
+        allows_multiple=False,
     ),
     ObjectContextAction(
         action_id="object_list.object.delete",
@@ -69,6 +86,7 @@ CONTEXT_ACTIONS: tuple[ObjectContextAction, ...] = (
         label_source="Export",
         icon_id="object_list_export",
         shortcut="Ctrl+E",
+        allows_multiple=False,
     ),
     ObjectContextAction(
         action_id="object_list.object.show_in_explorer",
@@ -76,6 +94,7 @@ CONTEXT_ACTIONS: tuple[ObjectContextAction, ...] = (
         label_source="Show in Explorer",
         icon_id="object_list_explorer",
         shortcut="F11",
+        allows_multiple=False,
     ),
     ObjectContextAction(
         action_id="object_list.object.toggle_visibility",
@@ -97,6 +116,7 @@ CONTEXT_ACTIONS: tuple[ObjectContextAction, ...] = (
         label_source="Boolean operations",
         icon_id="object_list_boolean",
         shortcut="",
+        allows_multiple=False,
     ),
 )
 

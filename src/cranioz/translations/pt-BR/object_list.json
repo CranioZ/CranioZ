@@ -1,77 +1,207 @@
 {
-  "_metadata": { "module": "object_list", "language": "pt-BR", "format_version": 1 },
-  "action": {
-    "expand_all": { "message": "Expandir todos os grupos", "description": "Descrição para expandir todos os grupos de objetos." },
-    "collapse_all": { "message": "Recolher todos os grupos", "description": "Descrição para recolher todos os grupos de objetos." },
-    "focus": { "message": "Focar objeto selecionado", "description": "Descrição para focalizar a linha do objeto selecionado." },
-    "import": { "message": "Importar objetos", "description": "Descrição para importar objetos da cena; o fluxo de importação ainda não está implementado." },
-    "more": { "message": "Mais ações de objetos", "description": "Descrição do menu de ações adicionais da lista de objetos." }
-  },
-  "menu": {
-    "copy": { "message": "Copiar", "description": "Copia o objeto selecionado." },
-    "paste": { "message": "Colar", "description": "Cola um objeto na cena." },
-    "duplicate": { "message": "Duplicar", "description": "Duplica o objeto selecionado." },
-    "rename": { "message": "Renomear", "description": "Renomeia o objeto selecionado." },
-    "delete": { "message": "Deletar", "description": "Deleta o objeto selecionado." },
-    "create_group": { "message": "Criar grupo", "description": "Cria um grupo de objetos." },
-    "export": { "message": "Exportar", "description": "Exporta o objeto selecionado." },
-    "show_in_explorer": { "message": "Exibir no Explorer", "description": "Revela o objeto selecionado no explorador de arquivos." },
-    "show_hide": { "message": "Exibir / Ocultar", "description": "Alterna a visibilidade do objeto." },
-    "show": { "message": "Exibir", "description": "Torna o objeto selecionado visível." },
-    "hide": { "message": "Ocultar", "description": "Oculta o objeto selecionado." },
-    "lock_unlock": { "message": "Bloquear / Desbloquear", "description": "Alterna o bloqueio de manipulação do objeto." },
-    "lock": { "message": "Bloquear", "description": "Bloqueia a manipulação do objeto selecionado." },
-    "unlock": { "message": "Desbloquear", "description": "Desbloqueia a manipulação do objeto selecionado." },
-    "boolean_operations": { "message": "Operações booleanas", "description": "Abre as operações booleanas de objetos." },
-    "action_unavailable": { "message": "Esta ação ainda não está disponível.", "description": "Exibida quando uma ação de contexto não possui implementação." },
-    "sort": { "message": "Ordenação", "description": "Submenu para escolher a ordenação dos objetos." },
-    "sort_alphabetical": { "message": "Ordem alfabética", "description": "Ordena os objetos pelo nome." },
-    "sort_newest_first": { "message": "Recentes primeiro", "description": "Coloca os arquivos criados por último no topo da lista." },
-    "sort_oldest_first": { "message": "Últimos primeiro", "description": "Coloca os arquivos criados primeiro no topo da lista." }
-  },
-  "search": {
-    "placeholder": { "message": "Filtrar objetos", "description": "Texto de ajuda do filtro de objetos da cena." },
-    "accessible_name": { "message": "Filtrar objetos da cena", "description": "Nome acessível do filtro de objetos da cena." }
-  },
-  "tag_filter": {
-    "label": { "message": "Etiquetas", "description": "Rótulo do filtro rápido por etiquetas de objeto." },
-    "all": { "message": "Todos", "description": "Opção que remove o filtro de etiquetas e exibe todos os objetos." },
-    "deselect_all": { "message": "Desmarcar todas", "description": "Ação que remove todas as etiquetas selecionadas do filtro rápido." },
-    "selected_count": { "message": "{n} etiquetas selecionadas", "description": "Resumo do número de etiquetas ativas no filtro rápido." },
-    "accessible_name": { "message": "Filtrar objetos por etiqueta", "description": "Nome acessível do controle de filtro rápido por etiquetas." },
-    "popup_title": { "message": "Selecionar etiquetas", "description": "Título do popup de seleção múltipla de etiquetas." }
-  },
-  "tree": {
-    "accessible_name": { "message": "Objetos na cena", "description": "Nome acessível da árvore de objetos da cena." }
-  },
-  "empty": {
-    "scene": { "message": "Nenhum objeto na cena.", "description": "Exibido quando a cena ativa não possui objetos." },
-    "filter": { "message": "Nenhum objeto corresponde ao filtro atual.", "description": "Exibido quando o filtro de objetos não encontra resultados." }
-  },
-  "group": {
-    "volumes": { "message": "Volumes", "description": "Grupo de volumes de imagem." },
-    "meshes": { "message": "Malhas", "description": "Grupo de malhas de superfície." },
-    "others": { "message": "Outros objetos", "description": "Grupo de objetos sem agrupamento especializado." }
-  },
-  "type": {
-    "volume": { "message": "Volume", "description": "Tipo de volume de imagem." },
-    "mesh": { "message": "Malha", "description": "Tipo de malha de superfície." },
-    "object": { "message": "Objeto", "description": "Tipo padrão." }
-  },
-  "property": {
-    "visibility": { "message": "Visibilidade", "description": "Coluna de visibilidade do objeto." },
-    "color": { "message": "Cor", "description": "Coluna de cor do objeto." },
-    "manipulation_lock": { "message": "Bloqueio de manipulação", "description": "Coluna de bloqueio de manipulação do objeto." },
-    "opacity": { "message": "Opacidade", "description": "Coluna de opacidade do objeto." },
-    "tags": { "message": "Tags", "description": "Coluna de tags do objeto." },
-    "visible": { "message": "Visível", "description": "Valor de objeto visível." },
-    "hidden": { "message": "Oculto", "description": "Valor de objeto oculto." },
-    "locked": { "message": "Bloqueada", "description": "Valor de manipulação bloqueada." },
-    "unlocked": { "message": "Livre", "description": "Valor de manipulação livre." },
-    "none": { "message": "—", "description": "Valor de propriedade vazio." }
-  },
-  "object": {
-    "tooltip": { "message": "{name}\nID: {id}\nTipo: {type}", "description": "Dica de um item da lista de objetos." },
-    "properties_tooltip": { "message": "{name}\nID: {id}\nTipo: {type}\nVisibilidade: {visibility}\nCor: {color}\nManipulação: {manipulation}\nOpacidade: {opacity}\nTags: {tags}", "description": "Dica de um item da lista com propriedades de exibição." }
-  }
+    "_metadata": {"module": "object_list", "language": "pt-BR", "format_version": 1},
+    "action": {
+        "expand_all": {
+            "message": "Expandir todos os grupos",
+            "description": "Descrição para expandir todos os grupos de objetos.",
+        },
+        "collapse_all": {
+            "message": "Recolher todos os grupos",
+            "description": "Descrição para recolher todos os grupos de objetos.",
+        },
+        "focus": {
+            "message": "Focar objeto selecionado",
+            "description": "Descrição para focalizar a linha do objeto selecionado.",
+        },
+        "import": {
+            "message": "Importar objetos",
+            "description": "Descrição para importar objetos da cena; o fluxo de importação ainda não está implementado.",
+        },
+        "more": {
+            "message": "Mais ações de objetos",
+            "description": "Descrição do menu de ações adicionais da lista de objetos.",
+        },
+    },
+    "menu": {
+        "copy": {"message": "Copiar", "description": "Copia o objeto selecionado."},
+        "paste": {"message": "Colar", "description": "Cola um objeto na cena."},
+        "duplicate": {"message": "Duplicar", "description": "Duplica o objeto selecionado."},
+        "rename": {"message": "Renomear", "description": "Renomeia o objeto selecionado."},
+        "delete": {"message": "Deletar", "description": "Deleta o objeto selecionado."},
+        "create_group": {"message": "Criar grupo", "description": "Cria um grupo de objetos."},
+        "export": {"message": "Exportar", "description": "Exporta o objeto selecionado."},
+        "show_in_explorer": {
+            "message": "Exibir no Explorer",
+            "description": "Revela o objeto selecionado no explorador de arquivos.",
+        },
+        "show_hide": {
+            "message": "Exibir / Ocultar",
+            "description": "Alterna a visibilidade do objeto.",
+        },
+        "show": {"message": "Exibir", "description": "Torna o objeto selecionado visível."},
+        "hide": {"message": "Ocultar", "description": "Oculta o objeto selecionado."},
+        "lock_unlock": {
+            "message": "Bloquear / Desbloquear",
+            "description": "Alterna o bloqueio de manipulação do objeto.",
+        },
+        "lock": {
+            "message": "Bloquear",
+            "description": "Bloqueia a manipulação do objeto selecionado.",
+        },
+        "unlock": {
+            "message": "Desbloquear",
+            "description": "Desbloqueia a manipulação do objeto selecionado.",
+        },
+        "boolean_operations": {
+            "message": "Operações booleanas",
+            "description": "Abre as operações booleanas de objetos.",
+        },
+        "action_unavailable": {
+            "message": "Esta ação ainda não está disponível.",
+            "description": "Exibida quando uma ação de contexto não possui implementação.",
+        },
+        "paste_unavailable": {
+            "message": "A área de transferência não contém um objeto do CranioZ.",
+            "description": "Exibida ao colar sem um objeto copiado.",
+        },
+        "source_not_available": {
+            "message": "O local de origem não está disponível para este objeto.",
+            "description": "Exibida quando Exibir no Explorer não encontra uma referência de origem.",
+        },
+        "source_not_found": {
+            "message": "Origem não encontrada: {path}",
+            "description": "Exibida quando o arquivo de origem referenciado não existe mais.",
+        },
+        "sort": {
+            "message": "Ordenação",
+            "description": "Submenu para escolher a ordenação dos objetos.",
+        },
+        "sort_alphabetical": {
+            "message": "Ordem alfabética",
+            "description": "Ordena os objetos pelo nome.",
+        },
+        "sort_newest_first": {
+            "message": "Recentes primeiro",
+            "description": "Coloca os arquivos criados por último no topo da lista.",
+        },
+        "sort_oldest_first": {
+            "message": "Últimos primeiro",
+            "description": "Coloca os arquivos criados primeiro no topo da lista.",
+        },
+    },
+    "search": {
+        "placeholder": {
+            "message": "Filtrar objetos",
+            "description": "Texto de ajuda do filtro de objetos da cena.",
+        },
+        "accessible_name": {
+            "message": "Filtrar objetos da cena",
+            "description": "Nome acessível do filtro de objetos da cena.",
+        },
+    },
+    "tag_filter": {
+        "label": {
+            "message": "Etiquetas",
+            "description": "Rótulo do filtro rápido por etiquetas de objeto.",
+        },
+        "all": {
+            "message": "Todos",
+            "description": "Opção que remove o filtro de etiquetas e exibe todos os objetos.",
+        },
+        "deselect_all": {
+            "message": "Desmarcar todas",
+            "description": "Ação que remove todas as etiquetas selecionadas do filtro rápido.",
+        },
+        "selected_count": {
+            "message": "{n} etiquetas selecionadas",
+            "description": "Resumo do número de etiquetas ativas no filtro rápido.",
+        },
+        "accessible_name": {
+            "message": "Filtrar objetos por etiqueta",
+            "description": "Nome acessível do controle de filtro rápido por etiquetas.",
+        },
+        "popup_title": {
+            "message": "Selecionar etiquetas",
+            "description": "Título do popup de seleção múltipla de etiquetas.",
+        },
+        "search_placeholder": {
+            "message": "Filtrar etiquetas",
+            "description": "Texto de ajuda do filtro da lista de etiquetas.",
+        },
+        "search_accessible": {
+            "message": "Filtrar etiquetas",
+            "description": "Nome acessível do campo de filtro de etiquetas.",
+        },
+    },
+    "tree": {
+        "accessible_name": {
+            "message": "Objetos na cena",
+            "description": "Nome acessível da árvore de objetos da cena.",
+        }
+    },
+    "empty": {
+        "scene": {
+            "message": "Nenhum objeto na cena.",
+            "description": "Exibido quando a cena ativa não possui objetos.",
+        },
+        "filter": {
+            "message": "Nenhum objeto corresponde ao filtro atual.",
+            "description": "Exibido quando o filtro de objetos não encontra resultados.",
+        },
+    },
+    "group": {
+        "volumes": {"message": "Volumes", "description": "Grupo de volumes de imagem."},
+        "meshes": {"message": "Malhas", "description": "Grupo de malhas de superfície."},
+        "groups": {"message": "Grupos", "description": "Grupo de grupos organizacionais."},
+        "others": {
+            "message": "Outros objetos",
+            "description": "Grupo de objetos sem agrupamento especializado.",
+        },
+        "default_name": {
+            "message": "Grupo",
+            "description": "Nome padrão de um novo grupo de objetos.",
+        },
+    },
+    "type": {
+        "volume": {"message": "Volume", "description": "Tipo de volume de imagem."},
+        "mesh": {"message": "Malha", "description": "Tipo de malha de superfície."},
+        "group": {"message": "Grupo", "description": "Tipo de grupo organizacional."},
+        "object": {"message": "Objeto", "description": "Tipo padrão."},
+    },
+    "property": {
+        "visibility": {
+            "message": "Visibilidade",
+            "description": "Coluna de visibilidade do objeto.",
+        },
+        "color": {"message": "Cor", "description": "Coluna de cor do objeto."},
+        "manipulation_lock": {
+            "message": "Bloqueio de manipulação",
+            "description": "Coluna de bloqueio de manipulação do objeto.",
+        },
+        "opacity": {"message": "Opacidade", "description": "Coluna de opacidade do objeto."},
+        "tags": {"message": "Tags", "description": "Coluna de tags do objeto."},
+        "visible": {"message": "Visível", "description": "Valor de objeto visível."},
+        "hidden": {"message": "Oculto", "description": "Valor de objeto oculto."},
+        "locked": {"message": "Bloqueada", "description": "Valor de manipulação bloqueada."},
+        "unlocked": {"message": "Livre", "description": "Valor de manipulação livre."},
+        "none": {"message": "—", "description": "Valor de propriedade vazio."},
+        "color_picker": {
+            "message": "Selecionar cor do objeto",
+            "description": "Título do seletor de cor aberto pela coluna de cor.",
+        },
+        "update_failed_title": {
+            "message": "Não foi possível alterar a propriedade",
+            "description": "Título exibido quando a alteração de uma propriedade pela lista falha.",
+        },
+    },
+    "object": {
+        "tooltip": {
+            "message": "{name}\nID: {id}\nTipo: {type}",
+            "description": "Dica de um item da lista de objetos.",
+        },
+        "properties_tooltip": {
+            "message": "{name}\nID: {id}\nTipo: {type}\nVisibilidade: {visibility}\nCor: {color}\nManipulação: {manipulation}\nOpacidade: {opacity}\nTags: {tags}",
+            "description": "Dica de um item da lista com propriedades de exibição.",
+        },
+    },
 }

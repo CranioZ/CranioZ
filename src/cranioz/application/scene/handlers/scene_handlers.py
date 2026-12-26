@@ -26,6 +26,7 @@ from cranioz.application.scene.commands.scene_commands import (
     AddObjectToSceneCommand,
     AddRelationshipCommand,
     ClearParentCommand,
+    CreateGroupCommand,
     DeleteObjectCommand,
     DuplicateObjectCommand,
     ImportObjectCommand,
@@ -45,6 +46,8 @@ from cranioz.domain.scene.domain_object_store import (
     DomainObjectStore,
     ObjectAlreadyExists,
 )
+from cranioz.domain.scene.object_classification import ObjectClassification
+from cranioz.domain.scene.object_group import ObjectGroup
 from cranioz.domain.scene.scene import ObjectNotInScene, Scene
 from cranioz.domain.scene.transform import Transform
 
@@ -125,10 +128,23 @@ class SetParentHandler:
 
 
 class TransformObjectHandler:
-    def __init__(self, scene: Scene) -> None:
+    def __init__(self, scene: Scene, store: DomainObjectStore) -> None:
         self._scene = scene
+        self._store = store
 
     def handle(self, command: TransformObjectCommand) -> CommandResult:
+        # Transformability constraint (transform_editor.md §13): a locked
+        # object must not be transformed.
+        if self._store.contains(command.object_id):
+            record = self._store.get_record(command.object_id)
+            if record.manipulation_locked:
+                raise CommandDispatchError(
+                    f"Transform rejected for object {command.object_id}: "
+                    "the object is locked for manipulation.",
+                    command_id=command.command_id,
+                    command_type=command.__class__.__name__,
+                )
+
         # Optimistic concurrency: reject if the current transform no
         # longer matches the expected base state (transform_editor.md §9.2).
         current = self._scene.get_transform(command.object_id)
@@ -179,6 +195,10 @@ class ImportObjectHandler:
     re-raised. This keeps store and Scene consistent even though the
     Transaction contract does not expose cross-aggregate compensation.
 
+    The command's ``import_metadata`` is propagated to
+    ``DomainObjectStore.add()`` so the provenance (source reference,
+    timestamp, hash, ...) is retained on ``StoredObject``.
+
     See import_objects.md §26, §29.
     """
 
@@ -192,6 +212,7 @@ class ImportObjectHandler:
             command.payload,
             display_name=command.display_name,
             classification=command.classification,
+            import_metadata=command.import_metadata,
         )
         try:
             self._scene.add_object(command.object_id)
@@ -203,6 +224,38 @@ class ImportObjectHandler:
             self._scene.scene_id,
             command.object_id,
         )
+
+
+class CreateGroupHandler:
+    """Create an organizational group object in the store and Scene.
+
+    Reversible: the compensating command deletes the group (children
+    are detached by ``Scene.remove_object``).
+    """
+
+    def __init__(self, scene: Scene, store: DomainObjectStore) -> None:
+        self._scene = scene
+        self._store = store
+
+    def handle(self, command: CreateGroupCommand) -> CommandResult:
+        classification = ObjectClassification(category="group", subcategory="group")
+        self._store.add(
+            command.group_id,
+            ObjectGroup(),
+            display_name=command.display_name,
+            classification=classification,
+        )
+        try:
+            self._scene.add_object(command.group_id)
+        except Exception:
+            self._store.remove(command.group_id)
+            raise
+        _logger.info(
+            "Object group created: scene_id=%s group_id=%s",
+            self._scene.scene_id,
+            command.group_id,
+        )
+        return CommandResult(compensating=DeleteObjectCommand(object_id=command.group_id))
 
 
 class RenameObjectHandler:
@@ -429,6 +482,7 @@ class RestoreObjectHandler:
             tags=record.tags,
             material_id=record.material_id,
             material_version=record.material_version,
+            import_metadata=record.import_metadata,
         )
         try:
             self._scene.add_object(object_id)
@@ -500,6 +554,7 @@ class DuplicateObjectHandler:
             tags=source_record.tags,
             material_id=source_record.material_id,
             material_version=source_record.material_version,
+            import_metadata=source_record.import_metadata,
         )
         try:
             self._scene.add_object(command.new_object_id)

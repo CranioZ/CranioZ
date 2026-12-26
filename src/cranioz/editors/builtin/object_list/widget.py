@@ -6,23 +6,21 @@ import logging
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
-from PySide6.QtCore import QPoint, QSize, Qt, Signal
-from PySide6.QtGui import QAction, QActionGroup, QIcon, QResizeEvent
+from PySide6.QtCore import QItemSelectionModel, QPoint, QSize, Qt, Signal
+from PySide6.QtGui import QAction, QActionGroup, QColor, QIcon, QResizeEvent
 from PySide6.QtWidgets import (
-    QCheckBox,
     QHBoxLayout,
     QHeaderView,
     QLabel,
     QLineEdit,
     QMenu,
-    QSizePolicy,
+    QScrollArea,
     QSplitter,
     QToolButton,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
-    QWidgetAction,
 )
 
 from cranioz.application.scene.scene_query import SceneQuery
@@ -39,6 +37,7 @@ from cranioz.editors.builtin.object_list.menus import ObjectListMenuActionProvid
 from cranioz.editors.builtin.object_list.model import (
     _ACTION_GLYPHS,
     _COLOR_COLUMN,
+    _COLOR_ROLE,
     _FULL_PROPERTY_COLUMNS_MIN_WIDTH,
     _LOCK_COLUMN,
     _MORE_MENU_ID,
@@ -106,6 +105,8 @@ class ObjectListWidget(QWidget):
         self._menu_presenter: QtMenuPresenter | None = None
         self._fallback_sort_actions: dict[ObjectListSortMode, QAction] = {}
         self._fallback_context_actions: dict[str, QAction] = {}
+        self._last_selected_object_id: str | None = None
+        self._suppress_selection_sync = False
 
         self._row_provider = ObjectRowProvider(
             scene_query=scene_query,
@@ -119,9 +120,11 @@ class ObjectListWidget(QWidget):
             domain_object_store=domain_object_store,
             tr=self._tr,
             selected_object_id=self.selected_object_id,
+            selected_object_ids=self.selected_object_ids,
             read_selected_flag=self._selected_property_flag,
             refresh=self.refresh,
             on_mutated=self.object_mutated.emit,
+            scene_query=scene_query,
         )
         self._renderer: ObjectTreeRenderer | None = None
 
@@ -138,20 +141,24 @@ class ObjectListWidget(QWidget):
     def refresh(self) -> None:
         """Rebuild the list from the current Scene membership."""
         selected_id = self.selected_object_id()
+        selected_ids = self.selected_object_ids()
         rows = self._collect_rows()
-        self._rebuild_tag_menu(rows)
+        self._rebuild_tag_list(rows)
 
-        query = self._filter.text().strip().casefold()
         visible_rows = [
             row
             for row in rows
-            if (not query or self._row_provider.matches(row, query))
-            and (not self._active_tag_filter or set(row.properties.tags) & self._active_tag_filter)
+            if not self._active_tag_filter or set(row.properties.tags) & self._active_tag_filter
         ]
         visible_rows = self._row_provider.sorted_rows(visible_rows, self._sort_mode)
         assert self._renderer is not None  # noqa: S101
-        self._renderer.render(visible_rows, selected_id, len(rows))
+        self._suppress_selection_sync = True
+        try:
+            self._renderer.render(visible_rows, selected_id, len(rows), selected_ids=selected_ids)
+        finally:
+            self._suppress_selection_sync = False
         self._items_by_object_id = self._renderer.items_by_object_id
+        self._sync_selection()
         _logger.debug(
             "Object Manager refreshed: object_count=%d, tag_filter=%s",
             len(self._items_by_object_id),
@@ -160,17 +167,28 @@ class ObjectListWidget(QWidget):
         self.updateGeometry()
 
     def selected_object_id(self) -> str | None:
-        item = self._tree.currentItem()
-        if item is None or item.parent() is None:
+        selected_ids = self.selected_object_ids()
+        if not selected_ids:
             return None
-        value = item.data(0, _OBJECT_ID_ROLE)
-        return value if isinstance(value, str) else None
+        item = self._tree.currentItem()
+        if item is not None and item.parent() is not None:
+            value = item.data(0, _OBJECT_ID_ROLE)
+            if isinstance(value, str) and value in selected_ids:
+                return value
+        return selected_ids[0]
+
+    def selected_object_ids(self) -> tuple[str, ...]:
+        selected_ids: list[str] = []
+        for item in self._tree.selectedItems():
+            if item.parent() is None:
+                continue
+            value = item.data(0, _OBJECT_ID_ROLE)
+            if isinstance(value, str):
+                selected_ids.append(value)
+        return tuple(selected_ids)
 
     def tree_widget(self) -> QTreeWidget:
         return self._tree
-
-    def filter_field(self) -> QLineEdit:
-        return self._filter
 
     def import_button(self) -> QToolButton:
         return self._import_button
@@ -324,9 +342,6 @@ class ObjectListWidget(QWidget):
 
         tag_filter = self._build_tag_filter()
         layout.addWidget(tag_filter)
-
-        filter_widget = self._build_filter()
-        layout.addWidget(filter_widget)
 
         return frame
 
@@ -503,132 +518,256 @@ class ObjectListWidget(QWidget):
             return None
         return mapping.get(action_id)
 
-    def _build_filter(self) -> QLineEdit:
-        self._filter = QLineEdit()
-        self._filter.setObjectName("object_list.filter")
-        self._filter.setClearButtonEnabled(True)
-        self._filter.setFixedHeight(28)
-        self._filter.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        placeholder = self._tr("object_list.search.placeholder", "Filter objects")
-        self._filter.setPlaceholderText(placeholder)
-        self._filter.setAccessibleName(
-            self._tr("object_list.search.accessible_name", "Filter scene objects")
-        )
-        icon = self._icon("object_list_search")
-        if icon is not None:
-            self._filter.addAction(icon, QLineEdit.ActionPosition.LeadingPosition)
-        self._filter.textChanged.connect(self._on_filter_changed)
-        return self._filter
+    def _derive_tag_palette(self) -> list[QColor]:
+        """Derive pastel tag colors from existing tokens (no new tokens)."""
+        if self._theme_service is not None:
+            c = self._theme_service.tokens().colors
+            base_colors = [
+                QColor(c.feedback_success),  # green
+                QColor(c.feedback_warning),  # yellow/amber
+                QColor(c.feedback_information),  # blue
+            ]
+            bg = QColor(c.background_panel)
+        else:
+            # Fallback colors for test environments without theme service
+            # Dark theme approximations
+            base_colors = [
+                QColor("#68A88A"),  # feedback_success
+                QColor("#C89B52"),  # feedback_warning
+                QColor("#7EB0D8"),  # feedback_information
+            ]
+            bg = QColor("#2A3038")  # background_panel (dark)
+        pastels = []
+        for bc in base_colors:
+            # Blend with background_panel for pastel effect
+            r = int(bc.red() * 0.3 + bg.red() * 0.7)
+            g = int(bc.green() * 0.3 + bg.green() * 0.7)
+            b = int(bc.blue() * 0.3 + bg.blue() * 0.7)
+            pastels.append(QColor(r, g, b))
+        return pastels
 
     def _build_tag_filter(self) -> QWidget:
+        """Build the visible tag filter with colored rows and filter field."""
         container = QWidget(self)
         container.setObjectName("object_list.tag_filter")
-        layout = QHBoxLayout(container)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(2)
+        layout = QVBoxLayout(container)
+        layout.setContentsMargins(4, 4, 4, 4)
+        layout.setSpacing(4)
 
-        self._tag_filter_button = QToolButton(container)
-        self._tag_filter_button.setObjectName("object_list.tag_filter.button")
-        self._tag_filter_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        self._tag_filter_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        self._tag_filter_button.setAccessibleName(
-            self._tr("object_list.tag_filter.accessible_name", "Filter objects by tag")
-        )
-        self._tag_filter_button.setToolTip(self._tr("object_list.tag_filter.label", "Tags"))
-        self._update_tag_filter_button_text()
-        layout.addWidget(self._tag_filter_button)
+        # Scrollable tag rows area
+        self._tag_scroll = QScrollArea(container)
+        self._tag_scroll.setWidgetResizable(True)
+        self._tag_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._tag_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self._tag_scroll.setFixedHeight(120)
+        self._tag_scroll.setObjectName("object_list.tag_filter.scroll")
 
-        self._tag_menu = QMenu(self._tag_filter_button)
-        self._tag_menu.setObjectName("menu.object_list.tag_filter")
-        self._tag_menu.aboutToHide.connect(self._on_tag_menu_hidden)
-        self._tag_filter_button.setMenu(self._tag_menu)
+        self._tag_container = QWidget()
+        self._tag_container.setObjectName("object_list.tag_filter.container")
+        self._tag_layout = QVBoxLayout(self._tag_container)
+        self._tag_layout.setContentsMargins(0, 0, 0, 0)
+        self._tag_layout.setSpacing(2)
+        self._tag_scroll.setWidget(self._tag_container)
+        layout.addWidget(self._tag_scroll)
+
+        # Filter tags field (filters the tag list itself)
+        self._tag_search = QLineEdit()
+        self._tag_search.setObjectName("object_list.tag_filter.search")
+        placeholder = self._tr("object_list.tag_filter.search_placeholder", "Filtrar etiquetas")
+        self._tag_search.setPlaceholderText(placeholder)
+        self._tag_search.setClearButtonEnabled(True)
+        self._tag_search.setFixedHeight(28)
+        accessible = self._tr("object_list.tag_filter.search_accessible", "Filter tags")
+        self._tag_search.setAccessibleName(accessible)
+        icon = self._icon("object_list_search")
+        if icon is not None:
+            self._tag_search.addAction(icon, QLineEdit.ActionPosition.LeadingPosition)
+        self._tag_search.textChanged.connect(self._on_tag_search_changed)
+        layout.addWidget(self._tag_search)
+
+        # Initialize tag palette
+        self._tag_palette = self._derive_tag_palette()
 
         return container
 
-    def _update_tag_filter_button_text(self) -> None:
-        if self._tag_filter_button is None:
-            return
-        if not self._active_tag_filter:
-            text = self._tr("object_list.tag_filter.all", "All")
-        else:
-            count = len(self._active_tag_filter)
-            text = self._tr(
-                "object_list.tag_filter.selected_count",
-                "{n} tags selected",
-                n=count,
-            )
-        self._tag_filter_button.setText(text)
-
-    def _rebuild_tag_menu(self, rows: list[ObjectRow]) -> None:
-        menu = self._tag_menu
-        menu.clear()
+    def _rebuild_tag_list(self, rows: list[ObjectRow]) -> None:
+        """Rebuild the visible tag buttons from available tags."""
+        # Clear existing buttons
+        for i in reversed(range(self._tag_layout.count())):
+            item = self._tag_layout.takeAt(i)
+            if item is not None:
+                widget = item.widget()
+                if widget is not None:
+                    widget.deleteLater()
 
         available_tags = ObjectRowProvider.available_tags(rows)
+        all_tags = ["Todos", *list(available_tags)]
 
-        title_action = QWidgetAction(menu)
-        title_widget = QWidget(menu)
-        title_layout = QHBoxLayout(title_widget)
-        title_layout.setContentsMargins(2, 2, 2, 2)
-        title_layout.setSpacing(2)
-        title_label = QLabel(
-            self._tr("object_list.tag_filter.popup_title", "Select tags"),
-            title_widget,
+        # Apply search filter
+        has_search = hasattr(self, "_tag_search")
+        search_text = self._tag_search.text().strip().lower() if has_search else ""
+        if search_text:
+            filtered_tags = [t for t in all_tags if search_text in t.lower()]
+            if "Todos" in filtered_tags:
+                filtered_tags.remove("Todos")
+                filtered_tags = ["Todos", *filtered_tags]
+        else:
+            filtered_tags = all_tags
+
+        self._tag_buttons: dict[str, QToolButton] = {}
+
+        is_dark = (
+            self._theme_service is not None and self._theme_service.theme().value == "dark"
         )
-        title_label.setObjectName("object_list.tag_filter.title")
-        title_layout.addWidget(title_label)
-        title_layout.addStretch(1)
-        title_action.setDefaultWidget(title_widget)
-        menu.addAction(title_action)
-        menu.addSeparator()
+        text_color = (
+            self._theme_service.color("text_primary") if self._theme_service else "#FFFFFF"
+        )
 
-        deselect_action = QWidgetAction(menu)
-        deselect_widget = QWidget(menu)
-        deselect_layout = QHBoxLayout(deselect_widget)
-        deselect_layout.setContentsMargins(2, 2, 2, 2)
-        deselect_layout.setSpacing(2)
-        deselect_btn = QToolButton(deselect_widget)
-        deselect_btn.setText(self._tr("object_list.tag_filter.deselect_all", "Deselect all"))
-        deselect_btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
-        deselect_btn.clicked.connect(self._deselect_all_tags)
-        deselect_layout.addWidget(deselect_btn)
-        deselect_layout.addStretch(1)
-        deselect_action.setDefaultWidget(deselect_widget)
-        menu.addAction(deselect_action)
-        menu.addSeparator()
+        for idx, tag in enumerate(filtered_tags):
+            btn = QToolButton(self._tag_container)
+            btn.setCheckable(True)
+            # "Todos" is checked when no specific tags are selected (empty filter = show all)
+            if tag == "Todos":
+                btn.setChecked(not self._active_tag_filter)
+            else:
+                btn.setChecked(tag in self._active_tag_filter)
+            btn.setText(tag)
+            btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.setFixedHeight(28)
+            btn.setObjectName(f"object_list.tag_filter.btn.{tag}")
 
-        self._tag_checkboxes: dict[str, QCheckBox] = {}
-        for tag in available_tags:
-            checkbox = QCheckBox(tag, menu)
-            checkbox.setChecked(tag in self._active_tag_filter)
-            checkbox.stateChanged.connect(lambda _state=None, t=tag: self._toggle_tag(t))
-            action = QWidgetAction(menu)
-            action.setDefaultWidget(checkbox)
-            self._tag_checkboxes[tag] = checkbox
-            menu.addAction(action)
+            if tag == "Todos":
+                color = self._tag_palette[0]
+            else:
+                color = self._tag_palette[(idx - 1) % len(self._tag_palette)]
+            style = self._tag_button_style(color, text_color, is_dark, tag == "Todos")
+            btn.setStyleSheet(style)
+            btn.clicked.connect(lambda checked, t=tag: self._on_tag_button_clicked(t, checked))
+            self._tag_layout.addWidget(btn)
+            self._tag_buttons[tag] = btn
 
+        self._tag_layout.addStretch(1)
+
+    def _tag_button_style(
+        self, color: QColor, text_color: str, is_dark: bool, is_todos: bool
+    ) -> str:
+        """Generate QSS style for a tag button."""
+        bg = color.name()
+        border = color.darker(120).name()
+        sel_bg = color.lighter(110).name() if is_dark else color.darker(110).name()
+        sel_border = color.name()
+        hover_bg = color.lighter(105).name()
+
+        if is_todos:
+            return f"""
+                QToolButton {{
+                    background-color: {bg};
+                    color: {text_color};
+                    border: 1px solid {border};
+                    border-radius: 4px;
+                    padding: 2px 8px;
+                    text-align: center;
+                }}
+                QToolButton:checked {{
+                    background-color: {sel_bg};
+                    border: 2px solid {sel_border};
+                    font-weight: bold;
+                }}
+                QToolButton:hover {{
+                    background-color: {hover_bg};
+                }}
+            """
+        return f"""
+            QToolButton {{
+                background-color: {bg};
+                color: {text_color};
+                border: 1px solid {border};
+                border-radius: 4px;
+                padding: 2px 8px;
+                text-align: center;
+            }}
+            QToolButton:checked {{
+                background-color: {sel_bg};
+                border: 2px solid {sel_border};
+            }}
+            QToolButton:hover {{
+                background-color: {hover_bg};
+            }}
+        """
+
+    def _on_tag_search_changed(self, text: str) -> None:
+        """Rebuild tag list when search text changes (preserves active selection)."""
+        # We need current rows - get them from the renderer or collect again
+        rows = self._collect_rows()
+        self._rebuild_tag_list(rows)
+
+    def _on_tag_button_clicked(self, tag: str, checked: bool) -> None:
+        """Handle tag button click.
+
+        - "Todos": always means "show all" (clear filter). Clicking it again keeps showing all.
+        - Specific tag: toggle inclusion in filter. When filter becomes empty, "Todos" is checked.
+        """
+        if tag == "Todos":
+            todos_btn = self._tag_buttons.get("Todos")
+            if checked:
+                # Select "Todos" -> clear all other tags
+                self._active_tag_filter = frozenset()
+                for t, btn in self._tag_buttons.items():
+                    if t != "Todos":
+                        btn.blockSignals(True)
+                        btn.setChecked(False)
+                        btn.blockSignals(False)
+            else:
+                # User clicked "Todos" to uncheck -> treat as "show all" (same as checking)
+                # Re-check "Todos" without triggering another click event
+                if todos_btn is not None:
+                    todos_btn.blockSignals(True)
+                    todos_btn.setChecked(True)
+                    todos_btn.blockSignals(False)
+                # Keep empty filter (show all)
+                self._active_tag_filter = frozenset()
+        else:
+            current = set(self._active_tag_filter)
+            if checked:
+                current.add(tag)
+                # Uncheck "Todos" if it was checked
+                if "Todos" in self._tag_buttons:
+                    self._tag_buttons["Todos"].blockSignals(True)
+                    self._tag_buttons["Todos"].setChecked(False)
+                    self._tag_buttons["Todos"].blockSignals(False)
+            else:
+                current.discard(tag)
+                # If no tags selected, re-check "Todos"
+                if not current and "Todos" in self._tag_buttons:
+                    self._tag_buttons["Todos"].blockSignals(True)
+                    self._tag_buttons["Todos"].setChecked(True)
+                    self._tag_buttons["Todos"].blockSignals(False)
+            self._active_tag_filter = frozenset(current)
+
+        self.refresh()
+
+    # Kept for compatibility with any external calls (no-op now)
+    def _update_tag_filter_button_text(self) -> None:
+        pass
+
+    # Kept for compatibility (no-op)
+    def _sync_tag_checkboxes(self) -> None:
+        pass
+
+    # Kept for compatibility (no-op)
+    def _on_tag_menu_hidden(self) -> None:
+        pass
+
+    # Kept for compatibility (no-op)
     def _deselect_all_tags(self) -> None:
         self._active_tag_filter = frozenset()
-        self._update_tag_filter_button_text()
-        self._sync_tag_checkboxes()
+        if "Todos" in getattr(self, "_tag_buttons", {}):
+            self._tag_buttons["Todos"].setChecked(True)
+            for t, btn in self._tag_buttons.items():
+                if t != "Todos":
+                    btn.setChecked(False)
         self.refresh()
-
-    def _toggle_tag(self, tag: str) -> None:
-        current = set(self._active_tag_filter)
-        if tag in current:
-            current.discard(tag)
-        else:
-            current.add(tag)
-        self._active_tag_filter = frozenset(current)
-        self._update_tag_filter_button_text()
-        self.refresh()
-
-    def _sync_tag_checkboxes(self) -> None:
-        checkboxes = getattr(self, "_tag_checkboxes", {})
-        for tag, checkbox in checkboxes.items():
-            checkbox.setChecked(tag in self._active_tag_filter)
-
-    def _on_tag_menu_hidden(self) -> None:
-        self._sync_tag_checkboxes()
 
     def _build_tree(self) -> QTreeWidget:
         self._tree = QTreeWidget()
@@ -654,7 +793,7 @@ class ObjectListWidget(QWidget):
         self._tree.setAlternatingRowColors(True)
         self._tree.setIconSize(QSize(16, 16))
         self._tree.setAllColumnsShowFocus(True)
-        self._tree.setSelectionMode(QTreeWidget.SelectionMode.SingleSelection)
+        self._tree.setSelectionMode(QTreeWidget.SelectionMode.ExtendedSelection)
         self._tree.setAccessibleName(
             self._tr("object_list.tree.accessible_name", "Objects in the scene")
         )
@@ -677,6 +816,8 @@ class ObjectListWidget(QWidget):
             )
         )
         self._tree.currentItemChanged.connect(self._on_current_item_changed)
+        self._tree.itemSelectionChanged.connect(self._on_tree_selection_changed)
+        self._tree.itemClicked.connect(self._on_item_clicked)
         self._tree.itemDoubleClicked.connect(self._on_item_double_clicked)
         self._tree.customContextMenuRequested.connect(self._on_context_menu_requested)
         self._context_menu = self._create_context_menu(self._tree)
@@ -731,22 +872,40 @@ class ObjectListWidget(QWidget):
             action.setVisible(state.visible)
 
     def _on_context_menu_requested(self, position: QPoint) -> None:
-        item = self._tree.itemAt(position)
-        if item is None or item.parent() is None:
-            return
-        self._tree.setCurrentItem(item)
+        item = self._tree.itemAt(position) if position.x() >= 0 and position.y() >= 0 else None
+        if item is not None and item.parent() is not None:
+            if item.isSelected():
+                selection_model = self._tree.selectionModel()
+                selection_model.setCurrentIndex(
+                    self._tree.indexFromItem(item),
+                    QItemSelectionModel.SelectionFlag.NoUpdate,
+                )
+                self._sync_selection()
+            else:
+                self._tree.setCurrentItem(item)
+        self._popup_context_menu(self._tree.viewport(), position)
+
+    def _on_empty_context_menu_requested(self, position: QPoint) -> None:
+        self._popup_context_menu(self._empty, position)
+
+    def _popup_context_menu(self, anchor: QWidget, position: QPoint) -> None:
         menu = self._context_menu
         if menu is None:
             return
         if self._menu_presenter is not None:
             self._menu_presenter.refresh(menu)
-        menu.popup(self._tree.viewport().mapToGlobal(position))
+        local_position = position
+        if local_position.x() < 0 or local_position.y() < 0:
+            local_position = anchor.rect().center()
+        menu.popup(anchor.mapToGlobal(local_position))
 
     def _build_empty_state(self) -> QLabel:
         self._empty = QLabel()
         self._empty.setObjectName("object_list.empty")
         self._empty.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         self._empty.setWordWrap(True)
+        self._empty.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self._empty.customContextMenuRequested.connect(self._on_empty_context_menu_requested)
         self._empty.hide()
         return self._empty
 
@@ -812,9 +971,6 @@ class ObjectListWidget(QWidget):
         for column in (_OPACITY_COLUMN, _TAGS_COLUMN):
             self._tree.setColumnHidden(column, not expanded)
 
-    def _on_filter_changed(self, _text: str) -> None:
-        self.refresh()
-
     def _on_theme_changed(self, _theme: Any) -> None:
         self.refresh()
 
@@ -823,27 +979,73 @@ class ObjectListWidget(QWidget):
         current: QTreeWidgetItem | None,
         _previous: QTreeWidgetItem | None,
     ) -> None:
-        if current is None or current.parent() is None:
-            self.selection_changed.emit(None)
-            if self._selection_service is not None:
-                self._selection_service.clear_selection()
+        if self._suppress_selection_sync:
             return
-        value = current.data(0, _OBJECT_ID_ROLE)
-        object_id = value if isinstance(value, str) else None
+        if current is None and self._tree.selectedItems():
+            self._tree.clearSelection()
+
+    def _on_tree_selection_changed(self) -> None:
+        self._sync_selection()
+
+    def _sync_selection(self) -> None:
+        if self._suppress_selection_sync:
+            return
+        object_id = self.selected_object_id()
+        if object_id == self._last_selected_object_id:
+            return
+        self._last_selected_object_id = object_id
         self.selection_changed.emit(object_id)
-        if self._selection_service is not None:
+        if self._selection_service is None:
+            return
+        if object_id is None:
+            self._selection_service.clear_selection()
+        else:
             self._selection_service.set_selected_object_id(object_id)
 
     def _on_service_selection_changed(self, object_id: object) -> None:
         """Sync tree selection when selection changes externally via service."""
         if object_id is None:
-            self._tree.setCurrentItem(None)  # type: ignore[call-overload]
+            if self.selected_object_id() is None and not self._tree.selectedItems():
+                return
+            self._suppress_selection_sync = True
+            try:
+                self._tree.setCurrentItem(None)  # type: ignore[call-overload]
+                self._tree.clearSelection()
+            finally:
+                self._suppress_selection_sync = False
+            self._sync_selection()
+            return
+        target_id = str(object_id)
+        if target_id == self.selected_object_id():
             return
         # Find the tree item matching this object_id and select it.
-        item = self._items_by_object_id.get(str(object_id))
+        item = self._items_by_object_id.get(target_id)
         if item is not None:
-            self._tree.setCurrentItem(item)
-            self._tree.scrollToItem(item)
+            self._suppress_selection_sync = True
+            try:
+                self._tree.clearSelection()
+                self._tree.setCurrentItem(item)
+                self._tree.scrollToItem(item)
+            finally:
+                self._suppress_selection_sync = False
+            self._sync_selection()
+
+    def _on_item_clicked(self, item: QTreeWidgetItem, column: int) -> None:
+        if item.parent() is None:
+            return
+        value = item.data(0, _OBJECT_ID_ROLE)
+        if not isinstance(value, str):
+            return
+        if column == _VISIBILITY_COLUMN:
+            self._action_controller.toggle_visibility(value)
+        elif column == _LOCK_COLUMN:
+            self._action_controller.toggle_lock(value)
+        elif column == _COLOR_COLUMN:
+            current = item.data(_COLOR_COLUMN, _COLOR_ROLE)
+            self._action_controller.pick_color(
+                value,
+                current if isinstance(current, str) else None,
+            )
 
     def _on_item_double_clicked(self, item: QTreeWidgetItem, _column: int) -> None:
         if item.parent() is None:

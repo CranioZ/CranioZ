@@ -5,7 +5,7 @@
 **Active phase:** Phase 4B - Import & Visualization UI
 **Current task:** Slice 4B.4.9-B2 - Material Assignment integration (pending)
 **Next task:** Slice 4B.4.9-C - Material packages (pending)
-**Last updated:** 2026-12-20
+**Last updated:** 2026-12-21
 
 ## 1. Responsibility
 
@@ -26,7 +26,8 @@ respective ADRs and architecture documents.
   integration are implemented.
 - Integrated Editor refinements include a canonical Scene-connected standalone
   3D viewport, an Object List with display properties and responsive
-  compact/expanded layouts, and double-click expansion of an MPR or 3D view.
+  compact/expanded layouts, double-click expansion of an MPR or 3D view, and
+  empty-space double-click expansion in the Object Manager and Material Editor.
 - Delivery 4 is closed (2026-12-06).
 - **Slice 4B.3.0 is closed (2026-12-06).** `TaskProgressSurface` and
   `TaskProgressState` in `ui/widgets/advanced/task_progress_surface.py`.
@@ -149,8 +150,9 @@ respective ADRs and architecture documents.
   - **UI wiring:** `ObjectListWidget._invoke_context_action` now dispatches
     implemented actions (rename, visibility, lock, delete, duplicate) with
     `refresh()` on success and error handling; not-implemented actions
-    (copy, paste, export, show in explorer, create group, boolean) keep the
-    placeholder message.
+    (export and boolean) keep the placeholder message. (copy, paste,
+    create_group, and show_in_explorer were implemented in the 2026-12-21
+    follow-up below.)
   - **Bug fix:** added missing `Volume` import in
     `editors/builtin/object_list/widget.py` that raised `NameError` in
     `_kind_key`.
@@ -174,6 +176,106 @@ respective ADRs and architecture documents.
     store+Scene+CommandBus+executor undo/redo integration). Updated
     `tests/unit/ui/editors/object_list/test_object_list_editor.py` to use a
     still-placeholder action (`boolean`) for the unimplemented-action test.
+- **Slice 4B.4.2 follow-up: remaining Object List context actions
+  (2026-12-21).** Delivered and validated:
+  - **`copy` / `paste`:** `copy` writes JSON `{object_id, display_name}` to
+    the clipboard with MIME type `application/x-cranioz-object-id`; `paste`
+    validates the id in `DomainObjectStore` and dispatches
+    `DuplicateObjectCommand` with name `"{name} (copy)"`. An empty or
+    non-CranioZ clipboard shows an informative message.
+  - **`create_group`:** new `CreateGroupCommand`/`CreateGroupHandler` in
+    `application/scene/` creates an `ObjectGroup`
+    (`domain/scene/object_group.py`) in the store and Scene with a
+    compensating `DeleteObjectCommand`; registered/unregistered in
+    `MainWindow`. `SetParentCommand` nests the selected object under the
+    group. `SceneQuery.get_parent()` was added to the protocol and
+    `SceneQueryAdapter`; `ObjectRow.parent_id` feeds a hierarchical
+    `ObjectTreeRenderer` (children nested under their parent within type
+    sections; new `Groups` section, EN/pt-BR translations).
+  - **`show_in_explorer`:** reveals the in-session source reference
+    (`provenance.source_reference`, `metadata.source_reference`,
+    `source_path`, `file_path`, `path`) in Explorer/Finder/file manager;
+    shows informative messages when no reference exists or the file is
+    missing.
+  - **Placeholders:** `export` and `boolean` remain unimplemented.
+  - **Tests:** new
+    `tests/unit/ui/editors/object_list/test_object_list_context_actions.py`
+    (5 tests), `test_object_mutation_handlers.py` +2,
+    `test_scene_query_adapter.py` +1.
+  - **Known limitations:** source path/provenance is not persisted on
+    `StoredObject` (Phase 8), and `Mesh` payloads carry no provenance, so
+    `show_in_explorer` works only in-session when a source reference is
+    present. Persisting source paths requires an architectural/data-model
+    decision and explicit approval; see Section 5.
+- **Object List property-cell interactions and transform lock enforcement
+  (2026-12-21).** Delivered and validated:
+  - **Interactive property cells:** `ObjectActionController` gained
+    `toggle_visibility(object_id)`, `toggle_lock(object_id)`, and
+    `pick_color(object_id)`; `ObjectListWidget._on_item_clicked` maps
+    `_VISIBILITY_COLUMN`, `_COLOR_COLUMN`, and `_LOCK_COLUMN` to them and
+    ignores group rows and column 0. Without a dispatcher/store the click is
+    a logged no-op.
+  - **Color picker:** `QColorDialog.getColor` seeded from the row color;
+    cancel or unchanged color is a no-op; a chosen color is persisted through
+    `SetObjectColorCommand` (`#rrggbb`). Visibility and lock toggles reuse the
+    same command builders as the context menu.
+  - **Translations:** `object_list.property.color_picker` and
+    `object_list.property.update_failed_title` added to EN and pt-BR catalogs.
+  - **Lock enforcement:** `TransformObjectHandler` now takes
+    `DomainObjectStore` and rejects `TransformObjectCommand` with
+    `CommandDispatchError` when `manipulation_locked` is true (registered with
+    the store in `MainWindow`); `TransformEditor.commit()` returns `False` for
+    locked objects without dispatching (`transform_editor.md` §13). Runtime
+    imports in `transform/editor.py` fixed (`NameError` on the commit path).
+  - **Tests:** new
+    `tests/unit/editors/object_list/test_object_list_property_interaction.py`
+    (6 tests), +2 lock tests in
+    `tests/unit/application/scene/test_object_mutation_handlers.py`, and new
+    `tests/unit/editors/builtin/transform/test_transform_editor.py` (2 tests).
+    Focused run: 163 passed including `tests/architecture/`.
+  - **Known limitations:** opacity and tags remain read-only; there is no
+    color reset in the list; `TransformEditor` still has no UI surface; while
+    an object is locked, compensating `TransformObjectCommand` undo/redo is
+    also rejected.
+- **Object List context-menu availability and local multi-selection
+  (2026-12-21).** Delivered and validated:
+  - **Context menu without selection:** `ObjectContextAction.requires_selection`
+    (default `True`) keeps selection-independent actions enabled without a
+    selection; `paste` sets `requires_selection=False`. The tree context menu
+    opens over blank space and section headers, and the empty-state label has a
+    custom context menu. The menu is always positioned via the tree viewport or
+    anchor fallback.
+  - **Multi-selection (Option A):** the Object List tree uses
+    `ExtendedSelection` and exposes `selected_object_ids()`. The scope stays
+    local to the Object List: `SelectionServicePort` and
+    `WorkspaceSelectionService` remain single-object, `selected_object_id()`
+    returns the active object (`str | None`), and external service selection
+    replaces any multi-selection with one object. The widget emits only the
+    active object id through `selection_changed`.
+  - **Context action applicability:** `ObjectContextAction.allows_multiple`
+    (default `True`) classifies actions:
+    - all selected objects: `delete`, `create_group`, `toggle_visibility`,
+      `toggle_lock` (`create_group` creates one group containing every selected
+      object);
+    - exactly one selected object: `copy`, `duplicate`, `rename`, `export`,
+      `show_in_explorer`, `boolean`;
+    - no selection required: `paste`.
+    With multiple selected objects, visibility and lock labels use their base
+    labels ("Show / Hide", "Lock / Unlock").
+  - **Selection preservation and row-local properties:** `refresh()` restores
+    the full selected id set and active object. Right-clicking an already
+    selected object preserves the multi-selection and makes it active. Clicking
+    a visibility, color, or lock property cell still affects only the clicked
+    row.
+  - **Tests:** new
+    `tests/unit/editors/object_list/test_object_list_multi_selection.py`
+    (11 tests); updated
+    `tests/unit/ui/editors/object_list/test_object_list_editor.py` and
+    `test_object_list_context_actions.py` for the no-selection menu and paste.
+    Focused run: 157 passed including `tests/architecture/`.
+  - **Known limitation:** multi-selection is local to the Object List; other
+    editors continue to receive only the active object through the
+    single-object selection service.
 - **Slice 4B.4.3 is closed (2026-12-14).** Delivered and validated:
   - **`SelectionServicePort` protocol** in
     `application/selection/contracts.py` — runtime-checkable Protocol
@@ -304,7 +406,7 @@ respective ADRs and architecture documents.
   persistence, recovery snapshots, and project paths. They were not executed
   in this task because validation is performed manually.
 - **Slice 4B.4.9-B1 is closed (2026-12-19; UI refinement completed
-  2026-12-20).**
+  2026-12-21).**
   The Material Editor UI was implemented without Object Properties assignment
   integration:
   - `MaterialEditor` is now a concrete `Editor`, registered as
@@ -322,15 +424,23 @@ respective ADRs and architecture documents.
     reload after optimistic-concurrency conflicts.
   - `MaterialPreviewWidget` provides a lightweight palette-aware preview from
     renderer-independent `VisualProperties`, without VTK.
-  - The Material presets browser is presented in a non-modal floating
-    `BaseDialog` window while the Material Definition Inspector remains
-    embedded in the Editor. The optional in-window dialog header provides
-    drag, expand/restore, and close controls.
-  - The inspector includes compact collapsible sections, a 160 px preview, a
-    `Read-only` indicator for built-in definitions, and Material-scoped
-    compact typography. The presets window owns searching, filtering, and the
+  - The Material Editor uses one embedded surface. The floating
+    `MaterialPresetsDialog` flow was removed, and the Material Library Browser
+    now lives in the Editor content area with its search, filtering, usage, and
     create/duplicate/delete actions.
-  - The final Material UI refinement was committed as `df6ba4d`.
+  - A fixed Material Preview appears above the vertically scrollable section
+    stack. The sections are ordered as Library, General, Visual Properties,
+    Mechanical Properties, and Metadata/Provenance. Only Visual Properties is
+    expanded by default; all other sections are collapsed.
+  - Built-in definitions remain read-only, with the `Read-only` indicator and
+    selected-material context shown inside the Library section.
+  - Double-clicking empty space in the Material Editor toggles expanded-editor
+    presentation in the Right Area. The gesture reuses the shared
+    `EmptyAreaDoubleClickFilter` also used by the Object Manager, while
+    interactive controls and populated list items retain their own behavior.
+  - The earlier floating-window refinement was committed as `df6ba4d`. The
+    2026-12-21 refinement supersedes that composition with the embedded
+    Library and Right Area expansion gesture.
   - `MaterialApplicationService` exposes
     `list_referencing_object_ids()` for usage display and deletion gating;
     Project material identifiers are generated in the application layer.
@@ -339,9 +449,13 @@ respective ADRs and architecture documents.
     `tests/unit/editors/material/test_material_editor.py`,
     `tests/unit/application/material/test_material_service.py`, and
     `tests/integration/ui/workspace/test_editor_context_propagation.py`.
-    The 2026-12-20 refinement validation ran 118 focused tests successfully,
-    with Ruff clean on the affected files and mypy clean on 11 affected source
-    files. The full test suite was not rerun by this refinement.
+    Regression coverage for the embedded composition and Right Area gesture
+    was added to `tests/unit/editors/material/test_material_editor.py` and
+    `tests/integration/ui/workspace/test_material_workspace.py`.
+    The earlier 2026-12-20 floating-window validation ran 118 focused tests
+    successfully. Automated tests covering the 2026-12-21 refinement were not
+    executed because validation is performed manually; the visual result was
+    accepted manually on 2026-12-21.
   - Do not mark 4B.4.9 complete: 4B.4.9-B2 (Object Properties Material
     Assignment integration, `area.right` wiring, and Edit Material navigation)
     and 4B.4.9-C (portable packages) remain pending.
@@ -377,7 +491,7 @@ respective ADRs and architecture documents.
 | 16 | 4B.4.7 close-out documentation and baseline | **Done 2026-12-16** | 4B.4 series slices marked complete; baseline and validation evidence recorded |
 | 17 | 4B.5 Viewer layouts (1×1, 2×2, 2 vertical, 2 horizontal, 1×3, 3×1, 3×3, panoramic, ATM) | **Done 2026-12-16** | `TomographyEditor.set_view_layout()` + convenience methods; unit tests pass; visual debug script delivered |
 | 18 | 4B.4.8 Object Properties Editor | **Done 2026-12-19** | Reversible opacity/color/tags commands + handlers; `PropertyComposer`, `ObjectPropertiesWidget`, `ObjectPropertiesEditor(Editor)` via `CommandDispatcher.dispatch()`; `MIXED_VALUE` multi-selection; registered as `editor.object_properties` (`Placement.RIGHT`); 25 focused tests, ruff, mypy pass (`area.right` default wiring deferred) |
-| 19 | 4B.4.9 Material Editor | **In progress; 4B.4.9-A and 4B.4.9-B1 closed; B1 UI refinement completed 2026-12-20 (`df6ba4d`)** | Create, inspect, modify, organize, import, and export Material Definitions per `docs/architecture/editors/material/material_editor.md`: Application Material Catalog (built-in, immutable) and Project Material Library; Material Assignment management via Object Properties Editor; persistence through Project Repository; referential integrity on deletion; undo/redo per definition; depends on 4B.4.1, 4B.4.3 |
+| 19 | 4B.4.9 Material Editor | **In progress; 4B.4.9-A and 4B.4.9-B1 closed; B1 embedded-Library refinement completed 2026-12-21** | Create, inspect, modify, organize, import, and export Material Definitions per `docs/architecture/editors/material/material_editor.md`: Application Material Catalog (built-in, immutable) and Project Material Library; Material Assignment management via Object Properties Editor; persistence through Project Repository; referential integrity on deletion; undo/redo per definition; depends on 4B.4.1, 4B.4.3 |
 | 20 | 4B.4.10 Tools infrastructure | Pending | `ToolContext` sub-contexts (`selection`, `scene`), `ToolManager`, `ActionTool`/`InteractiveTool` protocols, `Toolbar` dispatch via `CommandDispatcher`, `Tool → Command → CommandBus` integration per `docs/architecture/editors/tools_properties/tools_properties_editor.md`; Spatial Interaction Framework foundation (Input Adapter, Interaction Event, Target Resolver, Manipulator Registry/Resolver, Handles, Pivot/Coordinate Space, Interaction Session) per `docs/architecture/gizmos/spatial_interaction_framework.md`; depends on 4B.4.4 |
 | 21 | 4B.4.11 Tools basic (`Select`, `Move`, `Rotate`) | Pending | `Select`, `Move` (translation), `Rotate` as `InteractiveTool`/`ActionTool`; `ToolSession` lifecycle; `ToolSettings` vs `Command Parameters` separation; Generic Manipulators (Translation, Rotation, Scale, Combined Transform) per framework §6.1; view-aware handle availability per framework §8; depends on 4B.4.10 |
 | 22 | 4B.4.12 Tool Properties Editor | Pending | Editor for configuring properties of the active eligible `InteractiveTool`; declarative property specification; `applyMode` (`immediate` / `nextInteraction`); configuration precedence `Project Override > User Preference > Tool Default`; not part of Command History; depends on 4B.4.11 |
@@ -511,6 +625,89 @@ supersedes the current recorded baseline.
 
 ## 4. Validation Evidence
 
+**Object List context-menu availability and local multi-selection (2026-12-21):**
+
+    uv run pytest tests/unit/editors/object_list
+      tests/unit/ui/editors/object_list tests/architecture -q:
+      157 passed in 7.32s
+    uv run pytest tests/integration/ui/workspace/test_object_list_workspace.py
+      tests/integration/ui/workspace/test_object_list_import_reconciliation.py
+      tests/unit/application/selection -q:
+      14 passed in 1.64s
+
+    ruff check: All checks passed on affected source and test files.
+    ruff format --check: 7 changed files already formatted.
+    mypy src/cranioz/editors/builtin/object_list/: Success; 10 source files.
+    git diff --check: clean.
+
+This is focused validation evidence; the full suite was not rerun and the
+recorded full-suite baseline below is unchanged.
+
+**Object List property-cell interactions and transform lock enforcement
+(2026-12-21):**
+
+    uv run pytest tests/unit/editors/object_list
+      tests/unit/ui/editors/object_list
+      tests/unit/application/scene/test_object_mutation_handlers.py
+      tests/unit/editors/builtin/transform tests/architecture -q:
+      163 passed in 6.04s
+
+    ruff check: All checks passed on affected source and test files.
+    ruff format --check: 7 of 8 affected files already formatted;
+      src/cranioz/editors/builtin/transform/editor.py is reported as
+      unformatted due to pre-existing CRLF line endings (HEAD is CRLF too);
+      no write-mode format was applied to avoid a whole-file diff.
+    mypy src: 5 pre-existing errors in untouched files
+      (domain/scene/domain_object_store.py,
+      infrastructure/material/filesystem_persistence.py,
+      editors/builtin/object_properties/composer.py,
+      ui/workspace/workspace.py); none in the files changed here.
+    git diff --check: clean.
+
+This is focused validation evidence; the full suite was not rerun and the
+recorded full-suite baseline below is unchanged.
+
+**4B.4.2 follow-up Object List context actions (2026-12-21):**
+
+    85 passed:
+      tests/unit/application/scene/test_object_mutation_handlers.py
+      tests/infrastructure/scene/test_scene_query_adapter.py
+      tests/unit/ui/editors/object_list/
+      tests/unit/editors/object_list/
+      tests/architecture/test_dependency_boundaries.py
+      tests/architecture/test_object_list_tag_filter_boundary.py
+      tests/integration/i18n/
+    tests/architecture/test_no_hardcoded_strings_in_shell_widgets.py:
+      16 passed
+
+    ruff check: clean on affected source and test files.
+    ruff format --check: 15 affected files already formatted.
+    mypy: clean on 24 affected source files.
+
+    Full `mypy src` and `ruff check .` were not clean due to pre-existing
+    issues in untouched files (domain/scene/domain_object_store.py,
+    infrastructure/material/filesystem_persistence.py,
+    editors/builtin/object_properties/composer.py, and the pre-existing
+    file_navigator.py findings), unrelated to this follow-up. The complete
+    test suite was not rerun.
+
+This is focused validation evidence for the Object List context actions
+follow-up. It does not replace the full-suite baseline recorded below.
+
+**4B.4.9-B1 embedded-Library refinement (2026-12-21):**
+
+    Automated tests were not executed for this refinement; validation is
+    performed manually. The Material Editor layout and Right Area expand/restore
+    gesture were accepted during manual visual inspection.
+
+    ruff check: clean on affected source and test files.
+    mypy: clean on affected Material, Object List, and shared filter modules.
+    git diff --check: clean.
+
+This entry covers the embedded Material Library composition, fixed preview,
+default section states, and empty-space double-click expansion. It does not
+replace the earlier automated validation or the full-suite baseline.
+
 **4B.4.9-B1 focused validation (2026-12-20, commit `df6ba4d`):**
 
     118 passed in 12.89s:
@@ -591,6 +788,14 @@ Object List layout fix (2026-12-16):
 | Editors added after `load_spec` not connected to `import_completed` | **Resolved 2026-12-16** | Workspace._connect_editor_import_completed (called from _wire_area_editors and _request_editor_for_area) |
 | `TaskProgressSurface` overlay in Object Manager | **Resolved 2026-12-16 (4B.4.6)** | `ObjectListEditor` shows the surface as an in-place overlay over the `ObjectListWidget` |
 | `ImportMetadata` is not persisted on `StoredObject` | Deferred to Phase 8 | ImportObjectCommand carries it; handler ignores it |
+| Object List context actions `export` and `boolean` | Pending (not scheduled) | `editors/builtin/object_list/context_actions.py` (`_UNIMPLEMENTED_ACTIONS`); placeholder message |
+| Object List opacity and tags remain read-only; no color reset to default from the list | Pending (not scheduled) | `editors/builtin/object_list/{widget,context_actions}.py` |
+| Multi-object selection propagated through `SelectionServicePort` | Deferred (Option A scope) | `application/selection/`; the Object List publishes only the active object id |
+| Object List multi-selection batch property editing | Pending (not scheduled) | Property-cell clicks act only on the clicked row (`object_list/widget.py`) |
+| Lock enforcement rejects compensating undo/redo `TransformObjectCommand` while an object is locked | Deferred technical follow-up | `application/scene/handlers/scene_handlers.py`; needs compensation context in `CommandExecutor` |
+| `TransformEditor` has no UI surface; locked-object controls are not visually disabled | Pending | `editors/builtin/transform/editor.py`; `transform_editor.md` §13 |
+| Source file path/provenance is not persisted on `StoredObject`; `show_in_explorer` resolves only in-session payload/provenance references | Deferred to Phase 8 persistence (requires architectural approval) | `StoredObject`, `scene.json`; `import_objects.md` §15; same root cause as `ImportMetadata` row |
+| `Mesh` objects carry no provenance/source reference, so `show_in_explorer` cannot locate their source | Pending architectural decision | `domain/geometry/mesh.py`, `object_list/context_actions.py::_source_reference` |
 | `meshes.toml` diverges from the canonical catalog (`generic_mesh`/`stl_mesh` vs. `objects_3d`/`meshes.mesh`) | **Resolved 2026-12-15** | `meshes.toml` now declares `objects_3d`/`meshes.mesh`; `objects_3d_online` added for online origin |
 | Definition model does not expose `default_tags` | Deferred to 4B.3.5+ | import_objects.md §5.10; definitions/model.py |
 | `ImportResult` represents one object, not a collection | Deferred until a second handler needs it | import_objects.md §8.5 |
@@ -647,6 +852,16 @@ Phase-level deferrals and their destinations are maintained only in
 
 ## 7. Handoff Notes
 
+    Object List property cells (visibility, color, lock) and transform lock
+    enforcement were delivered on 2026-12-21. Visibility and lock clicks toggle
+    the canonical flags and refresh the icons; the color swatch opens
+    `QColorDialog` and dispatches `SetObjectColorCommand`.
+    `TransformObjectHandler` rejects transformations of locked objects and
+    `TransformEditor.commit()` returns False for them. Focused validation:
+    163 passed, ruff check clean, mypy clean on changed files. The full suite
+    was not rerun. Pending follow-ups are tracked in Section 5 (opacity/tags
+    read-only, undo/redo compensation under lock, TransformEditor without UI).
+
     4B.4.9-A is closed (2026-12-19). Automated validation was not executed in
     this task because the project performs validation manually. The active
     Material System contracts are in `domain/material/`, `application/material/`,
@@ -654,19 +869,21 @@ Phase-level deferrals and their destinations are maintained only in
     `material_id`/`material_version` reference, while pending references are
     retained until object payloads are rehydrated.
 
-    4B.4.9-B1 is closed (2026-12-19; UI refinement completed 2026-12-20). The
-    Material Editor UI, service injection,
-    built-in/Project browsing, usage display, draft editing, revision-conflict
-    recovery, lightweight preview, translations, focused tests, and visual
-    debugging script were delivered. The final UI composition keeps the
-    inspector embedded in the Editor and presents Material presets in a
-    non-modal floating `BaseDialog` with an optional in-window header. Commit
-    `df6ba4d` contains the refinement, documentation, and tests. Focused
-    validation on 2026-12-20 passed 118 tests; Ruff was clean on affected
-    files and mypy was clean on 11 source files. The full suite was not rerun.
-    Do not mark 4B.4.9 complete: 4B.4.9-B2 (Object Properties Material Assignment
-    integration, `area.right` wiring, and Edit Material navigation) and
-    4B.4.9-C (portable package import/export and conflict resolution) remain
+    4B.4.9-B1 is closed (2026-12-19; UI refinement completed 2026-12-21). The
+    Material Editor UI, service injection, built-in/Project browsing, usage
+    display, draft editing, revision-conflict recovery, lightweight preview,
+    translations, focused tests, and visual debugging script were delivered.
+    The final UI composition uses one embedded surface: a fixed preview above
+    the scrollable sections, with Library first and the former floating presets
+    dialog removed. Only Visual Properties starts expanded. Double-clicking
+    empty space in the Right Area Material Editor toggles expand/restore through
+    the same shared filter used by the Object Manager. The earlier 2026-12-20
+    refinement was committed as `df6ba4d` and passed 118 focused tests. The
+    2026-12-21 refinement was validated manually and with focused static checks;
+    its automated tests were added but not executed. The full suite was not
+    rerun. Do not mark 4B.4.9 complete: 4B.4.9-B2 (Object Properties Material
+    Assignment integration, `area.right` wiring, and Edit Material navigation)
+    and 4B.4.9-C (portable package import/export and conflict resolution) remain
     pending.
 
     The current full-suite baseline is 2642 passed, 2 skipped, 17 failed,
@@ -709,6 +926,22 @@ Phase-level deferrals and their destinations are maintained only in
       test_object_mutation_handlers.py`, 15 tests) and an integration test
       exercising store + Scene + `CommandBus` + undo/redo.
     - Bug fix: missing `Volume` import in `object_list/widget.py`.
+
+    4B.4.2 follow-up (2026-12-21): copy, paste, create_group, and
+    show_in_explorer are implemented; export and boolean remain placeholders.
+    copy/paste use the dedicated `application/x-cranioz-object-id` clipboard
+    MIME type and `DuplicateObjectCommand`; create_group adds
+    `CreateGroupCommand`/`CreateGroupHandler` and `ObjectGroup`, and the
+    Object List renders the Scene parent/child hierarchy via
+    `SceneQuery.get_parent()`. Pending items (also tracked in Section 5):
+    `export` and `boolean` are not implemented; source file path/provenance
+    is not persisted on `StoredObject` (deferred to Phase 8, requires an
+    architectural decision and approval), so `show_in_explorer` works only
+    in-session when a source reference is present; `Mesh` payloads carry no
+    provenance, so show_in_explorer cannot resolve a source for meshes.
+    Focused validation: 85 passed (handlers, scene query, object_list,
+    dependency/tag boundary and i18n tests) plus 16 architecture tests;
+    ruff check/format and mypy clean on affected files. Full suite not rerun.
 
     Slice 4B.4.3 (Selection model) is closed (2026-12-14). It delivered:
 

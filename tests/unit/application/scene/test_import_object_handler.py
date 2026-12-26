@@ -48,6 +48,18 @@ def test_success_adds_to_store_and_scene() -> None:
     assert scene.contains("scans.arches.abc")
 
 
+def test_success_preserves_import_metadata() -> None:
+    store = DomainObjectStore()
+    scene = Scene()
+    handler = ImportObjectHandler(scene, store)
+    handler.handle(_command())
+    record = store.get_record("scans.arches.abc")
+    assert record.import_metadata is not None
+    assert record.import_metadata.source_reference == "a.stl"
+    assert record.import_metadata.source_name == "a.stl"
+    assert record.import_metadata.source_format == "stl"
+
+
 def test_success_logs_the_committed_object(
     caplog: pytest.LogCaptureFixture,
 ) -> None:

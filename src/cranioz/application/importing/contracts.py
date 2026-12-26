@@ -4,20 +4,21 @@ These are the immutable values exchanged between the Import Window,
 the Import Application Service, the handlers, and the Scene commit.
 They are import-agnostic: no handler, no UI, no infrastructure.
 
-`ObjectClassification` is re-exported from the domain: classification
-is a domain concept, not an application one.
+`ObjectClassification` and `ImportMetadata` are re-exported from the
+domain: classification and provenance are domain concepts, not
+application ones.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, NewType, Protocol
 
 from cranioz.domain.scene.object_classification import ObjectClassification
+from cranioz.domain.scene.object_provenance import ImportMetadata
 
 if TYPE_CHECKING:
     from cranioz.application.importing.errors import ImportOperationError
@@ -88,23 +89,6 @@ class ImportWarning:
 
     code: str
     message: str
-
-
-@dataclass(frozen=True, kw_only=True)
-class ImportMetadata:
-    """Provenance of an imported object.
-
-    Active-session only until Phase 8 persistence.
-    """
-
-    source_name: str
-    source_format: str
-    source_reference: str
-    imported_at: datetime
-    source_hash: str | None = None
-    units: str | None = None
-    coordinate_system: str | None = None
-    processing_notes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)

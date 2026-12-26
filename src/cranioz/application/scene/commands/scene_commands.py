@@ -78,6 +78,27 @@ class AddRelationshipCommand(Command):
 
 
 @dataclass(frozen=True, kw_only=True)
+class CreateGroupCommand(Command):
+    """Create an organizational group object in the Scene.
+
+    The group is an empty grouping node. The caller (UI) may separately
+    set the parent of the selected object through ``SetParentCommand``.
+    """
+
+    scene_id: str
+    group_id: str
+    display_name: str
+
+    def __post_init__(self) -> None:
+        if not self.scene_id:
+            raise ValueError("scene_id must not be empty")
+        if not self.group_id:
+            raise ValueError("group_id must not be empty")
+        if not self.display_name:
+            raise ValueError("display_name must not be empty")
+
+
+@dataclass(frozen=True, kw_only=True)
 class ImportObjectCommand(Command):
     """Commit a prepared import into the DomainObjectStore and Scene.
 

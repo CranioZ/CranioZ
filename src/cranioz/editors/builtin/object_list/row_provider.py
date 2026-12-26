@@ -78,9 +78,21 @@ class ObjectRowProvider:
                         self.record_display_properties(object_id, record)
                         or self.display_properties(object_id, payload)
                     ),
+                    parent_id=self.parent_id(object_id),
                 )
             )
         return rows
+
+    def parent_id(self, object_id: str) -> str | None:
+        """Return the Scene parent of ``object_id`` when the query supports it."""
+        get_parent = getattr(self._scene_query, "get_parent", None)
+        if not callable(get_parent):
+            return None
+        try:
+            value = get_parent(object_id)
+        except Exception:
+            return None
+        return value if isinstance(value, str) and value else None
 
     # ----- Sorting -----------------------------------------------------
 
@@ -431,6 +443,8 @@ class ObjectRowProvider:
                 label = self._tr("object_list.type.scans_arches", "Arches")
             elif category == "volume" and subcategory == "dicom":
                 label = self._tr("object_list.type.volume_dicom", "DICOM Volume")
+            elif category == "group":
+                label = self._tr("object_list.type.group", "Group")
             else:
                 label = f"{category}.{subcategory}"
         elif kind_key == "volume":
@@ -448,6 +462,8 @@ class ObjectRowProvider:
             return self._tr("object_list.group.volumes", "Volumes")
         if kind_key == "mesh":
             return self._tr("object_list.group.meshes", "Meshes")
+        if kind_key == "group":
+            return self._tr("object_list.group.groups", "Groups")
         return self._tr("object_list.group.others", "Other objects")
 
     @staticmethod

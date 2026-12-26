@@ -26,6 +26,7 @@ from typing import Any
 
 from cranioz.domain.material.assignment import MaterialAssignment
 from cranioz.domain.scene.object_classification import ObjectClassification
+from cranioz.domain.scene.object_provenance import ImportMetadata
 
 
 class DomainObjectStoreError(Exception):
@@ -54,6 +55,11 @@ class StoredObject:
     Display properties (4B.4.1) are optional with safe defaults that
     preserve the pre-4B.4.1 presentation: ``color=None`` means "derive
     a per-object color in the presentation layer".
+
+    ``import_metadata`` holds the import provenance (source name, format,
+    reference/path, timestamp, hash, units, coordinate system, processing
+    notes). It is set once at import time and is immutable afterwards:
+    it is not part of ``_UPDATABLE_FIELDS``.
     """
 
     display_name: str
@@ -66,6 +72,7 @@ class StoredObject:
     tags: tuple[str, ...] = ()
     material_id: str | None = None
     material_version: int | None = None
+    import_metadata: ImportMetadata | None = None
 
 
 class DomainObjectStore:
@@ -103,6 +110,7 @@ class DomainObjectStore:
         tags: tuple[str, ...] = (),
         material_id: str | None = None,
         material_version: int | None = None,
+        import_metadata: ImportMetadata | None = None,
     ) -> None:
         """Register a new object.
 
@@ -111,6 +119,9 @@ class DomainObjectStore:
 
         Display properties default to the legacy presentation; pass them
         explicitly when the caller has canonical values.
+
+        ``import_metadata`` carries the import provenance and is stored
+        immutably on the record.
 
         Raises:
             ObjectAlreadyExists: an object with the same ID exists.
@@ -148,6 +159,7 @@ class DomainObjectStore:
             tags=tags,
             material_id=material_id,
             material_version=material_version,
+            import_metadata=import_metadata,
         )
 
     def update_record(self, object_id: str, **changes: Any) -> StoredObject:

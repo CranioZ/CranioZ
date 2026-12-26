@@ -66,8 +66,33 @@ def test_left_area_shows_docked_top_editor_tab_bar(
     assert isinstance(widget, EditorStack)
     assert not widget._switcher.isHidden()
     assert widget._switcher.property("docked") is True
+    assert widget._switcher.property("orientation") == "top"
     assert widget._switcher.width() == widget.width()
     assert widget._switcher.geometry().bottom() < widget._stack.geometry().top()
+    assert widget.findChild(QPushButton, "editor_stack.add") is not None
+    assert widget.findChild(QPushButton, "editor_stack.split.horizontal") is None
+    assert widget.findChild(QPushButton, "editor_stack.split.vertical") is None
+
+
+def test_right_area_shows_docked_right_editor_tab_bar(
+    qtbot: QtBot,
+    renderer: AreaLayoutRenderer,
+) -> None:
+    area = Area(area_id="area.right", title="Right", placement=Placement.RIGHT)
+    area.add_editor(DummyEditor(editor_id="editor.a"))
+    content_widgets: dict[str, QWidget] = {}
+
+    widget = renderer.render(area, content_widgets)
+    qtbot.addWidget(widget)
+    widget.resize(320, 480)
+    widget.show()
+    qtbot.wait(0)
+
+    assert isinstance(widget, EditorStack)
+    assert not widget._switcher.isHidden()
+    assert widget._switcher.property("docked") is True
+    assert widget._switcher.property("orientation") == "right"
+    assert widget._switcher.geometry().left() > widget._stack.geometry().right()
     assert widget.findChild(QPushButton, "editor_stack.add") is not None
     assert widget.findChild(QPushButton, "editor_stack.split.horizontal") is None
     assert widget.findChild(QPushButton, "editor_stack.split.vertical") is None
@@ -117,7 +142,7 @@ def test_non_central_area_without_tab_bar_hides_switcher(
     qtbot: QtBot,
     renderer: AreaLayoutRenderer,
 ) -> None:
-    area = Area(area_id="area.right", title="Right", placement=Placement.RIGHT)
+    area = Area(area_id="area.bottom", title="Bottom", placement=Placement.BOTTOM)
     area.add_editor(DummyEditor(editor_id="editor.a"))
     content_widgets: dict[str, QWidget] = {}
 

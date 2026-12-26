@@ -19,14 +19,17 @@ import contextlib
 import logging
 import re
 
-from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QResizeEvent, QShowEvent
+from PySide6.QtCore import QRect, QSize, Qt, Signal
+from PySide6.QtGui import QPaintEvent, QResizeEvent, QShowEvent
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
     QSizePolicy,
     QStackedWidget,
+    QStyle,
+    QStyleOptionButton,
+    QStylePainter,
     QVBoxLayout,
     QWidget,
 )
@@ -44,6 +47,28 @@ def _editor_tab_title(editor: Editor) -> str:
     identifier = editor.editor_id.removeprefix("editor.")
     slug = "_".join(part for part in re.split(r"[^a-z0-9]+", identifier.casefold()) if part)
     return tr(f"workspace.editor_tab.editor.{slug}", editor.title)
+
+
+class _EastTabButton(QPushButton):
+    """Push button whose contents are painted as an east-facing tab."""
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        hint = super().sizeHint()
+        return QSize(max(24, hint.height()), hint.width())
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802
+        return self.sizeHint()
+
+    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802
+        del event
+        painter = QStylePainter(self)
+        painter.translate(self.width(), 0)
+        painter.rotate(90)
+
+        option = QStyleOptionButton()
+        self.initStyleOption(option)
+        option.rect = QRect(0, 0, self.height(), self.width())
+        painter.drawControl(QStyle.ControlElement.CE_PushButton, option)
 
 
 class EditorStackSwitcher(QWidget):
@@ -73,6 +98,7 @@ class EditorStackSwitcher(QWidget):
         self._icon_provider = icon_provider
         self.setProperty("class", "editor-stack-switcher")
         self.setProperty("docked", docked)
+        self.setProperty("orientation", orientation.value)
         if not docked:
             self.setProperty("surface", "floating_glass")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
@@ -123,10 +149,21 @@ class EditorStackSwitcher(QWidget):
             parent=self._controls_widget,
         )
         self._add_button.clicked.connect(self.add_requested)
-        controls_layout.addWidget(self._add_button)
+        if orientation is EditorStackOrientation.RIGHT:
+            controls_layout.addWidget(
+                self._add_button,
+                alignment=Qt.AlignmentFlag.AlignHCenter,
+            )
+        else:
+            controls_layout.addWidget(self._add_button)
 
-        self._layout.addWidget(self._tabs_widget, 1)
-        self._layout.addWidget(self._controls_widget)
+        if orientation in (EditorStackOrientation.TOP, EditorStackOrientation.BOTTOM):
+            self._layout.addWidget(self._tabs_widget, 1)
+            self._layout.addWidget(self._controls_widget)
+        else:
+            self._layout.addWidget(self._tabs_widget)
+            self._layout.addWidget(self._controls_widget)
+            self._layout.addStretch(1)
 
     def _build_split_controls(
         self,
@@ -162,11 +199,23 @@ class EditorStackSwitcher(QWidget):
         tab = QWidget(self)
         tab.setObjectName(f"editor_stack.tab.{editor.editor_id}")
         tab.setProperty("class", "editor-stack-tab")
-        tab_layout = QHBoxLayout(tab)
+        is_east = self._orientation is EditorStackOrientation.RIGHT
+        tab_layout: QHBoxLayout | QVBoxLayout
+        if is_east:
+            tab_layout = QVBoxLayout(tab)
+        else:
+            tab_layout = QHBoxLayout(tab)
         tab_layout.setContentsMargins(0, 0, 0, 0)
         tab_layout.setSpacing(0)
 
-        btn = QPushButton(tab)
+        btn: QPushButton
+        if is_east:
+            btn = _EastTabButton(tab)
+            btn.setProperty("tab_position", "east")
+            btn.setFixedWidth(24)
+        else:
+            btn = QPushButton(tab)
+            btn.setFixedHeight(24)
         btn.setObjectName(f"editor_stack.tab.{editor.editor_id}.select")
         btn.setProperty("role", "editor-tab")
         btn.setCheckable(True)
@@ -174,7 +223,6 @@ class EditorStackSwitcher(QWidget):
         btn.setText(title)
         btn.setToolTip(title)
         btn.setAccessibleName(title)
-        btn.setFixedHeight(24)
 
         if self._icon_provider is not None:
             icon_name = getattr(editor, "icon_name", None)
@@ -195,7 +243,10 @@ class EditorStackSwitcher(QWidget):
         expand_button.clicked.connect(
             lambda _checked=False, eid=editor.editor_id: self.expand_toggled.emit(eid)
         )
-        tab_layout.addWidget(expand_button)
+        if is_east:
+            tab_layout.addWidget(expand_button, alignment=Qt.AlignmentFlag.AlignHCenter)
+        else:
+            tab_layout.addWidget(expand_button)
 
         close_button = self._make_action_button(
             icon_name="close",
@@ -206,7 +257,10 @@ class EditorStackSwitcher(QWidget):
         close_button.clicked.connect(
             lambda _checked=False, eid=editor.editor_id: self.close_requested.emit(eid)
         )
-        tab_layout.addWidget(close_button)
+        if is_east:
+            tab_layout.addWidget(close_button, alignment=Qt.AlignmentFlag.AlignHCenter)
+        else:
+            tab_layout.addWidget(close_button)
 
         expand_button.hide()
         close_button.hide()
@@ -315,10 +369,7 @@ class EditorStack(QWidget):
         self._empty_text = empty_text
         self._overlay_margin = 8
         self._show_switcher = show_switcher
-        self._docked_switcher = docked_switcher and orientation in (
-            EditorStackOrientation.TOP,
-            EditorStackOrientation.BOTTOM,
-        )
+        self._docked_switcher = docked_switcher
         # CORREÇÃO: Inicializa como None para que _set_active não pule a
         # primeira ativação devido à verificação de "já é o ativo".
         self._active_editor_id: str | None = None
@@ -364,12 +415,29 @@ class EditorStack(QWidget):
 
         self._switcher.editor_selected.connect(self._set_active)
 
-        outer = QVBoxLayout(self)
+        outer: QHBoxLayout | QVBoxLayout
+        vertical_switcher = self._orientation in (
+            EditorStackOrientation.LEFT,
+            EditorStackOrientation.RIGHT,
+        )
+        if self._docked_switcher and self._show_switcher and vertical_switcher:
+            outer = QHBoxLayout(self)
+        else:
+            outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
         if self._docked_switcher and self._show_switcher:
-            outer.addWidget(self._switcher)
-        outer.addWidget(self._stack, 1)
+            if self._orientation in (
+                EditorStackOrientation.TOP,
+                EditorStackOrientation.LEFT,
+            ):
+                outer.addWidget(self._switcher)
+                outer.addWidget(self._stack, 1)
+            else:
+                outer.addWidget(self._stack, 1)
+                outer.addWidget(self._switcher)
+        else:
+            outer.addWidget(self._stack, 1)
         self._stack.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self._stack.setMinimumSize(0, 0)
 

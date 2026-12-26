@@ -238,17 +238,24 @@ class AreaLayoutRenderer:
                 area.active_editor_id if area.active_editor_id in editor_ids else editor_ids[0]
             )
 
-        docked_switcher = area.placement is Placement.LEFT
-        switcher_orientation = EditorStackOrientation.TOP if docked_switcher else orientation
+        if area.placement is Placement.LEFT:
+            docked_switcher = True
+            switcher_orientation = EditorStackOrientation.TOP
+        elif area.placement is Placement.RIGHT:
+            docked_switcher = True
+            switcher_orientation = EditorStackOrientation.RIGHT
+        else:
+            docked_switcher = False
+            switcher_orientation = orientation
         stack = EditorStack(
             editors=editors,
             orientation=switcher_orientation,
             active_editor_id=active_editor_id,
             area_id=area.area_id,
             add_enabled=self._add_handler is not None,
-            show_switcher=area.placement in (Placement.CENTRAL, Placement.LEFT),
+            show_switcher=area.placement in (Placement.CENTRAL, Placement.LEFT, Placement.RIGHT),
             docked_switcher=docked_switcher,
-            show_split_controls=area.placement is not Placement.LEFT,
+            show_split_controls=area.placement not in (Placement.LEFT, Placement.RIGHT),
             icon_provider=self._icon_provider,
             empty_text=f"{area.title} (empty)",
         )

@@ -49,6 +49,15 @@ class SceneQueryAdapter:
         """Return True if the object is in the Scene."""
         return self._scene.contains(object_id)
 
+    def get_parent(self, object_id: str) -> str | None:
+        """Return the parent ID of the object, or None.
+
+        Returns None when the object is a root or not in the Scene.
+        """
+        if not self._scene.contains(object_id):
+            return None
+        return self._scene.get_parent(object_id)
+
     def get_transform(self, object_id: str) -> Any | None:
         """Return the transform of the object, or None.
 
