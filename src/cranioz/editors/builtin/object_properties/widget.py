@@ -84,17 +84,28 @@ class ObjectPropertiesWidget(QWidget):
     # ----- Public API -----------------------------------------------
 
     def set_groups(self, groups: Sequence[PropertyGroup]) -> None:
-        """Render the provided property groups, or show the empty state."""
+        """Render the provided property groups, or show the empty state.
+
+        When no object is selected the content is still rendered, but the
+        controls are kept inactive (disabled) so the editor is not an empty
+        panel.
+        """
         self._clear_groups()
         self.clear_error()
+
+        has_object = self._object_id is not None
 
         if not groups:
             self._scroll.hide()
             self._empty_label.show()
+            self._scroll.setEnabled(False)
             return
 
         self._empty_label.hide()
         self._scroll.show()
+        # Show the content but keep it inactive when nothing is selected.
+        self._scroll.setEnabled(has_object)
+        self._container.setEnabled(has_object)
 
         self._updating = True
         try:

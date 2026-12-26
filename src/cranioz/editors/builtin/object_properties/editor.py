@@ -147,19 +147,107 @@ class ObjectPropertiesEditor(Editor):
     # ----- Property resolution & updates ----------------------------
 
     def resolve_properties(self) -> tuple[PropertyGroup, ...]:
-        """Resolve available property groups for the current selection."""
+        """Resolve available property groups for the current selection.
+
+        When no object is selected, the editor still renders its content
+        (property groups with default values) but every control is presented
+        inactive (read-only / disabled), so the user does not see an empty
+        panel.
+        """
         if self._selection_service is None:
             self._active_object_ids = ()
-            self._property_groups = ()
-            return ()
+            self._property_groups = self._empty_groups()
+            return self._property_groups
 
         object_id = self._selection_service.selected_object_id
         if object_id is None:
             self._active_object_ids = ()
-            self._property_groups = ()
-            return ()
+            self._property_groups = self._empty_groups()
+            return self._property_groups
 
         return self.resolve_properties_for((object_id,))
+
+    def _empty_groups(self) -> tuple[PropertyGroup, ...]:
+        """Build property groups shown when no object is selected.
+
+        The groups carry default values and are marked read-only, so the
+        editor's content is visible but inactive until an object is selected.
+        """
+        information = PropertyGroup(
+            id="information",
+            label="Information",
+            definitions=(
+                PropertyDefinition(
+                    id="object_id", label="Object ID", data_type="String", editable=False
+                ),
+                PropertyDefinition(
+                    id="display_name", label="Name", data_type="String", editable=False
+                ),
+                PropertyDefinition(
+                    id="classification", label="Classification", data_type="String", editable=False
+                ),
+                PropertyDefinition(
+                    id="data_type", label="Data Type", data_type="String", editable=False
+                ),
+            ),
+            values=(
+                PropertyValue("object_id", "", "object", "read_only"),
+                PropertyValue("display_name", "", "object", "read_only"),
+                PropertyValue("classification", "", "object", "read_only"),
+                PropertyValue("data_type", "", "object", "read_only"),
+            ),
+        )
+        visibility = PropertyGroup(
+            id="visibility",
+            label="Visibility",
+            definitions=(
+                PropertyDefinition(
+                    id="visible", label="Visible", data_type="Boolean", default=True, editable=False
+                ),
+                PropertyDefinition(
+                    id="opacity",
+                    label="Opacity",
+                    data_type="Float",
+                    default=1.0,
+                    minimum=0.0,
+                    maximum=1.0,
+                    editable=False,
+                ),
+                PropertyDefinition(
+                    id="manipulation_locked",
+                    label="Transform Lock",
+                    data_type="Boolean",
+                    default=False,
+                    editable=False,
+                ),
+            ),
+            values=(
+                PropertyValue("visible", True, "object", "read_only"),
+                PropertyValue("opacity", 1.0, "object", "read_only"),
+                PropertyValue("manipulation_locked", False, "object", "read_only"),
+            ),
+        )
+        appearance = PropertyGroup(
+            id="appearance",
+            label="Appearance",
+            definitions=(
+                PropertyDefinition(id="color", label="Color", data_type="Color", editable=False),
+                PropertyDefinition(id="tags", label="Tags", data_type="StringList", editable=False),
+            ),
+            values=(
+                PropertyValue("color", None, "object", "read_only"),
+                PropertyValue("tags", (), "object", "read_only"),
+            ),
+        )
+        material = PropertyGroup(
+            id="material",
+            label="Material",
+            definitions=(),
+            values=(),
+            available=False,
+            reason="No object selected.",
+        )
+        return (information, visibility, appearance, material)
 
     def resolve_properties_for(self, object_ids: Sequence[str]) -> tuple[PropertyGroup, ...]:
         """Resolve available property groups for an explicit list of object IDs."""
