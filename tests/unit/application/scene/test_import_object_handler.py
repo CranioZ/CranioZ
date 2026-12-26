@@ -99,3 +99,22 @@ def test_store_failure_does_not_touch_scene() -> None:
 
 def test_command_is_not_reversible() -> None:
     assert _command().is_reversible is False
+
+
+def test_success_preserves_tags() -> None:
+    store = DomainObjectStore()
+    scene = Scene()
+    cmd = _command(tags=("arch", "scan"))
+    handler = ImportObjectHandler(scene, store)
+    handler.handle(cmd)
+    record = store.get_record("scans.arches.abc")
+    assert record.tags == ("arch", "scan")
+
+
+def test_success_defaults_tags_to_empty() -> None:
+    store = DomainObjectStore()
+    scene = Scene()
+    handler = ImportObjectHandler(scene, store)
+    handler.handle(_command())
+    record = store.get_record("scans.arches.abc")
+    assert record.tags == ()

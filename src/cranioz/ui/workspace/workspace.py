@@ -91,7 +91,10 @@ from cranioz.application.selection.service import WorkspaceSelectionService
 from cranioz.editors.core.editor.base_editor import Editor
 from cranioz.editors.core.editor.editor_catalog import EditorCatalog
 from cranioz.editors.core.editor.editor_context import EditorContext
-from cranioz.editors.core.editor.editor_metadata import MATERIAL_EDITOR_ID
+from cranioz.editors.core.editor.editor_metadata import (
+    MATERIAL_EDITOR_ID,
+    OBJECT_PROPERTIES_EDITOR_ID,
+)
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
 from cranioz.infrastructure.i18n import tr
 from cranioz.ui.dialogs.workspace import AddEditorDialog
@@ -495,25 +498,41 @@ class Workspace(QWidget):
             widget.set_expand_handler(make_expand_handler(area, widget))
             widget.set_split_handler(make_split_handler(area, widget))
 
-            # Connect the Editors' ``import_completed`` signal (when
-            # present) to the Scene-wide refresh so that imports started
-            # from an Editor are reflected in every Scene-driven Editor
-            # (Object List, 3D Viewport, Tomography 3D).
+            # Connect the Editors' signals (when present) to the
+            # Workspace-level handlers and Scene-wide refresh.
             for editor in area.editors():
-                self._connect_editor_import_completed(editor)
-                try:
-                    edit_material_requested = getattr(editor, "edit_material_requested", None)
-                except SystemError:
-                    edit_material_requested = None
-                if edit_material_requested is not None and hasattr(
-                    edit_material_requested, "connect"
-                ):
-                    area_manager = result.area_manager
+                self._connect_editor_signals(editor)
 
-                    def _on_edit_material(material_id: str, am=area_manager) -> None:
-                        self._on_edit_material_requested(material_id, am)
+    def _connect_editor_signals(self, editor: Editor) -> None:
+        self._connect_editor_import_completed(editor)
+        self._connect_editor_signal(
+            editor,
+            "edit_material_requested",
+            self._on_edit_material_requested,
+        )
+        self._connect_editor_signal(
+            editor,
+            "material_editor_requested",
+            self._on_material_editor_requested,
+        )
+        self._connect_editor_signal(
+            editor,
+            "object_properties_editor_requested",
+            self._on_object_properties_editor_requested,
+        )
 
-                    edit_material_requested.connect(_on_edit_material)
+    @staticmethod
+    def _connect_editor_signal(
+        editor: Editor,
+        name: str,
+        handler: Callable[[str], None],
+    ) -> None:
+        try:
+            signal = getattr(editor, name, None)
+        except SystemError:
+            signal = None
+        if signal is not None and hasattr(signal, "connect"):
+            signal.connect(handler)
 
     def _connect_editor_import_completed(self, editor: Editor) -> None:
         """Connect an Editor's ``import_completed`` signal to the Scene refresh.
@@ -541,9 +560,7 @@ class Workspace(QWidget):
         if scene_changed is not None and hasattr(scene_changed, "connect"):
             scene_changed.connect(self.refresh_scene_editors)
 
-    def _on_edit_material_requested(
-        self, material_id: str, area_manager: AreaManager
-    ) -> None:
+    def _on_edit_material_requested(self, material_id: str) -> None:
         """Open/focus the Material Editor and select the given material.
 
         Handles the ``edit_material_requested`` signal emitted by the
@@ -551,22 +568,160 @@ class Workspace(QWidget):
         """
         if not material_id:
             return
-        area = area_manager.get("area.right")
-        if area is None:
-            return
-        material_editor = area.get_editor(MATERIAL_EDITOR_ID)
+        material_editor = self._focus_hosted_editor(MATERIAL_EDITOR_ID)
         if material_editor is None:
             return
-        area.set_active_editor(MATERIAL_EDITOR_ID)
+        self._select_material_definition(material_editor, material_id)
+
+    def _on_material_editor_requested(self, object_id: str) -> None:
+        """Open/focus the Material Editor for an object from the Object List."""
+        if not object_id:
+            return
+        material_editor = self._focus_hosted_editor(MATERIAL_EDITOR_ID)
+        if material_editor is None:
+            return
+        material_id = self._assigned_material_id(object_id)
+        if material_id is not None:
+            self._select_material_definition(material_editor, material_id)
+
+    def _on_object_properties_editor_requested(self, object_id: str) -> None:
+        """Open/focus the Object Properties Editor for an object."""
+        if not object_id:
+            return
+        editor = self._focus_hosted_editor(OBJECT_PROPERTIES_EDITOR_ID)
+        if editor is None:
+            return
+        self._selection_service.set_selected_object_id(object_id)
+        refresh = getattr(editor, "refresh_scene", None)
+        if callable(refresh):
+            try:
+                refresh()
+            except Exception:
+                _logger.exception("Failed to refresh Object Properties editor")
+
+    def _assigned_material_id(self, object_id: str) -> str | None:
+        service = self._material_service
+        if service is None:
+            return None
+        try:
+            assignment = service.get_assignment(object_id)
+        except Exception:
+            _logger.exception("Failed to resolve material assignment for %s", object_id)
+            return None
+        material_id = assignment.material_id if assignment is not None else None
+        if isinstance(material_id, str) and material_id:
+            return material_id
+        return None
+
+    @staticmethod
+    def _select_material_definition(material_editor: Editor, material_id: str) -> None:
         select_material = getattr(material_editor, "select_material", None)
         if select_material is None:
             return
         try:
             select_material(material_id)
         except Exception:
+            _logger.exception("Failed to select material %s in Material Editor", material_id)
+
+    def _focus_hosted_editor(self, editor_id: str) -> Editor | None:
+        """Ensure an Editor is hosted, show its Area, and activate it."""
+        result = self._ensure_editor_hosted(editor_id)
+        if result is None:
+            return None
+        editor, area = result
+        self.set_area_visible(area.placement, True)
+        try:
+            area.set_active_editor(editor.editor_id)
+        except Exception:
             _logger.exception(
-                "Failed to select material %s in Material Editor", material_id
+                "Failed to activate editor %r in area %r",
+                editor.editor_id,
+                area.area_id,
             )
+            return None
+        widget = self._layout_renderer.cached_area_widget(area.area_id)
+        if widget is not None:
+            self._sync_area_editor_layout(area, widget)
+        else:
+            try:
+                editor.activate()
+            except Exception:
+                _logger.exception("Editor.activate() failed for %r", editor.editor_id)
+        return editor
+
+    def _ensure_editor_hosted(self, editor_id: str) -> tuple[Editor, Area] | None:
+        build_result = self._build_result
+        if build_result is None:
+            return None
+        for area in build_result.areas:
+            editor = area.get_editor(editor_id)
+            if editor is not None:
+                return editor, area
+        target_area = self._choose_area_for_editor(editor_id)
+        controller = build_result.area_editor_controller
+        if target_area is None or controller is None:
+            _logger.warning("Cannot load editor %r: no compatible Area or controller", editor_id)
+            return None
+        editor_instance = self._load_editor_into_area(editor_id, target_area, controller)
+        if editor_instance is None:
+            return None
+        return editor_instance, target_area
+
+    def _load_editor_into_area(
+        self,
+        editor_id: str,
+        target_area: Area,
+        controller: AreaEditorController,
+    ) -> Editor | None:
+        try:
+            descriptor = self._editor_catalog.descriptor(editor_id)
+        except KeyError:
+            _logger.warning("Editor %r is not registered", editor_id)
+            return None
+        editor_instance: Editor | None = None
+        try:
+            editor_instance = controller.attach_by_id(
+                editor_id,
+                target_area.area_id,
+                title=descriptor.title,
+            )
+            editor_instance.initialize(self._editor_context_for(editor_instance.editor_id))
+            self._connect_editor_signals(editor_instance)
+        except Exception:
+            _logger.exception(
+                "Failed to load Editor %r into Area %r",
+                editor_id,
+                target_area.area_id,
+            )
+            if editor_instance is not None:
+                removed = controller.detach(editor_instance.editor_id, target_area.area_id)
+                if removed is not None:
+                    removed.dispose()
+            return None
+        return editor_instance
+
+    def _choose_area_for_editor(self, editor_id: str) -> Area | None:
+        build_result = self._build_result
+        if build_result is None:
+            return None
+        preferred = {
+            Placement.RIGHT: 0,
+            Placement.BOTTOM: 1,
+            Placement.LEFT: 2,
+            Placement.CENTRAL: 3,
+        }
+        candidates: list[Area] = []
+        for area in build_result.areas:
+            try:
+                if not self._editor_catalog.is_compatible(editor_id, area):
+                    continue
+            except KeyError:
+                return None
+            candidates.append(area)
+        if not candidates:
+            return None
+        candidates.sort(key=lambda area: preferred.get(area.placement, 99))
+        return candidates[0]
 
     def _request_editor_for_area(
         self,
@@ -627,7 +782,7 @@ class Workspace(QWidget):
                     title=selected.title,
                 )
                 editor.initialize(self._editor_context_for(editor.editor_id))
-                self._connect_editor_import_completed(editor)
+                self._connect_editor_signals(editor)
             except Exception:
                 _logger.exception(
                     "Failed to add Editor %r to Area %r",

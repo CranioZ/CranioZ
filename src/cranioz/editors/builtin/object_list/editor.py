@@ -26,6 +26,8 @@ class _ObjectListEditorSignals(QObject):
 
     import_completed = Signal()
     scene_changed = Signal()
+    material_editor_requested = Signal(str)
+    object_properties_editor_requested = Signal(str)
 
 
 class ObjectListEditor(Editor):
@@ -40,6 +42,10 @@ class ObjectListEditor(Editor):
         self._object_list_signals = _ObjectListEditorSignals()
         self.import_completed = self._object_list_signals.import_completed
         self.scene_changed = self._object_list_signals.scene_changed
+        self.material_editor_requested = self._object_list_signals.material_editor_requested
+        self.object_properties_editor_requested = (
+            self._object_list_signals.object_properties_editor_requested
+        )
         self._context: EditorContext | None = None
         self._content: ObjectListWidget | None = None
         self._progress_surface: TaskProgressSurface | None = None
@@ -68,6 +74,10 @@ class ObjectListEditor(Editor):
             )
             self._content.import_requested.connect(self._on_import_requested)
             self._content.object_mutated.connect(self.scene_changed.emit)
+            self._content.material_editor_requested.connect(self.material_editor_requested.emit)
+            self._content.object_properties_editor_requested.connect(
+                self.object_properties_editor_requested.emit
+            )
             self._install_empty_area_double_click_filter(self._content)
         return self._content
 

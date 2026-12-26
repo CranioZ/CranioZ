@@ -86,6 +86,11 @@ def test_mesh_handler_returns_mesh_and_metadata(stl_file: Path) -> None:
     assert prepared.warnings == ()
 
 
+def test_mesh_handler_default_tags_are_empty(stl_file: Path) -> None:
+    prepared = _run(MeshImportHandler(), _request(stl_file))
+    assert prepared.tags == ()
+
+
 def test_mesh_handler_rejects_missing_source(tmp_path: Path) -> None:
     handler = MeshImportHandler()
     with pytest.raises(ImportSourceError):

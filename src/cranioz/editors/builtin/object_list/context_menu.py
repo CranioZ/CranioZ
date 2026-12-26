@@ -7,6 +7,9 @@ from dataclasses import dataclass
 from cranioz.ui.menus.definition import MenuDef, MenuItemDef, MenuItemKind
 
 OBJECT_CONTEXT_MENU_ID = "object_list.context"
+OBJECT_TAGS_SUBMENU_ID = "object_list.object.tags"
+OBJECT_TAG_CREATE_ACTION_ID = "object_list.object.tags.create"
+OBJECT_TAG_TOGGLE_ACTION_PREFIX = "object_list.object.tags.toggle:"
 
 
 @dataclass(frozen=True)
@@ -34,6 +37,14 @@ class ObjectContextAction:
 
 
 CONTEXT_ACTIONS: tuple[ObjectContextAction, ...] = (
+    ObjectContextAction(
+        action_id="object_list.object.import",
+        label_key="object_list.menu.import",
+        label_source="Import objects",
+        icon_id="object_list_import",
+        shortcut="Ctrl+I",
+        requires_selection=False,
+    ),
     ObjectContextAction(
         action_id="object_list.object.copy",
         label_key="object_list.menu.copy",
@@ -118,6 +129,30 @@ CONTEXT_ACTIONS: tuple[ObjectContextAction, ...] = (
         shortcut="",
         allows_multiple=False,
     ),
+    ObjectContextAction(
+        action_id="object_list.object.material",
+        label_key="object_list.menu.material",
+        label_source="Material",
+        icon_id="object_list_material",
+        shortcut="",
+        allows_multiple=False,
+    ),
+    ObjectContextAction(
+        action_id="object_list.object.properties",
+        label_key="object_list.menu.properties",
+        label_source="Properties",
+        icon_id="object_list_properties",
+        shortcut="",
+        allows_multiple=False,
+    ),
+    ObjectContextAction(
+        action_id=OBJECT_TAG_CREATE_ACTION_ID,
+        label_key="object_list.menu.tags_create",
+        label_source="Create new tag",
+        icon_id="object_list_tags",
+        shortcut="",
+        allows_multiple=False,
+    ),
 )
 
 CONTEXT_ACTIONS_BY_ID = {action.action_id: action for action in CONTEXT_ACTIONS}
@@ -147,20 +182,35 @@ OBJECT_CONTEXT_MENU = MenuDef(
     id=OBJECT_CONTEXT_MENU_ID,
     items=(
         _item(CONTEXT_ACTIONS[0], 10),
-        _item(CONTEXT_ACTIONS[1], 20),
-        _item(CONTEXT_ACTIONS[2], 30),
-        _item(CONTEXT_ACTIONS[3], 40),
-        _item(CONTEXT_ACTIONS[4], 50),
-        _separator("object_list.context.separator.group", 60),
+        _separator("object_list.context.separator.import", 20),
+        _item(CONTEXT_ACTIONS[1], 30),
+        _item(CONTEXT_ACTIONS[2], 40),
+        _item(CONTEXT_ACTIONS[3], 50),
+        _item(CONTEXT_ACTIONS[4], 60),
         _item(CONTEXT_ACTIONS[5], 70),
-        _separator("object_list.context.separator.export", 80),
+        _separator("object_list.context.separator.group", 80),
         _item(CONTEXT_ACTIONS[6], 90),
-        _item(CONTEXT_ACTIONS[7], 100),
-        _separator("object_list.context.separator.state", 110),
+        _separator("object_list.context.separator.export", 100),
+        _item(CONTEXT_ACTIONS[7], 110),
         _item(CONTEXT_ACTIONS[8], 120),
-        _item(CONTEXT_ACTIONS[9], 130),
-        _separator("object_list.context.separator.boolean", 140),
+        _separator("object_list.context.separator.state", 130),
+        _item(CONTEXT_ACTIONS[9], 140),
         _item(CONTEXT_ACTIONS[10], 150),
+        _separator("object_list.context.separator.boolean", 160),
+        _item(CONTEXT_ACTIONS[11], 170),
+        _separator("object_list.context.separator.tags_before", 180),
+        MenuItemDef(
+            id=OBJECT_TAGS_SUBMENU_ID,
+            kind=MenuItemKind.SUBMENU,
+            label_key="object_list.menu.tags",
+            label_source="Tags",
+            icon_id="object_list_tags",
+            children=(_item(CONTEXT_ACTIONS[14], 10),),
+            order=190,
+        ),
+        _separator("object_list.context.separator.tags_after", 200),
+        _item(CONTEXT_ACTIONS[12], 210),
+        _item(CONTEXT_ACTIONS[13], 220),
     ),
 )
 
@@ -170,5 +220,8 @@ __all__ = [
     "CONTEXT_ACTIONS_BY_ID",
     "OBJECT_CONTEXT_MENU",
     "OBJECT_CONTEXT_MENU_ID",
+    "OBJECT_TAGS_SUBMENU_ID",
+    "OBJECT_TAG_CREATE_ACTION_ID",
+    "OBJECT_TAG_TOGGLE_ACTION_PREFIX",
     "ObjectContextAction",
 ]

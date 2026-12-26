@@ -79,9 +79,7 @@ class ObjectTreeRenderer:
 
         for kind_key in self._kind_order(grouped):
             group_item = QTreeWidgetItem([self._group_label(kind_key), "", "", "", "", ""])
-            group_item.setFlags(
-                group_item.flags() & ~Qt.ItemFlag.ItemIsSelectable & ~Qt.ItemFlag.ItemIsDragEnabled
-            )
+            group_item.setFlags(group_item.flags() & ~Qt.ItemFlag.ItemIsDragEnabled)
             group_font = group_item.font(0)
             group_font.setWeight(QFont.Weight.DemiBold)
             group_item.setFont(0, group_font)

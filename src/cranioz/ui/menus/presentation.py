@@ -17,7 +17,12 @@ from PySide6.QtWidgets import (
 from cranioz.infrastructure.i18n.translation_service import TranslationService
 from cranioz.ui.icons.provider import IconProvider
 from cranioz.ui.icons.state import IconState
-from cranioz.ui.menus.actions import MenuActionProvider, MenuActionState
+from cranioz.ui.menus.actions import (
+    MenuActionProvider,
+    MenuActionState,
+    MenuDynamicItemProvider,
+    MenuSubmenuStateProvider,
+)
 from cranioz.ui.menus.composer import MenuComposer
 from cranioz.ui.menus.definition import MenuItemDef, MenuItemKind
 from cranioz.ui.menus.registry import MenuRegistry
@@ -267,6 +272,8 @@ class QtMenuPresenter:
         self._translation_service = translation_service
         self._bindings: dict[QMenu, list[_ActionBinding]] = {}
         self._row_bindings: dict[QMenu, list[tuple[QAction, _MenuRow]]] = {}
+        self._submenu_bindings: dict[QMenu, list[tuple[QWidgetAction, _MenuRow, MenuItemDef]]] = {}
+        self._dynamic_bindings: dict[QMenu, list[QAction]] = {}
         self._menus: list[QMenu] = []
 
     def create_menu(
@@ -297,6 +304,13 @@ class QtMenuPresenter:
                 binding.action.setEnabled(state.enabled)
                 binding.action.setVisible(state.visible)
                 binding.row.set_state(state)
+            provider = self._action_provider
+            if isinstance(provider, MenuSubmenuStateProvider):
+                for action, row, item in self._submenu_bindings.get(target_menu, ()):
+                    state = provider.submenu_state(item.id)
+                    action.setEnabled(state.enabled)
+                    action.setVisible(state.visible)
+                    row.set_state(state)
 
     def _build_menu(
         self,
@@ -310,6 +324,7 @@ class QtMenuPresenter:
         menu.setObjectName(f"menu.{menu_id}")
         self._bindings[menu] = []
         self._row_bindings[menu] = []
+        self._submenu_bindings[menu] = []
         self._menus.append(menu)
 
         menu.aboutToShow.connect(lambda target=menu: self.refresh(target))
@@ -407,6 +422,13 @@ class QtMenuPresenter:
         )
         menu.addAction(action)
         self._row_bindings[menu].append((action, row))
+        self._submenu_bindings[menu].append((action, row, item))
+        provider = self._action_provider
+        if isinstance(provider, MenuSubmenuStateProvider):
+            state = provider.submenu_state(item.id)
+            action.setEnabled(state.enabled)
+            action.setVisible(state.visible)
+            row.set_state(state)
 
     def _build_inline_menu(
         self,
@@ -419,10 +441,17 @@ class QtMenuPresenter:
         menu.setObjectName(f"menu.inline.{item.id}")
         self._bindings[menu] = []
         self._row_bindings[menu] = []
+        self._submenu_bindings[menu] = []
+        self._dynamic_bindings[menu] = []
         self._menus.append(menu)
-        menu.aboutToShow.connect(lambda target=menu: self.refresh(target))
+        menu.aboutToShow.connect(
+            lambda target=menu, source=item: self._on_inline_about_to_show(target, source)
+        )
         menu.hovered.connect(lambda action, target=menu: self._on_hovered(target, action))
-        show_indicator = self._uses_indicator(item.children)
+        show_indicator = self._uses_indicator(item.children) or isinstance(
+            self._action_provider,
+            MenuDynamicItemProvider,
+        )
 
         for child in item.children:
             if child.kind is MenuItemKind.SEPARATOR:
@@ -439,6 +468,48 @@ class QtMenuPresenter:
             else:
                 self._add_action(menu, child, show_indicator=show_indicator)
         return menu
+
+    def _on_inline_about_to_show(self, menu: QMenu, item: MenuItemDef) -> None:
+        self._rebuild_dynamic_items(menu, item)
+        self.refresh(menu)
+
+    def _rebuild_dynamic_items(self, menu: QMenu, item: MenuItemDef) -> None:
+        provider = self._action_provider
+        if not isinstance(provider, MenuDynamicItemProvider):
+            return
+        self._clear_dynamic_items(menu)
+        show_indicator = True
+        for child in provider.dynamic_items(item.id):
+            start = len(menu.actions())
+            if child.kind is MenuItemKind.SEPARATOR:
+                menu.addSeparator()
+            elif child.kind is MenuItemKind.SECTION:
+                self._add_section(menu, child, show_indicator=show_indicator)
+            elif child.kind is MenuItemKind.SUBMENU:
+                self._add_submenu(menu, child, (), show_indicator=show_indicator)
+            else:
+                self._add_action(menu, child, show_indicator=show_indicator)
+            self._dynamic_bindings[menu].extend(menu.actions()[start:])
+
+    def _clear_dynamic_items(self, menu: QMenu) -> None:
+        actions = self._dynamic_bindings.pop(menu, [])
+        if not actions:
+            self._dynamic_bindings[menu] = []
+            return
+        for action in actions:
+            menu.removeAction(action)
+            self._bindings[menu] = [
+                binding for binding in self._bindings[menu] if binding.action is not action
+            ]
+            self._row_bindings[menu] = [
+                entry for entry in self._row_bindings[menu] if entry[0] is not action
+            ]
+            self._submenu_bindings[menu] = [
+                entry for entry in self._submenu_bindings[menu] if entry[0] is not action
+            ]
+            action.setParent(None)
+            action.deleteLater()
+        self._dynamic_bindings[menu] = []
 
     def _make_row(
         self,

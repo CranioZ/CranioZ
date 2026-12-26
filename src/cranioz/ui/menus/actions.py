@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
+from cranioz.ui.menus.definition import MenuItemDef
+
 
 class MenuActionError(Exception):
     """Base error for action resolution and invocation through menus."""
@@ -46,4 +48,31 @@ class MenuActionProvider(Protocol):
 
     def invoke(self, action_id: str) -> None:
         """Ask the action system to invoke ``action_id``."""
+        ...
+
+
+@runtime_checkable
+class MenuDynamicItemProvider(Protocol):
+    """Optional adapter supplying items resolved when a submenu opens.
+
+    Dynamic items are appended after the submenu's declared children and
+    rebuilt every time the submenu is shown. They must use the same
+    declarative contract as static items.
+    """
+
+    def dynamic_items(self, submenu_item_id: str) -> tuple[MenuItemDef, ...]:
+        """Return the dynamic children for ``submenu_item_id``."""
+        ...
+
+
+@runtime_checkable
+class MenuSubmenuStateProvider(Protocol):
+    """Optional adapter resolving state for submenu rows.
+
+    Submenus have no ``action_id`` in the declarative model, so providers
+    that need contextual availability for a submenu expose it explicitly.
+    """
+
+    def submenu_state(self, submenu_item_id: str) -> MenuActionState:
+        """Return presentation state for the submenu ``submenu_item_id``."""
         ...

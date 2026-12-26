@@ -126,6 +126,9 @@ _DEFAULT_GLYPHS: Final[dict[str, str]] = {
     "object_list_show_hide": "👁",
     "object_list_lock_unlock": "🔒",
     "object_list_boolean": "◐",
+    "object_list_tags": "🏷",
+    "object_list_material": "◑",
+    "object_list_properties": "⚙",
     # Dialog window controls.
     "dialog.close": "\u2715",
     "dialog.expand": "\u26f6",

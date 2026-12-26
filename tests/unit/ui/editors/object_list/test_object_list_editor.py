@@ -681,6 +681,7 @@ def test_object_context_menu_contains_required_actions_and_shortcuts(qtbot) -> N
     assert menu.objectName() == "menu.object_list.context"
 
     expected_action_ids = (
+        "object_list.object.import",
         "object_list.object.copy",
         "object_list.object.paste",
         "object_list.object.duplicate",
@@ -692,13 +693,18 @@ def test_object_context_menu_contains_required_actions_and_shortcuts(qtbot) -> N
         "object_list.object.toggle_visibility",
         "object_list.object.toggle_lock",
         "object_list.object.boolean",
+        None,
+        "object_list.object.material",
+        "object_list.object.properties",
     )
     menu.aboutToShow.emit()
     actions = [action for action in menu.actions() if isinstance(action, QWidgetAction)]
     assert tuple(action.data() for action in actions) == expected_action_ids
-    assert sum(not isinstance(action, QWidgetAction) for action in menu.actions()) == 4
-    enabled_without_selection = [action.data() for action in actions if action.isEnabled()]
-    assert enabled_without_selection == ["object_list.object.paste"]
+    assert sum(not isinstance(action, QWidgetAction) for action in menu.actions()) == 7
+    enabled_without_selection = [
+        action.data() for action in actions if action.isEnabled() and action.data() is not None
+    ]
+    assert enabled_without_selection == ["object_list.object.import", "object_list.object.paste"]
 
     item = tree.topLevelItem(0).child(0)
     tree.setCurrentItem(item)
@@ -878,7 +884,8 @@ def test_context_menu_request_without_selection_opens_menu_on_section_header(
 
     tree.customContextMenuRequested.emit(point)
 
-    assert widget.selected_object_id() is None
+    # Clicar no cabeçalho de categoria seleciona todos os filhos (Opção 2)
+    assert widget.selected_object_id() == "object.guide"
     assert len(opened) == 1
 
 

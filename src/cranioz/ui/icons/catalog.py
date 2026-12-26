@@ -73,6 +73,9 @@ SVG_ICON_ASSETS: Final[dict[str, str]] = {
     "object_list_show_hide": "editors/left/objects/menu/show_hide.svg",
     "object_list_lock_unlock": "editors/left/objects/menu/lock_unlock.svg",
     "object_list_boolean": "editors/left/objects/menu/boolean.svg",
+    "object_list_tags": "editors/left/objects/menu/tags.svg",
+    "object_list_material": "editors/right/material/material.svg",
+    "object_list_properties": "editors/left/objects/menu/properties.svg",
     # Dialog window controls.
     "dialog.close": "dialog/close.svg",
     "dialog.expand": "dialog/expand.svg",

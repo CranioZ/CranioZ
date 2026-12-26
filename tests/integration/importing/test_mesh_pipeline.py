@@ -124,4 +124,95 @@ def test_mesh_import_commits_to_store_and_scene(stl_file: Path) -> None:
     record = store.get_record(str(imported.object_id))
     assert record.display_name == "arch.stl"
     assert record.classification == imported.classification
+    assert record.import_metadata is not None
+    assert record.import_metadata.source_reference == str(stl_file)
     assert scene.contains(str(imported.object_id))
+
+
+class _TagProducingHandler:
+    """A handler that returns a PreparedImportObject with tags."""
+
+    def process(
+        self,
+        request: ImportRequest,
+        progress: Callable[[float], None],
+        cancel_token: Any,
+    ) -> tuple[Any, ...]:
+        from cranioz.application.importing.handler import PreparedImportObject
+        from cranioz.application.importing.contracts import (
+            GeometricType,
+            ImportMetadata,
+        )
+        from datetime import UTC, datetime
+
+        path = request.source.paths[0]
+        metadata = ImportMetadata(
+            source_name=Path(path).name,
+            source_format="stl",
+            source_reference=str(path),
+            imported_at=datetime.now(UTC),
+        )
+        prepared = PreparedImportObject(
+            payload=object(),
+            geometric_type=GeometricType.MESH,
+            metadata=metadata,
+            tags=("handler-tag", "arch"),
+        )
+        return (prepared,)
+
+
+def test_mesh_import_with_merged_tags(stl_file: Path) -> None:
+    """End-to-end: definition default_tags + handler tags are merged on StoredObject."""
+    scene = Scene(scene_id="scene-1")
+    store = DomainObjectStore()
+    commit = _CallableDispatcher(ImportObjectHandler(scene=scene, store=store).handle)
+
+    category = ImportCategoryDefinition(
+        id="scans",
+        label="Scans",
+        subcategories=(
+            ImportSubcategoryDefinition(
+                id="arches",
+                label="Arches",
+                enabled=True,
+                handler=HandlerId("scans.mesh"),
+                geometric_type=GeometricType.MESH,
+                accepted_formats=("stl",),
+                source_structure=SourceStructure.FILE,
+                default_tags=("definition-tag", "arch"),
+            ),
+        ),
+    )
+    registry = ImportRegistry(
+        categories=(category,),
+        handlers={HandlerId("scans.mesh"): _TagProducingHandler()},
+    )
+
+    service = ImportApplicationService(
+        registry=registry,
+        task_manager=NoOpTaskManager(),
+        dispatch_command=commit,
+        scene_id="scene-1",
+    )
+
+    request = ImportRequest(
+        context=ImportContext(project_id="p1", category="scans", subcategory="arches"),
+        source=ImportSource(
+            origin=ImportOrigin.FROM_FILE,
+            structure=SourceStructure.FILE,
+            paths=(stl_file,),
+        ),
+        options=ImportOptions(),
+    )
+
+    results: list = []
+    service.submit(request, on_result=results.append)
+
+    assert len(results) == 1
+    imported = results[0].imported_objects[0]
+    record = store.get_record(str(imported.object_id))
+    # Definition tags first, then handler tags, deduplicated preserving order.
+    assert record.tags == ("definition-tag", "arch", "handler-tag")
+    assert record.import_metadata is not None
+    assert record.import_metadata.source_reference == str(stl_file)
+    assert record.classification == ObjectClassification(category="scans", subcategory="arches")
