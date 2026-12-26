@@ -14,6 +14,7 @@ accepted_formats = ["stl"]
 source_structure = "files"
 source_types = ["file_collection"]
 origins = ["from_project", "from_file"]
+default_tags = ["Mesh"]
 
 [[subcategory]]
 id = "objects_3d_online"
@@ -25,3 +26,4 @@ accepted_formats = ["stl", "obj", "ply"]
 source_structure = "files"
 source_types = ["file_collection"]
 origins = ["online"]
+default_tags = ["Mesh"]

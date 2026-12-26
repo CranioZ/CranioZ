@@ -69,9 +69,18 @@ def scene_from_dict(data: dict[str, Any]) -> Scene:
     if not isinstance(scene_id, str) or not scene_id:
         raise SceneSerializationError("scene_id must be a non-empty string")
     scene = Scene(scene_id=scene_id)
-    for m in data.get("members", []):
+
+    members = data.get("members", [])
+
+    # Phase 1: add all objects so every member exists before we build hierarchy.
+    # This avoids ordering dependence between child and parent entries.
+    for m in members:
         object_id = m["object_id"]
         scene.add_object(object_id)
+
+    # Phase 2: set parents and transforms now that all objects are present.
+    for m in members:
+        object_id = m["object_id"]
         parent_id = m.get("parent_id")
         if parent_id is not None:
             scene.set_parent(object_id, parent_id)
@@ -92,6 +101,7 @@ def scene_from_dict(data: dict[str, Any]) -> Scene:
                 ),
             ),
         )
+
     for r in data.get("relationships", []):
         scene.add_relationship(
             SpatialRelationship(

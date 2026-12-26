@@ -63,6 +63,31 @@ def _validate_subcategory(sub: ImportSubcategoryDefinition) -> None:
                 raise ImportDefinitionError(
                     f"unknown origin {origin.value!r} in subcategory {sub.id!r}"
                 )
+    _validate_default_tags(sub)
+
+
+def _validate_default_tags(sub: ImportSubcategoryDefinition) -> None:
+    """Validate ``default_tags`` per the import tag validation policy (§3.2).
+
+    Rejects non-list values and non-string items (handled by the model
+    and loader), rejects empty/whitespace-only items, and confirms
+    deduplication preserved order. Absence of ``default_tags`` yields ``()``.
+    """
+    for tag in sub.default_tags:
+        if not isinstance(tag, str):
+            raise ImportDefinitionError(
+                f"default_tags items must be strings in subcategory {sub.id!r}"
+            )
+        if not tag.strip():
+            raise ImportDefinitionError(
+                f"default_tags must not contain empty or whitespace-only items "
+                f"in subcategory {sub.id!r}"
+            )
+    deduplicated = tuple(dict.fromkeys(sub.default_tags))
+    if deduplicated != sub.default_tags:
+        raise ImportDefinitionError(
+            f"default_tags must be deduplicated preserving order in subcategory {sub.id!r}"
+        )
 
 
 def _validate_id(value: str, kind: str) -> None:

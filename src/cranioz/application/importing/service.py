@@ -127,6 +127,7 @@ class _ImportTask:
         for prepared in prepared_objects:
             object_id = ObjectId(str(uuid.uuid4()))
             display_name = _display_name_from(self._request, prepared.metadata)
+            tags = _merge_tags(definition.default_tags, prepared.tags)
 
             self._dispatch.dispatch(
                 ImportObjectCommand.new(
@@ -136,6 +137,7 @@ class _ImportTask:
                     payload=prepared.payload,
                     classification=classification,
                     import_metadata=prepared.metadata,
+                    tags=tags,
                     is_reversible=False,
                 )
             )
@@ -265,6 +267,18 @@ def _display_name_from(request: ImportRequest, metadata: ImportMetadata) -> str:
     if metadata.source_name:
         return metadata.source_name
     return f"{request.context.category}.{request.context.subcategory}"
+
+
+def _merge_tags(
+    definition_tags: tuple[str, ...],
+    handler_tags: tuple[str, ...],
+) -> tuple[str, ...]:
+    """Merge definition ``default_tags`` with handler-produced tags.
+
+    Definition tags come first, followed by handler tags, deduplicating
+    while preserving order. Tags are independent of ``ObjectClassification``.
+    """
+    return tuple(dict.fromkeys((*definition_tags, *handler_tags)))
 
 
 def _normalize_format(value: str) -> str:

@@ -14,6 +14,7 @@ accepted_formats = ["dcm"]
 source_structure = "directory"
 source_types = ["directory"]
 origins = ["from_project", "from_file"]
+default_tags = ["Volume"]
 
 [[subcategory]]
 id = "vti"
@@ -25,6 +26,7 @@ accepted_formats = ["vti"]
 source_structure = "file"
 source_types = ["file"]
 origins = ["from_project", "from_file"]
+default_tags = ["Volume"]
 
 [[subcategory]]
 id = "volume_other"
@@ -36,3 +38,4 @@ accepted_formats = ["vtk", "nrrd", "nii", "nii.gz"]
 source_structure = "file"
 source_types = ["file"]
 origins = ["from_project", "from_file"]
+default_tags = ["Volume"]
