@@ -254,10 +254,10 @@ QPushButton[class="dialog-window-control"] {{
     color: {c.text_primary};
     border: {b.width_default}px solid transparent;
     border-radius: {b.radius_control}px;
-    min-width: 26px;
-    max-width: 26px;
-    min-height: 26px;
-    max-height: 26px;
+    min-width: 24px;
+    max-width: 24px;
+    min-height: 24px;
+    max-height: 24px;
     padding: 0;
 }}
 
@@ -1119,6 +1119,45 @@ QComboBox QAbstractItemView {{
     border: {b.width_default}px solid {c.border_default};
     selection-background-color: {c.interactive_selected};
     selection-color: {c.text_inverse};
+}}
+
+/* ----- Object List tag buttons ----------------------------------- */
+/* Tag button structure (border, radius, padding, states). Only surface
+   colors come from tokens; per-tag background hues are applied
+   dynamically by the Object List widget as inline background-color,
+   not as full QSS rules. */
+QToolButton[class="object_list_tag"] {{
+    background-color: {c.tag_button_background};
+    color: {c.tag_button_text};
+    border: {b.width_default}px solid {c.tag_button_border};
+    border-radius: {b.radius_control}px;
+    min-height: {d.control_height}px;
+    padding: 0 {s.sm}px;
+    text-align: center;
+    font-size: {t.size_caption}pt;
+    font-weight: {t.weight_medium};
+}}
+
+QToolButton[class="object_list_tag"]:hover {{
+    background-color: {c.background_elevated};
+    border-color: {c.border_focus};
+}}
+
+QToolButton[class="object_list_tag"]:checked {{
+    background-color: {c.interactive_default};
+    color: {c.text_inverse};
+    border-color: {c.interactive_default};
+    font-weight: {t.weight_semibold};
+}}
+
+QToolButton[class="object_list_tag"]:focus {{
+    border-color: {c.border_focus};
+}}
+
+QToolButton[class="object_list_tag"]:disabled {{
+    background-color: {c.background_elevated};
+    color: {c.text_disabled};
+    border-color: {c.border_subtle};
 }}
 
 /* ----- Import dialog regions ------------------------------------- */

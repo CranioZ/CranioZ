@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from PySide6.QtCore import QEvent, QModelIndex, QObject, QSize, Qt, Signal
-from PySide6.QtGui import QKeyEvent
+from PySide6.QtGui import QIcon, QKeyEvent
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
@@ -23,10 +23,13 @@ from PySide6.QtWidgets import (
 
 from cranioz.domain.material.definition import MaterialDefinition
 from cranioz.infrastructure.i18n.translation_service import TranslationService
+from cranioz.ui.icons.catalog import svg_icon_path
 from cranioz.ui.icons.provider import IconProvider
 from cranioz.ui.icons.state import IconState
+from cranioz.ui.icons.svg import default_svg_icons_root
 
 _MATERIAL_ID_ROLE = int(Qt.ItemDataRole.UserRole)
+_ACTION_ICON_SIZE = QSize(16, 16)
 
 
 @dataclass(frozen=True)
@@ -180,6 +183,8 @@ class MaterialLibraryBrowser(QWidget):
             self,
         )
         self._duplicate_button.setObjectName("material_editor.browser.duplicate")
+        self._duplicate_button.setIcon(self._icon("material.duplicate"))
+        self._duplicate_button.setIconSize(_ACTION_ICON_SIZE)
         self._duplicate_button.clicked.connect(self._emit_duplicate)
         actions.addWidget(self._duplicate_button)
 
@@ -189,6 +194,8 @@ class MaterialLibraryBrowser(QWidget):
         )
         self._delete_button.setObjectName("material_editor.browser.delete")
         self._delete_button.setProperty("class", "secondary")
+        self._delete_button.setIcon(self._icon("material.delete"))
+        self._delete_button.setIconSize(_ACTION_ICON_SIZE)
         self._delete_button.clicked.connect(self._emit_delete)
         actions.addWidget(self._delete_button)
         root.addLayout(actions)
@@ -530,6 +537,17 @@ class MaterialLibraryBrowser(QWidget):
         material_id = self.selected_material_id()
         if self._available and material_id is not None:
             self.delete_requested.emit(material_id)
+
+    def _icon(self, name: str) -> QIcon:
+        if self._icon_provider is not None:
+            icon = self._icon_provider.icon(
+                name,
+                size=_ACTION_ICON_SIZE.width(),
+                state=IconState.DEFAULT,
+            )
+            if not icon.isNull():
+                return icon
+        return QIcon(str(svg_icon_path(name, default_svg_icons_root())))
 
     def _tr(self, key: str, source: str, **params: object) -> str:
         if self._translation_service is None:

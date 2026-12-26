@@ -48,17 +48,17 @@ class ModulesSegment(QWidget):
 
         self._layout = QHBoxLayout(self)
         self._layout.setContentsMargins(0, 0, 0, 0)
-        self._layout.setSpacing(4)
+        self._layout.setSpacing(2)
 
         self._add_button = QPushButton(self)
         self._add_button.setObjectName("workspace.top_bar.modules_segment.add")
         self._add_button.setFlat(True)
         self._add_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self._add_button.setIcon(self._icon_provider.icon("new"))
-        self._add_button.setIconSize(QSize(16, 16))
+        self._add_button.setIconSize(QSize(12, 12))
         self._add_button.setToolTip(tr("workspace.top_bar.add_module", "Add module"))
         self._add_button.setAccessibleName(tr("workspace.top_bar.add_module", "Add module"))
-        self._add_button.setFixedSize(28, 28)
+        self._add_button.setFixedSize(24, 24)
         self._add_button.clicked.connect(self.add_module_requested)
         self._layout.addWidget(self._add_button)
 
@@ -214,7 +214,7 @@ class ModulesSegment(QWidget):
         close_button.setCursor(Qt.CursorShape.PointingHandCursor)
         close_button.setIcon(self._icon_provider.icon("close_module"))
         close_button.setIconSize(QSize(12, 12))
-        close_button.setFixedSize(20, 20)
+        close_button.setFixedSize(16, 16)
         close_button.setToolTip(close_text)
         close_button.setAccessibleName(f"{close_text}: {label}")
         close_button.clicked.connect(

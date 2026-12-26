@@ -134,8 +134,16 @@ _DEFAULT_GLYPHS: Final[dict[str, str]] = {
     "dialog.close": "\u2715",
     "dialog.expand": "\u26f6",
     # Material editor.
+    "material.close": "✕",
+    "material.delete": "🗑",
+    "material.duplicate": "⧉",
+    "material.export": "↗",
     "material.filter": "\u2315",
+    "material.import": "↘",
+    "material.open_in_window": "↗",
+    "material.revert": "↺",
     "material.search": "\u2315",
+    "material.select": "✓",
     # Unified Import Window actions.
     "import_object_collapse_all": "⌃",
     "import_object_expand_all": "⌄",

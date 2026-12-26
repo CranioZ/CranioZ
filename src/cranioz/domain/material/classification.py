@@ -54,5 +54,53 @@ class MaterialClassification:
     def ceramic_zirconia(cls) -> MaterialClassification:
         return cls(("Ceramic", "Zirconia"))
 
+    @classmethod
+    def biological_tooth_enamel(cls) -> MaterialClassification:
+        return cls(("Biological", "Tooth", "Enamel"))
+
+    @classmethod
+    def biological_tooth_dentin(cls) -> MaterialClassification:
+        return cls(("Biological", "Tooth", "Dentin"))
+
+    @classmethod
+    def biological_nerve(cls) -> MaterialClassification:
+        return cls(("Biological", "Nerve"))
+
+    @classmethod
+    def biological_blood_vessel(cls) -> MaterialClassification:
+        return cls(("Biological", "Blood Vessel"))
+
+    @classmethod
+    def biological_muscle(cls) -> MaterialClassification:
+        return cls(("Biological", "Muscle"))
+
+    @classmethod
+    def biological_marrow_bone(cls) -> MaterialClassification:
+        return cls(("Biological", "Bone", "Marrow"))
+
+    @classmethod
+    def biological_cortical_bone(cls) -> MaterialClassification:
+        return cls(("Biological", "Bone", "Cortical"))
+
+    @classmethod
+    def biological_skin(cls) -> MaterialClassification:
+        return cls(("Biological", "Skin"))
+
+    @classmethod
+    def biological_cartilage(cls) -> MaterialClassification:
+        return cls(("Biological", "Cartilage"))
+
+    @classmethod
+    def biological_adipose_tissue(cls) -> MaterialClassification:
+        return cls(("Biological", "Adipose Tissue"))
+
+    @classmethod
+    def gaseous_air(cls) -> MaterialClassification:
+        return cls(("Gaseous", "Air"))
+
+    @classmethod
+    def pathological_tumor(cls) -> MaterialClassification:
+        return cls(("Pathological", "Tumor"))
+
     def __str__(self) -> str:
         return " > ".join(self.path)

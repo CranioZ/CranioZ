@@ -81,8 +81,16 @@ SVG_ICON_ASSETS: Final[dict[str, str]] = {
     "dialog.close": "dialog/close.svg",
     "dialog.expand": "dialog/expand.svg",
     # Material editor.
+    "material.close": "editors/right/material/close.svg",
+    "material.delete": "editors/right/material/delete.svg",
+    "material.duplicate": "editors/right/material/duplicate.svg",
+    "material.export": "editors/right/material/export.svg",
     "material.filter": "editors/right/material/filter.svg",
+    "material.import": "editors/right/material/import.svg",
+    "material.open_in_window": "editors/right/material/open_in_window.svg",
+    "material.revert": "editors/right/material/revert.svg",
     "material.search": "editors/right/material/search.svg",
+    "material.select": "editors/right/material/select.svg",
     # Unified Import Window.
     "import_object_collapse_all": "import_object/collapse_all.svg",
     "import_object_expand_all": "import_object/expand_all.svg",

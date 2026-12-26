@@ -98,6 +98,10 @@ class ColorTokens:
     feedback_warning: str
     feedback_error: str
 
+    tag_button_background: str
+    tag_button_border: str
+    tag_button_text: str
+
 
 @dataclass(frozen=True)
 class TypographyTokens:
@@ -220,8 +224,13 @@ DARK_TOKENS: Final[ThemeTokens] = ThemeTokens(
         feedback_success="#68A88A",
         feedback_warning="#C89B52",
         feedback_error="#DA7E7A",
-    ),
-    typography=TypographyTokens(
+        # Tag button colors for Object List. Tag button structure (border,
+        # radius, padding, states) is handled by the global QSS in the
+        # compiler; only the per-token surface values live here.
+        tag_button_background="#3A424D",
+        tag_button_border="#454D58",
+        tag_button_text="#E1E5EA",
+    ),    typography=TypographyTokens(
         family_interface='"Segoe UI", "Inter", sans-serif',
         size_caption=11,
         size_body=13,
@@ -293,6 +302,12 @@ LIGHT_TOKENS: Final[ThemeTokens] = ThemeTokens(
         feedback_success="#2E7D32",
         feedback_warning="#9A4D00",
         feedback_error="#B42318",
+        # Tag button colors for Object List. Tag button structure (border,
+        # radius, padding, states) is handled by the global QSS in the
+        # compiler; only the per-token surface values live here.
+        tag_button_background="#FFFFFF",
+        tag_button_border="#D0D0D0",
+        tag_button_text="#1A1A1A",
     ),
     typography=TypographyTokens(
         family_interface='"Segoe UI", "Inter", sans-serif',

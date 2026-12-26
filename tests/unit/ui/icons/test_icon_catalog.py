@@ -74,6 +74,7 @@ def test_dialog_and_material_icons_use_expected_assets() -> None:
         "dialog.close": "dialog/close.svg",
         "dialog.expand": "dialog/expand.svg",
         "material.filter": "editors/right/material/filter.svg",
+        "material.open_in_window": "editors/right/material/open_in_window.svg",
         "material.search": "editors/right/material/search.svg",
     }
     assert {name: SVG_ICON_ASSETS[name] for name in expected} == expected
