@@ -12,7 +12,6 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
     QFormLayout,
-    QGroupBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -29,6 +28,9 @@ from cranioz.editors.builtin.object_properties.model import (
     PropertyGroup,
     PropertyValue,
 )
+from cranioz.infrastructure.i18n.translation_service import TranslationService
+from cranioz.ui.icons.provider import IconProvider
+from cranioz.ui.widgets.sections import CollapsibleSection, DragList
 
 _SLIDER_STEPS = 100
 
@@ -37,21 +39,29 @@ class ObjectPropertiesWidget(QWidget):
     """Contextual property inspector widget.
 
     Renders resolved ``PropertyGroup`` entries using declarative
-    ``PropertyDefinition`` metadata. Emits ``property_change_requested``
-    when the user commits a change.
+    ``PropertyDefinition`` metadata inside reorderable collapsible sections.
+    Emits ``property_change_requested`` when the user commits a change.
     """
 
     property_change_requested = Signal(str, object)
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        translation_service: TranslationService | None = None,
+        icon_provider: IconProvider | None = None,
+        parent: QWidget | None = None,
+    ) -> None:
         super().__init__(parent)
         self.setObjectName("object_properties.root")
+        self._translation_service = translation_service
+        self._icon_provider = icon_provider
 
         root_layout = QVBoxLayout(self)
         root_layout.setContentsMargins(0, 0, 0, 0)
         root_layout.setSpacing(0)
 
-        self._empty_label = QLabel("No object selected.", self)
+        self._empty_label = QLabel(self._tr("empty", "No object selected."), self)
         self._empty_label.setObjectName("object_properties.empty")
         self._empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         root_layout.addWidget(self._empty_label)
@@ -65,6 +75,10 @@ class ObjectPropertiesWidget(QWidget):
         self._container_layout = QVBoxLayout(self._container)
         self._container_layout.setContentsMargins(8, 8, 8, 8)
         self._container_layout.setSpacing(8)
+
+        self._section_list = DragList(self._container)
+        self._section_list.setObjectName("object_properties.sections")
+        self._container_layout.addWidget(self._section_list)
         self._container_layout.addStretch(1)
 
         self._scroll.setWidget(self._container)
@@ -109,10 +123,9 @@ class ObjectPropertiesWidget(QWidget):
 
         self._updating = True
         try:
-            # Insert groups before the trailing stretch.
-            for index, group in enumerate(groups):
-                group_box = self._build_group_box(group)
-                self._container_layout.insertWidget(index, group_box)
+            for group in groups:
+                section = self._build_section(group)
+                self._section_list.add_section(group.id, section)
         finally:
             self._updating = False
 
@@ -142,52 +155,64 @@ class ObjectPropertiesWidget(QWidget):
     # ----- Internal rendering ---------------------------------------
 
     def _clear_groups(self) -> None:
-        while self._container_layout.count() > 1:
-            item = self._container_layout.takeAt(0)
-            widget = item.widget() if item is not None else None
-            if widget is not None:
-                widget.setParent(None)
-                widget.deleteLater()
+        keys = list(self._section_list.keys())
+        for key in keys:
+            section = self._section_list.section(key)
+            self._section_list.remove_section(key)
+            section.deleteLater()
 
-    def _build_group_box(self, group: PropertyGroup) -> QGroupBox:
-        box = QGroupBox(group.label, self._container)
-        box.setObjectName(f"object_properties.group.{group.id}")
+    def _build_section(self, group: PropertyGroup) -> CollapsibleSection:
+        section = CollapsibleSection(
+            group.label,
+            expanded=True,
+            icon_provider=self._icon_provider,
+            parent=self._container,
+        )
+        section.setObjectName(f"object_properties.group.{group.id}")
+
+        body = QWidget(section)
+        body.setObjectName(f"object_properties.group.{group.id}.body")
+        body_layout = QVBoxLayout(body)
+        body_layout.setContentsMargins(8, 8, 8, 8)
+        body_layout.setSpacing(6)
 
         if not group.available:
-            layout = QVBoxLayout(box)
-            reason = QLabel(group.reason or "Unavailable in current context.", box)
+            reason = QLabel(group.reason or "Unavailable in current context.", body)
             reason.setObjectName(f"object_properties.group.{group.id}.reason")
             reason.setWordWrap(True)
             reason.setEnabled(False)
-            layout.addWidget(reason)
-            return box
+            body_layout.addWidget(reason)
+            section.set_body_widget(body)
+            return section
 
-        form = QFormLayout(box)
-        form.setContentsMargins(8, 8, 8, 8)
+        form = QFormLayout()
+        form.setContentsMargins(0, 0, 0, 0)
         form.setSpacing(6)
 
         for definition in group.definitions:
             prop_value = group.value_for(definition.id)
-            control = self._build_control(definition, prop_value, box)
+            control = self._build_control(definition, prop_value, body)
             label_text = f"{definition.label}:"
             form.addRow(label_text, control)
+        body_layout.addLayout(form)
 
         if group.id == "material":
             button_layout = QHBoxLayout()
             button_layout.setContentsMargins(0, 8, 0, 0)
             button_layout.setSpacing(6)
-            edit_button = QPushButton("Edit Material", box)
+            edit_button = QPushButton(self._tr("material.edit", "Edit Material"), body)
             edit_button.setObjectName("object_properties.material.edit")
             edit_button.clicked.connect(self._on_edit_material_clicked)
-            remove_button = QPushButton("Remove Assignment", box)
+            remove_button = QPushButton(self._tr("material.remove", "Remove Assignment"), body)
             remove_button.setObjectName("object_properties.material.remove")
             remove_button.clicked.connect(self._on_remove_material_clicked)
             button_layout.addStretch(1)
             button_layout.addWidget(edit_button)
             button_layout.addWidget(remove_button)
-            form.addRow(button_layout)
+            body_layout.addLayout(button_layout)
 
-        return box
+        section.set_body_widget(body)
+        return section
 
     def _build_control(
         self,
@@ -465,3 +490,12 @@ class ObjectPropertiesWidget(QWidget):
         if definition.unit:
             return f"{value} {definition.unit}"
         return str(value)
+
+    def _tr(self, key: str, source: str, **params: object) -> str:
+        if self._translation_service is None:
+            return source.format(**params) if params else source
+        return self._translation_service.tr(
+            f"object_properties.{key}",
+            source,
+            **params,
+        )
