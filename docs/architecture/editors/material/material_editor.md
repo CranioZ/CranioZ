@@ -291,7 +291,15 @@ The Material Editor is an independent Editor that may be placed in any compatibl
 
 It is not embedded exclusively in the Object Properties Editor and does not depend on a specific Workspace location.
 
-Its interface has two principal regions.
+Its interface has two principal regions. The Material Definition Inspector
+remains in the Editor content area. The Material Library Browser is presented
+as a separate non-modal floating presets window owned by the Editor and opened
+through the presets action.
+
+Only one presets window may be active for a Material Editor instance.
+Selecting another material in that window updates the embedded inspector.
+Closing the presets window preserves the current inspector and its pending
+edits; closing the Editor releases both surfaces.
 
 ### 5.1 Material Library Browser
 

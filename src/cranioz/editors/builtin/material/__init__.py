@@ -1,4 +1,11 @@
-"""Material Editor built-in Editor package.
+"""Material Editor built-in Editor package."""
 
-Provides a unified interface for managing reusable Material Definitions.
-"""
+from cranioz.editors.builtin.material.editor import MaterialEditor
+from cranioz.editors.builtin.material.presets_dialog import MaterialPresetsDialog
+from cranioz.editors.builtin.material.widget import MaterialEditorWidget
+
+__all__ = [
+    "MaterialEditor",
+    "MaterialEditorWidget",
+    "MaterialPresetsDialog",
+]

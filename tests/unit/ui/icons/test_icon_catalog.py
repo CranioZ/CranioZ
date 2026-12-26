@@ -26,6 +26,9 @@ def test_catalog_contains_required_names() -> None:
         "eye-closed",
         "clear",
         "drag",
+        "arrow_drop_down",
+        "arrow_left",
+        "arrow_right",
         "professional_profile",
         "document_templates",
         "budget",
@@ -41,8 +44,8 @@ def test_catalog_contains_required_names() -> None:
 
 
 def test_catalog_has_expected_count() -> None:
-    # 123 baseline entries + 17 file_navigator.* Unicode fallbacks.
-    assert len(_DEFAULT_GLYPHS) == 140
+    # Baseline catalog plus file navigator, widget, dialog, and Material icons.
+    assert len(_DEFAULT_GLYPHS) == 147
 
 
 def test_svg_catalog_names_have_unicode_fallbacks() -> None:
@@ -55,8 +58,25 @@ def test_split_icon_assets_match_the_split_direction() -> None:
     assert SVG_ICON_ASSETS["split_vertical"] == "workspace/areas/horizontal_view.svg"
 
 
-def test_drag_icon_uses_button_asset() -> None:
-    assert SVG_ICON_ASSETS["drag"] == "buttons/drag.svg"
+def test_widget_icons_use_widget_assets() -> None:
+    widget_icons = {
+        "arrow_drop_down": "widgets/arrow_drop_down.svg",
+        "arrow_left": "widgets/arrow_left.svg",
+        "arrow_right": "widgets/arrow_right.svg",
+        "drag": "widgets/drag.svg",
+    }
+
+    assert {name: SVG_ICON_ASSETS[name] for name in widget_icons} == widget_icons
+
+
+def test_dialog_and_material_icons_use_expected_assets() -> None:
+    expected = {
+        "dialog.close": "dialog/close.svg",
+        "dialog.expand": "dialog/expand.svg",
+        "material.filter": "editors/right/material/filter.svg",
+        "material.search": "editors/right/material/search.svg",
+    }
+    assert {name: SVG_ICON_ASSETS[name] for name in expected} == expected
 
 
 def test_logs_icon_uses_logs_asset() -> None:

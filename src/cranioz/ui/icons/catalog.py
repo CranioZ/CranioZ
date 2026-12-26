@@ -73,13 +73,22 @@ SVG_ICON_ASSETS: Final[dict[str, str]] = {
     "object_list_show_hide": "editors/left/objects/menu/show_hide.svg",
     "object_list_lock_unlock": "editors/left/objects/menu/lock_unlock.svg",
     "object_list_boolean": "editors/left/objects/menu/boolean.svg",
+    # Dialog window controls.
+    "dialog.close": "dialog/close.svg",
+    "dialog.expand": "dialog/expand.svg",
+    # Material editor.
+    "material.filter": "editors/right/material/filter.svg",
+    "material.search": "editors/right/material/search.svg",
     # Unified Import Window.
     "import_object_collapse_all": "import_object/collapse_all.svg",
     "import_object_expand_all": "import_object/expand_all.svg",
     "import_object_more": "import_object/more_vert.svg",
     "import_object_search": "import_object/search.svg",
     # Shared widget affordances.
-    "drag": "buttons/drag.svg",
+    "arrow_drop_down": "widgets/arrow_drop_down.svg",
+    "arrow_left": "widgets/arrow_left.svg",
+    "arrow_right": "widgets/arrow_right.svg",
+    "drag": "widgets/drag.svg",
     # File navigator.
     "file_navigator.arrow_back": "file_navigator/arrow_back.svg",
     "file_navigator.arrow_forward": "file_navigator/arrow_forward.svg",

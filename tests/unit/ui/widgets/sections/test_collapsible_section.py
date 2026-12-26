@@ -56,7 +56,7 @@ def test_header_mouse_click_toggles(qtbot) -> None:
     QTest.mouseClick(
         section.header_widget,
         Qt.MouseButton.LeftButton,
-        pos=QPoint(section.header_widget.width() - 20, 10),
+        pos=QPoint(section.header_widget.width() // 2, 10),
     )
     assert section.expanded is False
 
@@ -89,6 +89,37 @@ def test_draggable_controls_handle_visibility(
     assert handle.isHidden() is True
     section.set_draggable(True)
     assert handle.isHidden() is False
+
+
+def test_arrow_icons_use_the_injected_svg_provider(
+    qtbot,
+    icon_provider: IconProvider,
+) -> None:
+    section = CollapsibleSection("Agenda", icon_provider=icon_provider)
+    qtbot.addWidget(section)
+    arrow = section.findChild(QLabel, "CraniozCollapsibleSectionArrow")
+    assert arrow is not None
+    assert arrow.text() == ""
+    expanded_image = arrow.pixmap().toImage()
+    assert expanded_image.isNull() is False
+
+    section.toggle()
+
+    assert arrow.text() == ""
+    collapsed_image = arrow.pixmap().toImage()
+    assert collapsed_image.isNull() is False
+    assert collapsed_image != expanded_image
+
+
+def test_drag_handle_is_positioned_at_header_right_edge(qtbot) -> None:
+    section = CollapsibleSection("Agenda", draggable=True)
+    qtbot.addWidget(section)
+    handle = section.findChild(DragHandle)
+    assert handle is not None
+
+    layout = section.header_widget.layout()
+    assert layout is not None
+    assert layout.indexOf(handle) == layout.count() - 1
 
 
 def test_drag_started_is_forwarded(qtbot) -> None:

@@ -10,6 +10,7 @@ TOMOGRAPHY_EDITOR_ID: Final = "editor.tomography"
 PROFESSIONAL_EDITOR_ID: Final = "editor.professional"
 OBJECT_LIST_EDITOR_ID: Final = "editor.object_list"
 OBJECT_PROPERTIES_EDITOR_ID: Final = "editor.object_properties"
+MATERIAL_EDITOR_ID: Final = "editor.material"
 PLACEHOLDER_EDITOR_ID: Final = "editor.placeholder.no_flow"
 VIEWPORT_3D_EDITOR_ID: Final = "editor.viewport_3d"
 
@@ -19,6 +20,7 @@ EDITOR_CATEGORIES: Final[dict[str, str]] = {
     PROFESSIONAL_EDITOR_ID: "Professional",
     OBJECT_LIST_EDITOR_ID: "Lists",
     OBJECT_PROPERTIES_EDITOR_ID: "Properties",
+    MATERIAL_EDITOR_ID: "Materials",
 }
 
 EDITOR_COMPATIBILITY: Final[dict[str, frozenset[Placement]]] = {
@@ -26,6 +28,14 @@ EDITOR_COMPATIBILITY: Final[dict[str, frozenset[Placement]]] = {
     PROFESSIONAL_EDITOR_ID: frozenset({Placement.CENTRAL}),
     OBJECT_LIST_EDITOR_ID: frozenset({Placement.LEFT}),
     OBJECT_PROPERTIES_EDITOR_ID: frozenset({Placement.RIGHT}),
+    MATERIAL_EDITOR_ID: frozenset(
+        {
+            Placement.LEFT,
+            Placement.CENTRAL,
+            Placement.RIGHT,
+            Placement.BOTTOM,
+        }
+    ),
     # Internal registrations remain available to the application but are
     # never candidates for user-facing Editor selection.
     PLACEHOLDER_EDITOR_ID: frozenset(),
@@ -38,6 +48,7 @@ EDITOR_TITLES: Final[dict[str, str]] = {
     PROFESSIONAL_EDITOR_ID: "Professional",
     OBJECT_LIST_EDITOR_ID: "Objects",
     OBJECT_PROPERTIES_EDITOR_ID: "Properties",
+    MATERIAL_EDITOR_ID: "Materials",
 }
 
 EDITOR_DESCRIPTIONS: Final[dict[str, str]] = {
@@ -46,6 +57,7 @@ EDITOR_DESCRIPTIONS: Final[dict[str, str]] = {
     PROFESSIONAL_EDITOR_ID: "Manage the professional profile and preferences.",
     OBJECT_LIST_EDITOR_ID: "Browse and filter the objects in the active scene.",
     OBJECT_PROPERTIES_EDITOR_ID: "Inspect and edit properties of the selected scene object.",
+    MATERIAL_EDITOR_ID: "Create, inspect, and edit reusable material definitions.",
 }
 
 EDITOR_TAGS: Final[dict[str, tuple[str, ...]]] = {
@@ -54,4 +66,5 @@ EDITOR_TAGS: Final[dict[str, tuple[str, ...]]] = {
     PROFESSIONAL_EDITOR_ID: ("profile", "settings"),
     OBJECT_LIST_EDITOR_ID: ("scene", "objects", "outliner", "left"),
     OBJECT_PROPERTIES_EDITOR_ID: ("scene", "objects", "properties", "inspector", "right"),
+    MATERIAL_EDITOR_ID: ("material", "materials", "library", "properties", "inspector"),
 }

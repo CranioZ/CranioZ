@@ -241,6 +241,42 @@ QMainWindow, QDialog {{
     background-color: {c.background_application};
 }}
 
+QDialog[cranioz_dialog="true"][in_window_header="true"] {{
+    border: {b.width_default}px solid {c.border_default};
+}}
+
+QWidget[class="dialog-window-header"] {{
+    background: transparent;
+}}
+
+QPushButton[class="dialog-window-control"] {{
+    background-color: transparent;
+    color: {c.text_primary};
+    border: {b.width_default}px solid transparent;
+    border-radius: {b.radius_control}px;
+    min-width: 26px;
+    max-width: 26px;
+    min-height: 26px;
+    max-height: 26px;
+    padding: 0;
+}}
+
+QPushButton[class="dialog-window-control"]:hover {{
+    background-color: {c.background_elevated};
+    border-color: {c.border_default};
+}}
+
+QPushButton[class="dialog-window-control"]:pressed {{
+    background-color: {c.interactive_pressed};
+    border-color: {c.interactive_default};
+}}
+
+QPushButton#cranioz\\.dialog\\.close:hover,
+QPushButton#cranioz\\.dialog\\.close:pressed {{
+    background-color: {c.feedback_error};
+    border-color: {c.feedback_error};
+}}
+
 /* ----- Workspace Areas (Block 5.5) ------------------------------- */
 QWidget[area_placement="central"] {{
     background-color: {area_central_bg};
@@ -1200,6 +1236,46 @@ QTableCornerButton::section {{
     background-color: {c.background_elevated};
     border: none;
     border-bottom: {b.width_default}px solid {c.border_default};
+}}
+
+/* ----- Material Editor (compact density) ------------------------- */
+QWidget#material_editor\\.root QLabel,
+QDialog#material_editor\\.presets_dialog QLabel,
+QWidget#material_editor\\.root QPushButton,
+QDialog#material_editor\\.presets_dialog QPushButton,
+QWidget#material_editor\\.root QLineEdit,
+QDialog#material_editor\\.presets_dialog QLineEdit,
+QWidget#material_editor\\.root QPlainTextEdit,
+QDialog#material_editor\\.presets_dialog QPlainTextEdit,
+QWidget#material_editor\\.root QComboBox,
+QDialog#material_editor\\.presets_dialog QComboBox,
+QWidget#material_editor\\.root QDoubleSpinBox,
+QDialog#material_editor\\.presets_dialog QDoubleSpinBox,
+QWidget#material_editor\\.root QCheckBox,
+QDialog#material_editor\\.presets_dialog QCheckBox,
+QWidget#material_editor\\.root QTreeWidget,
+QDialog#material_editor\\.presets_dialog QTreeWidget,
+QWidget#material_editor\\.root QHeaderView,
+QDialog#material_editor\\.presets_dialog QHeaderView,
+QWidget#material_editor\\.root QGroupBox,
+QDialog#material_editor\\.presets_dialog QGroupBox {{
+    font-size: {t.size_caption}pt;
+}}
+
+QWidget#material_editor\\.root QHeaderView::section {{
+    font-size: {t.size_caption}pt;
+}}
+
+QDialog#material_editor\\.presets_dialog QHeaderView::section {{
+    font-size: {t.size_caption}pt;
+}}
+
+QWidget#material_editor\\.root QLabel[role="title"] {{
+    font-size: {t.size_label}pt;
+}}
+
+QDialog#material_editor\\.presets_dialog QLabel[role="title"] {{
+    font-size: {t.size_label}pt;
 }}
 
 /* ----- Scrollbars ------------------------------------------------ */

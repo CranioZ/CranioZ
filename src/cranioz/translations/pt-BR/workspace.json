@@ -51,7 +51,8 @@
     "editor": {
       "tomography": { "message": "Tomografia", "description": "Título da aba do editor de tomografia." },
       "professional": { "message": "Profissional", "description": "Título da aba do editor profissional." },
-      "object_list": { "message": "Objetos", "description": "Título da aba do editor de objetos." }
+      "object_list": { "message": "Objetos", "description": "Título da aba do editor de objetos." },
+      "material": { "message": "Materiais", "description": "Título da aba do editor de materiais." }
     }
   },
   "add_editor": {
@@ -69,12 +70,14 @@
     "editor": {
       "tomography": { "message": "Tomografia", "description": "Título do editor." },
       "professional": { "message": "Profissional", "description": "Título do editor." },
-      "object_list": { "message": "Objetos", "description": "Título do editor." }
+      "object_list": { "message": "Objetos", "description": "Título do editor." },
+      "material": { "message": "Materiais", "description": "Título do editor." }
     },
     "category": {
       "volume": { "message": "Volume", "description": "Categoria de editor." },
       "professional": { "message": "Profissional", "description": "Categoria de editor." },
       "lists": { "message": "Listas", "description": "Categoria de editor." },
+      "materials": { "message": "Materiais", "description": "Categoria de editor." },
       "general": { "message": "Geral", "description": "Categoria padrão de editor." }
     }
   },

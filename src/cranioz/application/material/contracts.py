@@ -1,7 +1,4 @@
-"""Material Application Service contracts.
-
-Defines the application-level interface for material-specific operations.
-"""
+"""Application-level contract for material operations."""
 
 from __future__ import annotations
 
@@ -13,52 +10,61 @@ from cranioz.domain.material.definition import MaterialDefinition
 
 @runtime_checkable
 class MaterialApplicationService(Protocol):
-    """Application service for material operations.
+    """Queries and command-backed mutations for the active Project."""
 
-    Coordinates material operations and mediates access to material
-    definitions and assignments through the Project persistence boundary.
-    """
-
-    def get_definition(self, material_id: str) -> MaterialDefinition | None:
-        """Return a material definition by id, or None if not found."""
+    def get_definition(
+        self,
+        material_id: str,
+        version: int | None = None,
+    ) -> MaterialDefinition | None:
+        """Return a Project or built-in definition, or None if unknown."""
+        ...
 
     def list_definitions(self) -> tuple[MaterialDefinition, ...]:
-        """Return all material definitions in the active Project library."""
+        """Return Project-owned material definitions."""
+        ...
 
     def list_built_in_definitions(self) -> tuple[MaterialDefinition, ...]:
-        """Return built-in (immutable) material definitions."""
+        """Return immutable application-owned material definitions."""
+        ...
 
-    def create_definition(self, definition: MaterialDefinition) -> None:
-        """Create a new Project-owned material definition."""
+    def create_definition(self, definition: MaterialDefinition) -> MaterialDefinition:
+        """Create a Project-owned material definition."""
+        ...
 
-    def update_definition(self, definition: MaterialDefinition, expected_revision: int) -> None:
-        """Update a Project-owned definition with optimistic concurrency.
-
-        Raises if the current revision does not match expected_revision.
-        """
+    def update_definition(
+        self,
+        definition: MaterialDefinition,
+        expected_revision: int,
+    ) -> MaterialDefinition:
+        """Update a Project-owned definition with optimistic concurrency."""
+        ...
 
     def duplicate_definition(
-        self, source_id: str, new_id: str, new_name: str
+        self,
+        source_id: str,
+        new_id: str,
+        new_name: str,
     ) -> MaterialDefinition:
-        """Duplicate a definition (built-in or Project-owned) as Project-owned."""
+        """Duplicate a definition into the Project Material Library."""
+        ...
 
     def delete_definition(self, material_id: str) -> None:
-        """Delete a Project-owned definition.
+        """Delete an unreferenced Project-owned material definition."""
+        ...
 
-        Rises if active Domain Objects reference the definition.
-        """
+    def list_referencing_object_ids(self, material_id: str) -> tuple[str, ...]:
+        """Return identifiers of objects referencing a material definition."""
+        ...
 
     def get_assignment(self, object_id: str) -> MaterialAssignment | None:
-        """Return the material assignment for a Domain Object."""
+        """Return the material assignment of an active Domain Object."""
+        ...
 
     def assign_material(self, object_id: str, material_id: str) -> None:
-        """Assign a material to a Domain Object."""
+        """Assign a material definition to an active Domain Object."""
+        ...
 
     def remove_assignment(self, object_id: str) -> None:
-        """Remove the material assignment from a Domain Object."""
-
-    def validate_package(self, package_data: bytes) -> bool:
-        """Validate a material import package without modifying state."""
-
-    def import_package(self, package_data: bytes) -> tuple[MaterialDefinition, ...]:
-        """Import material definitions from a validated package."""
+        """Remove the material assignment from an active Domain Object."""
+        ...

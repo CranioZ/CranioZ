@@ -20,6 +20,12 @@ class MaterialClassification:
 
     path: tuple[str, ...]
 
+    def __post_init__(self) -> None:
+        if not self.path:
+            raise ValueError("material classification path must not be empty")
+        if any(not isinstance(part, str) or not part.strip() for part in self.path):
+            raise ValueError("material classification path entries must be non-empty strings")
+
     @classmethod
     def biological_bone(cls) -> MaterialClassification:
         return cls(("Biological", "Bone"))

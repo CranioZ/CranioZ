@@ -2,6 +2,7 @@
 
 import pytest
 
+from cranioz.domain.material.assignment import MaterialAssignment
 from cranioz.domain.scene.domain_object_store import (
     DomainObjectStore,
     ObjectAlreadyExists,
@@ -136,3 +137,36 @@ def test_update_record_unknown_id_raises() -> None:
     store = DomainObjectStore()
     with pytest.raises(ObjectNotFound):
         store.update_record("missing", visible=False)
+
+
+def test_material_assignment_roundtrip_and_reference_queries() -> None:
+    store = DomainObjectStore()
+    store.add("o-1", object())
+
+    store.set_material_assignment("o-1", "material.bone", 2)
+
+    assert store.get_record("o-1").material_id == "material.bone"
+    assert store.get_record("o-1").material_version == 2
+    assert store.references_material("material.bone")
+    assert store.material_reference_ids("material.bone") == ("o-1",)
+    assert store.material_assignments() == (
+        MaterialAssignment("o-1", "material.bone", material_version=2),
+    )
+    assert store.material_assignment_revision == 1
+
+
+def test_pending_material_assignment_attaches_when_object_is_added() -> None:
+    store = DomainObjectStore()
+    store.replace_material_assignments(
+        (MaterialAssignment("o-1", "material.bone", material_version=2),)
+    )
+
+    assert store.references_material("material.bone")
+    assert store.material_assignment_revision == 0
+
+    store.add("o-1", object())
+
+    assert store.get_record("o-1").material_id == "material.bone"
+    assert store.get_record("o-1").material_version == 2
+    assert store.material_assignment_revision == 0
+    assert store.material_reference_ids("material.bone") == ("o-1",)
