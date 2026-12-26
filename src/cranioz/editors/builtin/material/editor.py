@@ -33,6 +33,7 @@ from cranioz.domain.material.errors import (
 )
 from cranioz.editors.builtin.material.browser import MaterialBrowserEntry
 from cranioz.editors.builtin.material.inspector import MaterialDefinitionInspector
+from cranioz.editors.builtin.material.manager_dialog import MaterialLibraryManager
 from cranioz.editors.builtin.material.widget import MaterialEditorWidget
 from cranioz.editors.core.editor.base_editor import Editor
 from cranioz.editors.core.editor.editor_context import EditorContext
@@ -84,6 +85,7 @@ class MaterialEditor(Editor):
             self._content = MaterialEditorWidget(
                 translation_service=context.translation_service,
                 icon_provider=context.icon_provider,
+                theme_service=context.theme_service,
             )
             self._content.apply_requested.connect(self.apply_current)
             self._content.revert_requested.connect(self.revert_current)
@@ -92,6 +94,9 @@ class MaterialEditor(Editor):
             self._content.duplicate_requested.connect(self._on_duplicate_requested)
             self._content.delete_requested.connect(self._on_delete_requested)
             self._content.expansion_requested.connect(self._request_expansion_toggle)
+            self._content.open_library_dialog_requested.connect(
+                self._on_open_library_dialog_requested
+            )
             self.refresh_materials()
         return self._content
 
@@ -495,7 +500,7 @@ class MaterialEditor(Editor):
             self._tr("dialog.delete.title", "Delete material"),
             self._tr(
                 "dialog.delete.message",
-                "Delete material “{name}” from the Project library?",
+                "Delete material â€œ{name}â€ from the Project library?",
                 name=definition.name,
             ),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
@@ -503,6 +508,39 @@ class MaterialEditor(Editor):
         )
         if answer == QMessageBox.StandardButton.Yes:
             self.delete_material(material_id)
+
+    def _on_open_library_dialog_requested(self) -> None:
+        self.open_library_dialog()
+
+    def open_library_dialog(self) -> str | None:
+        """Open the full material preset manager dialog."""
+        content = self._content
+        context = self._context
+        service = self._service
+        if content is None or context is None or service is None:
+            return None
+        manager = MaterialLibraryManager(
+            service,
+            translation_service=context.translation_service,
+            icon_provider=context.icon_provider,
+            theme_service=context.theme_service,
+            initial_selected_id=self._selected_id,
+            parent=content,
+        )
+        accepted = manager.dialog.exec() == manager.dialog.DialogCode.Accepted
+        if manager.has_mutations:
+            self.refresh_materials(force_inspector_refresh=False)
+            self.materials_changed.emit()
+        if not accepted:
+            return None
+        selected_id = manager.dialog.request()
+        if selected_id is None:
+            return None
+        if selected_id == self._selected_id and self._new_draft is None:
+            return selected_id
+        if content.has_unsaved_changes and not self._confirm_discard():
+            return None
+        return selected_id if self.select_material(selected_id) else None
 
     # ----- Error handling -------------------------------------------
 
@@ -572,7 +610,7 @@ class MaterialEditor(Editor):
             content.show_status(
                 self._tr(
                     "dialog.material_in_use.message",
-                    "Material “{name}” is assigned to: {objects}",
+                    "Material â€œ{name}â€ is assigned to: {objects}",
                     name=display_name,
                     objects=", ".join(root.object_ids),
                 ),

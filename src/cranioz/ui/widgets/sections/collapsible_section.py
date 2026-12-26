@@ -60,15 +60,20 @@ class _SectionHeader(QWidget):
         title_column.addWidget(self._title)
         title_column.addWidget(self._subtitle)
 
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(4, 2, 4, 2)
-        layout.setSpacing(4)
-        layout.addWidget(self._arrow)
-        layout.addLayout(title_column, 1)
-        layout.addWidget(self._status)
-        layout.addWidget(self._drag_handle)
+        self._layout = QHBoxLayout(self)
+        self._layout.setContentsMargins(4, 2, 4, 2)
+        self._layout.setSpacing(4)
+        self._layout.addWidget(self._arrow)
+        self._layout.addLayout(title_column, 1)
+        self._layout.addWidget(self._status)
+        self._layout.addWidget(self._drag_handle)
 
         self.set_title(title)
+
+    def add_header_widget(self, widget: QWidget) -> None:
+        """Insert an action widget immediately before the drag handle."""
+        index = self._layout.indexOf(self._drag_handle)
+        self._layout.insertWidget(index, widget)
 
     def set_title(self, title: str) -> None:
         self._title.setText(title)
@@ -230,6 +235,10 @@ class CollapsibleSection(QFrame):
     def set_draggable(self, draggable: bool) -> None:
         self._draggable = draggable
         self._drag_handle.setVisible(draggable)
+
+    def add_header_widget(self, widget: QWidget) -> None:
+        """Insert an action widget into the header before the drag handle."""
+        self._header.add_header_widget(widget)
 
     @property
     def header_widget(self) -> QWidget:

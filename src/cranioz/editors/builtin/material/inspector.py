@@ -6,17 +6,14 @@ from math import isfinite
 from typing import Any
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QColor, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
-    QColorDialog,
     QDoubleSpinBox,
     QFormLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QPlainTextEdit,
-    QPushButton,
     QSlider,
     QVBoxLayout,
     QWidget,
@@ -33,6 +30,7 @@ from cranioz.domain.material.definition import (
 from cranioz.infrastructure.i18n.translation_service import TranslationService
 from cranioz.ui.icons.provider import IconProvider
 from cranioz.ui.widgets.sections import CollapsibleSection
+from cranioz.ui.widgets.sliders import ColorControl
 
 
 class _NormalizedValueControl(QWidget):
@@ -128,12 +126,14 @@ class MaterialDefinitionInspector(QWidget):
         *,
         translation_service: TranslationService | None = None,
         icon_provider: IconProvider | None = None,
+        external_sections_host: bool = False,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self.setObjectName("material_editor.inspector")
         self._translation_service = translation_service
         self._icon_provider = icon_provider
+        self._external_sections_host = external_sections_host
         self._definition: MaterialDefinition | None = None
         self._is_new = False
         self._immutable = False
@@ -142,6 +142,7 @@ class MaterialDefinitionInspector(QWidget):
         self._baseline_snapshot: tuple[object, ...] = ()
         self._base_color: tuple[float, float, float] = (0.8, 0.8, 0.8)
         self._edited_visual_fields: set[str] = set()
+        self._section_entries: tuple[tuple[str, CollapsibleSection], ...] = ()
         self._build_ui()
 
     # ----- UI construction ------------------------------------------
@@ -188,6 +189,19 @@ class MaterialDefinitionInspector(QWidget):
         self._build_visual_section()
         self._build_mechanical_section()
         self._build_metadata_section()
+        # Absorb the remaining inspector height below the sections so they
+        # keep their natural heights instead of stretching vertically.
+        self._sections_layout.addStretch(1)
+        self._section_entries = (
+            ("general", self._general_section),
+            ("visual", self._visual_section),
+            ("mechanical", self._mechanical_section),
+            ("metadata", self._metadata_section),
+        )
+        if self._external_sections_host:
+            for _, section in self._section_entries:
+                self._sections_layout.removeWidget(section)
+                section.hide()
         form_layout.addWidget(self._sections_container)
         layout.addLayout(form_layout)
 
@@ -236,9 +250,13 @@ class MaterialDefinitionInspector(QWidget):
             self._tr("inspector.group.visual", "Visual properties"),
             expanded=True,
         )
-        self._color_button = QPushButton(self._visual_section)
-        self._color_button.setObjectName("material_editor.inspector.field.base_color")
-        self._color_button.clicked.connect(self._choose_color)
+        self._color_control = ColorControl(
+            self._visual_section,
+            color=self._base_color,
+        )
+        self._color_control.setObjectName("material_editor.inspector.field.base_color")
+        self._color_control.setAccessibleName(self._tr("inspector.field.base_color", "Base color"))
+        self._color_control.color_changed.connect(self._on_color_changed)
         self._opacity_control = self._unit_control(
             "material_editor.inspector.field.opacity",
             self._tr("inspector.field.opacity", "Opacity"),
@@ -255,7 +273,7 @@ class MaterialDefinitionInspector(QWidget):
 
         form.addRow(
             self._tr("inspector.field.base_color", "Base color"),
-            self._color_button,
+            self._color_control,
         )
         form.addRow(
             self._tr("inspector.field.opacity", "Opacity"),
@@ -487,6 +505,10 @@ class MaterialDefinitionInspector(QWidget):
         for field in self._mechanical_fields:
             field.setEnabled(enabled)
 
+    def _set_sections_visible(self, visible: bool) -> None:
+        for _, section in self._section_entries:
+            section.setVisible(visible)
+
     def _set_sections_editable(self, editable: bool) -> None:
         for section in (
             self._general_section,
@@ -499,6 +521,10 @@ class MaterialDefinitionInspector(QWidget):
                 body.setEnabled(editable)
 
     # ----- Public API -----------------------------------------------
+
+    def sections(self) -> tuple[tuple[str, CollapsibleSection], ...]:
+        """Return inspector sections paired with stable keys in default order."""
+        return self._section_entries
 
     @property
     def definition(self) -> MaterialDefinition | None:
@@ -540,6 +566,7 @@ class MaterialDefinitionInspector(QWidget):
             self._edited_visual_fields.clear()
             if definition is None:
                 self._editor_container.hide()
+                self._set_sections_visible(False)
                 self._empty_label.show()
                 self.preview_changed.emit(None)
                 self._dirty = False
@@ -547,7 +574,9 @@ class MaterialDefinitionInspector(QWidget):
                 return
 
             self._empty_label.hide()
-            self._editor_container.show()
+            if not self._external_sections_host:
+                self._editor_container.show()
+            self._set_sections_visible(True)
             self._populate_fields(definition)
             editable = not self._immutable
             self._set_sections_editable(editable)
@@ -639,7 +668,7 @@ class MaterialDefinitionInspector(QWidget):
 
         visual = definition.visual_properties
         self._base_color = visual.base_color
-        self._update_color_button()
+        self._color_control.set_color(visual.base_color)
         self._opacity_control.set_normalized_value(visual.opacity)
         self._roughness_control.set_normalized_value(visual.roughness)
         self._metallic_control.set_normalized_value(visual.metallic)
@@ -823,18 +852,12 @@ class MaterialDefinitionInspector(QWidget):
 
     # ----- Event handlers -------------------------------------------
 
-    def _choose_color(self, _checked: bool = False) -> None:
-        initial = QColor.fromRgbF(*self._base_color)
-        chosen = QColorDialog.getColor(
-            initial,
-            self,
-            self._tr("inspector.field.color.choose_title", "Select base color"),
-        )
-        if not chosen.isValid():
+    def _on_color_changed(self, color: object) -> None:
+        if self._loading or not isinstance(color, tuple) or len(color) != 3:
             return
-        self._base_color = (chosen.redF(), chosen.greenF(), chosen.blueF())
+        red, green, blue = color
+        self._base_color = (float(red), float(green), float(blue))
         self._edited_visual_fields.add("base_color")
-        self._update_color_button()
         self._on_form_changed()
 
     def _on_opacity_changed(self, _value: float) -> None:
@@ -867,13 +890,6 @@ class MaterialDefinitionInspector(QWidget):
 
     def _update_preview(self) -> None:
         self.preview_changed.emit(self._current_visual_properties())
-
-    def _update_color_button(self) -> None:
-        color = QColor.fromRgbF(*self._base_color)
-        pixmap = QPixmap(14, 14)
-        pixmap.fill(color)
-        self._color_button.setIcon(QIcon(pixmap))
-        self._color_button.setText(color.name().upper())
 
     def _set_dirty(self, dirty: bool, *, emit: bool = True) -> None:
         if dirty == self._dirty:

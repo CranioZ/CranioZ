@@ -13,12 +13,14 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDoubleSpinBox,
+    QHBoxLayout,
     QLabel,
     QLineEdit,
     QMessageBox,
     QPushButton,
     QScrollArea,
     QSlider,
+    QToolButton,
     QTreeWidget,
     QWidget,
 )
@@ -44,6 +46,7 @@ from cranioz.editors.builtin.material import (
 )
 from cranioz.editors.builtin.material.browser import MaterialLibraryBrowser
 from cranioz.editors.builtin.material.inspector import MaterialDefinitionInspector
+from cranioz.editors.builtin.material.manager_dialog import MaterialLibraryManager
 from cranioz.editors.core.editor.base_editor import Editor
 from cranioz.editors.core.editor.editor_context import EditorContext
 from cranioz.editors.core.editor.editor_metadata import (
@@ -58,7 +61,12 @@ from cranioz.infrastructure.i18n.translation_service import (
     CatalogTranslationService,
     IdentityTranslationService,
 )
-from cranioz.ui.widgets.sections import CollapsibleSection
+from cranioz.ui.dialogs.modules.material_library_dialog import (
+    MaterialLibraryDialog,
+)
+from cranioz.ui.widgets.lists.drag_handle import DragHandle
+from cranioz.ui.widgets.sections import CollapsibleSection, DragList
+from cranioz.ui.widgets.sliders import ColorControl, LabeledSlider
 from cranioz.ui.workspace.areas.placement import Placement
 
 
@@ -289,7 +297,7 @@ def test_material_editor_places_preview_above_library_and_property_sections(
     assert [section.expanded for section in sections] == [
         False,
         False,
-        True,
+        False,
         False,
         False,
     ]
@@ -818,6 +826,37 @@ def test_preview_tracks_visual_property_edits(qapp: QApplication) -> None:
     editor.dispose()
 
 
+def test_base_color_sliders_track_preview_and_persist(qapp: QApplication) -> None:
+    del qapp
+    custom = _definition(
+        "material.custom",
+        "Custom",
+        visual=VisualProperties(base_color=(0.2, 0.4, 0.6)),
+    )
+    service = _FakeMaterialService(project=(custom,))
+    editor, widget = _initialize_editor(service)
+
+    color_control = widget.findChild(
+        ColorControl,
+        "material_editor.inspector.field.base_color",
+    )
+    assert color_control is not None
+    assert color_control.color == pytest.approx((0.2, 0.4, 0.6))
+    red_slider = color_control.findChild(LabeledSlider, "CraniozColorControlChannel0")
+    assert red_slider is not None
+    assert red_slider.value == 51
+
+    red_slider.slider.setValue(255)
+
+    preview = widget.preview.properties
+    assert preview is not None
+    assert preview.base_color == pytest.approx((1.0, 0.4, 0.6))
+    assert _active_inspector(editor).has_unsaved_changes is True
+    assert editor.apply_current() is True
+    assert service.project[0].visual_properties.base_color == pytest.approx((1.0, 0.4, 0.6))
+    editor.dispose()
+
+
 def test_visual_properties_convert_between_percent_ui_and_domain(
     qapp: QApplication,
 ) -> None:
@@ -918,7 +957,7 @@ def test_unedited_visual_values_preserve_domain_precision(
     editor.dispose()
 
 
-def test_only_visual_properties_starts_expanded_and_sections_preserve_state(
+def test_all_sections_start_collapsed_and_preserve_state(
     qapp: QApplication,
 ) -> None:
     del qapp
@@ -938,13 +977,8 @@ def test_only_visual_properties_starts_expanded_and_sections_preserve_state(
         "material_editor.inspector.group.mechanical",
         "material_editor.inspector.group.metadata",
     }
-    assert sections["material_editor.inspector.group.visual"].expanded is True
-    assert all(
-        section.expanded is False
-        for name, section in sections.items()
-        if name != "material_editor.inspector.group.visual"
-    )
-    assert all(section.draggable is False for section in sections.values())
+    assert all(section.expanded is False for section in sections.values())
+    assert all(section.draggable is True for section in sections.values())
 
     general = sections["material_editor.inspector.group.general"]
     general.set_expanded(True)
@@ -953,6 +987,165 @@ def test_only_visual_properties_starts_expanded_and_sections_preserve_state(
     assert general.expanded is True
     assert _active_inspector(editor).has_unsaved_changes is False
     editor.dispose()
+
+
+def test_material_editor_sections_are_reorderable_in_drag_list(
+    qapp: QApplication,
+) -> None:
+    del qapp
+    custom = _definition("material.custom", "Custom")
+    service = _FakeMaterialService(project=(custom,))
+    editor, widget = _initialize_editor(service)
+
+    section_list = widget.findChild(DragList, "material_editor.inspector.sections")
+    assert section_list is not None
+    assert section_list is widget.section_list
+    expected_keys = [
+        "library",
+        "general",
+        "visual",
+        "mechanical",
+        "metadata",
+    ]
+    assert section_list.keys() == expected_keys
+    assert all(
+        section_list.section(key).draggable is True for key in expected_keys
+    )
+
+    section_list.move_section("library", 2)
+    assert section_list.keys() == [
+        "general",
+        "visual",
+        "library",
+        "mechanical",
+        "metadata",
+    ]
+    assert section_list.section("visual").expanded is False
+    assert section_list.section("library").expanded is False
+    editor.dispose()
+
+
+def test_library_open_in_window_button_sits_before_drag_handle(
+    qapp: QApplication,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    del qapp
+    monkeypatch.setattr(
+        MaterialLibraryDialog,
+        "exec",
+        lambda self: int(self.DialogCode.Rejected),
+    )
+    bone = _definition(
+        "builtin.material.bone",
+        "Bone",
+        origin=MaterialOrigin.BUILT_IN,
+        classification=("Biological", "Bone"),
+    )
+    service = _FakeMaterialService(built_in=(bone,))
+    editor, widget = _initialize_editor(service)
+
+    library = widget.section_list.section("library")
+    button = library.findChild(
+        QToolButton,
+        "material_editor.inspector.library.open_in_window",
+    )
+    handle = library.findChild(DragHandle)
+    header_layout = library.header_widget.layout()
+
+    assert button is not None
+    assert handle is not None
+    assert isinstance(header_layout, QHBoxLayout)
+    assert header_layout.indexOf(button) == header_layout.indexOf(handle) - 1
+    assert button.icon().isNull() is False
+
+    emitted: list[bool] = []
+    widget.open_library_dialog_requested.connect(lambda: emitted.append(True))
+    initial_expanded = library.expanded
+    QTest.mouseClick(button, Qt.MouseButton.LeftButton)
+
+    assert emitted == [True]
+    assert library.expanded is initial_expanded
+    editor.dispose()
+
+
+def test_open_library_dialog_hosts_full_manager_and_selects_material(
+    qapp: QApplication,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    del qapp
+    bone = _definition(
+        "builtin.material.bone",
+        "Bone",
+        origin=MaterialOrigin.BUILT_IN,
+        classification=("Biological", "Bone"),
+    )
+    custom = _definition("material.custom", "Custom")
+    service = _FakeMaterialService(built_in=(bone,), project=(custom,))
+    editor, widget = _initialize_editor(service)
+
+    captured_sizes: list[tuple[int, int]] = []
+    captured_mins: list[tuple[int, int]] = []
+
+    def _fake_exec(dialog: MaterialLibraryDialog) -> int:
+        captured_sizes.append((dialog.width(), dialog.height()))
+        captured_mins.append((dialog.minimumWidth(), dialog.minimumHeight()))
+        assert dialog.findChild(QPushButton, "material_editor.browser.new") is not None
+        assert dialog.findChild(QPushButton, "material_editor.browser.duplicate") is not None
+        assert dialog.findChild(QPushButton, "material_editor.browser.delete") is not None
+        assert dialog.findChild(QPushButton, "material_editor.dialog.import") is not None
+        assert dialog.findChild(QPushButton, "material_editor.dialog.export") is not None
+        assert dialog.findChild(QPushButton, "material_editor.dialog.apply") is not None
+        assert dialog.findChild(QPushButton, "material_editor.dialog.revert") is not None
+        dialog.set_selected_material_id("builtin.material.bone")
+        dialog._on_primary_clicked()
+        return int(dialog.DialogCode.Accepted)
+
+    monkeypatch.setattr(MaterialLibraryDialog, "exec", _fake_exec)
+
+    selected = editor.open_library_dialog()
+
+    assert captured_sizes == [(900, 560)]
+    assert captured_mins == [(600, 400)]
+    assert selected == "builtin.material.bone"
+    assert _active_inspector(editor).definition is not None
+    assert _active_inspector(editor).definition.id == "builtin.material.bone"
+    assert widget.browser.selected_material_id() == "builtin.material.bone"
+    editor.dispose()
+
+
+def test_material_library_manager_export_and_import_preserves_data(
+    qapp: QApplication,
+    tmp_path: Path,
+) -> None:
+    del qapp
+    bone = _definition(
+        "builtin.material.bone",
+        "Bone",
+        origin=MaterialOrigin.BUILT_IN,
+        classification=("Biological", "Bone"),
+    )
+    service = _FakeMaterialService(built_in=(bone,))
+    manager = MaterialLibraryManager(
+        service,
+        translation_service=IdentityTranslationService(),
+        icon_provider=make_icon_provider(),
+        initial_selected_id="builtin.material.bone",
+    )
+
+    export_path = tmp_path / "bone.json"
+    assert manager.export_material("builtin.material.bone", export_path) is True
+    assert export_path.is_file()
+
+    imported = manager.import_materials(export_path)
+    assert len(imported) == 1
+    assert imported[0].id != "builtin.material.bone"
+    assert imported[0].name == "Bone"
+    assert imported[0].provenance is not None
+    assert imported[0].provenance.origin is MaterialOrigin.IMPORTED
+    assert imported[0].version == 1
+    assert imported[0].revision == 0
+    assert manager.has_mutations is True
+    manager.dialog.close()
 
 
 def test_inspector_sections_use_svg_icons(qapp: QApplication) -> None:
@@ -996,11 +1189,11 @@ def test_builtin_sections_remain_interactive_while_controls_are_read_only(
     assert opacity_slider is not None
 
     assert visual_section.isEnabled() is True
-    assert visual_section.expanded is True
+    assert visual_section.expanded is False
     assert opacity_slider.isEnabled() is False
 
     visual_section.toggle()
 
-    assert visual_section.expanded is False
+    assert visual_section.expanded is True
     assert _active_inspector(editor).has_unsaved_changes is False
     editor.dispose()

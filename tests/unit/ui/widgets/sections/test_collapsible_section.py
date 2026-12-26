@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QLabel
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QToolButton
 
 from cranioz.ui.icons.provider import IconProvider
 from cranioz.ui.widgets.lists import DragHandle
@@ -200,3 +200,17 @@ def test_status_can_be_set_updated_and_cleared(qtbot) -> None:
     section.set_status("", "neutral")
     assert section.status == ""
     assert status.isHidden() is True
+
+
+def test_header_widget_is_inserted_before_drag_handle(qtbot) -> None:
+    section = CollapsibleSection("Library", draggable=True)
+    qtbot.addWidget(section)
+    action = QToolButton(section)
+    action.setObjectName("header_action")
+    section.add_header_widget(action)
+
+    header_layout = section.header_widget.layout()
+    assert isinstance(header_layout, QHBoxLayout)
+    handle = section.findChild(DragHandle)
+    assert handle is not None
+    assert header_layout.indexOf(action) == header_layout.indexOf(handle) - 1

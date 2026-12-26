@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
     QPushButton,
     QScrollArea,
+    QToolButton,
     QTreeWidget,
     QVBoxLayout,
     QWidget,
@@ -28,10 +29,12 @@ from cranioz.editors.builtin.material.inspector import MaterialDefinitionInspect
 from cranioz.editors.builtin.material.preview import MaterialPreviewWidget
 from cranioz.infrastructure.i18n.translation_service import TranslationService
 from cranioz.ui.icons.provider import IconProvider
+from cranioz.ui.icons.state import IconState
+from cranioz.ui.theme.service import ThemeService
 from cranioz.ui.widgets.advanced.empty_area_double_click_filter import (
     EmptyAreaDoubleClickFilter,
 )
-from cranioz.ui.widgets.sections import CollapsibleSection
+from cranioz.ui.widgets.sections import CollapsibleSection, DragList
 
 
 class MaterialEditorWidget(QWidget):
@@ -44,12 +47,14 @@ class MaterialEditorWidget(QWidget):
     apply_requested = Signal()
     revert_requested = Signal()
     expansion_requested = Signal()
+    open_library_dialog_requested = Signal()
 
     def __init__(
         self,
         *,
         translation_service: TranslationService | None = None,
         icon_provider: IconProvider | None = None,
+        theme_service: ThemeService | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -60,7 +65,12 @@ class MaterialEditorWidget(QWidget):
         root.setContentsMargins(8, 8, 8, 8)
         root.setSpacing(6)
 
-        self._preview = MaterialPreviewWidget(self)
+        self._preview = MaterialPreviewWidget(
+            self,
+            translation_service=translation_service,
+            icon_provider=icon_provider,
+            theme_service=theme_service,
+        )
         self._preview.setAccessibleName(self._tr("preview.accessible_name", "Material preview"))
         self._preview.set_placeholder(self._tr("preview.empty", "No material selected."))
         root.addWidget(self._preview)
@@ -77,20 +87,30 @@ class MaterialEditorWidget(QWidget):
         content_layout.setContentsMargins(0, 0, 6, 0)
         content_layout.setSpacing(8)
 
+        self._section_list = DragList(content)
+        self._section_list.setObjectName("material_editor.inspector.sections")
+
         self._library_section = self._build_library_section(
-            content,
+            self._section_list,
             translation_service=translation_service,
             icon_provider=icon_provider,
         )
-        content_layout.addWidget(self._library_section)
+        self._section_list.add_section("library", self._library_section)
 
         self._inspector = MaterialDefinitionInspector(
             translation_service=translation_service,
             icon_provider=icon_provider,
+            external_sections_host=True,
             parent=content,
         )
         self._inspector.preview_changed.connect(self._on_preview_changed)
         self._inspector.dirty_changed.connect(self._update_actions)
+        for key, section in self._inspector.sections():
+            self._section_list.add_section(key, section)
+        for section in self._section_list.sections().values():
+            section.set_expanded(False)
+
+        content_layout.addWidget(self._section_list)
         content_layout.addWidget(self._inspector)
         content_layout.addStretch(1)
 
@@ -121,6 +141,11 @@ class MaterialEditorWidget(QWidget):
             parent=parent,
         )
         section.setObjectName("material_editor.inspector.group.library")
+        self._open_library_button = self._build_open_library_button(
+            section,
+            icon_provider=icon_provider,
+        )
+        section.add_header_widget(self._open_library_button)
 
         body = QWidget(section)
         body.setObjectName("material_editor.inspector.section_body.library")
@@ -170,6 +195,42 @@ class MaterialEditorWidget(QWidget):
 
         section.set_body_widget(body)
         return section
+
+    def _build_open_library_button(
+        self,
+        parent: QWidget,
+        *,
+        icon_provider: IconProvider | None,
+    ) -> QToolButton:
+        button = QToolButton(parent)
+        button.setObjectName("material_editor.inspector.library.open_in_window")
+        button.setProperty("class", "compact-icon")
+        button.setAutoRaise(True)
+        button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
+        button.setIconSize(QSize(16, 16))
+        label = self._tr(
+            "library.open_in_window",
+            "Open material library in a separate window",
+        )
+        button.setToolTip(label)
+        button.setAccessibleName(label)
+        if icon_provider is not None:
+            icon = icon_provider.icon(
+                "material.open_in_window",
+                size=16,
+                state=IconState.DEFAULT,
+            )
+            if not icon.isNull():
+                button.setIcon(icon)
+            else:
+                button.setText(
+                    icon_provider.text_glyph("material.open_in_window") or "↗"
+                )
+        else:
+            button.setText("↗")
+        button.clicked.connect(self.open_library_dialog_requested.emit)
+        return button
 
     def _build_footer(self, layout: QVBoxLayout) -> None:
         footer = QHBoxLayout()
@@ -243,6 +304,11 @@ class MaterialEditorWidget(QWidget):
     def preview(self) -> MaterialPreviewWidget:
         """Return the material preview hosted by the Library section."""
         return self._preview
+
+    @property
+    def section_list(self) -> DragList:
+        """Return the reorderable section list containing all editor sections."""
+        return self._section_list
 
     @property
     def has_unsaved_changes(self) -> bool:

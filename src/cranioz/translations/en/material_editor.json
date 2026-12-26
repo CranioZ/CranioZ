@@ -304,6 +304,48 @@
     "accessible_name": {
       "message": "Material preview",
       "description": "Accessible name for the material preview."
+    },
+    "context_menu_hint": {
+      "message": "Right-click to change the preview shape or background.",
+      "description": "Tooltip and accessible description for the preview context menu."
+    },
+    "menu": {
+      "objects": {
+        "message": "Objects",
+        "description": "Submenu listing the preview geometries."
+      },
+      "cube": {
+        "message": "Cube",
+        "description": "Preview the material on a cube."
+      },
+      "sphere": {
+        "message": "Sphere",
+        "description": "Preview the material on a sphere."
+      },
+      "cylinder": {
+        "message": "Cylinder",
+        "description": "Preview the material on a cylinder."
+      },
+      "background": {
+        "message": "Background",
+        "description": "Submenu listing the preview backgrounds."
+      },
+      "white": {
+        "message": "White",
+        "description": "Use a white preview background."
+      },
+      "black": {
+        "message": "Black",
+        "description": "Use a black preview background."
+      },
+      "gray": {
+        "message": "Gray",
+        "description": "Use a neutral gray preview background."
+      },
+      "checkerboard": {
+        "message": "Checkerboard",
+        "description": "Use a checkerboard preview background."
+      }
     }
   },
   "action": {

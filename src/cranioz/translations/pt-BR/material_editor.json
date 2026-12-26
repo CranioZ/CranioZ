@@ -51,8 +51,8 @@
     },
     "group": {
       "built_in": {
-        "message": "Embutidos ({count})",
-        "description": "Cabeçalho do grupo de materiais embutidos."
+        "message": "Predefinidos ({count})",
+        "description": "Cabeçalho do grupo de materiais predefinidos."
       },
       "project": {
         "message": "Projeto ({count})",
@@ -191,7 +191,7 @@
         "description": "Rótulo do campo de versão do material."
       },
       "base_color": {
-        "message": "Cor base",
+        "message": "Cor",
         "description": "Rótulo do campo de cor base do material."
       },
       "color": {
@@ -304,6 +304,48 @@
     "accessible_name": {
       "message": "Pré-visualização do material",
       "description": "Nome acessível da pré-visualização do material."
+    },
+    "context_menu_hint": {
+      "message": "Clique com o botão direito para alterar a forma ou o fundo da pré-visualização.",
+      "description": "Dica e descrição acessível do menu de contexto da pré-visualização."
+    },
+    "menu": {
+      "objects": {
+        "message": "Objetos",
+        "description": "Submenu com as geometrias da pré-visualização."
+      },
+      "cube": {
+        "message": "Cubo",
+        "description": "Pré-visualiza o material sobre um cubo."
+      },
+      "sphere": {
+        "message": "Esfera",
+        "description": "Pré-visualiza o material sobre uma esfera."
+      },
+      "cylinder": {
+        "message": "Cilindro",
+        "description": "Pré-visualiza o material sobre um cilindro."
+      },
+      "background": {
+        "message": "Fundo",
+        "description": "Submenu com os fundos da pré-visualização."
+      },
+      "white": {
+        "message": "Branco",
+        "description": "Usa um fundo branco na pré-visualização."
+      },
+      "black": {
+        "message": "Preto",
+        "description": "Usa um fundo preto na pré-visualização."
+      },
+      "gray": {
+        "message": "Cinza",
+        "description": "Usa um fundo cinza neutro na pré-visualização."
+      },
+      "checkerboard": {
+        "message": "Xadrez",
+        "description": "Usa um fundo xadrez na pré-visualização."
+      }
     }
   },
   "action": {

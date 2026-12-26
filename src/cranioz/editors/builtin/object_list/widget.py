@@ -7,7 +7,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import QItemSelectionModel, QPoint, QSize, Qt, Signal
-from PySide6.QtGui import QAction, QActionGroup, QColor, QIcon, QResizeEvent
+from PySide6.QtGui import QAction, QActionGroup, QIcon, QResizeEvent
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
@@ -250,7 +250,7 @@ class ObjectListWidget(QWidget):
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
-        root.setContentsMargins(2, 2, 2, 2)
+        root.setContentsMargins(0,2, 0, 2)
         root.setSpacing(0)
 
         splitter = QSplitter(Qt.Orientation.Vertical, self)
@@ -278,7 +278,7 @@ class ObjectListWidget(QWidget):
         splitter.setStretchFactor(2, 0)
 
         # Altura fixa para o frame de botões (não redimensionável)
-        buttons_frame.setFixedHeight(26)
+        buttons_frame.setFixedHeight(24)
 
         self._renderer = ObjectTreeRenderer(
             tree=self._tree,
@@ -292,7 +292,7 @@ class ObjectListWidget(QWidget):
         frame = QWidget(self)
         frame.setObjectName("object_list.buttons_frame")
         layout = QHBoxLayout(frame)
-        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setContentsMargins(0, 2, 0, 2)
         layout.setSpacing(2)
 
         self._import_button = self._make_tool_button(
@@ -306,7 +306,7 @@ class ObjectListWidget(QWidget):
         layout.addStretch(1)
 
         center_actions = QHBoxLayout()
-        center_actions.setContentsMargins(0, 0, 0, 0)
+        center_actions.setContentsMargins(0, 2, 0, 2)
         center_actions.setSpacing(2)
         focus_button = self._make_tool_button(
             "object_list_focus",
@@ -369,7 +369,7 @@ class ObjectListWidget(QWidget):
     def _build_header(self) -> QHBoxLayout:
         header = QHBoxLayout()
         header.setContentsMargins(0, 0, 0, 0)
-        header.setSpacing(6)
+        header.setSpacing(2)
 
         self._import_button = self._make_tool_button(
             "object_list_import",
@@ -382,7 +382,7 @@ class ObjectListWidget(QWidget):
         header.addStretch(1)
 
         center_actions = QHBoxLayout()
-        center_actions.setContentsMargins(0, 0, 0, 0)
+        center_actions.setContentsMargins(0, 2, 0, 2)
         center_actions.setSpacing(2)
         focus_button = self._make_tool_button(
             "object_list_focus",
@@ -524,48 +524,20 @@ class ObjectListWidget(QWidget):
             return None
         return mapping.get(action_id)
 
-    def _derive_tag_palette(self) -> list[QColor]:
-        """Derive pastel tag colors from existing tokens (no new tokens)."""
-        if self._theme_service is not None:
-            c = self._theme_service.tokens().colors
-            base_colors = [
-                QColor(c.feedback_success),  # green
-                QColor(c.feedback_warning),  # yellow/amber
-                QColor(c.feedback_information),  # blue
-            ]
-            bg = QColor(c.background_panel)
-        else:
-            # Fallback colors for test environments without theme service
-            # Dark theme approximations
-            base_colors = [
-                QColor("#68A88A"),  # feedback_success
-                QColor("#C89B52"),  # feedback_warning
-                QColor("#7EB0D8"),  # feedback_information
-            ]
-            bg = QColor("#2A3038")  # background_panel (dark)
-        pastels = []
-        for bc in base_colors:
-            # Blend with background_panel for pastel effect
-            r = int(bc.red() * 0.3 + bg.red() * 0.7)
-            g = int(bc.green() * 0.3 + bg.green() * 0.7)
-            b = int(bc.blue() * 0.3 + bg.blue() * 0.7)
-            pastels.append(QColor(r, g, b))
-        return pastels
-
     def _build_tag_filter(self) -> QWidget:
         """Build the visible tag filter with colored rows and filter field."""
         container = QWidget(self)
         container.setObjectName("object_list.tag_filter")
         layout = QVBoxLayout(container)
-        layout.setContentsMargins(4, 4, 4, 4)
-        layout.setSpacing(4)
+        layout.setContentsMargins(2, 2, 2, 2)
+        layout.setSpacing(2)
 
         # Scrollable tag rows area
         self._tag_scroll = QScrollArea(container)
         self._tag_scroll.setWidgetResizable(True)
         self._tag_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._tag_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        self._tag_scroll.setFixedHeight(120)
+        self._tag_scroll.setFixedHeight(150)
         self._tag_scroll.setObjectName("object_list.tag_filter.scroll")
 
         self._tag_container = QWidget()
@@ -582,7 +554,7 @@ class ObjectListWidget(QWidget):
         placeholder = self._tr("object_list.tag_filter.search_placeholder", "Filtrar etiquetas")
         self._tag_search.setPlaceholderText(placeholder)
         self._tag_search.setClearButtonEnabled(True)
-        self._tag_search.setFixedHeight(28)
+        self._tag_search.setFixedHeight(16)
         accessible = self._tr("object_list.tag_filter.search_accessible", "Filter tags")
         self._tag_search.setAccessibleName(accessible)
         icon = self._icon("object_list_search")
@@ -590,9 +562,6 @@ class ObjectListWidget(QWidget):
             self._tag_search.addAction(icon, QLineEdit.ActionPosition.LeadingPosition)
         self._tag_search.textChanged.connect(self._on_tag_search_changed)
         layout.addWidget(self._tag_search)
-
-        # Initialize tag palette
-        self._tag_palette = self._derive_tag_palette()
 
         return container
 
@@ -622,10 +591,7 @@ class ObjectListWidget(QWidget):
 
         self._tag_buttons: dict[str, QToolButton] = {}
 
-        is_dark = self._theme_service is not None and self._theme_service.theme().value == "dark"
-        text_color = self._theme_service.color("text_primary") if self._theme_service else "#FFFFFF"
-
-        for idx, tag in enumerate(filtered_tags):
+        for _idx, tag in enumerate(filtered_tags):
             btn = QToolButton(self._tag_container)
             btn.setCheckable(True)
             # "Todos" is checked when no specific tags are selected (empty filter = show all)
@@ -636,67 +602,23 @@ class ObjectListWidget(QWidget):
             btn.setText(tag)
             btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn.setFixedHeight(28)
+            btn.setFixedHeight(16)
             btn.setObjectName(f"object_list.tag_filter.btn.{tag}")
-
-            if tag == "Todos":
-                color = self._tag_palette[0]
+            # Structure comes from the global QSS (object_list_tag class);
+            # only the per-tag background hue is applied inline here.
+            btn.setProperty("class", "object_list_tag")
+            if self._theme_service is not None:
+                base = self._theme_service.color("tag_button_background")
             else:
-                color = self._tag_palette[(idx - 1) % len(self._tag_palette)]
-            style = self._tag_button_style(color, text_color, is_dark, tag == "Todos")
-            btn.setStyleSheet(style)
+                base = "#FFFFFF"
+            btn.setStyleSheet(
+                f"QToolButton#object_list.tag_filter.btn.{tag} {{ background-color: {base}; }}"
+            )
             btn.clicked.connect(lambda checked, t=tag: self._on_tag_button_clicked(t, checked))
             self._tag_layout.addWidget(btn)
             self._tag_buttons[tag] = btn
 
         self._tag_layout.addStretch(1)
-
-    def _tag_button_style(
-        self, color: QColor, text_color: str, is_dark: bool, is_todos: bool
-    ) -> str:
-        """Generate QSS style for a tag button."""
-        bg = color.name()
-        border = color.darker(120).name()
-        sel_bg = color.lighter(110).name() if is_dark else color.darker(110).name()
-        sel_border = color.name()
-        hover_bg = color.lighter(105).name()
-
-        if is_todos:
-            return f"""
-                QToolButton {{
-                    background-color: {bg};
-                    color: {text_color};
-                    border: 1px solid {border};
-                    border-radius: 4px;
-                    padding: 2px 8px;
-                    text-align: center;
-                }}
-                QToolButton:checked {{
-                    background-color: {sel_bg};
-                    border: 2px solid {sel_border};
-                    font-weight: bold;
-                }}
-                QToolButton:hover {{
-                    background-color: {hover_bg};
-                }}
-            """
-        return f"""
-            QToolButton {{
-                background-color: {bg};
-                color: {text_color};
-                border: 1px solid {border};
-                border-radius: 4px;
-                padding: 2px 8px;
-                text-align: center;
-            }}
-            QToolButton:checked {{
-                background-color: {sel_bg};
-                border: 2px solid {sel_border};
-            }}
-            QToolButton:hover {{
-                background-color: {hover_bg};
-            }}
-        """
 
     def _on_tag_search_changed(self, text: str) -> None:
         """Rebuild tag list when search text changes (preserves active selection)."""
