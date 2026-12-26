@@ -47,7 +47,7 @@ class Image2DImportHandler:
         request: ImportRequest,
         progress: Callable[[float], None],
         cancel_token: CancelToken,
-    ) -> PreparedImportObject:
+    ) -> tuple[PreparedImportObject, ...]:
         paths = request.source.paths
         if not paths:
             raise ImportSourceError("image import requires at least one source path")
@@ -76,17 +76,19 @@ class Image2DImportHandler:
         # Placeholder payload: a real image reader will replace this in
         # a later slice. The store + Scene commit proceeds with the
         # placeholder so the object is canonically recorded.
-        return PreparedImportObject(
-            payload=_PlaceholderImage2D(path=path, format=suffix),
-            geometric_type=GeometricType.IMAGE_2D,
-            metadata=metadata,
-            warnings=(
-                ImportWarning(
-                    code="image_reader_placeholder",
-                    message=(
-                        "Full image decoding and Scene visualization for "
-                        f"{suffix.upper()} is not yet implemented; the "
-                        "object is recorded as a placeholder."
+        return (
+            PreparedImportObject(
+                payload=_PlaceholderImage2D(path=path, format=suffix),
+                geometric_type=GeometricType.IMAGE_2D,
+                metadata=metadata,
+                warnings=(
+                    ImportWarning(
+                        code="image_reader_placeholder",
+                        message=(
+                            "Full image decoding and Scene visualization for "
+                            f"{suffix.upper()} is not yet implemented; the "
+                            "object is recorded as a placeholder."
+                        ),
                     ),
                 ),
             ),

@@ -40,7 +40,7 @@ class VtiImportHandler:
         request: ImportRequest,
         progress: Callable[[float], None],
         cancel_token: CancelToken,
-    ) -> PreparedImportObject:
+    ) -> tuple[PreparedImportObject, ...]:
         paths = request.source.paths
         if not paths:
             raise ImportSourceError("vti import requires at least one source path")
@@ -66,17 +66,19 @@ class VtiImportHandler:
         )
         progress(1.0)
 
-        return PreparedImportObject(
-            payload=_PlaceholderVtiVolume(path=path),
-            geometric_type=GeometricType.SCALAR_VOLUME,
-            metadata=metadata,
-            warnings=(
-                ImportWarning(
-                    code="vti_reader_placeholder",
-                    message=(
-                        "Full VTI decoding and Scene visualization is "
-                        "not yet implemented; the object is recorded "
-                        "as a placeholder."
+        return (
+            PreparedImportObject(
+                payload=_PlaceholderVtiVolume(path=path),
+                geometric_type=GeometricType.SCALAR_VOLUME,
+                metadata=metadata,
+                warnings=(
+                    ImportWarning(
+                        code="vti_reader_placeholder",
+                        message=(
+                            "Full VTI decoding and Scene visualization is "
+                            "not yet implemented; the object is recorded "
+                            "as a placeholder."
+                        ),
                     ),
                 ),
             ),

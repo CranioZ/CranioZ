@@ -10,12 +10,14 @@ from __future__ import annotations
 from collections.abc import Iterable
 from enum import StrEnum
 from pathlib import Path
+from typing import ClassVar, override
 
 from PySide6.QtCore import (
     QDir,
     QFileInfo,
     QLocale,
     QModelIndex,
+    QPersistentModelIndex,
     QSize,
     QSortFilterProxyModel,
     QStandardPaths,
@@ -43,15 +45,23 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from cranioz.ui.icons.provider import IconProvider
 from cranioz.infrastructure.i18n.translation_service import (
     IdentityTranslationService,
     TranslationService,
 )
+from cranioz.ui.icons.provider import IconProvider
 
 _PATH_ROLE = Qt.ItemDataRole.UserRole
 _MAX_RECENT_DIRECTORIES = 8
 _SUMMARY_ITEM_HEIGHT = 44
+
+
+def _refilter(model: QSortFilterProxyModel) -> None:
+    """Re-run the row filter, using the non-deprecated API when available."""
+    if hasattr(model, "invalidateRowsFilter"):
+        model.invalidateRowsFilter()
+    else:
+        model.invalidateFilter()
 
 
 class _FallbackIconProvider:
@@ -61,7 +71,7 @@ class _FallbackIconProvider:
     widget remains usable standalone without a theme service.
     """
 
-    _STANDARD_ICONS: dict[str, QStyle.StandardPixmap] = {
+    _STANDARD_ICONS: ClassVar[dict[str, QStyle.StandardPixmap]] = {
         "file_navigator.arrow_back": QStyle.StandardPixmap.SP_ArrowBack,
         "file_navigator.arrow_forward": QStyle.StandardPixmap.SP_ArrowForward,
         "file_navigator.arrow_up": QStyle.StandardPixmap.SP_ArrowUp,
@@ -127,10 +137,11 @@ class _FileSystemFilterProxyModel(QSortFilterProxyModel):
         self._query = normalized
         self.invalidateFilter()
 
+    @override
     def filterAcceptsRow(
         self,
         source_row: int,
-        source_parent: QModelIndex,
+        source_parent: QModelIndex | QPersistentModelIndex,
     ) -> bool:
         model = self.sourceModel()
         if not isinstance(model, QFileSystemModel):
@@ -178,7 +189,7 @@ class FileNavigator(QWidget):
         self._selected_paths: tuple[Path, ...] = ()
         self._directory_selection_enabled = False
 
-        self._qt_icon_provider = QFileIconProvider(self)
+        self._qt_icon_provider = QFileIconProvider()
         self._file_model = QFileSystemModel(self)
         self._file_model.setReadOnly(True)
         self._file_model.setFilter(
@@ -199,44 +210,72 @@ class FileNavigator(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
+        self._build_navigation_bar(layout)
+        self._build_browser(layout)
+        self._build_selection_summary(layout)
+        self._rebuild_sidebar()
+        self._update_selection_summary(self._selected_paths)
+        self._update_navigation_state()
 
+    def _build_navigation_bar(self, layout: QVBoxLayout) -> None:
         navigation = QWidget(self)
         navigation.setObjectName("cranioz.file_navigator.navigation")
         navigation_layout = QHBoxLayout(navigation)
         navigation_layout.setContentsMargins(0, 0, 0, 0)
         navigation_layout.setSpacing(0)
 
-        self._back_button = self._make_tool_button("file_navigator.arrow_back", self._ts.tr("file_navigator.back", "Back"))
+        self._back_button = self._make_tool_button(
+            "file_navigator.arrow_back", self._ts.tr("file_navigator.back", "Back")
+        )
         self._back_button.setObjectName("cranioz.file_navigator.back_button")
         self._back_button.clicked.connect(self.go_back)
-        self._forward_button = self._make_tool_button("file_navigator.arrow_forward", self._ts.tr("file_navigator.forward", "Forward"))
+        self._forward_button = self._make_tool_button(
+            "file_navigator.arrow_forward", self._ts.tr("file_navigator.forward", "Forward")
+        )
         self._forward_button.setObjectName("cranioz.file_navigator.forward_button")
         self._forward_button.clicked.connect(self.go_forward)
-        self._up_button = self._make_tool_button("file_navigator.arrow_up", self._ts.tr("file_navigator.up", "Up"))
+        self._up_button = self._make_tool_button(
+            "file_navigator.arrow_up", self._ts.tr("file_navigator.up", "Up")
+        )
         self._up_button.setObjectName("cranioz.file_navigator.up_button")
         self._up_button.clicked.connect(self.go_up)
-        self._refresh_button = self._make_tool_button("file_navigator.refresh", self._ts.tr("file_navigator.refresh", "Refresh"))
+        self._refresh_button = self._make_tool_button(
+            "file_navigator.refresh", self._ts.tr("file_navigator.refresh", "Refresh")
+        )
         self._refresh_button.setObjectName("cranioz.file_navigator.refresh_button")
         self._refresh_button.clicked.connect(self.refresh_current_directory)
-        self._bookmark_button = self._make_tool_button("file_navigator.favorite", self._ts.tr("file_navigator.add_bookmark", "Add current folder to favorites"))
+        self._bookmark_button = self._make_tool_button(
+            "file_navigator.favorite",
+            self._ts.tr("file_navigator.add_bookmark", "Add current folder to favorites"),
+        )
         self._bookmark_button.setObjectName("cranioz.file_navigator.bookmark_button")
         self._bookmark_button.clicked.connect(self.add_current_directory_bookmark)
 
-        self._settings_button = self._make_tool_button("file_navigator.settings", self._ts.tr("file_navigator.settings", "Settings"))
+        self._settings_button = self._make_tool_button(
+            "file_navigator.settings", self._ts.tr("file_navigator.settings", "Settings")
+        )
         self._settings_button.setObjectName("cranioz.file_navigator.settings_button")
         self._settings_button.clicked.connect(self._on_settings_clicked)
 
         self._path_edit = QLineEdit(navigation)
         self._path_edit.setObjectName("cranioz.file_navigator.path")
-        self._path_edit.setPlaceholderText(self._ts.tr("file_navigator.path_placeholder", "Enter a folder path"))
-        self._path_edit.setAccessibleName(self._ts.tr("file_navigator.current_folder", "Current folder"))
+        self._path_edit.setPlaceholderText(
+            self._ts.tr("file_navigator.path_placeholder", "Enter a folder path")
+        )
+        self._path_edit.setAccessibleName(
+            self._ts.tr("file_navigator.current_folder", "Current folder")
+        )
         self._path_edit.returnPressed.connect(self._on_path_entered)
 
         self._search_edit = QLineEdit(navigation)
         self._search_edit.setObjectName("cranioz.file_navigator.search")
         self._search_edit.setClearButtonEnabled(True)
-        self._search_edit.setPlaceholderText(self._ts.tr("file_navigator.search_placeholder", "Search in current folder"))
-        self._search_edit.setAccessibleName(self._ts.tr("file_navigator.search_files", "Search files"))
+        self._search_edit.setPlaceholderText(
+            self._ts.tr("file_navigator.search_placeholder", "Search in current folder")
+        )
+        self._search_edit.setAccessibleName(
+            self._ts.tr("file_navigator.search_files", "Search files")
+        )
         self._search_edit.textChanged.connect(self._filter_model.set_query)
 
         navigation_layout.addWidget(self._back_button)
@@ -249,6 +288,7 @@ class FileNavigator(QWidget):
         navigation_layout.addWidget(self._settings_button)
         layout.addWidget(navigation)
 
+    def _build_browser(self, layout: QVBoxLayout) -> None:
         self._sidebar = QListWidget(self)
         self._sidebar.setObjectName("cranioz.file_navigator.sidebar")
         self._sidebar.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -285,6 +325,7 @@ class FileNavigator(QWidget):
         self._splitter.setSizes([180, 620])
         layout.addWidget(self._splitter, 1)
 
+    def _build_selection_summary(self, layout: QVBoxLayout) -> None:
         self._selection_summary = QListWidget(self)
         self._selection_summary.setObjectName("cranioz.file_navigator.selection_summary")
         self._selection_summary.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
@@ -294,12 +335,12 @@ class FileNavigator(QWidget):
         layout.addWidget(self._selection_summary)
 
         self.setAccessibleName(self._ts.tr("file_navigator.name", "File navigator"))
-        self._file_view.setAccessibleName(self._ts.tr("file_navigator.available_files", "Available files"))
-        self._selection_summary.setAccessibleName(self._ts.tr("file_navigator.selected_items", "Selected items"))
-
-        self._rebuild_sidebar()
-        self._update_selection_summary(self._selected_paths)
-        self._update_navigation_state()
+        self._file_view.setAccessibleName(
+            self._ts.tr("file_navigator.available_files", "Available files")
+        )
+        self._selection_summary.setAccessibleName(
+            self._ts.tr("file_navigator.selected_items", "Selected items")
+        )
 
     def _make_tool_button(
         self,
@@ -314,6 +355,37 @@ class FileNavigator(QWidget):
         button.setIcon(self._icon_provider.icon(icon_name))
         self._set_button_text(button, tooltip)
         return button
+
+    def retranslate_ui(self) -> None:
+        """Reapply translated texts without changing navigation or selection."""
+        tr = self._ts.tr
+        self._set_button_text(self._back_button, tr("file_navigator.back", "Back"))
+        self._set_button_text(self._forward_button, tr("file_navigator.forward", "Forward"))
+        self._set_button_text(self._up_button, tr("file_navigator.up", "Up"))
+        self._set_button_text(self._refresh_button, tr("file_navigator.refresh", "Refresh"))
+        self._set_button_text(
+            self._bookmark_button,
+            tr("file_navigator.add_bookmark", "Add current folder to favorites"),
+        )
+        self._set_button_text(self._settings_button, tr("file_navigator.settings", "Settings"))
+
+        self._path_edit.setPlaceholderText(
+            tr("file_navigator.path_placeholder", "Enter a folder path")
+        )
+        self._path_edit.setAccessibleName(tr("file_navigator.current_folder", "Current folder"))
+        self._search_edit.setPlaceholderText(
+            tr("file_navigator.search_placeholder", "Search in current folder")
+        )
+        self._search_edit.setAccessibleName(tr("file_navigator.search_files", "Search files"))
+
+        self.setAccessibleName(tr("file_navigator.name", "File navigator"))
+        self._file_view.setAccessibleName(tr("file_navigator.available_files", "Available files"))
+        self._selection_summary.setAccessibleName(
+            tr("file_navigator.selected_items", "Selected items")
+        )
+
+        self._rebuild_sidebar()
+        self._update_selection_summary(self._selected_paths)
 
     # ----- Public configuration -------------------------------------
 
@@ -512,6 +584,7 @@ class FileNavigator(QWidget):
         self._refresh_selection()
 
     def _refresh_selection(self) -> None:
+        selection: tuple[Path, ...]
         if self._selection_mode is FileSelectionMode.DIRECTORY:
             if self._directory_selection_enabled:
                 selection = (self.current_directory(),)
@@ -530,9 +603,6 @@ class FileNavigator(QWidget):
 
     def _selected_files_from_view(self) -> tuple[Path, ...]:
         selection_model = self._file_view.selectionModel()
-        if selection_model is None:
-            return ()
-
         paths: list[Path] = []
         for index in selection_model.selectedRows(0):
             source_index = self._filter_model.mapToSource(index)
@@ -577,7 +647,11 @@ class FileNavigator(QWidget):
 
         self._sidebar.blockSignals(True)
         self._sidebar.clear()
-        self._add_sidebar_section(self._ts.tr("file_navigator.favorites", "Favorites"), section_id="favorites", icon_name="file_navigator.favorite")
+        self._add_sidebar_section(
+            self._ts.tr("file_navigator.favorites", "Favorites"),
+            section_id="favorites",
+            icon_name="file_navigator.favorite",
+        )
         if self._bookmarks:
             for path in self._bookmarks:
                 self._add_sidebar_path(path)
@@ -585,35 +659,55 @@ class FileNavigator(QWidget):
             self._add_sidebar_caption(self._ts.tr("file_navigator.no_favorites", "No favorites"))
 
         if self._recent_directories:
-            self._add_sidebar_section(self._ts.tr("file_navigator.recent", "Recent"), section_id="recent", icon_name="file_navigator.recent")
+            self._add_sidebar_section(
+                self._ts.tr("file_navigator.recent", "Recent"),
+                section_id="recent",
+                icon_name="file_navigator.recent",
+            )
             for path in self._recent_directories:
                 self._add_sidebar_path(path)
 
-        self._add_sidebar_section(self._ts.tr("file_navigator.locations", "Locations"), section_id="locations", icon_name="file_navigator.folder_open")
+        self._add_sidebar_section(
+            self._ts.tr("file_navigator.locations", "Locations"),
+            section_id="locations",
+            icon_name="file_navigator.folder_open",
+        )
         for label, location in self._standard_locations():
             raw_path = QStandardPaths.writableLocation(location)
-            path = Path(raw_path) if raw_path else None
-            if path is not None and path.is_dir():
-                self._add_sidebar_path(path, label=self._ts.tr(f"file_navigator.location.{label.lower()}", label))
+            location_path = Path(raw_path) if raw_path else None
+            if location_path is not None and location_path.is_dir():
+                self._add_sidebar_path(
+                    location_path,
+                    label=self._ts.tr(f"file_navigator.location.{label.lower()}", label),
+                )
 
-        self._add_sidebar_section(self._ts.tr("file_navigator.volumes", "Volumes"), section_id="volumes", icon_name="file_navigator.hard_drive")
+        self._add_sidebar_section(
+            self._ts.tr("file_navigator.volumes", "Volumes"),
+            section_id="volumes",
+            icon_name="file_navigator.hard_drive",
+        )
         for volume in QStorageInfo.mountedVolumes():
             if volume.isValid() and volume.isReady():
                 path = Path(volume.rootPath())
                 label = volume.displayName() or path.anchor or str(path)
                 self._add_sidebar_path(path, label=label)
 
-        if self._current_directory is not None:
-            current = str(self._current_directory)
-            for row in range(self._sidebar.count()):
-                item = self._sidebar.item(row)
-                if item is not None and item.data(_PATH_ROLE) == current:
-                    self._sidebar.setCurrentRow(row)
-                    break
-
+        self._highlight_current_directory_in_sidebar()
         self._sidebar.blockSignals(False)
 
-    def _add_sidebar_section(self, title: str, *, section_id: str | None = None, icon_name: str | None = None) -> None:
+    def _highlight_current_directory_in_sidebar(self) -> None:
+        if self._current_directory is None:
+            return
+        current = str(self._current_directory)
+        for row in range(self._sidebar.count()):
+            item = self._sidebar.item(row)
+            if item is not None and item.data(_PATH_ROLE) == current:
+                self._sidebar.setCurrentRow(row)
+                return
+
+    def _add_sidebar_section(
+        self, title: str, *, section_id: str | None = None, icon_name: str | None = None
+    ) -> None:
         item = QListWidgetItem()
         item.setFlags(Qt.ItemFlag.NoItemFlags)
         item.setSizeHint(QSize(0, 26))
@@ -625,7 +719,11 @@ class FileNavigator(QWidget):
 
         if icon_name is not None:
             icon_label = QLabel(self._sidebar)
-            icon_label.setObjectName(f"cranioz.file_navigator.sidebar.section.{section_id}.icon" if section_id else "cranioz.file_navigator.sidebar.section.icon")
+            icon_label.setObjectName(
+                f"cranioz.file_navigator.sidebar.section.{section_id}.icon"
+                if section_id
+                else "cranioz.file_navigator.sidebar.section.icon"
+            )
             pixmap = self._icon_provider.icon(icon_name).pixmap(16, 16)
             icon_label.setPixmap(pixmap)
             icon_label.setFixedSize(16, 16)

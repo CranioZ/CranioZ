@@ -17,6 +17,7 @@ VTK is not initialized in these tests: the conftest patches
 
 from __future__ import annotations
 
+import gc
 from unittest.mock import MagicMock
 
 import pytest
@@ -269,45 +270,78 @@ def test_set_layout_atm() -> None:
 # ----- content_widget re-render after layout change -------------------
 
 
+def _mounted_view_ids(content: QWidget, renderer) -> set[str]:
+    """Return the view_ids whose cached container is mounted in ``content``."""
+    return {
+        view_id
+        for view_id, container in renderer._view_containers.items()  # noqa: SLF001
+        if container is content or content.isAncestorOf(container)
+    }
+
+
 def test_content_widget_re_renders_after_layout_change(qtbot) -> None:
     """content_widget() builds widgets for the new layout after a switch."""
     editor = _make_editor()
     try:
-        # 2x2: four view containers.
+        # 2x2: four view containers mounted in the content widget.
         content_2x2 = editor.content_widget()
         qtbot.addWidget(content_2x2)
         renderer = editor._view_layout_renderer  # noqa: SLF001
         assert renderer is not None
-        containers_2x2 = set(renderer._view_containers)  # noqa: SLF001
-        assert containers_2x2 == {
+        assert _mounted_view_ids(content_2x2, renderer) == {
             "view.axial",
             "view.coronal",
             "view.sagittal",
             "view.3d",
         }
 
-        # Switch to single view: only one container.
+        # Switch to single view: only the axial container is mounted.
         editor.set_single_view("view.axial")
         content_1x1 = editor.content_widget()
         qtbot.addWidget(content_1x1)
         renderer = editor._view_layout_renderer  # noqa: SLF001
         assert renderer is not None
-        containers_1x1 = set(renderer._view_containers)  # noqa: SLF001
-        assert containers_1x1 == {"view.axial"}
+        assert _mounted_view_ids(content_1x1, renderer) == {"view.axial"}
 
-        # Switch back to 2x2: all four containers again.
+        # Switch back to 2x2: all four containers mounted again.
         editor.set_layout_2x2()
         content_2x2_again = editor.content_widget()
         qtbot.addWidget(content_2x2_again)
         renderer = editor._view_layout_renderer  # noqa: SLF001
         assert renderer is not None
-        containers_2x2_again = set(renderer._view_containers)  # noqa: SLF001
-        assert containers_2x2_again == {
+        assert _mounted_view_ids(content_2x2_again, renderer) == {
             "view.axial",
             "view.coronal",
             "view.sagittal",
             "view.3d",
         }
+    finally:
+        editor.dispose()
+
+
+def test_layout_change_preserves_view_containers(qtbot) -> None:
+    """Replacing layouts must not destroy widgets owned by the Views."""
+    editor = _make_editor()
+    try:
+        editor.set_layout_2x2()
+        content = editor.content_widget()
+        qtbot.addWidget(content)
+        del content
+
+        # Releasing the old top-level widget exercises Qt ownership
+        # before the 3D View is used by another layout.
+        gc.collect()
+        editor.set_layout_3x3()
+        content = editor.content_widget()
+        qtbot.addWidget(content)
+        del content
+
+        editor.set_layout_panoramic()
+        content = editor.content_widget()
+        qtbot.addWidget(content)
+
+        view_3d = next(view for view in editor.views() if view.view_id == "view.3d")
+        assert isinstance(view_3d.content_widget(), QWidget)
     finally:
         editor.dispose()
 

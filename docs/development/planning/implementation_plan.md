@@ -285,8 +285,8 @@ visualization workflows without regressing Phase 4A.
 | 4B.4.7 Close-out | Documentation and baseline for the 4B.4 series | **Complete 2026-12-16** |
 | 4B.4.8 Object Properties Editor | Contextual inspection and editing of object properties (`color`, `opacity`, `visibility`, `tags`, `display_name`, material assignment, appearance, slice display, scalars, clipping) via Command → Application Service → Scene; property groups by Object Type + Capabilities + Restrictions; supports multi-selection batch editing; scope-aware persistence (Object / Scene / Viewport / Session) | Planned; depends on 4B.4.1, 4B.4.3 |
 | 4B.4.9 Material Editor | Create, inspect, modify, organize, import, and export Material Definitions; Application Material Catalog (built-in, immutable) and Project Material Library; Material Assignment management via Object Properties Editor; persistence through Project Repository; referential integrity on deletion; undo/redo per definition | Planned; depends on 4B.4.1, 4B.4.3 |
-| 4B.4.10 Tools infrastructure | `ToolContext` sub-contexts (`selection`, `scene`), `ToolManager`, `ActionTool`/`InteractiveTool` protocols, `Toolbar` dispatch via `CommandDispatcher`, `Tool → Command → CommandBus` integration | Planned; depends on 4B.4.4 |
-| 4B.4.11 Tools basic | `Select`, `Move` (translation), `Rotate` tools as `InteractiveTool`/`ActionTool`; `ToolSession` lifecycle; `ToolSettings` vs `Command Parameters` separation | Planned; depends on 4B.4.10 |
+| 4B.4.10 Tools infrastructure | `ToolContext` sub-contexts (`selection`, `scene`), `ToolManager`, `ActionTool`/`InteractiveTool` protocols, `Toolbar` dispatch via `CommandDispatcher`, `Tool → Command → CommandBus` integration; Spatial Interaction Framework foundation (Input Adapter, Interaction Event, Target Resolver, Manipulator Registry/Resolver, Handles, Pivot/Coordinate Space, Interaction Session) per `docs/architecture/gizmos/spatial_interaction_framework.md` | Planned; depends on 4B.4.4 |
+| 4B.4.11 Tools basic | `Select`, `Move` (translation), `Rotate` tools as `InteractiveTool`/`ActionTool`; `ToolSession` lifecycle; `ToolSettings` vs `Command Parameters` separation; Generic Manipulators (Translation, Rotation, Scale, Combined Transform) per framework §6.1; view-aware handle availability per framework §8 | Planned; depends on 4B.4.10 |
 | 4B.4.12 Tool Properties Editor | Editor for configuring properties of the active eligible `InteractiveTool`; declarative property specification; `applyMode` (`immediate` / `nextInteraction`); configuration precedence `Project Override > User Preference > Tool Default`; not part of Command History | Planned; depends on 4B.4.11 |
 | 4B.5 Viewer layouts | 1x1, 2x2, 3x3, editable grids, panoramic/ATM layouts | **Complete 2026-12-16**; depends on 4B.4.4 |
 | 4B.6 Visualization tools | 2D and 3D measurement, navigation, ROI, LUT, preset tools | Planned; depends on 4B.4.12 |
@@ -400,7 +400,10 @@ belongs to Phase 10.
 Image and surface registration; cephalometric templates; automatic,
 AI-assisted, and reference-based landmark localization; landmark
 classification, connectivity, refinement, verification, measurements, and
-reports.
+reports. Landmark manipulation uses the Spatial Interaction Framework's
+Anatomical Mode with specialized Landmark Manipulator and anatomical
+references per `docs/architecture/gizmos/spatial_interaction_framework.md`
+§5.3, §6.1, and §15.
 The target of at least 30 CBCT cases requires an approved acquisition and
 validation protocol covering eligibility, ethics, anonymization, storage,
 access, annotation, reference standard, examiner qualification, reliability,
@@ -412,11 +415,15 @@ AI-assisted landmark localization is a reviewable clinical algorithm in Phase
 **6C - Osteotomy**
 Le Fort I, BSSO, and genioplasty; pattern library; boolean operations and
 fragment separation; transforms; preoperative/postoperative comparison;
-animation; soft-tissue maps; plan persistence.
+animation; soft-tissue maps; plan persistence. Surgical segment manipulation
+uses the Spatial Interaction Framework's Surgical Segment Manipulator with
+hierarchy and segment relationships per framework §15 and §16.
 
 **6D - Surgical Guides**
 Parametric guide generation; anatomy-fit validation; manufacturing constraints;
-and additive-manufacturing export.
+and additive-manufacturing export. Implant manipulation uses the Spatial
+Interaction Framework's Implant Manipulator with insertion axes and
+orientation constraints per framework §15.
 
 **6E - Integrated Clinical Workflow**
 End-to-end orthognathic workflow with reproducibility, data integrity,
@@ -492,6 +499,28 @@ This phase does not replace the specific AI-assisted landmark localization
 defined in Phase 6B.
 
 ## 15. Cross-Cutting Quality Requirements
+
+### 15.0 Spatial Interaction Framework
+
+The **Spatial Interaction Framework** (`docs/architecture/gizmos/spatial_interaction_framework.md`, Status: Proposed, v3.0) is the architectural specification for coordinating user interactions with spatial entities across CranioZ. It provides:
+
+- Device-independent input abstraction (Input Adapter → Interaction Event)
+- Selection and target resolution distinct from manipulator resolution
+- Interaction modes: Global Mode (mandatory for multi-target operations) and Anatomical Mode (context-sensitive)
+- Manipulator registry/resolver with generic (Translation, Rotation, Scale, Combined Transform) and specialized (Mandibular, Dental, Implant, Landmark, Surgical Segment) manipulators
+- Handles, pivots, coordinate spaces, reference frames, anatomical references, and constraints
+- Interaction session lifecycle (preview distinct from committed state; atomic commit/cancellation; state invalidation)
+- View-aware interaction, collision integration, multi-viewport integration, transform feedback, and clinical traceability
+- Framework core independent of VTK/Qt (rendering isolated behind adapters)
+
+The framework is **not** a standalone phase. It is adopted incrementally across:
+
+- **Slice 4B.4.10** — framework foundation (input abstraction, target resolution, manipulator registry/resolver)
+- **Slice 4B.4.11** — generic manipulators and view-aware handle availability
+- **Slice 4B.4.12** — tool property configuration (orthogonal; coordinates via application layer)
+- **Phase 6** — specialized manipulators (Anatomical Mode) for landmark, implant, and surgical segment interaction
+
+Framework invariants (§21 of the specification) are mandatory for all implementation increments.
 
 ### 15.1 Testing
 
@@ -581,6 +610,11 @@ A phase or milestone is complete only when:
 | `RemoveObjectFromProjectCommand` and handler | Deferred technical follow-up |
 | `SceneBridge`/`VTKSceneRenderer` placeholder path | Deferred architectural consolidation |
 | `test_scene_query_adapter.py` stub | Deferred test follow-up |
+| Spatial Interaction Framework — specialized manipulators (Mandibular, Dental, Implant, Landmark, Surgical Segment) and Anatomical Mode | Phase 6 |
+| Spatial Interaction Framework — Collision System integration | Phase 6 |
+| Spatial Interaction Framework — full clinical traceability record persistence | Phase 8 |
+| Material System — regional and element-level heterogeneous material distribution | Future (post-4B.4.9) |
+| Material System — textures, advanced surface maps, and external material catalogs | Future (post-4B.4.9) |
 
 Detailed rationales and contracts belong in the referenced ADRs and
 architecture documents. This roadmap defines scope and sequencing, not their

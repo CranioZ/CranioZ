@@ -28,16 +28,28 @@ def _file_view(navigator: FileNavigator) -> QTableView:
 
 
 def _visible_names(navigator: FileNavigator) -> set[str]:
-    model = _file_view(navigator).model()
+    """Return the names listed under the view's current root directory.
+
+    The view uses ``setRootIndex`` to show the current directory, so rows
+    must be read relative to ``rootIndex()``. Reading from the invisible
+    root of the model would list drives instead of the directory contents.
+    """
+    view = _file_view(navigator)
+    model = view.model()
     assert model is not None
-    return {str(model.index(row, 0).data()) for row in range(model.rowCount())}
+    parent = view.rootIndex()
+    if model.canFetchMore(parent):
+        model.fetchMore(parent)
+    return {str(model.index(row, 0, parent).data()) for row in range(model.rowCount(parent))}
 
 
 def _row_for_name(navigator: FileNavigator, name: str) -> int:
-    model = _file_view(navigator).model()
+    view = _file_view(navigator)
+    model = view.model()
     assert model is not None
-    for row in range(model.rowCount()):
-        if model.index(row, 0).data() == name:
+    parent = view.rootIndex()
+    for row in range(model.rowCount(parent)):
+        if model.index(row, 0, parent).data() == name:
             return row
     raise AssertionError(f"file not visible: {name}")
 
@@ -243,10 +255,11 @@ def test_multiple_file_selection(
     selection_model = view.selectionModel()
     assert model is not None
     assert selection_model is not None
+    parent = view.rootIndex()
     flags = QItemSelectionModel.SelectionFlag.Select | QItemSelectionModel.SelectionFlag.Rows
     for name in ("first.stl", "second.stl"):
         row = _row_for_name(navigator, name)
-        selection_model.select(model.index(row, 0), flags)
+        selection_model.select(model.index(row, 0, parent), flags)
 
     assert navigator.selected_paths() == (first.resolve(), second.resolve())
 

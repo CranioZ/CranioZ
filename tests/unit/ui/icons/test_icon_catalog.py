@@ -41,21 +41,18 @@ def test_catalog_contains_required_names() -> None:
 
 
 def test_catalog_has_expected_count() -> None:
-    # 60 canonical + 6 Professional + 9 shell + 5 window + 1 toggle
-    # + 4 L.0.2 additions + 4 Home Page project/flow actions
-    # + 5 Area Editor Tab Bar actions + 4 object-list sort actions
-    # + 4 object-list property actions
-    # + 11 object-list context actions + 4 import-object actions
-    assert len(_DEFAULT_GLYPHS) == 123
+    # 123 baseline entries + 17 file_navigator.* Unicode fallbacks.
+    assert len(_DEFAULT_GLYPHS) == 140
 
 
 def test_svg_catalog_names_have_unicode_fallbacks() -> None:
-    assert set(SVG_ICON_ASSETS).issubset(_DEFAULT_GLYPHS)
+    missing = sorted(set(SVG_ICON_ASSETS) - set(_DEFAULT_GLYPHS))
+    assert not missing, f"Missing Unicode fallbacks in _DEFAULT_GLYPHS: {missing}"
 
 
 def test_split_icon_assets_match_the_split_direction() -> None:
-    assert SVG_ICON_ASSETS["split_horizontal"] == ("workspace/areas/view_column.svg")
-    assert SVG_ICON_ASSETS["split_vertical"] == ("workspace/areas/horizontal_view.svg")
+    assert SVG_ICON_ASSETS["split_horizontal"] == "workspace/areas/view_column.svg"
+    assert SVG_ICON_ASSETS["split_vertical"] == "workspace/areas/horizontal_view.svg"
 
 
 def test_drag_icon_uses_button_asset() -> None:

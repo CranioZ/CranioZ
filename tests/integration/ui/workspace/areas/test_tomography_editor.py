@@ -188,13 +188,21 @@ def test_content_widget_renders_nested_splitters(
 # ----- Dispose ------------------------------------------------------
 
 
-def test_dispose_releases_content(
-    qtbot: QtBot,
-    editor: TomographyEditor,
-) -> None:
-    widget = editor.content_widget()
-    qtbot.addWidget(widget)
-    editor.dispose()
-    # After dispose, content_widget() would need to be recreated by
-    # calling content_widget() again. The important contract is that
-    # dispose() does not raise.
+def test_dispose_releases_content(qtbot: QtBot) -> None:
+    registry = ToolRegistry()
+    theme_service = make_theme_service(ThemeMode.DARK)
+    icon_provider = make_icon_provider(theme_service)
+
+    local_editor = TomographyEditor()
+    local_editor.initialize(
+        EditorContext(
+            editor_id="editor.tomography",
+            tool_registry=registry,
+            theme_service=theme_service,
+            icon_provider=icon_provider,
+        )
+    )
+    widget = local_editor.content_widget()
+    assert widget is not None
+    local_editor.dispose()
+    qtbot.wait(0)

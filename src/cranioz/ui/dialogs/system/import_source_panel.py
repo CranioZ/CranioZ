@@ -106,9 +106,7 @@ class ImportSourcePanel(QWidget):
         )
 
         if definition.source_structure == SourceStructure.FILE:
-            self._pick_button.setText(
-                self._tr("import_dialog.source.pick_file", "Choose file...")
-            )
+            self._pick_button.setText(self._tr("import_dialog.source.pick_file", "Choose file..."))
             self._pick_button.setEnabled(True)
         elif definition.source_structure == SourceStructure.FILES:
             self._pick_button.setText(
@@ -231,9 +229,7 @@ class ImportSourcePanel(QWidget):
         )
 
         if self._definition.source_structure == SourceStructure.FILE:
-            self._pick_button.setText(
-                self._tr("import_dialog.source.pick_file", "Choose file...")
-            )
+            self._pick_button.setText(self._tr("import_dialog.source.pick_file", "Choose file..."))
         elif self._definition.source_structure == SourceStructure.FILES:
             self._pick_button.setText(
                 self._tr("import_dialog.source.pick_files", "Choose files...")

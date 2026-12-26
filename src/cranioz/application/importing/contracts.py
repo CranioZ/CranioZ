@@ -124,7 +124,7 @@ class ImportedObject:
     geometric_type: GeometricType
     classification: ObjectClassification
     metadata: ImportMetadata
-    resource_references: tuple = ()
+    resource_references: tuple[object, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -162,7 +162,6 @@ __all__ = [
     "GeometricType",
     "HandlerId",
     "ImportContext",
-    "ImportedObject",
     "ImportMetadata",
     "ImportOperationResult",
     "ImportOptions",
@@ -172,6 +171,7 @@ __all__ = [
     "ImportServicePort",
     "ImportSource",
     "ImportWarning",
+    "ImportedObject",
     "ObjectClassification",
     "ObjectId",
     "ProjectId",

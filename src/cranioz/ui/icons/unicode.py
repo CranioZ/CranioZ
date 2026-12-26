@@ -25,7 +25,7 @@ from cranioz.ui.theme.service import ThemeService
 
 _logger = logging.getLogger(__name__)
 
-#: Canonical runtime catalog of 94 icon names.
+#: Canonical runtime catalog of 140 icon names.
 #: Includes the canonical catalog and widget-specific additions.
 _DEFAULT_GLYPHS: Final[dict[str, str]] = {
     # 6.1 Navigation (8)
@@ -131,6 +131,24 @@ _DEFAULT_GLYPHS: Final[dict[str, str]] = {
     "import_object_expand_all": "⌄",
     "import_object_more": "⋮",
     "import_object_search": "⌕",
+    # File navigator.
+    "file_navigator.arrow_back": "←",
+    "file_navigator.arrow_forward": "→",
+    "file_navigator.arrow_up": "↑",
+    "file_navigator.delete": "🗑",
+    "file_navigator.drag": "⋮⋮",
+    "file_navigator.favorite": "★",
+    "file_navigator.folder": "📁",
+    "file_navigator.folder_open": "📂",
+    "file_navigator.grid": "⊞",
+    "file_navigator.hard_drive": "💾",
+    "file_navigator.list": "☰",
+    "file_navigator.new_folder": "📁",
+    "file_navigator.recent": "🕒",
+    "file_navigator.refresh": "↻",
+    "file_navigator.save": "💾",
+    "file_navigator.search": "⌕",
+    "file_navigator.settings": "⚙",
     # 6.9 System (4)
     "settings": "⚙",
     "help": "?",

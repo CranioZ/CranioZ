@@ -2,12 +2,21 @@
 
 from __future__ import annotations
 
+from dataclasses import FrozenInstanceError
 from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QIcon
-from PySide6.QtWidgets import QDialog, QFrame, QHBoxLayout, QSplitter, QVBoxLayout
+from PySide6.QtWidgets import (
+    QDialog,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QSplitter,
+    QTreeWidgetItem,
+    QVBoxLayout,
+)
 
 from cranioz.application.importing.contracts import (
     CategoryId,
@@ -29,18 +38,29 @@ from cranioz.ui.icons.svg import default_svg_icons_root
 _PROJECT_ID = ProjectId("project-1")
 
 
-def _select(tree, category: str, subcategory: str) -> None:
+def _top_item_by_id(tree, category_id: str) -> QTreeWidgetItem:
     for i in range(tree.topLevelItemCount()):
-        cat_item = tree.topLevelItem(i)
-        assert cat_item is not None
-        if cat_item.data(0, Qt.ItemDataRole.UserRole) != category:
-            continue
-        for j in range(cat_item.childCount()):
-            sub_item = cat_item.child(j)
-            assert sub_item is not None
-            if sub_item.data(0, Qt.ItemDataRole.UserRole + 1) == subcategory:
-                tree.setCurrentItem(sub_item)
-                return
+        item = tree.topLevelItem(i)
+        if item is not None and item.data(0, Qt.ItemDataRole.UserRole) == category_id:
+            return item
+    raise AssertionError(f"Category {category_id!r} not found")
+
+
+def _has_css_class(widget: QFrame, class_name: str) -> bool:
+    raw = widget.property("class")
+    if not isinstance(raw, str):
+        return False
+    return class_name in raw.split()
+
+
+def _select(tree, category: str, subcategory: str) -> None:
+    cat_item = _top_item_by_id(tree, category)
+    for j in range(cat_item.childCount()):
+        sub_item = cat_item.child(j)
+        assert sub_item is not None
+        if sub_item.data(0, Qt.ItemDataRole.UserRole + 1) == subcategory:
+            tree.setCurrentItem(sub_item)
+            return
     raise AssertionError(f"{category}.{subcategory} not found")
 
 
@@ -85,31 +105,39 @@ def test_content_uses_two_resizable_regions(dialog: ImportObjectsDialog) -> None
     assert content.handleWidth() == 4
     assert not content.childrenCollapsible()
 
-    # Left panel: category tree + origin panel (fixed height).
-    category_panel = content.widget(0)
+    # Left region: vertical splitter containing categories panel + origin display.
+    left_region = content.widget(0)
+    assert isinstance(left_region, QSplitter)
+    assert left_region.orientation() == Qt.Orientation.Vertical
+
+    category_panel = dialog._categories_panel
     assert isinstance(category_panel, QFrame)
-    assert category_panel is dialog._category_panel
-    assert category_panel.property("class") == "import_dialog_region"
+    assert _has_css_class(category_panel, "import_dialog_region")
+    assert _has_css_class(category_panel, "rounded-panel")
+    assert left_region.indexOf(category_panel) != -1
 
     # Right panel: selection area.
     selection_area = content.widget(1)
     assert isinstance(selection_area, QFrame)
     assert selection_area is dialog._selection_area
-    assert selection_area.property("class") == "import_dialog_region"
+    assert _has_css_class(selection_area, "import_dialog_region")
 
-    regions = (dialog._category_panel, dialog._selection_area)
+    regions = (dialog._categories_panel, dialog._selection_area)
     assert all(isinstance(r, QFrame) for r in regions)
-    assert all(r.property("class") == "import_dialog_region" for r in regions)
+    assert all(_has_css_class(r, "import_dialog_region") for r in regions)
 
-    # Left panel layout: toolbar, tree, origin panel.
+    # Left panel layout: title label, toolbar, tree.
     left_layout = category_panel.layout()
     assert isinstance(left_layout, QVBoxLayout)
-    assert left_layout.itemAt(0).widget() is dialog._category_toolbar
-    assert left_layout.itemAt(1).widget() is dialog._tree
-    assert left_layout.itemAt(2).widget() is dialog._origin_display
+    title_label = left_layout.itemAt(0).widget()
+    assert isinstance(title_label, QLabel)
+    assert title_label.objectName() == "cranioz.import_dialog.categories_title"
+    assert left_layout.itemAt(1).widget() is dialog._category_toolbar
+    assert left_layout.itemAt(2).widget() is dialog._tree
 
-    # Origin display is present and fixed height.
+    # Origin display is present inside the left splitter hierarchy.
     assert isinstance(dialog._origin_display, ImportOriginDisplay)
+    assert left_region.isAncestorOf(dialog._origin_display)
     assert dialog._origin_display.height() > 0
 
 
@@ -121,7 +149,7 @@ def test_category_toolbar_uses_import_object_icons(
     assert not dialog._collapse_all_button.icon().isNull()
     assert not dialog._more_button.icon().isNull()
 
-    assert dialog._category_filter_toggle.objectName() == ("cranioz.import_dialog.filter_toggle")
+    assert dialog._category_filter_toggle.objectName() == "cranioz.import_dialog.filter_toggle"
     assert dialog._expand_all_button.objectName() == "cranioz.import_dialog.expand_all"
     assert dialog._collapse_all_button.objectName() == "cranioz.import_dialog.collapse_all"
     assert dialog._more_button.objectName() == "cranioz.import_dialog.more"
@@ -167,8 +195,8 @@ def test_category_filter_toggle_shows_and_hides_filter(
     dialog._category_filter.setText("dicom")
     dialog._category_filter_toggle.click()
 
-    scans = dialog._tree.topLevelItem(0)
-    volume = dialog._tree.topLevelItem(1)
+    scans = _top_item_by_id(dialog._tree, "scans")
+    volume = _top_item_by_id(dialog._tree, "volume")
     assert dialog._category_filter.isHidden()
     assert dialog._category_filter.text() == ""
     assert dialog._category_filter_toggle.toolTip() == "Show filter"
@@ -181,8 +209,8 @@ def test_category_filter_updates_visible_categories(
 ) -> None:
     dialog._category_filter.setText("dicom")
 
-    scans = dialog._tree.topLevelItem(0)
-    volume = dialog._tree.topLevelItem(1)
+    scans = _top_item_by_id(dialog._tree, "scans")
+    volume = _top_item_by_id(dialog._tree, "volume")
     assert scans.isHidden()
     assert not volume.isHidden()
     assert dialog._clear_filter_action.isEnabled()
@@ -289,7 +317,7 @@ def test_build_request_produces_immutable_request(
     )
     assert request.options == ImportOptions()
 
-    with pytest.raises(AttributeError):
+    with pytest.raises((AttributeError, FrozenInstanceError)):
         request.context = None  # type: ignore[misc]
 
 

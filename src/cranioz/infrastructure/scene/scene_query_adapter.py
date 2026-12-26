@@ -27,6 +27,7 @@ class SceneQueryAdapter:
 
     def __init__(self, scene: Scene) -> None:
         self._scene = scene
+        self.scene_id = scene.scene_id
 
     def get_object(self, object_id: str) -> Any | None:
         """Return the object with the given ID, or None.

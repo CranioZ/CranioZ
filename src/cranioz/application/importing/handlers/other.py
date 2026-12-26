@@ -40,7 +40,7 @@ class OtherVolumeImportHandler:
         request: ImportRequest,
         progress: Callable[[float], None],
         cancel_token: CancelToken,
-    ) -> PreparedImportObject:
+    ) -> tuple[PreparedImportObject, ...]:
         paths = request.source.paths
         if not paths:
             raise ImportSourceError("volume import requires at least one source path")
@@ -72,17 +72,19 @@ class OtherVolumeImportHandler:
         )
         progress(1.0)
 
-        return PreparedImportObject(
-            payload=_PlaceholderOtherVolume(path=path, format=matched),
-            geometric_type=GeometricType.SCALAR_VOLUME,
-            metadata=metadata,
-            warnings=(
-                ImportWarning(
-                    code="volume_reader_placeholder",
-                    message=(
-                        f"Full {matched.upper()} decoding and Scene "
-                        "visualization is not yet implemented; the "
-                        "object is recorded as a placeholder."
+        return (
+            PreparedImportObject(
+                payload=_PlaceholderOtherVolume(path=path, format=matched),
+                geometric_type=GeometricType.SCALAR_VOLUME,
+                metadata=metadata,
+                warnings=(
+                    ImportWarning(
+                        code="volume_reader_placeholder",
+                        message=(
+                            f"Full {matched.upper()} decoding and Scene "
+                            "visualization is not yet implemented; the "
+                            "object is recorded as a placeholder."
+                        ),
                     ),
                 ),
             ),
