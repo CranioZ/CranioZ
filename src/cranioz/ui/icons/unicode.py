@@ -25,7 +25,7 @@ from cranioz.ui.theme.service import ThemeService
 
 _logger = logging.getLogger(__name__)
 
-#: Canonical runtime catalog of 140 icon names.
+#: Canonical runtime catalog of 147 icon names.
 #: Includes the canonical catalog and widget-specific additions.
 _DEFAULT_GLYPHS: Final[dict[str, str]] = {
     # 6.1 Navigation (8)
@@ -126,6 +126,12 @@ _DEFAULT_GLYPHS: Final[dict[str, str]] = {
     "object_list_show_hide": "👁",
     "object_list_lock_unlock": "🔒",
     "object_list_boolean": "◐",
+    # Dialog window controls.
+    "dialog.close": "\u2715",
+    "dialog.expand": "\u26f6",
+    # Material editor.
+    "material.filter": "\u2315",
+    "material.search": "\u2315",
     # Unified Import Window actions.
     "import_object_collapse_all": "⌃",
     "import_object_expand_all": "⌄",
@@ -176,6 +182,9 @@ _DEFAULT_GLYPHS: Final[dict[str, str]] = {
     "eye-closed": "⊘",
     "clear": "✕",
     "drag": "⋮⋮",
+    "arrow_drop_down": "▼",
+    "arrow_left": "←",
+    "arrow_right": "→",
     # Professional Editor navigation.
     "professional_profile": "👤",
     "document_templates": "📄",

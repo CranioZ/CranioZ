@@ -13,6 +13,8 @@ From those, it derives every path that belongs to the project:
     <projects_root>/<project_id>/project.json
     <projects_root>/<project_id>/patient_record.json
     <projects_root>/<project_id>/workflow.json
+    <projects_root>/<project_id>/materials/library.json
+    <projects_root>/<project_id>/objects/material_assignments.json
     <projects_root>/<project_id>/imaging/ct.dcm
     <projects_root>/<project_id>/models/maxilla.stl
     ...
@@ -54,6 +56,10 @@ PROJECT_FILE_NAME = "project.json"
 PATIENT_RECORD_FILE_NAME = "patient_record.json"
 SCENE_FILE_NAME = "scene.json"
 WORKFLOW_FILE_NAME = "workflow.json"
+OBJECTS_DIR_NAME = "objects"
+MATERIALS_DIR_NAME = "materials"
+MATERIAL_LIBRARY_FILE_NAME = "library.json"
+MATERIAL_ASSIGNMENTS_FILE_NAME = "material_assignments.json"
 
 
 class ProjectPathInaccessible(Exception):
@@ -115,6 +121,26 @@ class ProjectPathResolver:
     def workflow_file(self) -> Path:
         """The workflow.json file of this project."""
         return self.project_dir / WORKFLOW_FILE_NAME
+
+    @property
+    def objects_dir(self) -> Path:
+        """Directory containing Domain Object project metadata."""
+        return self.project_dir / OBJECTS_DIR_NAME
+
+    @property
+    def materials_dir(self) -> Path:
+        """Directory containing Project Material Library state."""
+        return self.project_dir / MATERIALS_DIR_NAME
+
+    @property
+    def material_library_file(self) -> Path:
+        """The Project Material Library persistence file."""
+        return self.materials_dir / MATERIAL_LIBRARY_FILE_NAME
+
+    @property
+    def material_assignments_file(self) -> Path:
+        """The material references stored with Domain Object metadata."""
+        return self.objects_dir / MATERIAL_ASSIGNMENTS_FILE_NAME
 
     # ----- Free-form resources -------------------------------------
 

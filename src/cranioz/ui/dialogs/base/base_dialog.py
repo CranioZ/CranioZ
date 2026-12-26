@@ -10,8 +10,8 @@ from __future__ import annotations
 
 from typing import Generic, TypeVar
 
-from PySide6.QtCore import QEvent, QObject, Qt
-from PySide6.QtGui import QIcon, QKeyEvent
+from PySide6.QtCore import QEvent, QObject, QSize, Qt, Signal
+from PySide6.QtGui import QIcon, QKeyEvent, QMouseEvent
 from PySide6.QtWidgets import (
     QDialog,
     QHBoxLayout,
@@ -28,6 +28,33 @@ from cranioz.ui.icons.svg import default_svg_icons_root
 TRequest = TypeVar("TRequest")
 
 
+class _DialogWindowHeader(QWidget):
+    """Draggable header used by dialogs with in-window controls."""
+
+    expand_requested = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("cranioz.dialog.window_header")
+        self.setProperty("class", "dialog-window-header")
+        self.setFixedHeight(30)
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802
+        if event.button() == Qt.MouseButton.LeftButton:
+            window = self.window().windowHandle()
+            if window is not None and window.startSystemMove():
+                event.accept()
+                return
+        super().mousePressEvent(event)
+
+    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:  # noqa: N802
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.expand_requested.emit()
+            event.accept()
+            return
+        super().mouseDoubleClickEvent(event)
+
+
 class BaseDialog(QDialog, Generic[TRequest]):
     """Common shell for CranioZ dialogs.
 
@@ -35,10 +62,9 @@ class BaseDialog(QDialog, Generic[TRequest]):
     dialogs must return a request from ``_build_request()`` before acceptance.
     A rejected dialog always exposes ``None`` through ``request()``.
 
-    The initial implementation uses native window decoration and WindowModal
-    modality. Dialogs use the packaged expand icon by default, and callers may
-    provide a different window icon. Styling is supplied by the application-wide
-    theme.
+    Native window decoration remains the default. Dialogs that need a compact
+    in-window header may opt into one shared frameless shell with drag, expand,
+    and close controls. Styling is supplied by the application-wide theme.
     """
 
     def __init__(
@@ -48,20 +74,17 @@ class BaseDialog(QDialog, Generic[TRequest]):
         parent: QWidget | None = None,
         window_modality: Qt.WindowModality = Qt.WindowModality.WindowModal,
         window_icon: QIcon | None = None,
+        in_window_header: bool = False,
+        close_icon: QIcon | None = None,
+        expand_icon: QIcon | None = None,
     ) -> None:
         super().__init__(parent)
-        self.setObjectName("cranioz.dialog")
-        self.setWindowTitle(title)
-        self.setWindowModality(window_modality)
-        self.setSizeGripEnabled(True)
-        self.setAccessibleName(title)
-        if window_icon is None:
-            default_icon_path = default_svg_icons_root() / "main_window" / "expand.svg"
-            window_icon = QIcon(str(default_icon_path))
-        self.set_window_icon(window_icon)
-
-        if window_modality is Qt.WindowModality.NonModal:
-            self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
+        self._configure_window(
+            title,
+            window_modality,
+            window_icon,
+            in_window_header,
+        )
 
         self._request: TRequest | None = None
         self._cancellable = True
@@ -71,9 +94,19 @@ class BaseDialog(QDialog, Generic[TRequest]):
         self._cancel_button: QPushButton | None = None
 
         self._root_layout = QVBoxLayout(self)
-        self._root_layout.setContentsMargins(16, 16, 16, 16)
-        self._root_layout.setSpacing(12)
+        if self._in_window_header:
+            self._root_layout.setContentsMargins(8, 6, 8, 8)
+            self._root_layout.setSpacing(8)
+        else:
+            self._root_layout.setContentsMargins(16, 16, 16, 16)
+            self._root_layout.setSpacing(12)
         self._root_layout.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
+
+        if self._in_window_header:
+            self._build_window_header(
+                close_icon=close_icon,
+                expand_icon=expand_icon,
+            )
 
         self._content_container = QWidget(self)
         self._content_container.setObjectName("cranioz.dialog.content")
@@ -98,6 +131,95 @@ class BaseDialog(QDialog, Generic[TRequest]):
         self._action_layout.addWidget(self._validation_label, 1)
         self._action_layout.addStretch(1)
         self._root_layout.addLayout(self._action_layout)
+        self._update_window_control_texts()
+
+    def _configure_window(
+        self,
+        title: str,
+        window_modality: Qt.WindowModality,
+        window_icon: QIcon | None,
+        in_window_header: bool,
+    ) -> None:
+        self.setObjectName("cranioz.dialog")
+        self.setProperty("cranioz_dialog", True)
+        self.setWindowTitle(title)
+        self.setWindowModality(window_modality)
+        self.setSizeGripEnabled(True)
+        self.setAccessibleName(title)
+        self._in_window_header = bool(in_window_header)
+        self._window_header: _DialogWindowHeader | None = None
+        self._close_button: QPushButton | None = None
+        self._expand_button: QPushButton | None = None
+        if self._in_window_header:
+            self.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
+            self.setProperty("in_window_header", True)
+        if window_icon is None:
+            default_icon_path = default_svg_icons_root() / "main_window" / "expand.svg"
+            window_icon = QIcon(str(default_icon_path))
+        self.set_window_icon(window_icon)
+
+        if window_modality is Qt.WindowModality.NonModal:
+            self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
+
+    def _build_window_header(
+        self,
+        *,
+        close_icon: QIcon | None,
+        expand_icon: QIcon | None,
+    ) -> None:
+        header = _DialogWindowHeader(self)
+        self._window_header = header
+
+        self._expand_button = self._window_control_button(
+            header,
+            control_id="expand",
+            icon=(
+                expand_icon
+                if expand_icon is not None
+                else self._packaged_dialog_icon("expand")
+            ),
+        )
+        self._expand_button.clicked.connect(self._toggle_maximized)
+        header.expand_requested.connect(self._toggle_maximized)
+
+        self._close_button = self._window_control_button(
+            header,
+            control_id="close",
+            icon=(
+                close_icon
+                if close_icon is not None
+                else self._packaged_dialog_icon("close")
+            ),
+        )
+        self._close_button.clicked.connect(self.reject)
+
+        layout = QHBoxLayout(header)
+        layout.setContentsMargins(2, 2, 2, 0)
+        layout.setSpacing(4)
+        layout.addStretch(1)
+        layout.addWidget(self._expand_button)
+        layout.addWidget(self._close_button)
+        self._root_layout.addWidget(header)
+
+    @staticmethod
+    def _packaged_dialog_icon(name: str) -> QIcon:
+        return QIcon(str(default_svg_icons_root() / "dialog" / f"{name}.svg"))
+
+    @staticmethod
+    def _window_control_button(
+        parent: QWidget,
+        *,
+        control_id: str,
+        icon: QIcon,
+    ) -> QPushButton:
+        button = QPushButton(parent)
+        button.setObjectName(f"cranioz.dialog.{control_id}")
+        button.setProperty("class", "dialog-window-control")
+        button.setAutoDefault(False)
+        button.setFlat(True)
+        button.setIcon(icon)
+        button.setIconSize(QSize(16, 16))
+        return button
 
     # ----- Content --------------------------------------------------
 
@@ -135,6 +257,21 @@ class BaseDialog(QDialog, Generic[TRequest]):
     @property
     def cancel_button(self) -> QPushButton | None:
         return self._cancel_button
+
+    @property
+    def window_header(self) -> QWidget | None:
+        """Return the optional in-window header."""
+        return self._window_header
+
+    @property
+    def close_button(self) -> QPushButton | None:
+        """Return the optional in-window close button."""
+        return self._close_button
+
+    @property
+    def expand_button(self) -> QPushButton | None:
+        """Return the optional in-window expand button."""
+        return self._expand_button
 
     def add_cancel_action(self, text: str | None = None) -> QPushButton:
         """Create or update the standard cancel action."""
@@ -233,11 +370,33 @@ class BaseDialog(QDialog, Generic[TRequest]):
         if self._cancel_button is not None and self._cancel_uses_default_text:
             self._cancel_button.setText(self.tr("Cancel"))
             self._cancel_button.setAccessibleName(self._cancel_button.text())
+        self._update_window_control_texts()
 
     def changeEvent(self, event: QEvent) -> None:  # noqa: N802
         super().changeEvent(event)
         if event.type() == QEvent.Type.LanguageChange:
             self.retranslate_ui()
+        elif event.type() == QEvent.Type.WindowStateChange:
+            self._update_window_control_texts()
+
+    def _update_window_control_texts(self) -> None:
+        if self._close_button is not None:
+            close_text = self.tr("Close")
+            self._close_button.setToolTip(close_text)
+            self._close_button.setAccessibleName(close_text)
+        if self._expand_button is not None:
+            expand_text = (
+                self.tr("Restore") if self.isMaximized() else self.tr("Expand")
+            )
+            self._expand_button.setToolTip(expand_text)
+            self._expand_button.setAccessibleName(expand_text)
+
+    def _toggle_maximized(self, _checked: bool = False) -> None:
+        if self.isMaximized():
+            self.showNormal()
+        else:
+            self.showMaximized()
+        self._update_window_control_texts()
 
     def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802
         if event.key() == Qt.Key.Key_Escape:

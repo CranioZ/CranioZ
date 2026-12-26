@@ -8,8 +8,19 @@ metadata, provenance, and version/revision information.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import StrEnum
+from math import isfinite
 
 from cranioz.domain.material.classification import MaterialClassification
+
+
+class MaterialOrigin(StrEnum):
+    """Ownership and provenance origin of a material definition."""
+
+    BUILT_IN = "built-in"
+    PROJECT = "project"
+    IMPORTED = "imported"
+    DERIVED = "derived"
 
 
 @dataclass(frozen=True)
@@ -22,11 +33,17 @@ class VisualProperties:
     metallic: float = 0.0
 
     def __post_init__(self) -> None:
-        if not 0.0 <= self.opacity <= 1.0:
+        if len(self.base_color) != 3:
+            raise ValueError("base_color must contain three RGB components")
+        if any(
+            not isfinite(component) or not 0.0 <= component <= 1.0 for component in self.base_color
+        ):
+            raise ValueError("base_color components must be finite values between 0.0 and 1.0")
+        if not isfinite(self.opacity) or not 0.0 <= self.opacity <= 1.0:
             raise ValueError("opacity must be between 0.0 and 1.0")
-        if not 0.0 <= self.roughness <= 1.0:
+        if not isfinite(self.roughness) or not 0.0 <= self.roughness <= 1.0:
             raise ValueError("roughness must be between 0.0 and 1.0")
-        if not 0.0 <= self.metallic <= 1.0:
+        if not isfinite(self.metallic) or not 0.0 <= self.metallic <= 1.0:
             raise ValueError("metallic must be between 0.0 and 1.0")
 
 
@@ -45,7 +62,15 @@ class MechanicalProperties:
     anisotropy: str | None = None
 
     def __post_init__(self) -> None:
-        if self.poisson_ratio is not None and not -1.0 <= self.poisson_ratio <= 0.5:
+        if self.young_modulus is not None and (
+            not isfinite(self.young_modulus) or self.young_modulus <= 0.0
+        ):
+            raise ValueError("young_modulus must be a finite positive value")
+        if self.density is not None and (not isfinite(self.density) or self.density <= 0.0):
+            raise ValueError("density must be a finite positive value")
+        if self.poisson_ratio is not None and (
+            not isfinite(self.poisson_ratio) or not -1.0 <= self.poisson_ratio <= 0.5
+        ):
             raise ValueError("poisson_ratio must be between -1.0 and 0.5")
 
 
@@ -56,7 +81,7 @@ class MaterialProvenance:
     Distinguishes built-in, project-created, imported, and derived definitions.
     """
 
-    origin: str  # "built-in", "project", "imported", "derived"
+    origin: MaterialOrigin
     manufacturer: str | None = None
     supplier: str | None = None
     material_standard: str | None = None
@@ -86,17 +111,23 @@ class MaterialDefinition:
     revision: int = 0
 
     def __post_init__(self) -> None:
-        if not self.id:
+        if not isinstance(self.id, str) or not self.id.strip():
             raise ValueError("id must not be empty")
-        if not self.name:
+        if not isinstance(self.name, str) or not self.name.strip():
             raise ValueError("name must not be empty")
         if self.version < 1:
             raise ValueError("version must be >= 1")
         if self.revision < 0:
             raise ValueError("revision must be >= 0")
 
+    @property
+    def is_builtin(self) -> bool:
+        """Return whether this definition belongs to the built-in catalog."""
+        provenance = self.provenance
+        return provenance is not None and provenance.origin is MaterialOrigin.BUILT_IN
+
     def with_revision(self, revision: int) -> MaterialDefinition:
-        """Return a copy with an incremented revision."""
+        """Return a copy with a non-decreasing revision."""
         if revision < self.revision:
             raise ValueError("revision must not decrease")
         return MaterialDefinition(

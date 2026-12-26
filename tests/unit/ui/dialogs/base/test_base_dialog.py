@@ -48,6 +48,12 @@ def test_shell_defaults(qtbot) -> None:
     assert dialog.cancel_button is not None
     assert dialog.primary_button is not None
     assert dialog.request() is None
+    assert dialog.window_header is None
+    assert dialog.close_button is None
+    assert dialog.expand_button is None
+    assert bool(
+        dialog.windowFlags() & Qt.WindowType.FramelessWindowHint
+    ) is False
 
 
 def test_shell_uses_expand_icon_by_default(qtbot) -> None:
@@ -70,6 +76,69 @@ def test_window_icon_can_be_set_and_cleared(qtbot) -> None:
     dialog.set_window_icon(None)
 
     assert dialog.windowIcon().isNull() is True
+
+
+def test_optional_in_window_header_adds_window_controls(qtbot) -> None:
+    dialog = BaseDialog[object](
+        "Compact window",
+        in_window_header=True,
+    )
+    qtbot.addWidget(dialog)
+
+    assert dialog.window_header is not None
+    assert dialog.close_button is not None
+    assert dialog.expand_button is not None
+    assert dialog.close_button.accessibleName() == "Close"
+    assert dialog.expand_button.accessibleName() == "Expand"
+    assert dialog.close_button.icon().isNull() is False
+    assert dialog.expand_button.icon().isNull() is False
+    assert bool(
+        dialog.windowFlags() & Qt.WindowType.FramelessWindowHint
+    ) is True
+
+
+def test_in_window_close_button_rejects_dialog(qtbot) -> None:
+    dialog = BaseDialog[object]("Closable", in_window_header=True)
+    qtbot.addWidget(dialog)
+    dialog.show()
+    close_button = dialog.close_button
+    assert close_button is not None
+
+    QTest.mouseClick(close_button, Qt.MouseButton.LeftButton)
+
+    assert dialog.result() == QDialog.DialogCode.Rejected
+
+
+def test_in_window_expand_button_toggles_maximized(
+    qtbot,
+    monkeypatch,
+) -> None:
+    dialog = BaseDialog[object]("Expandable", in_window_header=True)
+    qtbot.addWidget(dialog)
+    state = {"maximized": False}
+    calls: list[str] = []
+    monkeypatch.setattr(dialog, "isMaximized", lambda: state["maximized"])
+
+    def show_maximized() -> None:
+        calls.append("maximize")
+        state["maximized"] = True
+
+    def show_normal() -> None:
+        calls.append("restore")
+        state["maximized"] = False
+
+    monkeypatch.setattr(dialog, "showMaximized", show_maximized)
+    monkeypatch.setattr(dialog, "showNormal", show_normal)
+    expand_button = dialog.expand_button
+    assert expand_button is not None
+
+    QTest.mouseClick(expand_button, Qt.MouseButton.LeftButton)
+    assert calls == ["maximize"]
+    assert expand_button.accessibleName() == "Restore"
+
+    QTest.mouseClick(expand_button, Qt.MouseButton.LeftButton)
+    assert calls == ["maximize", "restore"]
+    assert expand_button.accessibleName() == "Expand"
 
 
 def test_cancel_rejects_without_request(qtbot) -> None:

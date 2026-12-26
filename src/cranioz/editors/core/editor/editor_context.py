@@ -31,6 +31,7 @@ if TYPE_CHECKING:
     from cranioz.application.events.base import EventSubscription
     from cranioz.application.importing.contracts import ImportServicePort, ProjectId
     from cranioz.application.importing.registry import ImportRegistry
+    from cranioz.application.material.contracts import MaterialApplicationService
     from cranioz.application.scene.scene_query import SceneQuery
     from cranioz.application.selection.contracts import SelectionServicePort
     from cranioz.application.tasks.base import TaskManager
@@ -57,6 +58,7 @@ class EditorContext:
     tool_registry: ToolRegistry | None = None
     import_registry: ImportRegistry | None = None
     import_service: ImportServicePort | None = None
+    material_service: MaterialApplicationService | None = None
     project_id: ProjectId | None = None
     selection_service: SelectionServicePort | None = None
 

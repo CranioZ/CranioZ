@@ -3,9 +3,9 @@
 **Document type:** Active execution handoff
 **Status:** Active
 **Active phase:** Phase 4B - Import & Visualization UI
-**Current task:** Slice 4B.4.9 - Material Editor (pending)
-**Next task:** Slice 4B.4.10 - Tools infrastructure (pending)
-**Last updated:** 2026-12-19
+**Current task:** Slice 4B.4.9-B2 - Material Assignment integration (pending)
+**Next task:** Slice 4B.4.9-C - Material packages (pending)
+**Last updated:** 2026-12-20
 
 ## 1. Responsibility
 
@@ -283,6 +283,68 @@ respective ADRs and architecture documents.
       so hiding or removing a Volume clears all MPR and 3D Views.
   - Note: wiring `ObjectPropertiesEditor` into `area.right` in
     `workspace_spec.py` is deferred to the next block.
+- **Slice 4B.4.9-A is closed (2026-12-19).**
+  The provisional Material System scaffold from commit `94a5ac0` was replaced
+  by the executable foundation required by the Material Editor specification:
+  - validated material value objects, immutable `MaterialOrigin`, and the
+    `ProjectMaterialLibrary` aggregate;
+  - immutable built-in catalog without fabricated mechanical properties;
+  - reversible commands and handlers for definition creation, revisioned
+    update, deletion, assignment, and assignment removal;
+  - optimistic concurrency with revision continuity across undo/redo;
+  - `ProjectMaterialService` as the query/mutation facade;
+  - exact `material_id` and `material_version` references on `StoredObject`;
+  - separate versioned files for `materials/library.json` and
+    `objects/material_assignments.json`, including built-in recovery snapshots
+    and ordered transitional writes that preserve referential integrity;
+  - `ProjectMaterialSession` for load/save/close lifecycle and conditional
+    handler registration;
+  - `MainWindow` wiring for project open, autosave, close, and rollback.
+  Focused tests were added for domain invariants, commands, undo/redo,
+  persistence, recovery snapshots, and project paths. They were not executed
+  in this task because validation is performed manually.
+- **Slice 4B.4.9-B1 is closed (2026-12-19; UI refinement completed
+  2026-12-20).**
+  The Material Editor UI was implemented without Object Properties assignment
+  integration:
+  - `MaterialEditor` is now a concrete `Editor`, registered as
+    `editor.material` and available in compatible Workspace Areas.
+  - `EditorContext`, `Workspace`, and `MainWindow` inject
+    `MaterialApplicationService` from the active `ProjectMaterialSession`.
+  - `MaterialLibraryBrowser` provides search, classification filtering,
+    built-in/Project grouping, usage counts, and create/duplicate/delete
+    actions.
+  - `MaterialDefinitionInspector` provides General, Visual Properties,
+    optional Mechanical Properties, and Metadata/Provenance groups.
+  - Built-in definitions are read-only and can be duplicated into the Project
+    library.
+  - Editing uses explicit draft/Apply/Revert behavior, expected revisions, and
+    reload after optimistic-concurrency conflicts.
+  - `MaterialPreviewWidget` provides a lightweight palette-aware preview from
+    renderer-independent `VisualProperties`, without VTK.
+  - The Material presets browser is presented in a non-modal floating
+    `BaseDialog` window while the Material Definition Inspector remains
+    embedded in the Editor. The optional in-window dialog header provides
+    drag, expand/restore, and close controls.
+  - The inspector includes compact collapsible sections, a 160 px preview, a
+    `Read-only` indicator for built-in definitions, and Material-scoped
+    compact typography. The presets window owns searching, filtering, and the
+    create/duplicate/delete actions.
+  - The final Material UI refinement was committed as `df6ba4d`.
+  - `MaterialApplicationService` exposes
+    `list_referencing_object_ids()` for usage display and deletion gating;
+    Project material identifiers are generated in the application layer.
+  - EN and pt-BR translations and a visual debugging script were added.
+  - Focused tests were added in
+    `tests/unit/editors/material/test_material_editor.py`,
+    `tests/unit/application/material/test_material_service.py`, and
+    `tests/integration/ui/workspace/test_editor_context_propagation.py`.
+    The 2026-12-20 refinement validation ran 118 focused tests successfully,
+    with Ruff clean on the affected files and mypy clean on 11 affected source
+    files. The full test suite was not rerun by this refinement.
+  - Do not mark 4B.4.9 complete: 4B.4.9-B2 (Object Properties Material
+    Assignment integration, `area.right` wiring, and Edit Material navigation)
+    and 4B.4.9-C (portable packages) remain pending.
 - **Current full-suite baseline (2026-12-13, after 4B.4.2):**
     2605 passed, 2 skipped, 4 failed, 34 warnings.
     `ruff check .` reports 3 pre-existing errors in
@@ -315,8 +377,8 @@ respective ADRs and architecture documents.
 | 16 | 4B.4.7 close-out documentation and baseline | **Done 2026-12-16** | 4B.4 series slices marked complete; baseline and validation evidence recorded |
 | 17 | 4B.5 Viewer layouts (1×1, 2×2, 2 vertical, 2 horizontal, 1×3, 3×1, 3×3, panoramic, ATM) | **Done 2026-12-16** | `TomographyEditor.set_view_layout()` + convenience methods; unit tests pass; visual debug script delivered |
 | 18 | 4B.4.8 Object Properties Editor | **Done 2026-12-19** | Reversible opacity/color/tags commands + handlers; `PropertyComposer`, `ObjectPropertiesWidget`, `ObjectPropertiesEditor(Editor)` via `CommandDispatcher.dispatch()`; `MIXED_VALUE` multi-selection; registered as `editor.object_properties` (`Placement.RIGHT`); 25 focused tests, ruff, mypy pass (`area.right` default wiring deferred) |
-| 19 | 4B.4.9 Material Editor | Pending | Create, inspect, modify, organize, import, and export Material Definitions per `docs/architecture/editors/material/material_editor.md`: Application Material Catalog (built-in, immutable) and Project Material Library; Material Assignment management via Object Properties Editor; persistence through Project Repository; referential integrity on deletion; undo/redo per definition; depends on 4B.4.1, 4B.4.3 |
-| 20 | 4B.4.10 Tools infrastructure | Pending | `ToolContext` sub-contexts (`selection`, `scene`), `ToolManager`, `ActionTool`/`InteractiveTool` protocols, `Toolbar` dispatch via `CommandDispatcher`, `Tool → Command → CommandBus` integration per `docs/architecture/editors/tools_properties/tools_properties.md`; Spatial Interaction Framework foundation (Input Adapter, Interaction Event, Target Resolver, Manipulator Registry/Resolver, Handles, Pivot/Coordinate Space, Interaction Session) per `docs/architecture/gizmos/spatial_interaction_framework.md`; depends on 4B.4.4 |
+| 19 | 4B.4.9 Material Editor | **In progress; 4B.4.9-A and 4B.4.9-B1 closed; B1 UI refinement completed 2026-12-20 (`df6ba4d`)** | Create, inspect, modify, organize, import, and export Material Definitions per `docs/architecture/editors/material/material_editor.md`: Application Material Catalog (built-in, immutable) and Project Material Library; Material Assignment management via Object Properties Editor; persistence through Project Repository; referential integrity on deletion; undo/redo per definition; depends on 4B.4.1, 4B.4.3 |
+| 20 | 4B.4.10 Tools infrastructure | Pending | `ToolContext` sub-contexts (`selection`, `scene`), `ToolManager`, `ActionTool`/`InteractiveTool` protocols, `Toolbar` dispatch via `CommandDispatcher`, `Tool → Command → CommandBus` integration per `docs/architecture/editors/tools_properties/tools_properties_editor.md`; Spatial Interaction Framework foundation (Input Adapter, Interaction Event, Target Resolver, Manipulator Registry/Resolver, Handles, Pivot/Coordinate Space, Interaction Session) per `docs/architecture/gizmos/spatial_interaction_framework.md`; depends on 4B.4.4 |
 | 21 | 4B.4.11 Tools basic (`Select`, `Move`, `Rotate`) | Pending | `Select`, `Move` (translation), `Rotate` as `InteractiveTool`/`ActionTool`; `ToolSession` lifecycle; `ToolSettings` vs `Command Parameters` separation; Generic Manipulators (Translation, Rotation, Scale, Combined Transform) per framework §6.1; view-aware handle availability per framework §8; depends on 4B.4.10 |
 | 22 | 4B.4.12 Tool Properties Editor | Pending | Editor for configuring properties of the active eligible `InteractiveTool`; declarative property specification; `applyMode` (`immediate` / `nextInteraction`); configuration precedence `Project Override > User Preference > Tool Default`; not part of Command History; depends on 4B.4.11 |
 
@@ -449,6 +511,23 @@ supersedes the current recorded baseline.
 
 ## 4. Validation Evidence
 
+**4B.4.9-B1 focused validation (2026-12-20, commit `df6ba4d`):**
+
+    118 passed in 12.89s:
+      tests/unit/ui/dialogs/base/test_base_dialog.py
+      tests/unit/editors/material/test_material_editor.py
+      tests/unit/ui/icons/test_icon_catalog.py
+      tests/unit/ui/theme/test_compiler.py
+      tests/architecture/test_dependency_boundaries.py
+      tests/architecture/test_no_hardcoded_strings_in_shell_widgets.py
+      tests/architecture/test_no_hardcoded_appearance.py
+
+    ruff check: clean on affected files.
+    mypy: clean on 11 affected source files.
+
+This is focused validation evidence for the Material Editor/BaseDialog
+refinement. It does not replace the full-suite baseline recorded below.
+
 Latest full-suite baseline (2026-12-16, after 4B.4.5):
 
     2642 passed, 2 skipped, 17 failed, 35 warnings.
@@ -554,7 +633,7 @@ Phase-level deferrals and their destinations are maintained only in
 
     docs/architecture/editors/material/material_editor.md (Material Editor spec)
 
-    docs/architecture/editors/tools_properties/tools_properties.md (Tool Properties Editor spec)
+    docs/architecture/editors/tools_properties/tools_properties_editor.md (Tool Properties Editor spec)
 
     docs/architecture/gizmos/spatial_interaction_framework.md (Spatial Interaction Framework architectural specification)
 
@@ -567,6 +646,28 @@ Phase-level deferrals and their destinations are maintained only in
     ADR-0016 (Project Catalog Synchronization)
 
 ## 7. Handoff Notes
+
+    4B.4.9-A is closed (2026-12-19). Automated validation was not executed in
+    this task because the project performs validation manually. The active
+    Material System contracts are in `domain/material/`, `application/material/`,
+    and `infrastructure/material/`. `DomainObjectStore` now owns the exact
+    `material_id`/`material_version` reference, while pending references are
+    retained until object payloads are rehydrated.
+
+    4B.4.9-B1 is closed (2026-12-19; UI refinement completed 2026-12-20). The
+    Material Editor UI, service injection,
+    built-in/Project browsing, usage display, draft editing, revision-conflict
+    recovery, lightweight preview, translations, focused tests, and visual
+    debugging script were delivered. The final UI composition keeps the
+    inspector embedded in the Editor and presents Material presets in a
+    non-modal floating `BaseDialog` with an optional in-window header. Commit
+    `df6ba4d` contains the refinement, documentation, and tests. Focused
+    validation on 2026-12-20 passed 118 tests; Ruff was clean on affected
+    files and mypy was clean on 11 source files. The full suite was not rerun.
+    Do not mark 4B.4.9 complete: 4B.4.9-B2 (Object Properties Material Assignment
+    integration, `area.right` wiring, and Edit Material navigation) and
+    4B.4.9-C (portable package import/export and conflict resolution) remain
+    pending.
 
     The current full-suite baseline is 2642 passed, 2 skipped, 17 failed,
     35 warnings (2026-12-16, after 4B.4.5). The 17 failed tests are

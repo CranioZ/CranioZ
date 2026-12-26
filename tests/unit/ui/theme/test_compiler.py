@@ -282,6 +282,34 @@ def test_qss_contains_compact_collapsible_section_padding() -> None:
     assert f"padding: {DARK_TOKENS.spacing.xs}px;" in qss
 
 
+def test_qss_scopes_compact_typography_to_material_editor() -> None:
+    compiler = ThemeCompiler()
+
+    for tokens in (DARK_TOKENS, LIGHT_TOKENS):
+        qss = compiler.compile(tokens).qss
+        selector = r"QWidget#material_editor\.root QLabel,"
+        rule = qss.split(selector, 1)[1].split("}", 1)[0]
+
+        assert f"font-size: {tokens.typography.size_caption}pt;" in rule
+
+
+def test_qss_styles_optional_in_window_dialog_header() -> None:
+    qss = ThemeCompiler().compile(DARK_TOKENS).qss
+
+    assert 'QDialog[cranioz_dialog="true"][in_window_header="true"]' in qss
+    assert 'QWidget[class="dialog-window-header"]' in qss
+    assert 'QPushButton[class="dialog-window-control"]' in qss
+    assert r"QPushButton#cranioz\.dialog\.close:hover" in qss
+
+
+def test_qss_scopes_compact_typography_to_floating_material_presets() -> None:
+    qss = ThemeCompiler().compile(DARK_TOKENS).qss
+    selector = r"QDialog#material_editor\.presets_dialog QLabel,"
+    rule = qss.split(selector, 1)[1].split("}", 1)[0]
+
+    assert f"font-size: {DARK_TOKENS.typography.size_caption}pt;" in rule
+
+
 # ----- apply: with QApplication (uses qapp fixture) ------------------
 
 
