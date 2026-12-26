@@ -345,6 +345,10 @@
       "checkerboard": {
         "message": "Checkerboard",
         "description": "Use a checkerboard preview background."
+      },
+      "checkerboard_black": {
+        "message": "Checkerboard Black",
+        "description": "Use a black-and-white checkerboard preview background."
       }
     }
   },
