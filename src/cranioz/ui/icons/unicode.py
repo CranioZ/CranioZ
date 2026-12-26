@@ -32,6 +32,7 @@ _DEFAULT_GLYPHS: Final[dict[str, str]] = {
     "home": "⌂",
     "menu": "☰",
     "close": "✕",
+    "close_module": "✕",
     "maximize": "▣",
     "restore": "▢",
     "back": "←",

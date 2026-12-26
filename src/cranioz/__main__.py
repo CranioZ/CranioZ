@@ -65,6 +65,7 @@ from cranioz.application.commands.transaction import (  # noqa: E402
     InMemoryTransactionManager,
 )
 from cranioz.application.configuration import (  # noqa: E402
+    ConfigurationCommitted,
     ConfigurationContext,
     ConfigurationManager,
 )
@@ -112,6 +113,13 @@ from cranioz.editors.builtin.professional import (  # noqa: E402
     PROFESSIONAL_SETTINGS_EXTRA,
     ProfessionalEditor,
     ProfessionalEditorSettings,
+)
+from cranioz.editors.builtin.settings import (  # noqa: E402
+    CONFIGURATION_CONTEXT_EXTRA,
+    CONFIGURATION_MANAGER_EXTRA,
+    MODULE_REGISTRY_EXTRA,
+    SETTINGS_EDITOR_ID,
+    SettingsEditor,
 )
 from cranioz.editors.builtin.tomography.editor import TomographyEditor  # noqa: E402
 from cranioz.editors.builtin.viewport_3d import Viewport3DEditor  # noqa: E402
@@ -341,6 +349,7 @@ def _build_ui_registries() -> tuple[EditorRegistry, ToolRegistry]:
     editor_registry.register(MATERIAL_EDITOR_ID, MaterialEditor)
     editor_registry.register("editor.tomography", TomographyEditor)
     editor_registry.register(VIEWPORT_3D_EDITOR_ID, Viewport3DEditor)
+    editor_registry.register(SETTINGS_EDITOR_ID, SettingsEditor)
 
     tool_registry = ToolRegistry()
     tool_registry.register("tool.log", LogTool)
@@ -427,8 +436,9 @@ def _build_theme_service(
     config: Config,
     configuration_manager: ConfigurationManager,
     configuration_context: ConfigurationContext,
+    event_bus: EventBus,
 ) -> ThemeService:
-    """Build the theme service.
+    """Build the theme service and subscribe it to committed configuration events.
 
     ``config.app.theme`` is the *initial default* used when
     ``appearance.theme_mode`` is absent from the user configuration. Once
@@ -443,11 +453,16 @@ def _build_theme_service(
             config.app.theme,
             default_mode.value,
         )
-    return ThemeService(
+    service = ThemeService(
         configuration_manager=configuration_manager,
         configuration_context=configuration_context,
         default_mode=default_mode,
     )
+    event_bus.subscribe(
+        ConfigurationCommitted,
+        service.on_configuration_committed,
+    )
+    return service
 
 
 def _build_flow_catalog(app_paths: AppPathResolver) -> FlowCatalog:
@@ -571,6 +586,9 @@ def main() -> int:
     )
     editor_context_extras: dict[str, object] = {
         PROFESSIONAL_SETTINGS_EXTRA: professional_settings,
+        CONFIGURATION_MANAGER_EXTRA: configuration,
+        CONFIGURATION_CONTEXT_EXTRA: configuration_context,
+        MODULE_REGISTRY_EXTRA: _module_registry,
     }
     if professional_service is not None:
         editor_context_extras[PROFESSIONAL_QUERIES_EXTRA] = professional_service
@@ -582,6 +600,7 @@ def main() -> int:
         config,
         configuration,
         configuration_context,
+        event_bus,
     )
     theme_service.compiler().apply(theme_service.compiled())
     icon_provider = SvgIconProvider(
@@ -618,6 +637,8 @@ def main() -> int:
         editor_context_extras=editor_context_extras,
         qt_log_handler=qt_log_handler,
         import_registry=import_registry,
+        configuration_manager=configuration,
+        configuration_context=configuration_context,
     )
     window.show()
 

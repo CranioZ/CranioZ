@@ -85,10 +85,13 @@ class _SettingsGroupWidget(QWidget):
         items_layout.setSpacing(2)
 
         self._page_buttons: dict[str, QPushButton] = {}
+        self._page_states: dict[str, tuple[bool, bool]] = {}
         for page in group.pages:
             button = QPushButton(resolve_setting_text(page.title_key, page.title), self._items)
             button.setObjectName(f"cranioz.settings.nav_page.{page.page_id}")
             button.setProperty("role", "settings-page-item")
+            button.setProperty("has_error", False)
+            button.setProperty("has_pending", False)
             button.setCheckable(True)
             button.setAutoDefault(False)
             button.setDefault(False)
@@ -140,6 +143,33 @@ class _SettingsGroupWidget(QWidget):
         self.setVisible(bool(matching))
         self._update_visibility()
 
+    def set_page_state(self, page_id: str, *, has_error: bool, has_pending: bool) -> None:
+        button = self._page_buttons.get(page_id)
+        if button is None:
+            return
+        self._page_states[page_id] = (bool(has_error), bool(has_pending))
+        self._apply_page_state(button, bool(has_error), bool(has_pending))
+
+    def _apply_page_state(
+        self,
+        button: QPushButton,
+        has_error: bool,
+        has_pending: bool,
+    ) -> None:
+        button.setProperty("has_error", has_error)
+        button.setProperty("has_pending", has_pending)
+        description_parts: list[str] = []
+        if has_error:
+            description_parts.append(
+                tr("settings.navigation.page_has_error", "This page contains invalid settings.")
+            )
+        if has_pending:
+            description_parts.append(
+                tr("settings.navigation.page_has_pending", "This page contains pending changes.")
+            )
+        button.setAccessibleDescription(" ".join(description_parts))
+        self._repolish(button)
+
     def _update_visibility(self) -> None:
         for page_id, button in self._page_buttons.items():
             matches = self._matching_page_ids is None or page_id in self._matching_page_ids
@@ -156,6 +186,8 @@ class _SettingsGroupWidget(QWidget):
             text = resolve_setting_text(page.title_key, page.title)
             button.setText(text)
             button.setAccessibleName(text)
+            has_error, has_pending = self._page_states.get(page.page_id, (False, False))
+            self._apply_page_state(button, has_error, has_pending)
         self._update_header_state()
 
     def _update_arrow(self) -> None:
@@ -190,6 +222,7 @@ class SettingsNavigation(QWidget):
     """Searchable, collapsible navigation for the settings view."""
 
     page_selected = Signal(str)
+    search_changed = Signal(str)
 
     def __init__(
         self,
@@ -313,6 +346,18 @@ class SettingsNavigation(QWidget):
     def focus_search(self) -> None:
         self._search.focus_input()
 
+    def set_page_state(self, page_id: str, *, has_error: bool, has_pending: bool) -> None:
+        group_id = self._page_group_ids.get(page_id)
+        if group_id is None:
+            return
+        widget = self._group_widgets.get(group_id)
+        if widget is not None:
+            widget.set_page_state(
+                page_id,
+                has_error=has_error,
+                has_pending=has_pending,
+            )
+
     def retranslate_ui(self) -> None:
         self.setAccessibleName(tr("settings.navigation.accessible_name", "Settings categories"))
         self._search.set_placeholder_text(
@@ -386,6 +431,7 @@ class SettingsNavigation(QWidget):
             self._matching_page_ids = None
 
         self._apply_filter()
+        self.search_changed.emit(text)
 
     def _apply_filter(self) -> None:
         has_query = bool(self._query_terms)
@@ -418,12 +464,16 @@ class SettingsNavigation(QWidget):
 
     @staticmethod
     def _section_fields(section: SettingsSectionDescriptor) -> str:
-        return " ".join(
-            (
-                resolve_setting_text(section.title_key, section.title),
-                resolve_setting_text(section.subtitle_key, section.subtitle),
-            )
-        )
+        parts: list[str] = [
+            resolve_setting_text(section.title_key, section.title),
+            resolve_setting_text(section.subtitle_key, section.subtitle),
+        ]
+        for item in section.items:
+            parts.append(resolve_setting_text(item.title_key, item.title))
+            parts.append(resolve_setting_text(item.description_key, item.description))
+            parts.append(item.setting_id)
+            parts.extend(item.keywords)
+        return " ".join(parts)
 
     # ----- Events -----------------------------------------------------
 

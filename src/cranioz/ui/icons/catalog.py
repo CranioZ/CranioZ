@@ -40,6 +40,7 @@ SVG_ICON_ASSETS: Final[dict[str, str]] = {
     "toggle_bottom": "workspace/extra_segment/dock_to_bottom.svg",
     "toggle_right": "workspace/extra_segment/dock_to_right.svg",
     "new": "workspace/modules_segment/add_module.svg",
+    "close_module": "workspace/modules_segment/close_module.svg",
     # Area Editor Tab Bar.
     "plus": "workspace/areas/plus.svg",
     "close": "workspace/areas/close.svg",

@@ -48,6 +48,11 @@ class _SectionHeader(QWidget):
         self._subtitle.setObjectName("CraniozCollapsibleSectionSubtitle")
         self._subtitle.setWordWrap(True)
         self._subtitle.hide()
+        self._status = QLabel(self)
+        self._status.setObjectName("CraniozCollapsibleSectionStatus")
+        self._status.setProperty("severity", "neutral")
+        self._status.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._status.hide()
 
         title_column = QVBoxLayout()
         title_column.setContentsMargins(0, 0, 0, 0)
@@ -60,6 +65,7 @@ class _SectionHeader(QWidget):
         layout.setSpacing(4)
         layout.addWidget(self._arrow)
         layout.addLayout(title_column, 1)
+        layout.addWidget(self._status)
         layout.addWidget(self._drag_handle)
 
         self.set_title(title)
@@ -76,6 +82,20 @@ class _SectionHeader(QWidget):
         text = subtitle.strip()
         self._subtitle.setText(text)
         self._subtitle.setVisible(bool(text))
+
+    @property
+    def status(self) -> str:
+        return self._status.text()
+
+    def set_status(self, status: str, severity: str = "neutral") -> None:
+        text = status.strip()
+        self._status.setText(text)
+        self._status.setProperty("severity", severity)
+        self._status.setVisible(bool(text))
+        style = self._status.style()
+        style.unpolish(self._status)
+        style.polish(self._status)
+        self._status.update()
 
     def set_expanded(self, expanded: bool) -> None:
         self._set_arrow_icon(expanded)
@@ -181,6 +201,13 @@ class CollapsibleSection(QFrame):
 
     def set_subtitle(self, subtitle: str) -> None:
         self._header.set_subtitle(subtitle)
+
+    @property
+    def status(self) -> str:
+        return self._header.status
+
+    def set_status(self, status: str, severity: str = "neutral") -> None:
+        self._header.set_status(status, severity)
 
     @property
     def expanded(self) -> bool:

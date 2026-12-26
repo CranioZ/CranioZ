@@ -5,23 +5,35 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel, QLineEdit, QPushButton, QToolButton, QWidget
 
+from cranioz.application.configuration.context import ConfigurationContext
+from cranioz.settings.preferences import builtin_setting_definitions
 from cranioz.ui.settings import (
     SettingsGroupDescriptor,
+    SettingsItemDescriptor,
     SettingsNavigation,
     SettingsPageDescriptor,
     SettingsSectionDescriptor,
-    default_settings_catalog,
+    build_settings_catalog,
 )
 from cranioz.ui.widgets.advanced.search_field import SearchField
 
 
 def _catalog() -> tuple[SettingsGroupDescriptor, ...]:
+    parallelism = SettingsItemDescriptor(
+        setting_id="processing.parallelism",
+        title_key="",
+        title="Processing Parallelism",
+        description_key="",
+        description="Number of worker threads used by processing tasks.",
+        keywords=("threads", "cpu"),
+    )
     cpu = SettingsSectionDescriptor(
         section_id="cpu",
         title_key="",
         title="CPU",
         subtitle_key="",
         subtitle="Multithreading and processing parallelism.",
+        items=(parallelism,),
     )
     gpu = SettingsSectionDescriptor(
         section_id="gpu",
@@ -70,35 +82,22 @@ def _make_nav(qtbot, icon_provider) -> SettingsNavigation:
     return nav
 
 
-def test_default_catalog_matches_english_specification_tree() -> None:
-    groups = default_settings_catalog()
-    assert [group.title for group in groups] == [
-        "Application",
-        "Medical Data Visualization",
-        "Library",
-        "Performance",
-        "Modules",
-        "External Resources",
-    ]
-    assert [page.title for page in groups[0].pages] == [
-        "General",
-        "Appearance",
-        "Interface",
-        "Workspace",
-        "Accessibility",
-        "Language & Region",
-        "Shortcuts",
-        "Artificial Intelligence",
-    ]
-    processing = groups[3].pages[0]
-    assert processing.page_id == "processing"
-    assert [section.title for section in processing.sections] == [
-        "CPU",
-        "GPU",
-        "Memory & Limits",
-        "Cache",
-        "Background Processing",
-    ]
+def test_definition_derived_catalog_renders_in_navigation(qtbot, icon_provider) -> None:
+    groups = build_settings_catalog(
+        builtin_setting_definitions(),
+        context=ConfigurationContext(application_id="cranioz"),
+    )
+    nav = SettingsNavigation(groups, icon_provider=icon_provider)
+    qtbot.addWidget(nav)
+
+    assert [group.title for group in groups] == ["Application", "Modules"]
+    assert nav.current_page_id() == "appearance"
+    appearance = nav.findChild(QPushButton, "cranioz.settings.nav_page.appearance")
+    module_settings = nav.findChild(QPushButton, "cranioz.settings.nav_page.module_settings")
+    assert appearance is not None
+    assert module_settings is not None
+    assert appearance.text() == "Appearance"
+    assert module_settings.text() == "Module Settings"
 
 
 def test_initial_page_and_selection_emit_signal(qtbot, icon_provider) -> None:
@@ -213,6 +212,34 @@ def test_search_filters_pages_and_auto_expands_groups(qtbot, icon_provider) -> N
     assert application_group.isHidden() is False
     assert performance_header.accessibleDescription() == "Collapsed"
     assert processing.isHidden() is True
+
+
+def test_search_matches_item_keywords_and_emits_signal(qtbot, icon_provider) -> None:
+    nav = _make_nav(qtbot, icon_provider)
+    nav.show()
+    processing = nav.findChild(QPushButton, "cranioz.settings.nav_page.processing")
+    assert processing is not None
+    search = nav.findChild(SearchField)
+    assert search is not None
+    seen: list[str] = []
+    nav.search_changed.connect(seen.append)
+
+    search.set_text("worker threads")
+
+    assert processing.isHidden() is False
+    assert seen == ["worker threads"]
+
+
+def test_set_page_state_marks_page_indicators(qtbot, icon_provider) -> None:
+    nav = _make_nav(qtbot, icon_provider)
+    processing = nav.findChild(QPushButton, "cranioz.settings.nav_page.processing")
+    assert processing is not None
+
+    nav.set_page_state("processing", has_error=True, has_pending=False)
+
+    assert processing.property("has_error") is True
+    assert processing.property("has_pending") is False
+    assert "invalid" in processing.accessibleDescription().casefold()
 
 
 def test_search_esc_clears_query_before_dialog(qtbot, icon_provider) -> None:

@@ -7,6 +7,7 @@ from PySide6.QtCore import QObject
 from tests.conftest import make_configuration_manager
 
 from cranioz.application.configuration import (
+    ConfigurationCommitted,
     ConfigurationContext,
     ConfigurationDocument,
     ConfigurationManager,
@@ -15,7 +16,10 @@ from cranioz.application.event_bus import EventBus
 from cranioz.application.events import EventBusAdapter
 from cranioz.config.migration import CURRENT_CONFIGURATION_SCHEMA_VERSION
 from cranioz.config.schema import ConfigurationScope
-from cranioz.infrastructure.configuration import FilesystemConfigurationStoreProvider
+from cranioz.infrastructure.configuration import (
+    FilesystemConfigurationStoreProvider,
+    InMemoryConfigurationStoreProvider,
+)
 from cranioz.settings.preferences import (
     CORE_OWNER_ID,
     THEME_MODE_SETTING_ID,
@@ -327,3 +331,88 @@ def test_theme_changed_signal_exists() -> None:
     service = _make()
     # Sanity: the signal is declared and connectable.
     service.theme_changed.connect(lambda _name: None)
+
+
+# ----- Configuration sync and committed events ------------------------
+
+
+def test_sync_from_configuration_applies_preview_and_reverts() -> None:
+    manager, context, _ = make_configuration_manager()
+    service = _make(mode=ThemeMode.DARK, manager=manager, context=context)
+    emissions: list[ThemeName] = []
+    service.theme_changed.connect(emissions.append)
+
+    manager.set_value(
+        THEME_MODE_SETTING_ID,
+        ThemeMode.LIGHT.value,
+        scope=ConfigurationScope.MACHINE,
+        context=context,
+    )
+    service.sync_from_configuration()
+
+    assert service.mode() is ThemeMode.LIGHT
+    assert service.theme() is ThemeName.LIGHT
+    assert emissions == [ThemeName.LIGHT]
+
+    manager.discard_pending(context)
+    service.sync_from_configuration()
+
+    assert service.mode() is ThemeMode.DARK
+    assert service.theme() is ThemeName.DARK
+    assert emissions == [ThemeName.LIGHT, ThemeName.DARK]
+
+
+def test_on_configuration_committed_applies_theme_for_same_application_id() -> None:
+    bus = EventBus()
+    manager = ConfigurationManager(
+        store_provider=InMemoryConfigurationStoreProvider(),
+        event_publisher=EventBusAdapter(bus).create_publisher(),
+    )
+    for definition in builtin_setting_definitions():
+        manager.register_definition(definition)
+    context = ConfigurationContext(application_id="cranioz")
+    service = _make(mode=ThemeMode.DARK, manager=manager, context=context)
+    bus.subscribe(ConfigurationCommitted, service.on_configuration_committed)
+
+    project_context = ConfigurationContext(
+        application_id=context.application_id,
+        project_id="project-1",
+    )
+    manager.set_value(
+        THEME_MODE_SETTING_ID,
+        ThemeMode.LIGHT.value,
+        scope=ConfigurationScope.MACHINE,
+        context=project_context,
+    )
+    manager.commit(project_context)
+
+    assert service.mode() is ThemeMode.LIGHT
+    assert service.theme() is ThemeName.LIGHT
+
+
+def test_on_configuration_committed_ignores_unrelated_settings_and_apps() -> None:
+    manager, context, _ = make_configuration_manager()
+    service = _make(mode=ThemeMode.DARK, manager=manager, context=context)
+
+    # Unrelated setting commit
+    manager.set_value(
+        "professional.ui.last_section",
+        "schedule",
+        scope=ConfigurationScope.APPLICATION,
+        context=context,
+    )
+    manager.commit(context)
+
+    # Change theme under a different application context
+    other_context = ConfigurationContext(application_id="other-app")
+    manager.set_value(
+        THEME_MODE_SETTING_ID,
+        ThemeMode.LIGHT.value,
+        scope=ConfigurationScope.MACHINE,
+        context=other_context,
+    )
+    event = ConfigurationCommitted(context=other_context, changes=())
+    service.on_configuration_committed(event)
+
+    assert service.mode() is ThemeMode.DARK
+    assert service.theme() is ThemeName.DARK

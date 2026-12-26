@@ -16,6 +16,7 @@ from __future__ import annotations
 from cranioz.editors.core.editor.editor_metadata import (
     MATERIAL_EDITOR_ID,
     OBJECT_LIST_EDITOR_ID,
+    SETTINGS_EDITOR_ID,
     VIEWPORT_3D_EDITOR_ID,
 )
 from cranioz.editors.core.editor.placeholder_editor import (
@@ -38,6 +39,7 @@ __all__ = [
     "NO_MODULE",
     "PLACEHOLDER_EDITOR_CLASS",
     "PLACEHOLDER_EDITOR_ID",
+    "SETTINGS",
 ]
 
 PLACEHOLDER_EDITOR_CLASS = PlaceholderEditor
@@ -78,6 +80,23 @@ NO_MODULE: ModuleUISpec = ModuleUISpec(
             title="No Module",
             placement=Placement.CENTRAL,
             editor_layout=EditorLayoutSpec.leaf(PLACEHOLDER_EDITOR_ID),
+        ),
+    ),
+)
+
+SETTINGS: ModuleUISpec = ModuleUISpec(
+    areas=(
+        AreaSpec(
+            area_id="area.central",
+            title="Workspace",
+            placement=Placement.CENTRAL,
+            editor_layout=EditorLayoutSpec.leaf(PLACEHOLDER_EDITOR_ID),
+        ),
+        AreaSpec(
+            area_id="area.right",
+            title="Settings",
+            placement=Placement.RIGHT,
+            editor_layout=EditorLayoutSpec.leaf(SETTINGS_EDITOR_ID),
         ),
     ),
 )
