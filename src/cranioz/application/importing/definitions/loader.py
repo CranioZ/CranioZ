@@ -81,6 +81,22 @@ def _load_toml(raw_text: str, *, source: str) -> dict[str, object]:
         raise ImportDefinitionError(f"invalid TOML in {source}: {exc}") from exc
 
 
+def _parse_default_tags(raw: dict[str, object], *, source: str) -> tuple[str, ...]:
+    """Parse optional ``default_tags`` from a subcategory table.
+
+    Absence yields ``()``. Non-list values or non-string items raise
+    ``ImportDefinitionError``.
+    """
+    raw_default_tags = raw.get("default_tags")
+    if raw_default_tags is None:
+        return ()
+    if not isinstance(raw_default_tags, list) or not all(
+        isinstance(t, str) for t in raw_default_tags
+    ):
+        raise ImportDefinitionError(f"'default_tags' must be a list of strings in {source}")
+    return tuple(raw_default_tags)
+
+
 def _parse_category(
     data: dict[str, object],
     *,
@@ -151,6 +167,8 @@ def _parse_subcategory(
     else:
         origins = None
 
+    default_tags = _parse_default_tags(raw, source=source)
+
     try:
         return ImportSubcategoryDefinition(
             id=sub_id,
@@ -162,6 +180,9 @@ def _parse_subcategory(
             source_structure=source_structure,
             source_types=source_types,
             origins=origins,
+            default_tags=default_tags,
         )
     except ValueError as exc:
+        raise ImportDefinitionError(f"invalid subcategory definition in {source}: {exc}") from exc
+    except TypeError as exc:
         raise ImportDefinitionError(f"invalid subcategory definition in {source}: {exc}") from exc

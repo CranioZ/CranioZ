@@ -25,12 +25,19 @@ from cranioz.application.tasks.base import CancelToken
 
 @dataclass(frozen=True, kw_only=True)
 class PreparedImportObject:
-    """Result of a handler's processing, before classification."""
+    """Result of a handler's processing, before classification.
+
+    ``tags`` are handler-produced organizational tags. They are merged
+    with the definition's ``default_tags`` by the import service and
+    committed to ``StoredObject.tags`` independently of
+    ``ObjectClassification``.
+    """
 
     payload: Any
     geometric_type: GeometricType
     metadata: ImportMetadata
     warnings: tuple[ImportWarning, ...] = ()
+    tags: tuple[str, ...] = ()
 
 
 @runtime_checkable
