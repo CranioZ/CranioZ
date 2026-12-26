@@ -7,6 +7,10 @@ from datetime import UTC, datetime
 
 from PySide6.QtWidgets import QApplication
 
+from cranioz.application.configuration import (
+    ConfigurationContext,
+    ConfigurationManager,
+)
 from cranioz.application.event_bus import EventBus
 from cranioz.application.project.in_memory_repository import (
     InMemoryProjectRepository,
@@ -22,8 +26,11 @@ from cranioz.domain.project.project_metadata import ProjectMetadata
 from cranioz.domain.project.project_status import ProjectStatus
 from cranioz.editors.core.editor.editor_catalog import EditorCatalog
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
+from cranioz.infrastructure.configuration import InMemoryConfigurationStoreProvider
+from cranioz.settings.preferences import builtin_setting_definitions
 from cranioz.ui.main_window import MainWindow
-from cranioz.ui.theme.service import ThemeName, ThemeService
+from cranioz.ui.theme.service import ThemeService
+from cranioz.ui.theme.tokens import ThemeMode
 from cranioz.ui.tools.builtin.log_tool import LogTool
 from cranioz.ui.tools.builtin.toggle_tool import ToggleTool
 from cranioz.ui.tools.registry.tool_registry import ToolRegistry
@@ -79,7 +86,17 @@ def main() -> int:
     tool_registry = ToolRegistry()
     tool_registry.register("tool.log", LogTool)
     tool_registry.register("tool.toggle", ToggleTool)
-    theme_service = ThemeService(theme=ThemeName.DARK)
+    configuration = ConfigurationManager(
+        store_provider=InMemoryConfigurationStoreProvider(),
+        event_publisher=EventBus(),
+    )
+    for definition in builtin_setting_definitions():
+        configuration.register_definition(definition)
+    theme_service = ThemeService(
+        configuration_manager=configuration,
+        configuration_context=ConfigurationContext(application_id="cranioz"),
+        default_mode=ThemeMode.DARK,
+    )
 
     window = MainWindow(
         catalog=catalog,

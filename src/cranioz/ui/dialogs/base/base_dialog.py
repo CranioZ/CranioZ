@@ -92,6 +92,8 @@ class BaseDialog(QDialog, Generic[TRequest]):
         self._content_widget: QWidget | None = None
         self._primary_button: QPushButton | None = None
         self._cancel_button: QPushButton | None = None
+        self._secondary_button: QPushButton | None = None
+        self._leading_button: QPushButton | None = None
 
         self._root_layout = QVBoxLayout(self)
         if self._in_window_header:
@@ -259,6 +261,16 @@ class BaseDialog(QDialog, Generic[TRequest]):
         return self._cancel_button
 
     @property
+    def secondary_button(self) -> QPushButton | None:
+        """Return the optional secondary action button."""
+        return self._secondary_button
+
+    @property
+    def leading_button(self) -> QPushButton | None:
+        """Return the optional leading action button."""
+        return self._leading_button
+
+    @property
     def window_header(self) -> QWidget | None:
         """Return the optional in-window header."""
         return self._window_header
@@ -290,6 +302,51 @@ class BaseDialog(QDialog, Generic[TRequest]):
         self._cancel_button.setText(self.tr("Cancel") if text is None else text)
         self._cancel_button.setAccessibleName(self._cancel_button.text())
         return self._cancel_button
+
+    def add_secondary_action(self, text: str) -> QPushButton:
+        """Create or update an optional secondary action button.
+
+        The button is placed immediately before Cancel (or before the
+        primary action when Cancel has not been added yet). The caller owns
+        its click behavior, enabled state, and retranslation.
+        """
+        if self._secondary_button is None:
+            self._secondary_button = QPushButton(self)
+            self._secondary_button.setObjectName("cranioz.dialog.secondary")
+            self._secondary_button.setProperty("class", "secondary")
+            self._secondary_button.setAutoDefault(False)
+            self._secondary_button.setDefault(False)
+            if self._cancel_button is not None:
+                index = self._action_layout.indexOf(self._cancel_button)
+                self._action_layout.insertWidget(index, self._secondary_button)
+            elif self._primary_button is not None:
+                index = self._action_layout.indexOf(self._primary_button)
+                self._action_layout.insertWidget(index, self._secondary_button)
+            else:
+                self._action_layout.addWidget(self._secondary_button)
+
+        self._secondary_button.setText(text)
+        self._secondary_button.setAccessibleName(text)
+        return self._secondary_button
+
+    def add_leading_action(self, text: str) -> QPushButton:
+        """Create or update an optional leading action button.
+
+        The button is placed at the left edge of the action bar, before the
+        validation label. The caller owns its click behavior, enabled state,
+        and retranslation.
+        """
+        if self._leading_button is None:
+            self._leading_button = QPushButton(self)
+            self._leading_button.setObjectName("cranioz.dialog.leading")
+            self._leading_button.setProperty("class", "secondary")
+            self._leading_button.setAutoDefault(False)
+            self._leading_button.setDefault(False)
+            self._action_layout.insertWidget(0, self._leading_button)
+
+        self._leading_button.setText(text)
+        self._leading_button.setAccessibleName(text)
+        return self._leading_button
 
     def set_primary_action(self, text: str, *, enabled: bool = True) -> QPushButton:
         """Create or update the primary action."""

@@ -4,11 +4,23 @@ from __future__ import annotations
 
 import pytest
 from PySide6.QtCore import QObject
+from tests.conftest import make_configuration_manager
 
-from cranioz.infrastructure.settings.in_memory_settings_service import (
-    InMemorySettingsService,
+from cranioz.application.configuration import (
+    ConfigurationContext,
+    ConfigurationDocument,
+    ConfigurationManager,
 )
-from cranioz.infrastructure.settings.keys import APPEARANCE_THEME_MODE
+from cranioz.application.event_bus import EventBus
+from cranioz.application.events import EventBusAdapter
+from cranioz.config.migration import CURRENT_CONFIGURATION_SCHEMA_VERSION
+from cranioz.config.schema import ConfigurationScope
+from cranioz.infrastructure.configuration import FilesystemConfigurationStoreProvider
+from cranioz.settings.preferences import (
+    CORE_OWNER_ID,
+    THEME_MODE_SETTING_ID,
+    builtin_setting_definitions,
+)
 from cranioz.ui.theme import service as service_module
 from cranioz.ui.theme.compiler import CompiledStyles
 from cranioz.ui.theme.service import ThemeService
@@ -26,10 +38,14 @@ from cranioz.ui.theme.tokens import (
 def _make(
     *,
     mode: ThemeMode = ThemeMode.DARK,
-    settings: InMemorySettingsService | None = None,
+    manager: ConfigurationManager | None = None,
+    context: ConfigurationContext | None = None,
 ) -> ThemeService:
+    if manager is None or context is None:
+        manager, context, _ = make_configuration_manager()
     return ThemeService(
-        settings=settings or InMemorySettingsService(),
+        configuration_manager=manager,
+        configuration_context=context,
         default_mode=mode,
     )
 
@@ -50,10 +66,20 @@ def test_default_mode_can_be_light() -> None:
 
 
 def test_persisted_mode_overrides_default() -> None:
-    settings = InMemorySettingsService()
-    settings.seed(APPEARANCE_THEME_MODE, ThemeMode.LIGHT.value)
+    manager, context, _ = make_configuration_manager()
+    manager.set_value(
+        THEME_MODE_SETTING_ID,
+        ThemeMode.LIGHT.value,
+        scope=ConfigurationScope.MACHINE,
+        context=context,
+    )
+    manager.commit(context)
 
-    service = ThemeService(settings=settings, default_mode=ThemeMode.DARK)
+    service = _make(
+        mode=ThemeMode.DARK,
+        manager=manager,
+        context=context,
+    )
 
     assert service.mode() is ThemeMode.LIGHT
     assert service.theme() is ThemeName.LIGHT
@@ -62,17 +88,53 @@ def test_persisted_mode_overrides_default() -> None:
 def test_invalid_persisted_mode_falls_back_to_default(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    settings = InMemorySettingsService()
-    settings.seed(APPEARANCE_THEME_MODE, "not-a-theme")
+    manager, context, provider = make_configuration_manager()
+    store = provider.store(ConfigurationScope.MACHINE, context)
+    store.save(
+        ConfigurationDocument(
+            owner_id=CORE_OWNER_ID,
+            schema_version=CURRENT_CONFIGURATION_SCHEMA_VERSION,
+            values={THEME_MODE_SETTING_ID: "not-a-theme"},
+        )
+    )
 
     with caplog.at_level("WARNING", logger="cranioz.ui.theme.service"):
-        service = ThemeService(
-            settings=settings,
-            default_mode=ThemeMode.DARK,
+        service = _make(
+            mode=ThemeMode.DARK,
+            manager=manager,
+            context=context,
         )
 
     assert service.mode() is ThemeMode.DARK
     assert service.theme() is ThemeName.DARK
+    assert "invalid appearance.theme_mode" in caplog.text
+
+
+def test_store_error_falls_back_to_default(
+    tmp_path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    settings_root = tmp_path / "settings"
+    machine_dir = settings_root / "machine"
+    machine_dir.mkdir(parents=True)
+    (machine_dir / f"{CORE_OWNER_ID}.json").write_text("{broken", encoding="utf-8")
+    manager = ConfigurationManager(
+        store_provider=FilesystemConfigurationStoreProvider(settings_root=settings_root),
+        event_publisher=EventBusAdapter(EventBus()).create_publisher(),
+    )
+    for definition in builtin_setting_definitions():
+        manager.register_definition(definition)
+    context = ConfigurationContext(application_id="cranioz")
+
+    with caplog.at_level("WARNING", logger="cranioz.ui.theme.service"):
+        service = _make(
+            mode=ThemeMode.LIGHT,
+            manager=manager,
+            context=context,
+        )
+
+    assert service.mode() is ThemeMode.LIGHT
+    assert service.theme() is ThemeName.LIGHT
     assert "invalid appearance.theme_mode" in caplog.text
 
 
@@ -107,17 +169,16 @@ def test_set_mode_emits_theme_changed() -> None:
 
 
 def test_set_mode_does_not_persist() -> None:
-    settings = InMemorySettingsService()
-    service = ThemeService(settings=settings, default_mode=ThemeMode.DARK)
-
-    changes: list[str] = []
-    settings.changed.connect(changes.append)
+    manager, context, _ = make_configuration_manager()
+    service = _make(manager=manager, context=context)
 
     service.set_mode(ThemeMode.LIGHT)
 
-    # set_mode must not call settings.set(); persistence is the caller's job.
-    assert changes == []
-    assert settings.get(APPEARANCE_THEME_MODE, ThemeMode.DARK.value) == ThemeMode.DARK.value
+    # set_mode must not write either committed or pending configuration.
+    resolved = manager.resolve(THEME_MODE_SETTING_ID, context=context)
+    assert resolved.source_scope is None
+    assert resolved.value == "dark"
+    assert manager.pending_changes(context) == ()
 
 
 # ----- tokens and accessors -------------------------------------------

@@ -37,9 +37,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from cranioz.infrastructure.settings.in_memory_settings_service import (
-    InMemorySettingsService,
+from cranioz.application.configuration import (
+    ConfigurationContext,
+    ConfigurationManager,
 )
+from cranioz.application.event_bus import EventBus
+from cranioz.infrastructure.configuration import InMemoryConfigurationStoreProvider
+from cranioz.settings.preferences import builtin_setting_definitions
 from cranioz.ui.theme.service import ThemeService
 from cranioz.ui.theme.tokens import ThemeMode, ThemeName
 from cranioz.ui.widgets.files import FileNavigator, FileSelectionMode
@@ -123,8 +127,15 @@ class DebugWindow(QWidget):
         self._sample_root.mkdir(parents=True)
         _populate_sample_project(self._sample_root)
 
+        configuration = ConfigurationManager(
+            store_provider=InMemoryConfigurationStoreProvider(),
+            event_publisher=EventBus(),
+        )
+        for definition in builtin_setting_definitions():
+            configuration.register_definition(definition)
         self._theme_service = ThemeService(
-            settings=InMemorySettingsService(),
+            configuration_manager=configuration,
+            configuration_context=ConfigurationContext(application_id="cranioz"),
             default_mode=ThemeMode.DARK,
         )
 

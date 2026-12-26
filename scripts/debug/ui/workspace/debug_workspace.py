@@ -40,6 +40,11 @@ QSurfaceFormat.setDefaultFormat(_fmt)
 
 import numpy as np
 
+from cranioz.application.configuration import (
+    ConfigurationContext,
+    ConfigurationManager,
+)
+from cranioz.application.event_bus import EventBus
 from cranioz.application.project.context import ProjectContext
 from cranioz.application.scene.scene_query import InMemorySceneQuery
 from cranioz.domain.imaging.image_metadata import ImageMetadata
@@ -60,9 +65,8 @@ from cranioz.editors.core.editor.placeholder_editor import (
     PLACEHOLDER_EDITOR_ID,
     PlaceholderEditor,
 )
-from cranioz.infrastructure.settings.in_memory_settings_service import (
-    InMemorySettingsService,
-)
+from cranioz.infrastructure.configuration import InMemoryConfigurationStoreProvider
+from cranioz.settings.preferences import builtin_setting_definitions
 from cranioz.ui.icons.provider import IconProvider
 from cranioz.ui.icons.svg import SvgIconProvider
 from cranioz.ui.icons.unicode import UnicodeIconProvider
@@ -304,8 +308,15 @@ def main() -> int:
     app = QApplication.instance() or QApplication([])
     app.setStyle("Fusion")
 
+    configuration = ConfigurationManager(
+        store_provider=InMemoryConfigurationStoreProvider(),
+        event_publisher=EventBus(),
+    )
+    for definition in builtin_setting_definitions():
+        configuration.register_definition(definition)
     theme_service = ThemeService(
-        settings=InMemorySettingsService(),
+        configuration_manager=configuration,
+        configuration_context=ConfigurationContext(application_id="cranioz"),
         default_mode=ThemeMode.DARK,
     )
     theme_service.compiler().apply(theme_service.compiled())

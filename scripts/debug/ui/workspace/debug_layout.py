@@ -15,6 +15,10 @@ import sys
 
 from PySide6.QtWidgets import QApplication, QMainWindow
 
+from cranioz.application.configuration import (
+    ConfigurationContext,
+    ConfigurationManager,
+)
 from cranioz.application.event_bus import EventBus
 from cranioz.application.project.in_memory_repository import (
     InMemoryProjectRepository,
@@ -27,9 +31,8 @@ from cranioz.domain.patient.value_objects.patient_id import PatientId
 from cranioz.domain.project.project_id import ProjectId
 from cranioz.editors.core.editor.editor_catalog import EditorCatalog
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
-from cranioz.infrastructure.settings.in_memory_settings_service import (
-    InMemorySettingsService,
-)
+from cranioz.infrastructure.configuration import InMemoryConfigurationStoreProvider
+from cranioz.settings.preferences import builtin_setting_definitions
 from cranioz.ui.editors.mock.console import MockConsoleEditor
 from cranioz.ui.editors.mock.objetos import MockObjetosEditor
 from cranioz.ui.editors.mock.posicao import MockPosicaoEditor
@@ -55,8 +58,17 @@ def main() -> int:
     if app is None:
         app = QApplication(sys.argv)
 
-    settings = InMemorySettingsService()
-    theme = ThemeService(settings=settings, default_mode=ThemeMode.DARK)
+    configuration = ConfigurationManager(
+        store_provider=InMemoryConfigurationStoreProvider(),
+        event_publisher=EventBus(),
+    )
+    for definition in builtin_setting_definitions():
+        configuration.register_definition(definition)
+    theme = ThemeService(
+        configuration_manager=configuration,
+        configuration_context=ConfigurationContext(application_id="cranioz"),
+        default_mode=ThemeMode.DARK,
+    )
     icons = UnicodeIconProvider(theme)
     app.setStyleSheet(theme.compiled().qss)
 

@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 import pytest
+from tests.conftest import make_theme_service
 
-from cranioz.infrastructure.settings.in_memory_settings_service import (
-    InMemorySettingsService,
-)
 from cranioz.ui.icons.state import IconState
 from cranioz.ui.icons.unicode import UnicodeIconProvider
 from cranioz.ui.theme.service import ThemeService
@@ -15,7 +13,7 @@ from cranioz.ui.theme.tokens import ThemeMode
 
 @pytest.fixture
 def theme_service() -> ThemeService:
-    return ThemeService(settings=InMemorySettingsService())
+    return make_theme_service()
 
 
 @pytest.fixture

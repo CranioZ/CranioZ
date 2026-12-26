@@ -21,6 +21,10 @@ from cranioz.application.commands.executor import CommandExecutor
 from cranioz.application.commands.in_memory_bus import InMemoryCommandBus
 from cranioz.application.commands.stack import InMemoryCommandStack
 from cranioz.application.commands.transaction import InMemoryTransactionManager
+from cranioz.application.configuration import (
+    ConfigurationContext,
+    ConfigurationManager,
+)
 from cranioz.application.event_bus import EventBus
 from cranioz.application.professional import (
     InMemoryProfessionalRepository,
@@ -40,13 +44,13 @@ from cranioz.editors.builtin.professional import (
     PROFESSIONAL_QUERIES_EXTRA,
     PROFESSIONAL_SETTINGS_EXTRA,
     ProfessionalEditor,
+    ProfessionalEditorSettings,
 )
 from cranioz.editors.core.editor.editor_catalog import EditorCatalog
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
+from cranioz.infrastructure.configuration import InMemoryConfigurationStoreProvider
 from cranioz.infrastructure.i18n.translation_service import IdentityTranslationService
-from cranioz.infrastructure.settings.in_memory_settings_service import (
-    InMemorySettingsService,
-)
+from cranioz.settings.preferences import builtin_setting_definitions
 from cranioz.ui.icons import SvgIconProvider, UnicodeIconProvider, default_svg_icons_root
 from cranioz.ui.theme.service import ThemeService
 from cranioz.ui.theme.tokens import ThemeMode
@@ -87,9 +91,23 @@ def main() -> int:
     app = QApplication.instance() or QApplication(sys.argv)
     app.setStyle("Fusion")
 
-    settings = InMemorySettingsService()
-    theme = ThemeService(settings=settings, default_mode=ThemeMode.DARK)
+    configuration = ConfigurationManager(
+        store_provider=InMemoryConfigurationStoreProvider(),
+        event_publisher=EventBus(),
+    )
+    for definition in builtin_setting_definitions():
+        configuration.register_definition(definition)
+    configuration_context = ConfigurationContext(application_id="cranioz")
+    theme = ThemeService(
+        configuration_manager=configuration,
+        configuration_context=configuration_context,
+        default_mode=ThemeMode.DARK,
+    )
     theme.compiler().apply(theme.compiled())
+    settings = ProfessionalEditorSettings(
+        configuration_manager=configuration,
+        configuration_context=configuration_context,
+    )
 
     command_bus = InMemoryCommandBus()
     service = ProfessionalService(InMemoryProfessionalRepository())

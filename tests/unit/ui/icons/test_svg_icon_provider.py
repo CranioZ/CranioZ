@@ -7,10 +7,8 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtWidgets import QApplication
+from tests.conftest import make_theme_service
 
-from cranioz.infrastructure.settings.in_memory_settings_service import (
-    InMemorySettingsService,
-)
 from cranioz.ui.icons.catalog import SVG_ICON_ASSETS
 from cranioz.ui.icons.state import IconState
 from cranioz.ui.icons.svg import (
@@ -25,7 +23,7 @@ from cranioz.ui.theme.tokens import ThemeMode
 
 @pytest.fixture
 def theme_service() -> ThemeService:
-    return ThemeService(settings=InMemorySettingsService())
+    return make_theme_service()
 
 
 @pytest.fixture

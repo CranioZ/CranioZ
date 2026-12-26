@@ -60,6 +60,7 @@ OBJECTS_DIR_NAME = "objects"
 MATERIALS_DIR_NAME = "materials"
 MATERIAL_LIBRARY_FILE_NAME = "library.json"
 MATERIAL_ASSIGNMENTS_FILE_NAME = "material_assignments.json"
+CONFIGURATION_DIR_NAME = "configuration"
 
 
 class ProjectPathInaccessible(Exception):
@@ -141,6 +142,11 @@ class ProjectPathResolver:
     def material_assignments_file(self) -> Path:
         """The material references stored with Domain Object metadata."""
         return self.objects_dir / MATERIAL_ASSIGNMENTS_FILE_NAME
+
+    @property
+    def configuration_dir(self) -> Path:
+        """Directory containing Project-scoped configuration documents."""
+        return self.project_dir / CONFIGURATION_DIR_NAME
 
     # ----- Free-form resources -------------------------------------
 

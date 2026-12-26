@@ -349,6 +349,130 @@ QFrame[class="card_elevated"] {{
     padding: {s.md}px;
 }}
 
+/* ----- Settings window ------------------------------------------- */
+QWidget[role="settings-navigation"],
+QWidget[role="settings-nav-container"],
+QWidget[role="settings-page-container"],
+QWidget[role="settings-sections"] {{
+    background-color: transparent;
+}}
+
+QScrollArea[role="settings-nav-scroll"] {{
+    background-color: transparent;
+    border: none;
+}}
+
+QScrollArea[role="settings-nav-scroll"] > QWidget > QWidget,
+QScrollArea[role="settings-page-scroll"] > QWidget > QWidget {{
+    background-color: transparent;
+}}
+
+QWidget#cranioz\\.settings\\.search QToolButton {{
+    background-color: transparent;
+    color: {c.text_secondary};
+    border: none;
+    border-radius: {b.radius_control}px;
+    min-width: 24px;
+    max-width: 24px;
+    min-height: 24px;
+    max-height: 24px;
+    padding: 0;
+}}
+
+QWidget#cranioz\\.settings\\.search QToolButton:hover {{
+    background-color: {c.background_elevated};
+    color: {c.text_primary};
+}}
+
+QToolButton[role="settings-group-header"] {{
+    background-color: transparent;
+    color: {c.text_secondary};
+    border: {b.width_default}px solid transparent;
+    border-radius: {b.radius_control}px;
+    min-height: 28px;
+    padding: 0 {s.xs}px;
+    text-align: left;
+    font-size: {t.size_caption}pt;
+    font-weight: {t.weight_medium};
+}}
+
+QToolButton[role="settings-group-header"]:hover {{
+    background-color: {c.background_elevated};
+    color: {c.text_primary};
+}}
+
+QToolButton[role="settings-group-header"][active="true"] {{
+    color: {c.text_primary};
+    font-weight: {t.weight_semibold};
+}}
+
+QToolButton[role="settings-group-header"]:focus {{
+    border-color: {c.border_focus};
+}}
+
+QPushButton[role="settings-page-item"] {{
+    background-color: transparent;
+    color: {c.text_primary};
+    border: {b.width_default}px solid transparent;
+    border-left: {b.width_focus}px solid transparent;
+    border-radius: {b.radius_control}px;
+    min-height: 26px;
+    padding: 0 {s.sm}px;
+    text-align: left;
+    font-size: {t.size_body}pt;
+    font-weight: {t.weight_regular};
+}}
+
+QPushButton[role="settings-page-item"]:hover {{
+    background-color: {c.background_elevated};
+    border-color: {c.border_default};
+}}
+
+QPushButton[role="settings-page-item"]:checked {{
+    background-color: {tokens.effects.selection_highlight};
+    color: {c.text_primary};
+    border-color: transparent;
+    border-left: {b.width_focus}px solid {c.interactive_default};
+}}
+
+QPushButton[role="settings-page-item"]:focus {{
+    border-color: {c.border_focus};
+}}
+
+QFrame[role="settings-content-panel"] {{
+    background-color: {c.background_panel};
+    border: {b.width_default}px solid {c.border_default};
+    border-radius: {b.radius_panel}px;
+}}
+
+QScrollArea[role="settings-page-scroll"] {{
+    background-color: transparent;
+    border: none;
+}}
+
+QLabel[role="settings-page-title"] {{
+    color: {c.text_primary};
+    font-size: {t.size_label}pt;
+    font-weight: {t.weight_semibold};
+}}
+
+QLabel[role="settings-page-description"] {{
+    color: {c.text_secondary};
+    font-size: {t.size_body}pt;
+}}
+
+QLabel[role="settings-section-placeholder"],
+QLabel[role="settings-page-placeholder"],
+QLabel[role="settings-no-matches"] {{
+    color: {c.text_secondary};
+    font-size: {t.size_caption}pt;
+}}
+
+QLabel#CraniozCollapsibleSectionSubtitle {{
+    color: {c.text_secondary};
+    font-size: {t.size_caption}pt;
+}}
+
 /* ----- Selection cards ------------------------------------------- */
 QFrame[class="selection_card"] {{
     background-color: {c.background_panel};
@@ -691,6 +815,12 @@ QPushButton[class="secondary"], QToolButton[class="secondary"] {{
 QPushButton[class="secondary"]:hover, QToolButton[class="secondary"]:hover {{
     background-color: {c.background_panel};
     border-color: {c.interactive_hover};
+}}
+
+QPushButton[class="secondary"]:disabled, QToolButton[class="secondary"]:disabled {{
+    background-color: {c.background_elevated};
+    color: {c.text_disabled};
+    border-color: {c.border_default};
 }}
 
 /* IconSidebar: borderless navigation items centered in a narrow rail. */

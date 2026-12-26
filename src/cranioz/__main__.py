@@ -9,7 +9,7 @@ Boot sequence:
 6. Initialize shared services (EventBus, CommandBus, CommandStack,
    CommandExecutor, TaskManager, TelemetrySink, ModuleRegistry).
 7. Initialize the project subsystem.
-8. Initialize user settings (readable/writable, distinct from config).
+8. Build the configuration subsystem and migrate legacy user settings.
 9. Initialize the UI registries (editors, tools_properties) and the theme service.
 10. Compile and apply the theme (QSS) before the first window.
 11. Create and show the MainWindow.
@@ -64,6 +64,10 @@ from cranioz.application.commands.stack import InMemoryCommandStack  # noqa: E40
 from cranioz.application.commands.transaction import (  # noqa: E402
     InMemoryTransactionManager,
 )
+from cranioz.application.configuration import (  # noqa: E402
+    ConfigurationContext,
+    ConfigurationManager,
+)
 from cranioz.application.event_bus import EventBus  # noqa: E402
 from cranioz.application.events import EventBusAdapter  # noqa: E402
 from cranioz.application.flows.catalog import FlowCatalog  # noqa: E402
@@ -107,6 +111,7 @@ from cranioz.editors.builtin.professional import (  # noqa: E402
     PROFESSIONAL_QUERIES_EXTRA,
     PROFESSIONAL_SETTINGS_EXTRA,
     ProfessionalEditor,
+    ProfessionalEditorSettings,
 )
 from cranioz.editors.builtin.tomography.editor import TomographyEditor  # noqa: E402
 from cranioz.editors.builtin.viewport_3d import Viewport3DEditor  # noqa: E402
@@ -127,6 +132,9 @@ from cranioz.editors.core.editor.editor_registry import EditorRegistry  # noqa: 
 from cranioz.infrastructure.app.app_path_resolver import (  # noqa: E402
     AppPathInaccessible,
     AppPathResolver,
+)
+from cranioz.infrastructure.configuration import (  # noqa: E402
+    FilesystemConfigurationStoreProvider,
 )
 from cranioz.infrastructure.flows.filesystem_flow_repository import (  # noqa: E402
     FilesystemFlowRepository,
@@ -154,11 +162,8 @@ from cranioz.infrastructure.project.filesystem_project_repository import (  # no
 from cranioz.infrastructure.scene.filesystem_scene_provider import (  # noqa: E402
     FilesystemSceneProvider,
 )
-from cranioz.infrastructure.settings.filesystem_settings_service import (  # noqa: E402
-    FilesystemSettingsService,
-)
-from cranioz.infrastructure.settings.protocol import (  # noqa: E402
-    SettingsService,
+from cranioz.infrastructure.settings.legacy_migration import (  # noqa: E402
+    migrate_legacy_settings,
 )
 from cranioz.infrastructure.tasks.qt_task_manager import QtTaskManager  # noqa: E402
 from cranioz.infrastructure.telemetry.logging_sink import (  # noqa: E402
@@ -170,6 +175,7 @@ from cranioz.modules.builtin import BUILTIN_MANIFESTS  # noqa: E402
 from cranioz.modules.core.registry import (  # noqa: E402
     InMemoryModuleRegistry,
 )
+from cranioz.settings.preferences import builtin_setting_definitions  # noqa: E402
 
 # --- UI: Icons, Main Window, Theme, Tools ---
 from cranioz.ui.diagnostics import QtLogHandler  # noqa: E402
@@ -187,6 +193,7 @@ from cranioz.ui.tools.registry.tool_registry import ToolRegistry  # noqa: E402
 
 _logger = logging.getLogger(__name__)
 
+_APPLICATION_CONFIGURATION_ID = "cranioz"
 _DEFAULT_LOGGING_CONFIG = Path(__file__).parent / "config" / "defaults" / "logging.yaml"
 
 
@@ -372,14 +379,59 @@ def _build_professional_service(
     return service
 
 
+def _build_configuration_subsystem(
+    app_paths: AppPathResolver,
+    event_bus_adapter: EventBusAdapter,
+) -> tuple[ConfigurationManager, ConfigurationContext]:
+    """Build the configuration manager, register definitions, and return context."""
+    provider = FilesystemConfigurationStoreProvider(
+        settings_root=app_paths.settings_root,
+        projects_root=app_paths.projects_root,
+    )
+    configuration = ConfigurationManager(
+        store_provider=provider,
+        event_publisher=event_bus_adapter.create_publisher(),
+    )
+    for definition in builtin_setting_definitions():
+        configuration.register_definition(definition)
+    context = ConfigurationContext(application_id=_APPLICATION_CONFIGURATION_ID)
+    _logger.debug(
+        "ConfigurationManager initialized with %d definitions (context=%r)",
+        len(configuration.list_definitions()),
+        context,
+    )
+    return configuration, context
+
+
+def _migrate_legacy_user_settings(
+    app_paths: AppPathResolver,
+    configuration: ConfigurationManager,
+    context: ConfigurationContext,
+) -> None:
+    """Import legacy ``settings.json`` once without blocking startup on failure."""
+    legacy_path = app_paths.user_settings_path()
+    try:
+        migrate_legacy_settings(
+            legacy_path=legacy_path,
+            manager=configuration,
+            context=context,
+        )
+    except Exception:
+        _logger.exception(
+            "legacy settings migration failed for %s; leaving it untouched",
+            legacy_path,
+        )
+
+
 def _build_theme_service(
     config: Config,
-    settings: SettingsService,
+    configuration_manager: ConfigurationManager,
+    configuration_context: ConfigurationContext,
 ) -> ThemeService:
     """Build the theme service.
 
     ``config.app.theme`` is the *initial default* used when
-    ``appearance.theme_mode`` is absent from the user settings. Once
+    ``appearance.theme_mode`` is absent from the user configuration. Once
     the user chooses a theme, the persisted value wins.
     """
     try:
@@ -392,7 +444,8 @@ def _build_theme_service(
             default_mode.value,
         )
     return ThemeService(
-        settings=settings,
+        configuration_manager=configuration_manager,
+        configuration_context=configuration_context,
         default_mode=default_mode,
     )
 
@@ -486,7 +539,7 @@ def main() -> int:
         command_dispatcher,
         task_manager,
         telemetry,
-        _event_bus_adapter,
+        event_bus_adapter,
         _module_registry,
     ) = _build_shared_services(event_bus)
 
@@ -503,16 +556,21 @@ def main() -> int:
         projects_root=app_paths.projects_root,
     )
 
-    # ----- User settings (readable/writable, distinct from config) ---
-    settings = FilesystemSettingsService(
-        path=app_paths.user_settings_path(),
+    # ----- User configuration (owner-scoped documents) ---------------
+    configuration, configuration_context = _build_configuration_subsystem(
+        app_paths,
+        event_bus_adapter,
     )
-    _logger.debug("SettingsService initialized: %r", settings)
+    _migrate_legacy_user_settings(app_paths, configuration, configuration_context)
 
     # ----- Professional profile --------------------------------------
     professional_service = _build_professional_service(app_paths, command_bus)
+    professional_settings = ProfessionalEditorSettings(
+        configuration_manager=configuration,
+        configuration_context=configuration_context,
+    )
     editor_context_extras: dict[str, object] = {
-        PROFESSIONAL_SETTINGS_EXTRA: settings,
+        PROFESSIONAL_SETTINGS_EXTRA: professional_settings,
     }
     if professional_service is not None:
         editor_context_extras[PROFESSIONAL_QUERIES_EXTRA] = professional_service
@@ -520,7 +578,11 @@ def main() -> int:
     # ----- UI services ------------------------------------------------
     editor_registry, tool_registry = _build_ui_registries()
     editor_catalog = _build_editor_catalog(editor_registry)
-    theme_service = _build_theme_service(config, settings)
+    theme_service = _build_theme_service(
+        config,
+        configuration,
+        configuration_context,
+    )
     theme_service.compiler().apply(theme_service.compiled())
     icon_provider = SvgIconProvider(
         theme_service=theme_service,

@@ -1,15 +1,14 @@
 """Contract: icon-only controls have accessibleName and toolTip."""
 
 from PySide6.QtWidgets import QApplication
+from tests.conftest import make_theme_service
 
-from cranioz.infrastructure.settings.in_memory_settings_service import InMemorySettingsService
 from cranioz.ui.icons.unicode import UnicodeIconProvider
-from cranioz.ui.theme.service import ThemeService
 from cranioz.ui.workspace.structure.home_segment import HomeSegment
 
 
 def test_home_segment_buttons_have_accessibility(qapp) -> None:
-    service = ThemeService(settings=InMemorySettingsService())
+    service = make_theme_service()
     provider = UnicodeIconProvider(service)
     segment = HomeSegment(icon_provider=provider)
     QApplication.processEvents()

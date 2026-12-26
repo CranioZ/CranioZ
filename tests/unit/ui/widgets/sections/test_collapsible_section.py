@@ -141,3 +141,32 @@ def test_body_widget_follows_expanded_state(qtbot) -> None:
 
     section.set_expanded(True)
     assert body.isVisibleTo(section) is True
+
+
+def test_subtitle_is_hidden_by_default(qtbot) -> None:
+    section = CollapsibleSection("Agenda")
+    qtbot.addWidget(section)
+    subtitle = section.findChild(QLabel, "CraniozCollapsibleSectionSubtitle")
+    assert subtitle is not None
+    assert section.subtitle == ""
+    assert subtitle.isHidden() is True
+
+
+def test_subtitle_can_be_set_updated_and_cleared(qtbot) -> None:
+    section = CollapsibleSection("Agenda", subtitle="Summary line")
+    qtbot.addWidget(section)
+    subtitle = section.findChild(QLabel, "CraniozCollapsibleSectionSubtitle")
+    assert subtitle is not None
+    assert section.subtitle == "Summary line"
+    assert subtitle.text() == "Summary line"
+    assert subtitle.isHidden() is False
+    assert section.accessibleName() == "Agenda"
+
+    section.set_subtitle("Updated summary")
+    assert section.subtitle == "Updated summary"
+    assert subtitle.text() == "Updated summary"
+    assert subtitle.isHidden() is False
+
+    section.set_subtitle("   ")
+    assert section.subtitle == ""
+    assert subtitle.isHidden() is True

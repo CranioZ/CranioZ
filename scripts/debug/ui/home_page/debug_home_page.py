@@ -26,6 +26,10 @@ from datetime import UTC, datetime
 
 from PySide6.QtWidgets import QApplication, QMainWindow
 
+from cranioz.application.configuration import (
+    ConfigurationContext,
+    ConfigurationManager,
+)
 from cranioz.application.event_bus import EventBus
 from cranioz.application.flows.definition import FlowDefinition, FlowStep
 from cranioz.application.project.catalog import ProjectCatalog
@@ -41,9 +45,8 @@ from cranioz.domain.project.project import Project
 from cranioz.domain.project.project_id import ProjectId
 from cranioz.domain.project.project_metadata import ProjectMetadata
 from cranioz.domain.project.project_status import ProjectStatus
-from cranioz.infrastructure.settings.in_memory_settings_service import (
-    InMemorySettingsService,
-)
+from cranioz.infrastructure.configuration import InMemoryConfigurationStoreProvider
+from cranioz.settings.preferences import builtin_setting_definitions
 from cranioz.ui.home.home_page import HomePage
 from cranioz.ui.icons.unicode import UnicodeIconProvider
 from cranioz.ui.theme.service import ThemeService
@@ -186,8 +189,15 @@ def main() -> int:
     _seed_projects(repository)
     catalog = _build_catalog(repository)
 
+    configuration = ConfigurationManager(
+        store_provider=InMemoryConfigurationStoreProvider(),
+        event_publisher=EventBus(),
+    )
+    for definition in builtin_setting_definitions():
+        configuration.register_definition(definition)
     theme = ThemeService(
-        settings=InMemorySettingsService(),
+        configuration_manager=configuration,
+        configuration_context=ConfigurationContext(application_id="cranioz"),
         default_mode=ThemeMode.DARK,
     )
     theme.compiler().apply(theme.compiled())
