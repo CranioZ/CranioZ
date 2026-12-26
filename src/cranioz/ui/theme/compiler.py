@@ -266,6 +266,25 @@ QSplitter::handle:vertical {{
     height: 2px;
 }}
 
+/* ----- Import dialog regions and splitters ----------------------- */
+QFrame[class="import_dialog_region"] {{
+    background-color: {c.background_panel};
+    border: {b.width_default}px solid {c.border_default};
+    border-radius: {b.radius_panel}px;
+}}
+
+QSplitter[class="import_dialog_splitter"]::handle {{
+    background-color: {splitter_handle_bg};
+}}
+
+QSplitter[class="import_dialog_splitter"]::handle:horizontal {{
+    width: 4px;
+}}
+
+QSplitter[class="import_dialog_splitter"]::handle:vertical {{
+    height: 4px;
+}}
+
 /* ----- Panels ---------------------------------------------------- */
 QFrame#Panel, QWidget#Panel {{
     background-color: {c.background_panel};
@@ -1293,11 +1312,3 @@ QMenu::item:selected {{
     color: {c.text_inverse};
 }}
 """.strip()
-
-
-
-
-
-
-
-

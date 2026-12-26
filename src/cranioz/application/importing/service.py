@@ -38,6 +38,7 @@ from cranioz.application.importing.contracts import (
     ImportRequest,
     ImportResult,
     ImportSource,
+    ImportWarning,
     ObjectId,
     SourceStructure,
 )

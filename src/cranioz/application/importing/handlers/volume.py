@@ -60,9 +60,7 @@ class VolumeImportHandler:
         try:
             volume, _report = DicomSeriesReader().read(path)
         except DicomSeriesReaderError as exc:
-            raise ImportGeometryError(
-                f"cannot assemble DICOM series from {path}: {exc}"
-            ) from exc
+            raise ImportGeometryError(f"cannot assemble DICOM series from {path}: {exc}") from exc
 
         progress(0.9)
         cancel_token.raise_if_cancelled()

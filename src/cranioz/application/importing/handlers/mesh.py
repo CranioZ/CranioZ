@@ -71,9 +71,7 @@ class MeshImportHandler:
                     coordinate_frame=CoordinateFrame.identity(),
                 )
             except StlReadError as exc:
-                raise ImportGeometryError(
-                    f"cannot decode STL {path}: {exc}"
-                ) from exc
+                raise ImportGeometryError(f"cannot decode STL {path}: {exc}") from exc
 
             warnings: list[ImportWarning] = []
 

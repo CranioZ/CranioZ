@@ -23,6 +23,8 @@ from cranioz.domain.scene.transform import Transform
 class SceneQuery(Protocol):
     """Read-only interface over the Scene."""
 
+    scene_id: str
+
     def get_object(self, object_id: str) -> Any | None:
         """Return the object with the given ID, or None."""
         ...
@@ -57,7 +59,8 @@ class InMemorySceneQuery:
     provides it read-only.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, scene_id: str = "scene.default") -> None:
+        self.scene_id = scene_id
         self._objects: dict[str, Any] = {}
         self._transforms: dict[str, Any] = {}
         self._parents: dict[str, str | None] = {}

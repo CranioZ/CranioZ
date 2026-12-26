@@ -850,10 +850,7 @@ Conceptually:
 
 ```python
 GenerationInput = (
-    FileSource
-    | FileCollectionSource
-    | ProjectResourceReference
-    | SceneObjectReference
+    FileSource | FileCollectionSource | ProjectResourceReference | SceneObjectReference
 )
 ```
 

@@ -47,7 +47,7 @@ class DocumentImportHandler:
         request: ImportRequest,
         progress: Callable[[float], None],
         cancel_token: CancelToken,
-    ) -> PreparedImportObject:
+    ) -> tuple[PreparedImportObject, ...]:
         paths = request.source.paths
         if not paths:
             raise ImportSourceError("document import requires at least one source path")
@@ -76,17 +76,19 @@ class DocumentImportHandler:
         # Placeholder payload: a real document reader will replace this
         # in a later slice. The store + Scene commit proceeds with the
         # placeholder so the object is canonically recorded.
-        return PreparedImportObject(
-            payload=_PlaceholderDocument(path=path, format=suffix),
-            geometric_type=GeometricType.DOCUMENT,
-            metadata=metadata,
-            warnings=(
-                ImportWarning(
-                    code="document_reader_placeholder",
-                    message=(
-                        "Full document decoding and Scene visualization "
-                        f"for {suffix.upper()} is not yet implemented; "
-                        "the object is recorded as a placeholder."
+        return (
+            PreparedImportObject(
+                payload=_PlaceholderDocument(path=path, format=suffix),
+                geometric_type=GeometricType.DOCUMENT,
+                metadata=metadata,
+                warnings=(
+                    ImportWarning(
+                        code="document_reader_placeholder",
+                        message=(
+                            "Full document decoding and Scene visualization "
+                            f"for {suffix.upper()} is not yet implemented; "
+                            "the object is recorded as a placeholder."
+                        ),
                     ),
                 ),
             ),

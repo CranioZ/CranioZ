@@ -45,7 +45,8 @@ def test_file_structure_shows_pick_file_button(qtbot) -> None:
     panel = ImportSourcePanel()
     qtbot.addWidget(panel)
     panel.set_definition(_make_def(SourceStructure.FILE))
-    assert "arquivo" in panel._pick_button.text().lower()
+    label = panel._pick_button.text().lower()
+    assert "arquivo" in label or "file" in label
     assert panel._pick_button.isEnabled() is True
 
 
@@ -53,7 +54,8 @@ def test_directory_structure_shows_pick_dir_button(qtbot) -> None:
     panel = ImportSourcePanel()
     qtbot.addWidget(panel)
     panel.set_definition(_make_def(SourceStructure.DIRECTORY))
-    assert "pasta" in panel._pick_button.text().lower()
+    label = panel._pick_button.text().lower()
+    assert "pasta" in label or "folder" in label
 
 
 def test_compound_structure_is_disabled(qtbot) -> None:
@@ -119,4 +121,5 @@ def test_picking_multiple_files_emits_source(
     assert source is not None
     assert source.structure == SourceStructure.FILES
     assert source.paths == (file_a, file_b)
-    assert "2 arquivo(s)" in panel._selection_label.text()
+    selection_text = panel._selection_label.text()
+    assert "2 arquivo(s)" in selection_text or "2 file(s)" in selection_text

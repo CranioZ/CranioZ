@@ -157,9 +157,7 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         categories_layout.setContentsMargins(0, 0, 0, 0)
         categories_layout.setSpacing(1)
 
-        self._categories_title = QLabel(
-            self._tr("import_dialog.regions.categories", "Categorias")
-        )
+        self._categories_title = QLabel(self._tr("import_dialog.regions.categories", "Categorias"))
         self._categories_title.setObjectName("cranioz.import_dialog.categories_title")
         categories_layout.addWidget(self._categories_title)
 
@@ -606,9 +604,7 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         self._clear_selection_action.setText(
             self._tr("import_dialog.tree.clear_selection", "Clear selection")
         )
-        self._categories_title.setText(
-            self._tr("import_dialog.regions.categories", "Categorias")
-        )
+        self._categories_title.setText(self._tr("import_dialog.regions.categories", "Categorias"))
         self._selection_title.setText(
             self._tr("import_dialog.regions.selection", "Seleção do objeto")
         )

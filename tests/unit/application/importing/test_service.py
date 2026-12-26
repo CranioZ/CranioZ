@@ -21,7 +21,6 @@ from cranioz.application.importing.contracts import (
     GeometricType,
     HandlerId,
     ImportContext,
-    ImportedObject,
     ImportMetadata,
     ImportOptions,
     ImportOrigin,
