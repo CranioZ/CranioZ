@@ -137,3 +137,4 @@ class ObjectRow:
     scene_index: int
     created_at: datetime | None
     properties: ObjectDisplayProperties
+    parent_id: str | None = None

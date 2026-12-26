@@ -37,6 +37,13 @@ class SceneQuery(Protocol):
         """Return True if the object is in the Scene."""
         ...
 
+    def get_parent(self, object_id: str) -> str | None:
+        """Return the parent ID of the object, or None if it is a root.
+
+        Returns None when the object is not a member of the Scene.
+        """
+        ...
+
     def get_transform(self, object_id: str) -> Any | None:
         """Return the local transform of the object, or None."""
         ...

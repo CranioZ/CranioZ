@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 import pytest
 
-from cranioz.application.commands.base import CommandResult
+from cranioz.application.commands.base import CommandDispatchError, CommandResult
 from cranioz.application.commands.executor import CommandExecutor
 from cranioz.application.commands.in_memory_bus import InMemoryCommandBus
 from cranioz.application.commands.stack import InMemoryCommandStack
 from cranioz.application.commands.transaction import InMemoryTransactionManager
 from cranioz.application.event_bus import EventBus
+from cranioz.application.importing.contracts import ImportMetadata
 from cranioz.application.scene.commands.scene_commands import (
     ClearParentCommand,
+    CreateGroupCommand,
     DeleteObjectCommand,
     DuplicateObjectCommand,
     RenameObjectCommand,
@@ -19,9 +23,11 @@ from cranioz.application.scene.commands.scene_commands import (
     SetObjectLockCommand,
     SetObjectVisibilityCommand,
     SetParentCommand,
+    TransformObjectCommand,
 )
 from cranioz.application.scene.handlers.scene_handlers import (
     ClearParentHandler,
+    CreateGroupHandler,
     DeleteObjectHandler,
     DuplicateObjectHandler,
     RenameObjectHandler,
@@ -29,14 +35,16 @@ from cranioz.application.scene.handlers.scene_handlers import (
     SetObjectLockHandler,
     SetObjectVisibilityHandler,
     SetParentHandler,
+    TransformObjectHandler,
 )
 from cranioz.domain.scene.domain_object_store import (
     DomainObjectStore,
     ObjectNotFound,
 )
 from cranioz.domain.scene.object_classification import ObjectClassification
+from cranioz.domain.scene.object_group import ObjectGroup
 from cranioz.domain.scene.scene import Scene
-from cranioz.domain.scene.transform import Transform
+from cranioz.domain.scene.transform import Transform, Vector3
 
 
 def _classification() -> ObjectClassification:
@@ -255,6 +263,119 @@ def test_duplicate_handler_source_missing() -> None:
         )
 
 
+# ----- Import metadata preservation -----
+
+
+def _provenance_metadata() -> ImportMetadata:
+    return ImportMetadata(
+        source_name="arch.stl",
+        source_format="stl",
+        source_reference="/data/scans/arch.stl",
+        imported_at=datetime(2026, 12, 7, tzinfo=UTC),
+    )
+
+
+def test_restore_handler_preserves_import_metadata() -> None:
+    store = DomainObjectStore()
+    scene = Scene()
+    store.add(
+        "obj.1",
+        object(),
+        display_name="Object 1",
+        classification=_classification(),
+        import_metadata=_provenance_metadata(),
+    )
+    scene.add_object("obj.1")
+    handler = DeleteObjectHandler(scene, store)
+    result = handler.handle(DeleteObjectCommand(object_id="obj.1"))
+
+    restore_handler = RestoreObjectHandler(scene, store)
+    restore_handler.handle(result.compensating)
+
+    assert store.contains("obj.1")
+    assert scene.contains("obj.1")
+    record = store.get_record("obj.1")
+    assert record.import_metadata is not None
+    assert record.import_metadata.source_reference == "/data/scans/arch.stl"
+    assert record.import_metadata.source_name == "arch.stl"
+
+
+def test_duplicate_handler_preserves_import_metadata() -> None:
+    store = DomainObjectStore()
+    scene = Scene()
+    store.add(
+        "src",
+        object(),
+        display_name="Source",
+        classification=_classification(),
+        import_metadata=_provenance_metadata(),
+    )
+    scene.add_object("src")
+    handler = DuplicateObjectHandler(scene, store)
+
+    result = handler.handle(
+        DuplicateObjectCommand(
+            source_object_id="src",
+            new_object_id="dup.1",
+            new_display_name="Source (copy)",
+        )
+    )
+    assert store.contains("dup.1")
+    assert scene.contains("dup.1")
+    record = store.get_record("dup.1")
+    assert record.import_metadata is not None
+    assert record.import_metadata.source_reference == "/data/scans/arch.stl"
+    assert record.import_metadata.source_name == "arch.stl"
+
+    compensating = result.compensating
+    assert compensating is not None
+    assert isinstance(compensating, DeleteObjectCommand)
+    assert compensating.object_id == "dup.1"
+
+
+# ----- Create group -----
+
+
+def test_create_group_handler_adds_group_to_store_and_scene() -> None:
+    store = DomainObjectStore()
+    scene = Scene()
+    handler = CreateGroupHandler(scene, store)
+
+    result = handler.handle(
+        CreateGroupCommand(scene_id="scene", group_id="group.1", display_name="Group")
+    )
+
+    assert scene.contains("group.1")
+    assert store.contains("group.1")
+    record = store.get_record("group.1")
+    assert record.display_name == "Group"
+    assert record.classification == ObjectClassification(category="group", subcategory="group")
+    assert isinstance(record.payload, ObjectGroup)
+    assert result.compensating is not None
+    assert isinstance(result.compensating, DeleteObjectCommand)
+
+    DeleteObjectHandler(scene, store).handle(result.compensating)
+    assert not scene.contains("group.1")
+    assert not store.contains("group.1")
+
+
+def test_create_group_handler_rolls_back_store_when_scene_add_fails() -> None:
+    class _FailingScene(Scene):
+        def add_object(self, object_id: str) -> None:
+            raise RuntimeError("scene failure")
+
+    store = DomainObjectStore()
+    scene = _FailingScene()
+    handler = CreateGroupHandler(scene, store)
+
+    with pytest.raises(RuntimeError, match="scene failure"):
+        handler.handle(
+            CreateGroupCommand(scene_id="scene", group_id="group.1", display_name="Group")
+        )
+
+    assert not store.contains("group.1")
+
+
 # ----- Clear parent -----
 
 
@@ -305,6 +426,44 @@ def test_set_parent_handler_compensation() -> None:
     handler2 = ClearParentHandler(scene)
     handler2.handle(compensating)
     assert scene.get_parent("b") is None
+
+
+# ----- Transform lock enforcement -----
+
+
+def test_transform_handler_rejects_locked_object() -> None:
+    store = _make_store_with_object("obj.1")
+    store.update_record("obj.1", manipulation_locked=True)
+    scene = _make_scene_with_object("obj.1")
+    handler = TransformObjectHandler(scene, store)
+
+    with pytest.raises(CommandDispatchError):
+        handler.handle(
+            TransformObjectCommand(
+                scene_id=scene.scene_id,
+                object_id="obj.1",
+                transform=Transform(translation=Vector3(x=5.0)),
+            )
+        )
+
+    assert scene.get_transform("obj.1").is_identity()
+
+
+def test_transform_handler_allows_unlocked_object() -> None:
+    store = _make_store_with_object("obj.1")
+    scene = _make_scene_with_object("obj.1")
+    handler = TransformObjectHandler(scene, store)
+    target = Transform(translation=Vector3(x=5.0))
+
+    handler.handle(
+        TransformObjectCommand(
+            scene_id=scene.scene_id,
+            object_id="obj.1",
+            transform=target,
+        )
+    )
+
+    assert scene.get_transform("obj.1") == target
 
 
 # ----- Integration: executor + bus + stack -----

@@ -3,7 +3,7 @@
 **Document type:** Authoritative implementation roadmap
 **Status:** Living document
 **Scope:** Phased implementation of CranioZ, from foundation to release
-**Last updated:** 2026-12-20
+**Last updated:** 2026-12-21
 
 ## 1. Purpose and Authority
 
@@ -355,6 +355,32 @@ uses a `QSplitter` with three frames in order — botões (buttons), objetos
 not user-resizable; the objects and filter frames are user-resizable via
 splitter handles. This fixes the filter-overlaps-list regression observed when
 objects are loaded. All 44 object_list tests pass.
+
+Object List property-cell interactions and transform lock enforcement were
+delivered on 2026-12-21 as part of 4B.4.2 follow-up work. Clicking the
+visibility, color, or lock cell in `ObjectListWidget` dispatches the
+corresponding command through `ObjectActionController`; the color cell opens
+`QColorDialog` seeded from the row color and persists `SetObjectColorCommand`.
+`TransformObjectHandler` now takes `DomainObjectStore` and rejects
+`TransformObjectCommand` for `manipulation_locked` objects, and
+`TransformEditor.commit()` returns `False` for locked objects per
+`transform_editor.md` §13. Opacity and tags remain read-only in the list.
+Focused validation: 163 passed (object list, scene handlers, transform editor,
+architecture tests); ruff check clean; mypy reports only pre-existing errors
+in untouched files. This is focused evidence and does not supersede the
+recorded full-suite baseline.
+
+Object List context-menu availability and local multi-selection (Option A) were
+delivered on 2026-12-21 as part of 4B.4.2 follow-up work. The context menu opens
+without a selection and `paste` remains enabled without one. The tree uses
+`ExtendedSelection`; `delete`, `create_group`, `toggle_visibility`, and
+`toggle_lock` apply to all selected objects, while single-object actions are
+enabled only with exactly one selection. `SelectionServicePort` remains
+single-object and other editors receive only the active object; `refresh()`
+preserves the full selection. Focused validation: 157 Object List/architecture
+tests and 14 selection/workspace integration tests passed; ruff, format, and
+mypy checks were clean on affected files. This is focused evidence and does
+not supersede the recorded full-suite baseline.
 
 Slice 4B.4.9-B1 delivered the Material Editor UI and was refined on
 2026-12-20. The final composition keeps the Material Definition Inspector

@@ -1,69 +1,189 @@
 {
-  "_metadata": { "module": "object_list", "language": "en", "format_version": 1 },
-  "action": {
-    "expand_all": { "message": "Expand all groups", "description": "Tooltip for expanding every object group." },
-    "collapse_all": { "message": "Collapse all groups", "description": "Tooltip for collapsing every object group." },
-    "focus": { "message": "Focus selected object", "description": "Tooltip for focusing the selected object row." },
-    "import": { "message": "Import objects", "description": "Tooltip for importing scene objects; the import workflow is not implemented yet." },
-    "more": { "message": "More object actions", "description": "Tooltip for the additional object-list actions menu." }
-  },
-  "menu": {
-    "copy": { "message": "Copy", "description": "Copy the selected object." },
-    "paste": { "message": "Paste", "description": "Paste an object into the scene." },
-    "duplicate": { "message": "Duplicate", "description": "Duplicate the selected object." },
-    "rename": { "message": "Rename", "description": "Rename the selected object." },
-    "delete": { "message": "Delete", "description": "Delete the selected object." },
-    "create_group": { "message": "Create group", "description": "Create an object group." },
-    "export": { "message": "Export", "description": "Export the selected object." },
-    "show_in_explorer": { "message": "Show in Explorer", "description": "Reveal the selected object in the system file explorer." },
-    "show_hide": { "message": "Show / Hide", "description": "Toggle object visibility." },
-    "show": { "message": "Show", "description": "Make the selected object visible." },
-    "hide": { "message": "Hide", "description": "Hide the selected object." },
-    "lock_unlock": { "message": "Lock / Unlock", "description": "Toggle object manipulation lock." },
-    "lock": { "message": "Lock", "description": "Lock manipulation of the selected object." },
-    "unlock": { "message": "Unlock", "description": "Unlock manipulation of the selected object." },
-    "boolean_operations": { "message": "Boolean operations", "description": "Open object boolean operations." },
-    "action_unavailable": { "message": "This action is not available yet.", "description": "Shown when a context action has no implementation." },
-    "sort": { "message": "Sort", "description": "Submenu for choosing object ordering." },
-    "sort_alphabetical": { "message": "Alphabetical", "description": "Sort objects by name." },
-    "sort_newest_first": { "message": "Newest first", "description": "Place files created most recently at the top of the list." },
-    "sort_oldest_first": { "message": "Oldest first", "description": "Place files created first at the top of the list." }
-  },
-  "search": {
-    "placeholder": { "message": "Filter objects", "description": "Placeholder for the Scene object filter." },
-    "accessible_name": { "message": "Filter scene objects", "description": "Accessible name for the Scene object filter." }
-  },
-  "tree": {
-    "accessible_name": { "message": "Objects in the scene", "description": "Accessible name for the Scene object tree." }
-  },
-  "empty": {
-    "scene": { "message": "No objects in the scene.", "description": "Shown when the active Scene has no objects." },
-    "filter": { "message": "No objects match the current filter.", "description": "Shown when the object filter has no matches." }
-  },
-  "group": {
-    "volumes": { "message": "Volumes", "description": "Object group for imaging volumes." },
-    "meshes": { "message": "Meshes", "description": "Object group for surface meshes." },
-    "others": { "message": "Other objects", "description": "Object group for objects without a specialized group." }
-  },
-  "type": {
-    "volume": { "message": "Volume", "description": "Type label for imaging volumes." },
-    "mesh": { "message": "Mesh", "description": "Type label for surface meshes." },
-    "object": { "message": "Object", "description": "Fallback type label." }
-  },
-  "property": {
-    "visibility": { "message": "Visibility", "description": "Object visibility column." },
-    "color": { "message": "Color", "description": "Object color column." },
-    "manipulation_lock": { "message": "Manipulation lock", "description": "Object manipulation-lock column." },
-    "opacity": { "message": "Opacity", "description": "Object opacity column." },
-    "tags": { "message": "Tags", "description": "Object tags column." },
-    "visible": { "message": "Visible", "description": "Visible object property value." },
-    "hidden": { "message": "Hidden", "description": "Hidden object property value." },
-    "locked": { "message": "Locked", "description": "Locked manipulation property value." },
-    "unlocked": { "message": "Unlocked", "description": "Unlocked manipulation property value." },
-    "none": { "message": "—", "description": "Empty property value." }
-  },
-  "object": {
-    "tooltip": { "message": "{name}\nID: {id}\nType: {type}", "description": "Tooltip for a Scene object row." },
-    "properties_tooltip": { "message": "{name}\nID: {id}\nType: {type}\nVisibility: {visibility}\nColor: {color}\nManipulation: {manipulation}\nOpacity: {opacity}\nTags: {tags}", "description": "Tooltip for a Scene object row with display properties." }
-  }
+    "_metadata": {"module": "object_list", "language": "en", "format_version": 1},
+    "action": {
+        "expand_all": {
+            "message": "Expand all groups",
+            "description": "Tooltip for expanding every object group.",
+        },
+        "collapse_all": {
+            "message": "Collapse all groups",
+            "description": "Tooltip for collapsing every object group.",
+        },
+        "focus": {
+            "message": "Focus selected object",
+            "description": "Tooltip for focusing the selected object row.",
+        },
+        "import": {
+            "message": "Import objects",
+            "description": "Tooltip for importing scene objects; the import workflow is not implemented yet.",
+        },
+        "more": {
+            "message": "More object actions",
+            "description": "Tooltip for the additional object-list actions menu.",
+        },
+    },
+    "menu": {
+        "copy": {"message": "Copy", "description": "Copy the selected object."},
+        "paste": {"message": "Paste", "description": "Paste an object into the scene."},
+        "duplicate": {"message": "Duplicate", "description": "Duplicate the selected object."},
+        "rename": {"message": "Rename", "description": "Rename the selected object."},
+        "delete": {"message": "Delete", "description": "Delete the selected object."},
+        "create_group": {"message": "Create group", "description": "Create an object group."},
+        "export": {"message": "Export", "description": "Export the selected object."},
+        "show_in_explorer": {
+            "message": "Show in Explorer",
+            "description": "Reveal the selected object in the system file explorer.",
+        },
+        "show_hide": {"message": "Show / Hide", "description": "Toggle object visibility."},
+        "show": {"message": "Show", "description": "Make the selected object visible."},
+        "hide": {"message": "Hide", "description": "Hide the selected object."},
+        "lock_unlock": {
+            "message": "Lock / Unlock",
+            "description": "Toggle object manipulation lock.",
+        },
+        "lock": {"message": "Lock", "description": "Lock manipulation of the selected object."},
+        "unlock": {
+            "message": "Unlock",
+            "description": "Unlock manipulation of the selected object.",
+        },
+        "boolean_operations": {
+            "message": "Boolean operations",
+            "description": "Open object boolean operations.",
+        },
+        "action_unavailable": {
+            "message": "This action is not available yet.",
+            "description": "Shown when a context action has no implementation.",
+        },
+        "paste_unavailable": {
+            "message": "The clipboard does not contain a CranioZ object.",
+            "description": "Shown when Paste is invoked without a copied object.",
+        },
+        "source_not_available": {
+            "message": "The source location is not available for this object.",
+            "description": "Shown when Show in Explorer cannot find a source reference.",
+        },
+        "source_not_found": {
+            "message": "Source not found: {path}",
+            "description": "Shown when the referenced source file no longer exists.",
+        },
+        "sort": {"message": "Sort", "description": "Submenu for choosing object ordering."},
+        "sort_alphabetical": {"message": "Alphabetical", "description": "Sort objects by name."},
+        "sort_newest_first": {
+            "message": "Newest first",
+            "description": "Place files created most recently at the top of the list.",
+        },
+        "sort_oldest_first": {
+            "message": "Oldest first",
+            "description": "Place files created first at the top of the list.",
+        },
+    },
+    "search": {
+        "placeholder": {
+            "message": "Filter objects",
+            "description": "Placeholder for the Scene object filter.",
+        },
+        "accessible_name": {
+            "message": "Filter scene objects",
+            "description": "Accessible name for the Scene object filter.",
+        },
+    },
+    "tag_filter": {
+        "label": {"message": "Tags", "description": "Label for the quick tag filter."},
+        "all": {
+            "message": "All",
+            "description": "Option that clears the tag filter and shows all objects.",
+        },
+        "deselect_all": {
+            "message": "Deselect all",
+            "description": "Action that clears all selected tags from the quick filter.",
+        },
+        "selected_count": {
+            "message": "{n} tags selected",
+            "description": "Summary of active tags in the quick filter.",
+        },
+        "accessible_name": {
+            "message": "Filter objects by tag",
+            "description": "Accessible name for the tag quick filter control.",
+        },
+        "popup_title": {
+            "message": "Select tags",
+            "description": "Title of the multi-select tag popup.",
+        },
+        "search_placeholder": {
+            "message": "Filter tags",
+            "description": "Placeholder for the tag list filter field.",
+        },
+        "search_accessible": {
+            "message": "Filter tags",
+            "description": "Accessible name for the tag filter field.",
+        },
+    },
+    "tree": {
+        "accessible_name": {
+            "message": "Objects in the scene",
+            "description": "Accessible name for the Scene object tree.",
+        }
+    },
+    "empty": {
+        "scene": {
+            "message": "No objects in the scene.",
+            "description": "Shown when the active Scene has no objects.",
+        },
+        "filter": {
+            "message": "No objects match the current filter.",
+            "description": "Shown when the object filter has no matches.",
+        },
+    },
+    "group": {
+        "volumes": {"message": "Volumes", "description": "Object group for imaging volumes."},
+        "meshes": {"message": "Meshes", "description": "Object group for surface meshes."},
+        "groups": {"message": "Groups", "description": "Object group for organizational groups."},
+        "others": {
+            "message": "Other objects",
+            "description": "Object group for objects without a specialized group.",
+        },
+        "default_name": {
+            "message": "Group",
+            "description": "Default display name for a newly created object group.",
+        },
+    },
+    "type": {
+        "volume": {"message": "Volume", "description": "Type label for imaging volumes."},
+        "mesh": {"message": "Mesh", "description": "Type label for surface meshes."},
+        "group": {"message": "Group", "description": "Type label for organizational groups."},
+        "object": {"message": "Object", "description": "Fallback type label."},
+    },
+    "property": {
+        "visibility": {"message": "Visibility", "description": "Object visibility column."},
+        "color": {"message": "Color", "description": "Object color column."},
+        "manipulation_lock": {
+            "message": "Manipulation lock",
+            "description": "Object manipulation-lock column.",
+        },
+        "opacity": {"message": "Opacity", "description": "Object opacity column."},
+        "tags": {"message": "Tags", "description": "Object tags column."},
+        "visible": {"message": "Visible", "description": "Visible object property value."},
+        "hidden": {"message": "Hidden", "description": "Hidden object property value."},
+        "locked": {"message": "Locked", "description": "Locked manipulation property value."},
+        "unlocked": {"message": "Unlocked", "description": "Unlocked manipulation property value."},
+        "none": {"message": "—", "description": "Empty property value."},
+        "color_picker": {
+            "message": "Select object color",
+            "description": "Title of the color picker opened from the color column.",
+        },
+        "update_failed_title": {
+            "message": "Could not update property",
+            "description": "Title shown when changing a property from the list fails.",
+        },
+    },
+    "object": {
+        "tooltip": {
+            "message": "{name}\nID: {id}\nType: {type}",
+            "description": "Tooltip for a Scene object row.",
+        },
+        "properties_tooltip": {
+            "message": "{name}\nID: {id}\nType: {type}\nVisibility: {visibility}\nColor: {color}\nManipulation: {manipulation}\nOpacity: {opacity}\nTags: {tags}",
+            "description": "Tooltip for a Scene object row with display properties.",
+        },
+    },
 }

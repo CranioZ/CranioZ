@@ -697,7 +697,8 @@ def test_object_context_menu_contains_required_actions_and_shortcuts(qtbot) -> N
     actions = [action for action in menu.actions() if isinstance(action, QWidgetAction)]
     assert tuple(action.data() for action in actions) == expected_action_ids
     assert sum(not isinstance(action, QWidgetAction) for action in menu.actions()) == 4
-    assert all(not action.isEnabled() for action in actions)
+    enabled_without_selection = [action.data() for action in actions if action.isEnabled()]
+    assert enabled_without_selection == ["object_list.object.paste"]
 
     item = tree.topLevelItem(0).child(0)
     tree.setCurrentItem(item)
@@ -805,6 +806,106 @@ def test_context_menu_request_selects_row_and_opens_menu(qtbot, monkeypatch) -> 
     tree.customContextMenuRequested.emit(point)
 
     assert widget.selected_object_id() == "object.guide"
+    assert len(opened) == 1
+
+
+@pytest.mark.qt
+def test_context_menu_request_without_selection_opens_menu_on_blank_area(
+    qtbot,
+    monkeypatch,
+) -> None:
+    scene_query = InMemorySceneQuery()
+    store = DomainObjectStore()
+    store.add("object.guide", _NamedObject("Guide 01"))
+    scene_query._add("object.guide", None)
+    theme_service = make_theme_service(ThemeMode.DARK)
+    widget = ObjectListWidget(
+        scene_query=scene_query,
+        domain_object_store=store,
+        icon_provider=make_icon_provider(theme_service),
+        theme_service=theme_service,
+    )
+    qtbot.addWidget(widget)
+    widget.resize(480, 320)
+    widget.show()
+    qtbot.waitExposed(widget)
+
+    tree = widget.tree_widget()
+    blank_position = tree.viewport().rect().bottomRight() - QPoint(8, 8)
+    assert tree.itemAt(blank_position) is None
+    menu = widget.context_menu()
+    assert menu is not None
+    opened: list[object] = []
+    monkeypatch.setattr(menu, "popup", opened.append)
+
+    tree.customContextMenuRequested.emit(blank_position)
+
+    assert widget.selected_object_id() is None
+    assert len(opened) == 1
+
+
+@pytest.mark.qt
+def test_context_menu_request_without_selection_opens_menu_on_section_header(
+    qtbot,
+    monkeypatch,
+) -> None:
+    scene_query = InMemorySceneQuery()
+    store = DomainObjectStore()
+    store.add("object.guide", _NamedObject("Guide 01"))
+    scene_query._add("object.guide", None)
+    theme_service = make_theme_service(ThemeMode.DARK)
+    widget = ObjectListWidget(
+        scene_query=scene_query,
+        domain_object_store=store,
+        icon_provider=make_icon_provider(theme_service),
+        theme_service=theme_service,
+    )
+    qtbot.addWidget(widget)
+    widget.resize(480, 320)
+    widget.show()
+    qtbot.waitExposed(widget)
+
+    tree = widget.tree_widget()
+    header = tree.topLevelItem(0)
+    assert header is not None
+    header_rect = tree.visualItemRect(header)
+    point = QPoint(header_rect.left() + 4, header_rect.top() + 4)
+    assert tree.itemAt(point) is header
+    menu = widget.context_menu()
+    assert menu is not None
+    opened: list[object] = []
+    monkeypatch.setattr(menu, "popup", opened.append)
+
+    tree.customContextMenuRequested.emit(point)
+
+    assert widget.selected_object_id() is None
+    assert len(opened) == 1
+
+
+@pytest.mark.qt
+def test_context_menu_request_on_empty_state_opens_menu(
+    qtbot,
+    monkeypatch,
+) -> None:
+    widget = ObjectListWidget(
+        scene_query=InMemorySceneQuery(),
+        domain_object_store=DomainObjectStore(),
+    )
+    qtbot.addWidget(widget)
+    widget.resize(480, 320)
+    widget.show()
+    qtbot.waitExposed(widget)
+    empty = widget.findChild(QLabel, "object_list.empty")
+    assert empty is not None
+    assert empty.isVisibleTo(widget)
+    menu = widget.context_menu()
+    assert menu is not None
+    opened: list[object] = []
+    monkeypatch.setattr(menu, "popup", opened.append)
+
+    empty.customContextMenuRequested.emit(QPoint(4, 4))
+
+    assert widget.selected_object_id() is None
     assert len(opened) == 1
 
 
