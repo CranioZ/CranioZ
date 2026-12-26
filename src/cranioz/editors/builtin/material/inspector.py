@@ -5,7 +5,16 @@ from __future__ import annotations
 from math import isfinite
 from typing import Any
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QRectF, QSize, Qt, Signal
+from PySide6.QtGui import (
+    QColor,
+    QLinearGradient,
+    QMouseEvent,
+    QPainter,
+    QPainterPath,
+    QPaintEvent,
+    QPen,
+)
 from PySide6.QtWidgets import (
     QCheckBox,
     QDoubleSpinBox,
@@ -33,6 +42,182 @@ from cranioz.ui.widgets.sections import CollapsibleSection
 from cranioz.ui.widgets.sliders import ColorControl
 
 
+class _OpacitySlider(QSlider):
+    """Horizontal opacity slider with a checkerboard preview track.
+
+    The groove background is a three-row checkerboard. A gradient of the
+    material base color is layered over it from transparent at 0% (left) to
+    opaque at 100% (right), so the track previews how opacity reveals the
+    backdrop.
+    """
+
+    _GROOVE_HEIGHT = 18.0
+    _HANDLE_DIAMETER = 16.0
+    _CHECKER_ROWS = 3
+    _CHECKER_LIGHT = QColor(198, 198, 198)
+    _CHECKER_DARK = QColor(128, 128, 128)
+
+    def __init__(
+        self,
+        parent: QWidget | None = None,
+        *,
+        preview_color: tuple[float, float, float] = (0.8, 0.8, 0.8),
+    ) -> None:
+        super().__init__(Qt.Orientation.Horizontal, parent)
+        self._preview_color = QColor()
+        self._set_color(preview_color)
+        self.setFixedHeight(28)
+        self.setMinimumWidth(80)
+
+    @property
+    def preview_color(self) -> tuple[float, float, float]:
+        """Return the base color used by the opacity gradient preview."""
+        color = self._preview_color
+        return (color.redF(), color.greenF(), color.blueF())
+
+    def set_preview_color(self, color: tuple[float, float, float]) -> None:
+        """Set the base color used by the opacity gradient preview."""
+        if not self._set_color(color):
+            return
+        self.update()
+
+    def _set_color(self, color: tuple[float, float, float]) -> bool:
+        red, green, blue = (max(0.0, min(1.0, float(channel))) for channel in color)
+        candidate = QColor.fromRgbF(red, green, blue)
+        if candidate == self._preview_color:
+            return False
+        self._preview_color = candidate
+        return True
+
+    def _groove_rect(self) -> QRectF:
+        half_handle = self._HANDLE_DIAMETER / 2.0
+        left = half_handle
+        right = self.width() - half_handle
+        top = (self.height() - self._GROOVE_HEIGHT) / 2.0
+        return QRectF(left, top, max(0.0, right - left), self._GROOVE_HEIGHT)
+
+    def _handle_center_x(self) -> float:
+        groove = self._groove_rect()
+        span = self.maximum() - self.minimum()
+        ratio = 0.0 if span <= 0 else (self.sliderPosition() - self.minimum()) / span
+        ratio = max(0.0, min(1.0, ratio))
+        return groove.left() + ratio * groove.width()
+
+    def _value_at(self, x: float) -> int:
+        groove = self._groove_rect()
+        if groove.width() <= 0.0:
+            return self.minimum()
+        ratio = max(0.0, min(1.0, (x - groove.left()) / groove.width()))
+        return round(self.minimum() + ratio * (self.maximum() - self.minimum()))
+
+    def _paint_checkerboard(self, painter: QPainter, groove: QRectF) -> None:
+        painter.fillRect(groove, self._CHECKER_LIGHT)
+        cell = groove.height() / self._CHECKER_ROWS
+        rows = range(self._CHECKER_ROWS)
+        x = groove.left()
+        column = 0
+        while x < groove.right():
+            width = min(cell, groove.right() - x)
+            for row in rows:
+                if (column + row) % 2 == 1:
+                    painter.fillRect(
+                        QRectF(x, groove.top() + row * cell, width, cell),
+                        self._CHECKER_DARK,
+                    )
+            x += cell
+            column += 1
+
+    def _paint_gradient(self, painter: QPainter, groove: QRectF) -> None:
+        gradient = QLinearGradient(groove.left(), 0.0, groove.right(), 0.0)
+        transparent = QColor(self._preview_color)
+        transparent.setAlpha(0)
+        opaque = QColor(self._preview_color)
+        opaque.setAlpha(255)
+        gradient.setColorAt(0.0, transparent)
+        gradient.setColorAt(1.0, opaque)
+        painter.fillRect(groove, gradient)
+
+    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802
+        del event
+        painter = QPainter(self)
+        try:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            groove = self._groove_rect()
+            if groove.width() <= 0.0 or groove.height() <= 0.0:
+                return
+
+            radius = groove.height() / 2.0
+            path = QPainterPath()
+            path.addRoundedRect(groove, radius, radius)
+
+            painter.save()
+            painter.setClipPath(path)
+            if not self.isEnabled():
+                painter.setOpacity(0.55)
+            self._paint_checkerboard(painter, groove)
+            self._paint_gradient(painter, groove)
+            painter.restore()
+
+            border = QColor(0, 0, 0, 90 if self.isEnabled() else 45)
+            painter.setPen(QPen(border, 1.0))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawPath(path)
+
+            half_handle = self._HANDLE_DIAMETER / 2.0
+            handle = QRectF(
+                self._handle_center_x() - half_handle,
+                self.height() / 2.0 - half_handle,
+                self._HANDLE_DIAMETER,
+                self._HANDLE_DIAMETER,
+            )
+            if self.isEnabled():
+                fill = QColor(248, 248, 248)
+                outline = QColor(24, 24, 24, 210)
+            else:
+                fill = QColor(190, 190, 190)
+                outline = QColor(110, 110, 110, 160)
+            painter.setPen(QPen(outline, 1.5))
+            painter.setBrush(fill)
+            painter.drawEllipse(handle)
+            if self.hasFocus():
+                focus = QColor(self.palette().highlight().color())
+                focus.setAlpha(200)
+                painter.setPen(QPen(focus, 1.0))
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.drawEllipse(handle.adjusted(-2.0, -2.0, 2.0, 2.0))
+        finally:
+            painter.end()
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802
+        if event.button() == Qt.MouseButton.LeftButton and self.isEnabled():
+            self.setSliderDown(True)
+            self.setValue(self._value_at(event.position().x()))
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:  # noqa: N802
+        if self.isSliderDown() and self.isEnabled():
+            self.setValue(self._value_at(event.position().x()))
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # noqa: N802
+        if event.button() == Qt.MouseButton.LeftButton and self.isSliderDown():
+            self.setValue(self._value_at(event.position().x()))
+            self.setSliderDown(False)
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        return QSize(180, 28)
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802
+        return QSize(80, 28)
+
+
 class _NormalizedValueControl(QWidget):
     """Edit a normalized unit value while presenting it on a 0-100 scale."""
 
@@ -47,6 +232,7 @@ class _NormalizedValueControl(QWidget):
         object_name: str,
         accessible_name: str,
         suffix: str = "",
+        slider: QSlider | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -57,7 +243,11 @@ class _NormalizedValueControl(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(6)
 
-        self._slider = QSlider(Qt.Orientation.Horizontal, self)
+        self._slider = slider if slider is not None else QSlider(
+            Qt.Orientation.Horizontal,
+            self,
+        )
+        self._slider.setParent(self)
         self._slider.setObjectName(f"{object_name}.slider")
         self._slider.setAccessibleName(accessible_name)
         self._slider.setRange(0, self._SLIDER_RANGE)
@@ -95,6 +285,11 @@ class _NormalizedValueControl(QWidget):
         finally:
             self._slider.blockSignals(False)
             self._spin.blockSignals(False)
+
+    def set_preview_color(self, color: tuple[float, float, float]) -> None:
+        """Update any slider-level preview color without changing the value."""
+        if isinstance(self._slider, _OpacitySlider):
+            self._slider.set_preview_color(color)
 
     def _on_slider_changed(self, value: int) -> None:
         percent = value * self._PERCENT_SCALE / self._SLIDER_RANGE
@@ -261,6 +456,7 @@ class MaterialDefinitionInspector(QWidget):
             "material_editor.inspector.field.opacity",
             self._tr("inspector.field.opacity", "Opacity"),
             suffix="%",
+            slider=_OpacitySlider(),
         )
         self._roughness_control = self._unit_control(
             "material_editor.inspector.field.roughness",
@@ -502,11 +698,13 @@ class MaterialDefinitionInspector(QWidget):
         accessible_name: str,
         *,
         suffix: str = "",
+        slider: QSlider | None = None,
     ) -> _NormalizedValueControl:
         return _NormalizedValueControl(
             object_name=object_name,
             accessible_name=accessible_name,
             suffix=suffix,
+            slider=slider,
             parent=self._editor_container,
         )
 
@@ -678,6 +876,7 @@ class MaterialDefinitionInspector(QWidget):
         visual = definition.visual_properties
         self._base_color = visual.base_color
         self._color_control.set_color(visual.base_color)
+        self._opacity_control.set_preview_color(visual.base_color)
         self._opacity_control.set_normalized_value(visual.opacity)
         self._roughness_control.set_normalized_value(visual.roughness)
         self._metallic_control.set_normalized_value(visual.metallic)
@@ -872,6 +1071,7 @@ class MaterialDefinitionInspector(QWidget):
             return
         red, green, blue = color
         self._base_color = (float(red), float(green), float(blue))
+        self._opacity_control.set_preview_color(self._base_color)
         self._edited_visual_fields.add("base_color")
         self._on_form_changed()
 

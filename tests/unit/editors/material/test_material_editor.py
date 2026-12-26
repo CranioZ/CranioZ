@@ -45,7 +45,10 @@ from cranioz.editors.builtin.material import (
     MaterialEditorWidget,
 )
 from cranioz.editors.builtin.material.browser import MaterialLibraryBrowser
-from cranioz.editors.builtin.material.inspector import MaterialDefinitionInspector
+from cranioz.editors.builtin.material.inspector import (
+    MaterialDefinitionInspector,
+    _OpacitySlider,
+)
 from cranioz.editors.builtin.material.manager_dialog import MaterialLibraryManager
 from cranioz.editors.core.editor.base_editor import Editor
 from cranioz.editors.core.editor.editor_context import EditorContext
@@ -823,6 +826,52 @@ def test_preview_tracks_visual_property_edits(qapp: QApplication) -> None:
     assert preview_properties.opacity == pytest.approx(0.42)
     assert opacity_spin.value() == pytest.approx(42.0)
     assert _active_inspector(editor).has_unsaved_changes is True
+    editor.dispose()
+
+
+def test_opacity_slider_previews_base_color_over_checkerboard(
+    qapp: QApplication,
+) -> None:
+    del qapp
+    custom = _definition(
+        "material.custom",
+        "Custom",
+        visual=VisualProperties(
+            base_color=(0.2, 0.4, 0.6),
+            opacity=0.9,
+        ),
+    )
+    service = _FakeMaterialService(project=(custom,))
+    editor, widget = _initialize_editor(service)
+
+    opacity_slider = widget.findChild(
+        _OpacitySlider,
+        "material_editor.inspector.field.opacity.slider",
+    )
+    assert opacity_slider is not None
+    assert opacity_slider.preview_color == pytest.approx((0.2, 0.4, 0.6))
+
+    opacity_slider.resize(200, 28)
+    QTest.mouseClick(
+        opacity_slider,
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+        QPoint(100, 14),
+    )
+
+    preview = widget.preview.properties
+    assert preview is not None
+    assert preview.opacity == pytest.approx(0.5, abs=0.01)
+
+    color_control = widget.findChild(
+        ColorControl,
+        "material_editor.inspector.field.base_color",
+    )
+    assert color_control is not None
+    red_slider = color_control.findChild(LabeledSlider, "CraniozColorControlChannel0")
+    assert red_slider is not None
+    red_slider.slider.setValue(255)
+    assert opacity_slider.preview_color == pytest.approx((1.0, 0.4, 0.6))
     editor.dispose()
 
 
