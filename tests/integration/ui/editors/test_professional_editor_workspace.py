@@ -5,7 +5,11 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from pytestqt.qtbot import QtBot
-from tests.conftest import make_icon_provider, make_theme_service
+from tests.conftest import (
+    make_configuration_manager,
+    make_icon_provider,
+    make_theme_service,
+)
 
 from cranioz.application.commands.executor import CommandExecutor
 from cranioz.application.commands.in_memory_bus import InMemoryCommandBus
@@ -30,12 +34,10 @@ from cranioz.editors.builtin.professional import (
     PROFESSIONAL_QUERIES_EXTRA,
     PROFESSIONAL_SETTINGS_EXTRA,
     ProfessionalEditor,
+    ProfessionalEditorSettings,
 )
 from cranioz.editors.core.editor.editor_catalog import EditorCatalog
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
-from cranioz.infrastructure.settings.in_memory_settings_service import (
-    InMemorySettingsService,
-)
 from cranioz.ui.theme.tokens import ThemeMode
 from cranioz.ui.tools.builtin.log_tool import LogTool
 from cranioz.ui.tools.builtin.toggle_tool import ToggleTool
@@ -85,7 +87,11 @@ def test_professional_module_spec_materializes_editor_with_dependencies(
         event_bus=EventBus(),
         transaction_manager=InMemoryTransactionManager(),
     )
-    settings = InMemorySettingsService()
+    manager, context, _ = make_configuration_manager()
+    settings = ProfessionalEditorSettings(
+        configuration_manager=manager,
+        configuration_context=context,
+    )
 
     editor_registry = EditorRegistry()
     editor_registry.register(PROFESSIONAL_EDITOR_ID, ProfessionalEditor)

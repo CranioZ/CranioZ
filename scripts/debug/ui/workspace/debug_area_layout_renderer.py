@@ -82,9 +82,15 @@ QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
 
 
 # ----- Imports that need the QApplication to exist (theme, icons) ---
-from cranioz.infrastructure.settings.in_memory_settings_service import (  # noqa: E402
-    InMemorySettingsService,
+from cranioz.application.configuration import (  # noqa: E402
+    ConfigurationContext,
+    ConfigurationManager,
 )
+from cranioz.application.event_bus import EventBus  # noqa: E402
+from cranioz.infrastructure.configuration import (  # noqa: E402
+    InMemoryConfigurationStoreProvider,
+)
+from cranioz.settings.preferences import builtin_setting_definitions  # noqa: E402
 from cranioz.ui.editors.base_editor import Editor  # noqa: E402
 from cranioz.ui.icons.provider import IconProvider  # noqa: E402
 from cranioz.ui.icons.unicode import UnicodeIconProvider  # noqa: E402
@@ -310,8 +316,17 @@ def main() -> int:
 
     # Theme: apply the dark QSS so the Toolbars and labels look like
     # the real main_window.
-    settings = InMemorySettingsService()
-    theme_service = ThemeService(settings=settings)
+    configuration = ConfigurationManager(
+        store_provider=InMemoryConfigurationStoreProvider(),
+        event_publisher=EventBus(),
+    )
+    for definition in builtin_setting_definitions():
+        configuration.register_definition(definition)
+    configuration_context = ConfigurationContext(application_id="cranioz")
+    theme_service = ThemeService(
+        configuration_manager=configuration,
+        configuration_context=configuration_context,
+    )
     theme_service.compiler().apply(theme_service.compiled())
     icon_provider: IconProvider = UnicodeIconProvider(theme_service)
 

@@ -7,7 +7,11 @@ from collections.abc import Iterator
 import pytest
 from PySide6.QtWidgets import QStackedWidget, QToolButton
 from pytestqt.qtbot import QtBot
-from tests.conftest import make_icon_provider, make_theme_service
+from tests.conftest import (
+    make_configuration_manager,
+    make_icon_provider,
+    make_theme_service,
+)
 
 from cranioz.application.commands.executor import CommandExecutor
 from cranioz.application.commands.in_memory_bus import InMemoryCommandBus
@@ -28,15 +32,9 @@ from cranioz.editors.builtin.professional import (
     PROFESSIONAL_QUERIES_EXTRA,
     PROFESSIONAL_SETTINGS_EXTRA,
     ProfessionalEditor,
+    ProfessionalEditorSettings,
 )
 from cranioz.editors.core.editor.editor_context import EditorContext
-from cranioz.infrastructure.settings.in_memory_settings_service import (
-    InMemorySettingsService,
-)
-from cranioz.infrastructure.settings.keys import (
-    PROFESSIONAL_UI_COLLAPSED_SECTIONS,
-    PROFESSIONAL_UI_LAST_SECTION,
-)
 from cranioz.ui.theme.tokens import ThemeMode
 from cranioz.ui.widgets.forms import FormField
 from cranioz.ui.widgets.lists import DragHandle
@@ -49,7 +47,7 @@ def professional_services() -> tuple[
     InMemoryProfessionalRepository,
     ProfessionalService,
     CommandExecutor,
-    InMemorySettingsService,
+    ProfessionalEditorSettings,
 ]:
     repository = InMemoryProfessionalRepository()
     service = ProfessionalService(repository)
@@ -64,7 +62,12 @@ def professional_services() -> tuple[
         event_bus=EventBus(),
         transaction_manager=InMemoryTransactionManager(),
     )
-    return repository, service, dispatcher, InMemorySettingsService()
+    manager, context, _ = make_configuration_manager()
+    settings = ProfessionalEditorSettings(
+        configuration_manager=manager,
+        configuration_context=context,
+    )
+    return repository, service, dispatcher, settings
 
 
 @pytest.fixture
@@ -74,9 +77,9 @@ def editor(
         InMemoryProfessionalRepository,
         ProfessionalService,
         CommandExecutor,
-        InMemorySettingsService,
+        ProfessionalEditorSettings,
     ],
-) -> Iterator[tuple[ProfessionalEditor, ProfessionalService, InMemorySettingsService]]:
+) -> Iterator[tuple[ProfessionalEditor, ProfessionalService, ProfessionalEditorSettings]]:
     _, service, dispatcher, settings = professional_services
     theme = make_theme_service(ThemeMode.DARK)
     editor = ProfessionalEditor()
@@ -98,7 +101,7 @@ def editor(
 
 
 def test_editor_loads_existing_profile_into_form(
-    editor: tuple[ProfessionalEditor, ProfessionalService, InMemorySettingsService],
+    editor: tuple[ProfessionalEditor, ProfessionalService, ProfessionalEditorSettings],
 ) -> None:
     editor_widget, service, _ = editor
     service.update_profile(
@@ -123,7 +126,7 @@ def test_editor_loads_existing_profile_into_form(
 
 
 def test_save_dispatches_profile_command_and_updates_service(
-    editor: tuple[ProfessionalEditor, ProfessionalService, InMemorySettingsService],
+    editor: tuple[ProfessionalEditor, ProfessionalService, ProfessionalEditorSettings],
 ) -> None:
     editor_widget, service, _ = editor
     content = editor_widget.content_widget()
@@ -150,7 +153,7 @@ def test_save_dispatches_profile_command_and_updates_service(
 
 
 def test_cancel_restores_last_persisted_values(
-    editor: tuple[ProfessionalEditor, ProfessionalService, InMemorySettingsService],
+    editor: tuple[ProfessionalEditor, ProfessionalService, ProfessionalEditorSettings],
 ) -> None:
     editor_widget, service, _ = editor
     saved = ProfessionalProfile(full_name="Dra. Ana Silva")
@@ -168,10 +171,10 @@ def test_cancel_restores_last_persisted_values(
 
 
 def test_activate_integrates_professional_settings_namespace(
-    editor: tuple[ProfessionalEditor, ProfessionalService, InMemorySettingsService],
+    editor: tuple[ProfessionalEditor, ProfessionalService, ProfessionalEditorSettings],
 ) -> None:
     editor_widget, _, settings = editor
-    settings.set(PROFESSIONAL_UI_LAST_SECTION, "budgets")
+    settings.set_last_section("budgets")
 
     editor_widget.activate()
 
@@ -179,7 +182,7 @@ def test_activate_integrates_professional_settings_namespace(
 
 
 def test_sidebar_navigates_and_persists_active_section(
-    editor: tuple[ProfessionalEditor, ProfessionalService, InMemorySettingsService],
+    editor: tuple[ProfessionalEditor, ProfessionalService, ProfessionalEditorSettings],
 ) -> None:
     editor_widget, _, settings = editor
     content = editor_widget.content_widget()
@@ -203,17 +206,17 @@ def test_sidebar_navigates_and_persists_active_section(
 
     assert editor_widget.active_section == "budgets"
     assert sidebar.active_key() == "budgets"
-    assert settings.get(PROFESSIONAL_UI_LAST_SECTION, "") == "budgets"
+    assert settings.last_section() == "budgets"
     assert pages.currentWidget() is not None
     assert pages.currentWidget().objectName() == "professional_editor.page.budgets"
 
 
 def test_sidebar_restores_last_active_section(
     qtbot: QtBot,
-    editor: tuple[ProfessionalEditor, ProfessionalService, InMemorySettingsService],
+    editor: tuple[ProfessionalEditor, ProfessionalService, ProfessionalEditorSettings],
 ) -> None:
     editor_widget, _, settings = editor
-    settings.set(PROFESSIONAL_UI_LAST_SECTION, "schedule")
+    settings.set_last_section("schedule")
     context = editor_widget._context  # noqa: SLF001
     assert context is not None
     editor_widget.dispose()
@@ -240,7 +243,7 @@ def test_sidebar_restores_last_active_section(
 
 
 def test_theme_change_refreshes_sidebar_icons(
-    editor: tuple[ProfessionalEditor, ProfessionalService, InMemorySettingsService],
+    editor: tuple[ProfessionalEditor, ProfessionalService, ProfessionalEditorSettings],
 ) -> None:
     editor_widget, _, _ = editor
     context = editor_widget._context  # noqa: SLF001
@@ -264,7 +267,7 @@ def test_theme_change_refreshes_sidebar_icons(
 
 def test_section_expansion_state_is_persisted_and_restored(
     qtbot: QtBot,
-    editor: tuple[ProfessionalEditor, ProfessionalService, InMemorySettingsService],
+    editor: tuple[ProfessionalEditor, ProfessionalService, ProfessionalEditorSettings],
 ) -> None:
     editor_widget, _, settings = editor
     content = editor_widget.content_widget()
@@ -278,7 +281,7 @@ def test_section_expansion_state_is_persisted_and_restored(
     address.toggle()
 
     assert address.expanded is False
-    assert settings.get(PROFESSIONAL_UI_COLLAPSED_SECTIONS, []) == ["address"]
+    assert settings.collapsed_sections() == ("address",)
 
     context = editor_widget._context  # noqa: SLF001
     assert context is not None
@@ -298,7 +301,7 @@ def test_section_expansion_state_is_persisted_and_restored(
 
 
 def test_profile_sections_use_svg_drag_icon(
-    editor: tuple[ProfessionalEditor, ProfessionalService, InMemorySettingsService],
+    editor: tuple[ProfessionalEditor, ProfessionalService, ProfessionalEditorSettings],
 ) -> None:
     editor_widget, _, _ = editor
     content = editor_widget.content_widget()
@@ -312,7 +315,7 @@ def test_profile_sections_use_svg_drag_icon(
 
 def test_blank_full_name_reports_validation_error(
     qtbot: QtBot,
-    editor: tuple[ProfessionalEditor, ProfessionalService, InMemorySettingsService],
+    editor: tuple[ProfessionalEditor, ProfessionalService, ProfessionalEditorSettings],
 ) -> None:
     editor_widget, service, _ = editor
 

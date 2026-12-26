@@ -1,0 +1,88 @@
+{
+  "_metadata": { "module": "settings", "language": "en", "format_version": 1 },
+  "window": {
+    "title": { "message": "Settings", "description": "Title of the Settings window." }
+  },
+  "actions": {
+    "ok": { "message": "OK", "description": "Primary action of the Preferences Window." },
+    "cancel": { "message": "Cancel", "description": "Cancels pending changes and closes the Preferences Window." },
+    "apply": { "message": "Apply", "description": "Commits pending changes without closing the Preferences Window." },
+    "restore_defaults": { "message": "Restore Defaults", "description": "Restores default values within the configured scope." }
+  },
+  "navigation": {
+    "accessible_name": { "message": "Settings categories", "description": "Accessible name of the Settings navigation." },
+    "search_placeholder": { "message": "Search settings", "description": "Placeholder of the Settings search field." },
+    "no_matches": { "message": "No settings match your search.", "description": "Shown when the Settings search has no matches." },
+    "expanded": { "message": "Expanded", "description": "Accessible state of an expanded navigation group." },
+    "collapsed": { "message": "Collapsed", "description": "Accessible state of a collapsed navigation group." }
+  },
+  "content": {
+    "section_placeholder": { "message": "Settings controls will appear here.", "description": "Temporary placeholder inside a Settings section card." },
+    "page_placeholder": { "message": "Settings for this page will appear in a later part.", "description": "Temporary placeholder for a Settings page without sections." }
+  },
+  "groups": {
+    "application": {
+      "title": { "message": "Application", "description": "Settings navigation group: Application." }
+    },
+    "medical_visualization": {
+      "title": { "message": "Medical Data Visualization", "description": "Settings navigation group: Medical Data Visualization." }
+    },
+    "library": {
+      "title": { "message": "Library", "description": "Settings navigation group: Library." }
+    },
+    "performance": {
+      "title": { "message": "Performance", "description": "Settings navigation group: Performance." }
+    },
+    "modules": {
+      "title": { "message": "Modules", "description": "Settings navigation group: Modules." }
+    },
+    "external_resources": {
+      "title": { "message": "External Resources", "description": "Settings navigation group: External Resources." }
+    }
+  },
+  "pages": {
+    "general": { "title": { "message": "General", "description": "Settings page: General." } },
+    "appearance": { "title": { "message": "Appearance", "description": "Settings page: Appearance." } },
+    "interface": { "title": { "message": "Interface", "description": "Settings page: Interface." } },
+    "workspace": { "title": { "message": "Workspace", "description": "Settings page: Workspace." } },
+    "accessibility": { "title": { "message": "Accessibility", "description": "Settings page: Accessibility." } },
+    "language_region": { "title": { "message": "Language & Region", "description": "Settings page: Language & Region." } },
+    "shortcuts": { "title": { "message": "Shortcuts", "description": "Settings page: Shortcuts." } },
+    "artificial_intelligence": { "title": { "message": "Artificial Intelligence", "description": "Settings page: Artificial Intelligence." } },
+    "annotations": { "title": { "message": "Annotations", "description": "Settings page: Annotations." } },
+    "dicom_2d": { "title": { "message": "DICOM 2D", "description": "Settings page: DICOM 2D." } },
+    "volume_rendering": { "title": { "message": "Volume Rendering", "description": "Settings page: Volume Rendering." } },
+    "models_3d": { "title": { "message": "3D Models", "description": "Settings page: 3D Models." } },
+    "measurements": { "title": { "message": "Measurements", "description": "Settings page: Measurements." } },
+    "cephalometric_points": { "title": { "message": "Cephalometric Points", "description": "Settings page: Cephalometric Points." } },
+    "asset_libraries": { "title": { "message": "Asset Libraries", "description": "Settings page: Asset Libraries." } },
+    "installed_packages": { "title": { "message": "Installed Packages", "description": "Settings page: Installed Packages." } },
+    "processing": { "title": { "message": "Processing", "description": "Settings page: Processing." } },
+    "module_management": { "title": { "message": "Module Management", "description": "Settings page: Module Management." } },
+    "module_settings": { "title": { "message": "Module Settings", "description": "Settings page: Module Settings." } },
+    "extensions": { "title": { "message": "Extensions", "description": "Settings page: Extensions." } },
+    "integrations": { "title": { "message": "Integrations", "description": "Settings page: Integrations." } }
+  },
+  "sections": {
+    "cpu": {
+      "title": { "message": "CPU", "description": "Settings section: CPU." },
+      "description": { "message": "Multithreading, maximum threads, and processing parallelism.", "description": "Summary of the CPU settings section." }
+    },
+    "gpu": {
+      "title": { "message": "GPU", "description": "Settings section: GPU." },
+      "description": { "message": "GPU selection, hardware acceleration, and GPU memory.", "description": "Summary of the GPU settings section." }
+    },
+    "memory_limits": {
+      "title": { "message": "Memory & Limits", "description": "Settings section: Memory & Limits." },
+      "description": { "message": "Memory limits and memory management.", "description": "Summary of the Memory & Limits settings section." }
+    },
+    "cache": {
+      "title": { "message": "Cache", "description": "Settings section: Cache." },
+      "description": { "message": "Cache location, maximum size, and cache management.", "description": "Summary of the Cache settings section." }
+    },
+    "background_processing": {
+      "title": { "message": "Background Processing", "description": "Settings section: Background Processing." },
+      "description": { "message": "Concurrent background tasks and task priorities.", "description": "Summary of the Background Processing settings section." }
+    }
+  }
+}

@@ -49,6 +49,10 @@ from cranioz.application.commands.stack import InMemoryCommandStack
 from cranioz.application.commands.transaction import (
     InMemoryTransactionManager,
 )
+from cranioz.application.configuration import (
+    ConfigurationContext,
+    ConfigurationManager,
+)
 from cranioz.application.event_bus import EventBus
 from cranioz.application.project.access_policy import (
     AllowAllProjectAccessPolicy,
@@ -66,6 +70,7 @@ from cranioz.application.project.manager import ProjectManager
 from cranioz.application.scene.scene_provider import InMemorySceneProvider
 
 # --- Domain Layer ---
+from cranioz.config.schema import SettingDefinition
 from cranioz.domain.patient.value_objects.patient_id import PatientId
 from cranioz.domain.project.project_id import ProjectId
 from cranioz.domain.scene.domain_object_store import DomainObjectStore
@@ -74,9 +79,8 @@ from cranioz.editors.core.editor.editor_catalog import EditorCatalog
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
 
 # --- Infrastructure & Configuration (Settings, Workspace, Themes, etc.) ---
-from cranioz.infrastructure.settings.in_memory_settings_service import (
-    InMemorySettingsService,
-)
+from cranioz.infrastructure.configuration import InMemoryConfigurationStoreProvider
+from cranioz.settings.preferences import builtin_setting_definitions
 
 # --- User Interface: Icons ---
 from cranioz.ui.icons.provider import IconProvider
@@ -368,9 +372,34 @@ def _patch_viewport_3d_view(monkeypatch: pytest.MonkeyPatch) -> None:
 # =====================================================================
 
 
+class _NullEventPublisher:
+    def publish(self, event: object) -> None:
+        del event
+
+
+def make_configuration_manager(
+    definitions: tuple[SettingDefinition, ...] | None = None,
+) -> tuple[
+    ConfigurationManager,
+    ConfigurationContext,
+    InMemoryConfigurationStoreProvider,
+]:
+    provider = InMemoryConfigurationStoreProvider()
+    manager = ConfigurationManager(
+        store_provider=provider,
+        event_publisher=_NullEventPublisher(),
+    )
+    registered = definitions if definitions is not None else builtin_setting_definitions()
+    for definition in registered:
+        manager.register_definition(definition)
+    return manager, ConfigurationContext(application_id="cranioz"), provider
+
+
 def make_theme_service(mode: ThemeMode = ThemeMode.DARK) -> ThemeService:
+    manager, context, _ = make_configuration_manager()
     return ThemeService(
-        settings=InMemorySettingsService(),
+        configuration_manager=manager,
+        configuration_context=context,
         default_mode=mode,
     )
 

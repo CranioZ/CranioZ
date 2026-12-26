@@ -17,6 +17,7 @@ import pytest
 
 from cranioz.domain.project.project_id import ProjectId
 from cranioz.infrastructure.project.project_path_resolver import (
+    CONFIGURATION_DIR_NAME,
     PATIENT_RECORD_FILE_NAME,
     PROJECT_FILE_NAME,
     SCENE_FILE_NAME,
@@ -221,3 +222,12 @@ def test_standard_file_names_are_constants() -> None:
     assert PATIENT_RECORD_FILE_NAME == "patient_record.json"
     assert WORKFLOW_FILE_NAME == "workflow.json"
     assert SCENE_FILE_NAME == "scene.json"
+
+
+def test_configuration_dir_is_under_project_dir(tmp_path: Path) -> None:
+    resolver = _resolver(tmp_path, "abc-123")
+    assert resolver.configuration_dir == tmp_path / "abc-123" / CONFIGURATION_DIR_NAME
+
+
+def test_configuration_dir_name_constant() -> None:
+    assert CONFIGURATION_DIR_NAME == "configuration"

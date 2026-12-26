@@ -43,12 +43,23 @@ class _SectionHeader(QWidget):
         self._arrow.setFixedSize(16, 16)
         self._arrow.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._title = QLabel(self)
+        self._title.setObjectName("CraniozCollapsibleSectionTitle")
+        self._subtitle = QLabel(self)
+        self._subtitle.setObjectName("CraniozCollapsibleSectionSubtitle")
+        self._subtitle.setWordWrap(True)
+        self._subtitle.hide()
+
+        title_column = QVBoxLayout()
+        title_column.setContentsMargins(0, 0, 0, 0)
+        title_column.setSpacing(0)
+        title_column.addWidget(self._title)
+        title_column.addWidget(self._subtitle)
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(4, 2, 4, 2)
         layout.setSpacing(4)
         layout.addWidget(self._arrow)
-        layout.addWidget(self._title, 1)
+        layout.addLayout(title_column, 1)
         layout.addWidget(self._drag_handle)
 
         self.set_title(title)
@@ -56,6 +67,15 @@ class _SectionHeader(QWidget):
     def set_title(self, title: str) -> None:
         self._title.setText(title)
         self.setAccessibleName(title or self.tr("Section"))
+
+    @property
+    def subtitle(self) -> str:
+        return self._subtitle.text()
+
+    def set_subtitle(self, subtitle: str) -> None:
+        text = subtitle.strip()
+        self._subtitle.setText(text)
+        self._subtitle.setVisible(bool(text))
 
     def set_expanded(self, expanded: bool) -> None:
         self._set_arrow_icon(expanded)
@@ -111,6 +131,8 @@ class CollapsibleSection(QFrame):
         draggable: bool = False,
         icon_provider: IconProvider | None = None,
         parent: QWidget | None = None,
+        *,
+        subtitle: str = "",
     ) -> None:
         super().__init__(parent)
         self.setProperty("class", "card")
@@ -125,6 +147,7 @@ class CollapsibleSection(QFrame):
             icon_provider,
             self,
         )
+        self._header.set_subtitle(subtitle)
 
         self._body_container = QWidget(self)
         self._body_layout = QVBoxLayout(self._body_container)
@@ -151,6 +174,13 @@ class CollapsibleSection(QFrame):
     def set_title(self, title: str) -> None:
         self._header.set_title(title)
         self.setAccessibleName(title or self.tr("Section"))
+
+    @property
+    def subtitle(self) -> str:
+        return self._header.subtitle
+
+    def set_subtitle(self, subtitle: str) -> None:
+        self._header.set_subtitle(subtitle)
 
     @property
     def expanded(self) -> bool:

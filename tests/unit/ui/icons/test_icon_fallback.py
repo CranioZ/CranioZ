@@ -3,18 +3,14 @@
 import logging
 
 import pytest
+from tests.conftest import make_theme_service
 
-from cranioz.infrastructure.settings.in_memory_settings_service import InMemorySettingsService
 from cranioz.ui.icons.unicode import UnicodeIconProvider
-from cranioz.ui.theme.service import ThemeService
 
 
 @pytest.fixture
 def provider(qapp) -> UnicodeIconProvider:
-    service = ThemeService(
-        settings=InMemorySettingsService(),
-    )
-    return UnicodeIconProvider(service)
+    return UnicodeIconProvider(make_theme_service())
 
 
 def test_unknown_icon_returns_fallback(provider, caplog) -> None:

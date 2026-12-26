@@ -7,7 +7,7 @@ import html
 import logging
 import uuid
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtGui import QPixmap
@@ -35,7 +35,6 @@ from cranioz.domain.professional import (
 from cranioz.editors.builtin.professional.settings import ProfessionalEditorSettings
 from cranioz.editors.core.editor.base_editor import Editor
 from cranioz.editors.core.editor.editor_context import EditorContext
-from cranioz.infrastructure.settings.protocol import SettingsService
 from cranioz.ui.widgets.forms import (
     FilePicker,
     FilePickerMode,
@@ -150,8 +149,13 @@ class ProfessionalEditor(Editor):
             )
 
         settings = context.extras.get(PROFESSIONAL_SETTINGS_EXTRA)
-        if settings is not None:
-            self._settings = ProfessionalEditorSettings(cast(SettingsService, settings))
+        if isinstance(settings, ProfessionalEditorSettings):
+            self._settings = settings
+        elif settings is not None:
+            _logger.warning(
+                "ProfessionalEditor ignored invalid professional_settings extra: %s",
+                type(settings).__name__,
+            )
 
     def activate(self) -> None:
         if self._settings is not None:

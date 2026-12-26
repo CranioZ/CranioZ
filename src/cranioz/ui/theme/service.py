@@ -12,11 +12,12 @@ Responsibilities (see themes-and-design-tokens.md §11):
 - Expose convenience accessors: ``color(path)``, ``dimension(path)``,
   ``surface_color(role)``, and the legacy ``icon_name(logical_name)``.
 - Compile and apply appearance resources via ``ThemeCompiler``.
-- Persist the selected mode through ``SettingsService`` when the caller
-  asks for it. ``set_mode`` does not save; the caller owns persistence.
+- Resolve the persisted mode through ``ConfigurationManager`` on
+  construction. ``set_mode`` changes the runtime theme only; the
+  caller owns persistence.
 
 The service does not own the settings file, does not read it directly,
-and does not decide *when* to save.
+and does not decide *when* to persist a change.
 """
 
 from __future__ import annotations
@@ -28,8 +29,12 @@ from typing import Any, cast
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QGuiApplication, QStyleHints
 
-from cranioz.infrastructure.settings.keys import APPEARANCE_THEME_MODE
-from cranioz.infrastructure.settings.protocol import SettingsService
+from cranioz.application.configuration import (
+    ConfigurationContext,
+    ConfigurationError,
+    ConfigurationManager,
+)
+from cranioz.settings.preferences import THEME_MODE_SETTING_ID
 from cranioz.ui.theme.compiler import CompiledStyles, ThemeCompiler
 from cranioz.ui.theme.tokens import (
     THEME_TOKENS,
@@ -72,26 +77,21 @@ class ThemeService(QObject):
     def __init__(
         self,
         *,
-        settings: SettingsService,
+        configuration_manager: ConfigurationManager,
+        configuration_context: ConfigurationContext,
         default_mode: ThemeMode = ThemeMode.DARK,
         compiler: ThemeCompiler | None = None,
         parent: QObject | None = None,
     ) -> None:
         super().__init__(parent)
-        self._settings = settings
         self._compiler = compiler or ThemeCompiler()
 
         # Initial mode: the persisted preference, else the caller's default.
-        persisted = self._settings.get(APPEARANCE_THEME_MODE, default_mode.value)
-        try:
-            self._mode = ThemeMode(persisted)
-        except ValueError:
-            _logger.warning(
-                "invalid appearance.theme_mode %r; falling back to %s",
-                persisted,
-                default_mode.value,
-            )
-            self._mode = default_mode
+        self._mode = self._load_initial_mode(
+            configuration_manager,
+            configuration_context,
+            default_mode,
+        )
 
         self._theme = self._resolve(self._mode)
         self._tokens = THEME_TOKENS[self._theme]
@@ -109,10 +109,10 @@ class ThemeService(QObject):
         return self._mode
 
     def set_mode(self, mode: ThemeMode) -> None:
-        """Change the selected mode.
+        """Change the selected runtime mode.
 
-        Does not persist. The caller decides when to call
-        ``settings.set(...)`` and ``settings.save()``.
+        Does not persist. The caller decides when and how to store the
+        preference; see the Settings UI workflow.
         """
         if mode == self._mode:
             return
@@ -163,6 +163,38 @@ class ThemeService(QObject):
         return logical_name
 
     # ----- Internal: theme resolution and main_window ------------------
+
+    @staticmethod
+    def _load_initial_mode(
+        configuration_manager: ConfigurationManager,
+        configuration_context: ConfigurationContext,
+        default_mode: ThemeMode,
+    ) -> ThemeMode:
+        try:
+            resolved = configuration_manager.resolve(
+                THEME_MODE_SETTING_ID,
+                context=configuration_context,
+            )
+        except ConfigurationError as exc:
+            _logger.warning(
+                "invalid appearance.theme_mode (%s); falling back to %s",
+                exc,
+                default_mode.value,
+            )
+            return default_mode
+
+        if resolved.source_scope is None:
+            return default_mode
+
+        try:
+            return ThemeMode(resolved.value)
+        except (TypeError, ValueError):
+            _logger.warning(
+                "invalid appearance.theme_mode %r; falling back to %s",
+                resolved.value,
+                default_mode.value,
+            )
+            return default_mode
 
     def _resolve(self, mode: ThemeMode) -> ThemeName:
         if mode is ThemeMode.DARK:

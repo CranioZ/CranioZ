@@ -145,7 +145,7 @@ class AppPathResolver:
 
     @property
     def settings_root(self) -> Path:
-        """Directory that contains the user settings file."""
+        """Directory that contains user configuration and legacy settings."""
         if self._settings_root is None:
             raise AppPathInaccessible("resolver is not initialized")
         return self._settings_root
@@ -158,15 +158,12 @@ class AppPathResolver:
         return self._professional_root
 
     def user_settings_path(self) -> Path:
-        """Return the path to the user settings file.
+        """Return the path to the legacy user settings file.
 
-        The file itself may not exist yet; the directory that contains
-        it is guaranteed to exist. The file is created on the first
-        ``FilesystemSettingsService.save()`` call.
-
-        This is the file referenced by ``appearance.theme_mode`` (see
-        ``docs/architecture/appearance/themes-and-design-tokens.md``
-        §11.2) and by every other user-scoped preference.
+        The file itself may not exist; the directory that contains it
+        is guaranteed to exist. On startup, legacy settings are migrated
+        once into the owner-scoped configuration documents and the file
+        is renamed to a unique ``.migrated`` backup.
         """
         return self.settings_root / DEFAULT_SETTINGS_FILE_NAME
 

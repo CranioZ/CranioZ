@@ -289,3 +289,64 @@ def test_actions_have_no_automatic_default_buttons(qtbot) -> None:
     assert primary.autoDefault() is False
     assert primary.isDefault() is False
     assert cancel.autoDefault() is False
+
+
+def test_secondary_and_leading_actions_are_inserted_in_order(qtbot) -> None:
+    dialog = _TestDialog()
+    qtbot.addWidget(dialog)
+
+    leading = dialog.add_leading_action("Restore Defaults")
+    secondary = dialog.add_secondary_action("Apply")
+
+    assert dialog.leading_button is leading
+    assert dialog.secondary_button is secondary
+    assert leading.text() == "Restore Defaults"
+    assert secondary.text() == "Apply"
+    assert leading.accessibleName() == "Restore Defaults"
+    assert secondary.accessibleName() == "Apply"
+    assert leading.autoDefault() is False
+    assert secondary.autoDefault() is False
+    assert leading.isDefault() is False
+    assert secondary.isDefault() is False
+    assert leading.property("class") == "secondary"
+    assert secondary.property("class") == "secondary"
+
+    layout = dialog._action_layout  # noqa: SLF001
+    validation = dialog.findChild(QLabel, "cranioz.dialog.validation")
+    cancel = dialog.cancel_button
+    primary = dialog.primary_button
+    assert validation is not None
+    assert cancel is not None
+    assert primary is not None
+    indices = [
+        layout.indexOf(leading),
+        layout.indexOf(validation),
+        layout.indexOf(secondary),
+        layout.indexOf(cancel),
+        layout.indexOf(primary),
+    ]
+    assert indices == sorted(indices)
+
+
+def test_adding_secondary_action_after_primary_places_it_before_cancel(qtbot) -> None:
+    dialog = BaseDialog[object]("Ordered")
+    qtbot.addWidget(dialog)
+    dialog.add_cancel_action()
+    dialog.set_primary_action("OK")
+
+    secondary = dialog.add_secondary_action("Apply")
+    leading = dialog.add_leading_action("Restore Defaults")
+
+    layout = dialog._action_layout  # noqa: SLF001
+    cancel = dialog.cancel_button
+    primary = dialog.primary_button
+    assert cancel is not None
+    assert primary is not None
+    assert layout.indexOf(leading) < layout.indexOf(secondary)
+    assert layout.indexOf(secondary) < layout.indexOf(cancel)
+    assert layout.indexOf(cancel) < layout.indexOf(primary)
+
+    secondary.setText("Apply changed")
+    assert dialog.add_secondary_action("Apply again") is secondary
+    assert secondary.text() == "Apply again"
+    assert secondary.accessibleName() == "Apply again"
