@@ -25,6 +25,7 @@
     "menu": {
         "copy": {"message": "Copy", "description": "Copy the selected object."},
         "paste": {"message": "Paste", "description": "Paste an object into the scene."},
+        "import": {"message": "Import objects", "description": "Import objects into the scene."},
         "duplicate": {"message": "Duplicate", "description": "Duplicate the selected object."},
         "rename": {"message": "Rename", "description": "Rename the selected object."},
         "delete": {"message": "Delete", "description": "Delete the selected object."},
@@ -49,6 +50,26 @@
         "boolean_operations": {
             "message": "Boolean operations",
             "description": "Open object boolean operations.",
+        },
+        "tags": {
+            "message": "Tags",
+            "description": "Open the selected object's tags submenu.",
+        },
+        "tags_create": {
+            "message": "Create new tag",
+            "description": "Create and assign a new tag to the selected object.",
+        },
+        "tags_new_tag_prompt": {
+            "message": "Tag name:",
+            "description": "Label for the new tag name field.",
+        },
+        "material": {
+            "message": "Material",
+            "description": "Open the selected object's material configuration.",
+        },
+        "properties": {
+            "message": "Properties",
+            "description": "Open the selected object's properties.",
         },
         "action_unavailable": {
             "message": "This action is not available yet.",

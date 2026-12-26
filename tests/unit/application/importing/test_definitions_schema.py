@@ -80,3 +80,22 @@ def test_unknown_source_structure_value_rejected() -> None:
     with pytest.raises(ValueError):
         # SourceStructure is a StrEnum, so an unknown value fails at construction.
         SourceStructure("nonsense")
+
+
+def test_default_tags_empty_rejected() -> None:
+    with pytest.raises(ValueError):
+        validate_category_definition(_cat(_sub(default_tags=("a", "", "b"))))
+
+
+def test_default_tags_whitespace_rejected() -> None:
+    with pytest.raises(ValueError):
+        validate_category_definition(_cat(_sub(default_tags=("a", "   ", "b"))))
+
+
+def test_default_tags_not_deduplicated_rejected() -> None:
+    with pytest.raises(ImportDefinitionError):
+        validate_category_definition(_cat(_sub(default_tags=("a", "a", "b"))))
+
+
+def test_default_tags_valid_passes() -> None:
+    validate_category_definition(_cat(_sub(default_tags=("scan", "arch"))))

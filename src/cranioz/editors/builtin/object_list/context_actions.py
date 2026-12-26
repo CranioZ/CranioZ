@@ -22,6 +22,7 @@ from cranioz.application.scene.commands.scene_commands import (
     RenameObjectCommand,
     SetObjectColorCommand,
     SetObjectLockCommand,
+    SetObjectTagsCommand,
     SetObjectVisibilityCommand,
     SetParentCommand,
 )
@@ -175,6 +176,50 @@ class ObjectActionController:
         if mutated and self._on_mutated is not None:
             self._on_mutated()
 
+    # ----- Object tags ----------------------------------------------
+
+    def selected_object_tags(self) -> tuple[str, ...]:
+        """Return the sorted tags of the single selected object, if any."""
+        object_ids = self._selected_object_ids()
+        store = self._domain_object_store
+        if len(object_ids) != 1 or store is None or not store.contains(object_ids[0]):
+            return ()
+        return tuple(sorted(store.get_record(object_ids[0]).tags))
+
+    def tag_action_state(self, tag: str) -> MenuActionState:
+        """Resolve menu state for a dynamic tag entry."""
+        object_ids = self._selected_object_ids()
+        store = self._domain_object_store
+        if len(object_ids) != 1 or store is None or not store.contains(object_ids[0]):
+            return MenuActionState(enabled=False, checked=False, label=tag)
+        record = store.get_record(object_ids[0])
+        return MenuActionState(
+            enabled=True,
+            checked=tag in record.tags,
+            label=tag,
+        )
+
+    def invoke_tag_action(self, tag: str) -> None:
+        """Toggle the association of ``tag`` with the single selected object."""
+        object_ids = self._selected_object_ids()
+        store = self._domain_object_store
+        if len(object_ids) != 1 or store is None or not store.contains(object_ids[0]):
+            return
+        record = store.get_record(object_ids[0])
+        if tag in record.tags:
+            new_tags = tuple(existing for existing in record.tags if existing != tag)
+        else:
+            new_tags = (*record.tags, tag)
+        if new_tags == record.tags:
+            return
+        self._apply_property_command(
+            SetObjectTagsCommand(
+                object_id=object_ids[0],
+                old_tags=record.tags,
+                new_tags=new_tags,
+            )
+        )
+
     # ----- Direct property-cell mutations ---------------------------
 
     def toggle_visibility(self, object_id: str) -> None:
@@ -313,11 +358,26 @@ class ObjectActionController:
                 text=default_name,
             )
             if ok and new_name.strip():
+                self._duplicate_object_recursively(
+                    dispatcher,
+                    store,
+                    object_id,
+                    new_name.strip(),
+                )
+                mutated = True
+        elif action_id == "object_list.object.tags.create":
+            new_tag, ok = QInputDialog.getText(
+                self._parent,
+                self.context_action_label(action),
+                self._tr("object_list.menu.tags_new_tag_prompt", "Tag name:"),
+            )
+            tag = new_tag.strip()
+            if ok and tag and tag not in record.tags:
                 dispatcher.dispatch(
-                    DuplicateObjectCommand(
-                        source_object_id=object_id,
-                        new_object_id=str(uuid.uuid4()),
-                        new_display_name=new_name.strip(),
+                    SetObjectTagsCommand(
+                        object_id=object_id,
+                        old_tags=record.tags,
+                        new_tags=(*record.tags, tag),
                     )
                 )
                 mutated = True
@@ -335,6 +395,79 @@ class ObjectActionController:
                 ),
             )
         return mutated
+
+    def _duplicate_object_recursively(
+        self,
+        dispatcher: CommandDispatcher,
+        store: DomainObjectStore,
+        source_object_id: str,
+        new_display_name: str,
+    ) -> str | None:
+        """Duplica um objeto e, se for grupo, todos os seus filhos recursivamente.
+
+        Cada filho duplicado é reassociado ao novo objeto pai através de
+        ``SetParentCommand``, preservando a hierarquia do grupo.
+
+        Retorna o ID do novo objeto duplicado, ou None em caso de falha.
+        """
+        scene_id = (
+            getattr(self._scene_query, "scene_id", None) if self._scene_query is not None else None
+        )
+        if not isinstance(scene_id, str) or not scene_id:
+            _logger.warning(
+                "Object Manager cannot duplicate %s: scene_id unavailable",
+                source_object_id,
+            )
+            return None
+
+        # Duplica o objeto corrente
+        new_object_id = str(uuid.uuid4())
+        dispatcher.dispatch(
+            DuplicateObjectCommand(
+                source_object_id=source_object_id,
+                new_object_id=new_object_id,
+                new_display_name=new_display_name,
+            )
+        )
+
+        # Duplica filhos diretos recursivamente, reassociando ao novo grupo
+        for child_id in self._get_children_ids(source_object_id):
+            child_record = store.get_record(child_id)
+            new_child_id = self._duplicate_object_recursively(
+                dispatcher,
+                store,
+                child_id,
+                f"{child_record.display_name} (copy)",
+            )
+            if new_child_id is not None:
+                dispatcher.dispatch(
+                    SetParentCommand(
+                        scene_id=scene_id,
+                        child_id=new_child_id,
+                        parent_id=new_object_id,
+                    )
+                )
+
+        return new_object_id
+
+    def _get_children_ids(self, parent_id: str) -> tuple[str, ...]:
+        """Retorna os IDs dos filhos diretos de ``parent_id`` na Scene."""
+        scene_query = self._scene_query
+        if scene_query is None:
+            return ()
+        children: list[str] = []
+        for object_id in scene_query.list_objects():
+            try:
+                if scene_query.get_parent(object_id) == parent_id:
+                    children.append(object_id)
+            except Exception as exc:
+                _logger.debug(
+                    "Object Manager cannot determine parent of %s: %s",
+                    object_id,
+                    exc,
+                )
+                continue
+        return tuple(children)
 
     def _dispatch_selection_independent(
         self,

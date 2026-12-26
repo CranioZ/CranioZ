@@ -26,6 +26,7 @@ from cranioz.application.commands.base import Command, CommandHandler
 from cranioz.application.flows.catalog import FlowCatalog
 from cranioz.application.flows.definition import FlowDefinition
 from cranioz.application.importing.contracts import (
+    ImportedObject,
     ImportResult,
 )
 from cranioz.application.importing.contracts import (
@@ -1182,7 +1183,11 @@ class MainWindow(QMainWindow):
         surface.bind(handle)
 
     def _on_import_result(self, result: ImportResult) -> None:
-        """Refresh every Scene-driven Editor after a successful import."""
+        """Refresh every Scene-driven Editor after a successful import.
+
+        Also performs auto-grouping: when multiple objects of the same
+        subcategory are imported, creates an ObjectGroup to contain them.
+        """
         if self._workspace is not None:
             self._workspace.refresh_scene_editors()
         object_ids = ", ".join(str(o.object_id) for o in result.imported_objects)
@@ -1190,6 +1195,98 @@ class MainWindow(QMainWindow):
             "Import completed via MainWindow: object_ids=%s",
             object_ids,
         )
+
+        # Auto-grouping: create ObjectGroup for multiple objects of same subcategory
+        self._auto_group_imported_objects(result)
+
+    def _auto_group_imported_objects(self, result: ImportResult) -> None:
+        """Create ObjectGroup for imported objects sharing the same category.
+
+        When multiple objects are imported with the same category (e.g.,
+        "photographs"), they are grouped under a single ObjectGroup named
+        after the category label (e.g., "Photographs").
+        """
+        if not result.imported_objects:
+            return
+
+        # Group imported objects by category
+        objects_by_category: dict[str, list[ImportedObject]] = {}
+        for imported_obj in result.imported_objects:
+            category = imported_obj.classification.category
+            objects_by_category.setdefault(category, []).append(imported_obj)
+
+        # For each category with multiple objects, create a group
+        for category, objects in objects_by_category.items():
+            if len(objects) < 2:
+                continue  # Only group when there are multiple objects
+
+            # Get scene_id from the scene provider
+            scene_id = self._get_active_scene_id()
+            if not scene_id:
+                _logger.warning("Cannot auto-group: no active scene")
+                continue
+
+            dispatcher = self._command_dispatcher
+            if dispatcher is None:
+                _logger.warning("Cannot auto-group: command dispatcher not available")
+                continue
+
+            # Generate group display name from category
+            group_name = self._category_to_group_name(category)
+            group_id = str(uuid.uuid4())
+
+            # Create the group
+            dispatcher.dispatch(
+                CreateGroupCommand(
+                    scene_id=scene_id,
+                    group_id=group_id,
+                    display_name=group_name,
+                )
+            )
+
+            # Parent each imported object to the group
+            for imported_obj in objects:
+                dispatcher.dispatch(
+                    SetParentCommand(
+                        scene_id=scene_id,
+                        child_id=str(imported_obj.object_id),
+                        parent_id=group_id,
+                    )
+                )
+
+            _logger.info(
+                "Auto-created group: group_id=%s name=%s children=%d",
+                group_id,
+                group_name,
+                len(objects),
+            )
+
+    def _get_active_scene_id(self) -> str | None:
+        """Get the active scene ID from the scene provider."""
+        if self._scene_provider is None:
+            return None
+        scene = self._scene_provider.get_scene()
+        return scene.scene_id
+
+    def _category_to_group_name(self, category: str) -> str:
+        """Convert category identifier to a user-friendly group name.
+
+        Uses translation service if available, otherwise uses known
+        mappings or capitalizes.
+        """
+        # Map category to translation key (matches row_provider.py group_map)
+        translation_key = f"object_list.group.{category}"
+        fallback = category.capitalize()
+
+        if self._translation_service is not None:
+            try:
+                return self._translation_service.tr(translation_key, fallback)
+            except Exception:
+                _logger.debug(
+                    "Translation failed for key %s, using fallback",
+                    translation_key,
+                )
+        return fallback
 
     def _on_import_stl_debug_clicked(self) -> None:
         from cranioz.domain.geometry.coordinate_frame import (  # noqa: PLC0415

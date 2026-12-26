@@ -10,6 +10,8 @@ from cranioz.ui.menus.actions import (
     MenuActionNotFoundError,
     MenuActionProvider,
     MenuActionState,
+    MenuDynamicItemProvider,
+    MenuSubmenuStateProvider,
 )
 from cranioz.ui.menus.composer import (
     ComposedMenu,
@@ -43,10 +45,12 @@ __all__ = [
     "MenuContribution",
     "MenuDef",
     "MenuDefinitionError",
+    "MenuDynamicItemProvider",
     "MenuItemDef",
     "MenuItemKind",
     "MenuNotFoundError",
     "MenuRegistrationError",
     "MenuRegistry",
+    "MenuSubmenuStateProvider",
     "QtMenuPresenter",
 ]

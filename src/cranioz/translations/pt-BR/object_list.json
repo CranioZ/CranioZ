@@ -25,6 +25,7 @@
     "menu": {
         "copy": {"message": "Copiar", "description": "Copia o objeto selecionado."},
         "paste": {"message": "Colar", "description": "Cola um objeto na cena."},
+        "import": {"message": "Importar objetos", "description": "Importa objetos para a cena."},
         "duplicate": {"message": "Duplicar", "description": "Duplica o objeto selecionado."},
         "rename": {"message": "Renomear", "description": "Renomeia o objeto selecionado."},
         "delete": {"message": "Deletar", "description": "Deleta o objeto selecionado."},
@@ -55,6 +56,26 @@
         "boolean_operations": {
             "message": "Operações booleanas",
             "description": "Abre as operações booleanas de objetos.",
+        },
+        "tags": {
+            "message": "Etiquetas",
+            "description": "Abre o submenu de etiquetas do objeto selecionado.",
+        },
+        "tags_create": {
+            "message": "Criar nova etiqueta",
+            "description": "Cria e associa uma nova etiqueta ao objeto selecionado.",
+        },
+        "tags_new_tag_prompt": {
+            "message": "Nome da etiqueta:",
+            "description": "Rótulo do campo para o nome da nova etiqueta.",
+        },
+        "material": {
+            "message": "Material",
+            "description": "Abre as configurações de material do objeto selecionado.",
+        },
+        "properties": {
+            "message": "Propriedades",
+            "description": "Abre as propriedades do objeto selecionado.",
         },
         "action_unavailable": {
             "message": "Esta ação ainda não está disponível.",

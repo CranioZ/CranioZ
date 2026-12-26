@@ -401,3 +401,111 @@ def test_missing_action_state_fails_loudly(
 
     with pytest.raises(MenuActionNotFoundError):
         presenter.create_menu("menu.main")
+
+
+class _DynamicActionProvider(FakeActionProvider):
+    def __init__(self) -> None:
+        super().__init__()
+        self.dynamic: tuple[MenuItemDef, ...] = ()
+        self.submenu_states: dict[str, MenuActionState] = {}
+
+    def dynamic_items(self, submenu_item_id: str) -> tuple[MenuItemDef, ...]:
+        if submenu_item_id != "submenu.dynamic":
+            return ()
+        return self.dynamic
+
+    def submenu_state(self, submenu_item_id: str) -> MenuActionState:
+        return self.submenu_states.get(submenu_item_id, MenuActionState())
+
+
+def test_inline_submenu_materializes_dynamic_items_on_open(
+    qtbot: QtBot,
+    theme_service: ThemeService,
+    icon_provider: IconProvider,
+) -> None:
+    provider = _DynamicActionProvider()
+    provider.states.update(
+        {
+            "action.create": MenuActionState(),
+            "action.tag.one": MenuActionState(checked=True),
+            "action.tag.two": MenuActionState(checked=True),
+        }
+    )
+    provider.dynamic = (
+        MenuItemDef(
+            id="tag.one",
+            kind=MenuItemKind.CHECKABLE,
+            label_key="menu.tag.one",
+            label_source="One",
+            action_id="action.tag.one",
+        ),
+    )
+    registry = MenuRegistry()
+    registry.register_menu(
+        MenuDef(
+            id="menu.dynamic",
+            items=(
+                MenuItemDef(
+                    id="submenu.dynamic",
+                    kind=MenuItemKind.SUBMENU,
+                    label_key="menu.dynamic",
+                    label_source="Tags",
+                    children=(
+                        MenuItemDef(
+                            id="create",
+                            kind=MenuItemKind.ACTION,
+                            label_key="menu.create",
+                            label_source="Create",
+                            action_id="action.create",
+                        ),
+                    ),
+                ),
+            ),
+        )
+    )
+    presenter = QtMenuPresenter(
+        registry=registry,
+        theme_service=theme_service,
+        icon_provider=icon_provider,
+        action_provider=provider,
+    )
+
+    provider.submenu_states["submenu.dynamic"] = MenuActionState(enabled=False)
+
+    menu = presenter.create_menu("menu.dynamic")
+    qtbot.addWidget(menu)
+    action = _action_by_name(menu, "menu.item.submenu.dynamic")
+    assert action.isEnabled() is False
+    submenu = action.menu()
+    assert submenu is not None
+    qtbot.addWidget(submenu)
+
+    provider.submenu_states["submenu.dynamic"] = MenuActionState(enabled=True)
+    menu.aboutToShow.emit()
+    assert action.isEnabled() is True
+    label = action.defaultWidget().findChild(QLabel, "menu.item.submenu.dynamic.label")
+    assert label.text() == "Tags"
+
+    submenu.aboutToShow.emit()
+    assert _action_by_name(submenu, "menu.item.tag.one").isEnabled()
+    assert _action_by_name(submenu, "menu.item.tag.one").defaultWidget() is not None
+    assert (
+        _action_by_name(submenu, "menu.item.tag.one")
+        .defaultWidget()
+        .findChild(QLabel, "menu.item.tag.one.indicator")
+        is not None
+    )
+
+    provider.dynamic = (
+        MenuItemDef(
+            id="tag.two",
+            kind=MenuItemKind.CHECKABLE,
+            label_key="menu.tag.two",
+            label_source="Two",
+            action_id="action.tag.two",
+        ),
+    )
+    submenu.aboutToShow.emit()
+
+    assert "menu.item.tag.one" not in {item.objectName() for item in submenu.actions()}
+    assert _action_by_name(submenu, "menu.item.tag.two").isEnabled()

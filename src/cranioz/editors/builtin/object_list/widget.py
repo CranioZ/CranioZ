@@ -31,6 +31,10 @@ from cranioz.editors.builtin.object_list.context_menu import (
     CONTEXT_ACTIONS_BY_ID,
     OBJECT_CONTEXT_MENU,
     OBJECT_CONTEXT_MENU_ID,
+    OBJECT_TAG_CREATE_ACTION_ID,
+    OBJECT_TAG_TOGGLE_ACTION_PREFIX,
+    OBJECT_TAGS_SUBMENU_ID,
+    ObjectContextAction,
 )
 from cranioz.editors.builtin.object_list.delegate import ObjectPropertyDelegate
 from cranioz.editors.builtin.object_list.menus import ObjectListMenuActionProvider
@@ -75,6 +79,8 @@ class ObjectListWidget(QWidget):
     object_activated = Signal(str)
     object_mutated = Signal()
     selection_changed = Signal(object)
+    material_editor_requested = Signal(str)
+    object_properties_editor_requested = Signal(str)
 
     def __init__(
         self,
@@ -105,6 +111,8 @@ class ObjectListWidget(QWidget):
         self._menu_presenter: QtMenuPresenter | None = None
         self._fallback_sort_actions: dict[ObjectListSortMode, QAction] = {}
         self._fallback_context_actions: dict[str, QAction] = {}
+        self._fallback_submenus: dict[str, QAction] = {}
+        self._fallback_dynamic_actions: dict[QMenu, list[QAction]] = {}
         self._last_selected_object_id: str | None = None
         self._suppress_selection_sync = False
 
@@ -171,7 +179,7 @@ class ObjectListWidget(QWidget):
         if not selected_ids:
             return None
         item = self._tree.currentItem()
-        if item is not None and item.parent() is not None:
+        if item is not None:
             value = item.data(0, _OBJECT_ID_ROLE)
             if isinstance(value, str) and value in selected_ids:
                 return value
@@ -180,8 +188,6 @@ class ObjectListWidget(QWidget):
     def selected_object_ids(self) -> tuple[str, ...]:
         selected_ids: list[str] = []
         for item in self._tree.selectedItems():
-            if item.parent() is None:
-                continue
             value = item.data(0, _OBJECT_ID_ROLE)
             if isinstance(value, str):
                 selected_ids.append(value)
@@ -616,12 +622,8 @@ class ObjectListWidget(QWidget):
 
         self._tag_buttons: dict[str, QToolButton] = {}
 
-        is_dark = (
-            self._theme_service is not None and self._theme_service.theme().value == "dark"
-        )
-        text_color = (
-            self._theme_service.color("text_primary") if self._theme_service else "#FFFFFF"
-        )
+        is_dark = self._theme_service is not None and self._theme_service.theme().value == "dark"
+        text_color = self._theme_service.color("text_primary") if self._theme_service else "#FFFFFF"
 
         for idx, tag in enumerate(filtered_tags):
             btn = QToolButton(self._tag_container)
@@ -834,28 +836,82 @@ class ObjectListWidget(QWidget):
             if item.kind is MenuItemKind.SEPARATOR:
                 menu.addSeparator()
                 continue
+            if item.kind is MenuItemKind.SUBMENU:
+                self._add_fallback_submenu(menu, item)
+                continue
             action_id = item.action_id
             context_action = CONTEXT_ACTIONS_BY_ID.get(action_id or "")
             if action_id is None or context_action is None:
                 continue
-            action = QAction(
-                self._tr(context_action.label_key, context_action.label_source),
-                menu,
-            )
-            action.setObjectName(f"menu.item.{action_id}")
-            action.setData(action_id)
-            icon = self._icon(context_action.icon_id)
-            if icon is not None:
-                action.setIcon(icon)
-            action.triggered.connect(
-                lambda _checked=False, selected=context_action: self._invoke_context_action(
-                    selected
-                )
-            )
+            action = self._create_fallback_context_action(menu, context_action)
             menu.addAction(action)
-            self._fallback_context_actions[action_id] = action
         menu.aboutToShow.connect(self._refresh_context_fallback_actions)
         return menu
+
+    def _create_fallback_context_action(
+        self,
+        menu: QMenu,
+        context_action: ObjectContextAction,
+    ) -> QAction:
+        action_id = context_action.action_id
+        action = QAction(
+            self._tr(context_action.label_key, context_action.label_source),
+            menu,
+        )
+        action.setObjectName(f"menu.item.{action_id}")
+        action.setData(action_id)
+        icon = self._icon(context_action.icon_id)
+        if icon is not None:
+            action.setIcon(icon)
+        action.triggered.connect(
+            lambda _checked=False, selected=context_action: self._invoke_context_action(selected)
+        )
+        self._fallback_context_actions[action_id] = action
+        return action
+
+    def _add_fallback_submenu(self, menu: QMenu, item: Any) -> None:
+        submenu = QMenu(menu)
+        submenu.setObjectName(f"menu.inline.{item.id}")
+        submenu.setTitle(self._tr(item.label_key, item.label_source))
+        icon = self._icon(item.icon_id) if item.icon_id else None
+        if icon is not None:
+            submenu.setIcon(icon)
+        for child in item.children:
+            if child.kind is MenuItemKind.SEPARATOR:
+                submenu.addSeparator()
+                continue
+            action_id = child.action_id
+            context_action = CONTEXT_ACTIONS_BY_ID.get(action_id or "")
+            if action_id is None or context_action is None:
+                continue
+            submenu.addAction(self._create_fallback_context_action(submenu, context_action))
+        if item.id == OBJECT_TAGS_SUBMENU_ID:
+            submenu.aboutToShow.connect(lambda target=submenu: self._refresh_fallback_tags(target))
+        submenu_action = menu.addMenu(submenu)
+        submenu_action.setObjectName(f"menu.item.{item.id}")
+        self._fallback_submenus[item.id] = submenu_action
+
+    def _refresh_fallback_tags(self, submenu: QMenu) -> None:
+        for action in self._fallback_dynamic_actions.pop(submenu, []):
+            submenu.removeAction(action)
+            action.setParent(None)
+            action.deleteLater()
+        tags = self._action_controller.selected_object_tags()
+        if not tags:
+            return
+        dynamic_actions: list[QAction] = [submenu.addSeparator()]
+        for index, tag in enumerate(tags, start=1):
+            action = QAction(tag, submenu)
+            action.setObjectName(f"menu.item.object_list.object.tags.item.{index}")
+            action.setData(f"{OBJECT_TAG_TOGGLE_ACTION_PREFIX}{tag}")
+            action.setCheckable(True)
+            action.setChecked(tag in self._action_controller.selected_object_tags())
+            action.triggered.connect(
+                lambda _checked=False, value=tag: self._action_controller.invoke_tag_action(value)
+            )
+            submenu.addAction(action)
+            dynamic_actions.append(action)
+        self._fallback_dynamic_actions[submenu] = dynamic_actions
 
     def _refresh_context_fallback_actions(self) -> None:
         for action_id, action in self._fallback_context_actions.items():
@@ -870,11 +926,20 @@ class ObjectListWidget(QWidget):
             )
             action.setEnabled(state.enabled)
             action.setVisible(state.visible)
+        tags_submenu_action = self._fallback_submenus.get(OBJECT_TAGS_SUBMENU_ID)
+        if tags_submenu_action is not None:
+            create_action = CONTEXT_ACTIONS_BY_ID[OBJECT_TAG_CREATE_ACTION_ID]
+            state = self._action_controller.context_action_state(create_action)
+            tags_submenu_action.setEnabled(state.enabled)
+            tags_submenu_action.setVisible(state.visible)
 
     def _on_context_menu_requested(self, position: QPoint) -> None:
         item = self._tree.itemAt(position) if position.x() >= 0 and position.y() >= 0 else None
-        if item is not None and item.parent() is not None:
-            if item.isSelected():
+        if item is not None:
+            if item.parent() is None:
+                # Category header: select all children (Opção 2)
+                self._select_category_children(item)
+            elif item.isSelected():
                 selection_model = self._tree.selectionModel()
                 selection_model.setCurrentIndex(
                     self._tree.indexFromItem(item),
@@ -882,8 +947,30 @@ class ObjectListWidget(QWidget):
                 )
                 self._sync_selection()
             else:
-                self._tree.setCurrentItem(item)
+                # Select the clicked item exclusively so context actions
+                # (copy, duplicate, delete, ...) apply to it.
+                self._suppress_selection_sync = True
+                try:
+                    self._tree.clearSelection()
+                    self._tree.setCurrentItem(item)
+                    item.setSelected(True)
+                finally:
+                    self._suppress_selection_sync = False
+                self._sync_selection()
         self._popup_context_menu(self._tree.viewport(), position)
+
+    def _select_category_children(self, category_item: QTreeWidgetItem) -> None:
+        """Select all child objects of a category header (Opção 2)."""
+        self._suppress_selection_sync = True
+        try:
+            self._tree.clearSelection()
+            for i in range(category_item.childCount()):
+                child = category_item.child(i)
+                if child is not None:
+                    child.setSelected(True)
+        finally:
+            self._suppress_selection_sync = False
+        self._sync_selection()
 
     def _on_empty_context_menu_requested(self, position: QPoint) -> None:
         self._popup_context_menu(self._empty, position)
@@ -919,6 +1006,15 @@ class ObjectListWidget(QWidget):
 
     # ----- Context actions ------------------------------------------
 
+    def selected_object_tags(self) -> tuple[str, ...]:
+        return self._action_controller.selected_object_tags()
+
+    def tag_action_state(self, tag: str) -> Any:
+        return self._action_controller.tag_action_state(tag)
+
+    def invoke_tag_action(self, tag: str) -> None:
+        self._action_controller.invoke_tag_action(tag)
+
     def context_action_state(self, action: Any) -> Any:
         return self._action_controller.context_action_state(action)
 
@@ -926,7 +1022,23 @@ class ObjectListWidget(QWidget):
         return self._action_controller.context_action_label(action)
 
     def invoke_context_action(self, action: Any) -> None:
+        if isinstance(action, ObjectContextAction):
+            if action.action_id == "object_list.object.import":
+                self.import_requested.emit()
+                return
+            if action.action_id == "object_list.object.material":
+                self._emit_selected_editor_request(self.material_editor_requested)
+                return
+            if action.action_id == "object_list.object.properties":
+                self._emit_selected_editor_request(self.object_properties_editor_requested)
+                return
         self._action_controller.invoke_context_action(action)
+
+    def _emit_selected_editor_request(self, signal: Any) -> None:
+        object_ids = self.selected_object_ids()
+        if len(object_ids) != 1:
+            return
+        signal.emit(object_ids[0])
 
     def _context_action_state(self, action: Any) -> Any:
         return self.context_action_state(action)
@@ -935,6 +1047,9 @@ class ObjectListWidget(QWidget):
         return self.context_action_label(action)
 
     def _invoke_context_action(self, action: Any) -> None:
+        if action.action_id == "object_list.object.import":
+            self.import_requested.emit()
+            return
         self.invoke_context_action(action)
 
     def _selected_property_flag(self, column: int, role: int) -> bool | None:
@@ -1032,6 +1147,9 @@ class ObjectListWidget(QWidget):
 
     def _on_item_clicked(self, item: QTreeWidgetItem, column: int) -> None:
         if item.parent() is None:
+            # Category header: select all children (Opção 2)
+            if column == 0:
+                self._select_category_children(item)
             return
         value = item.data(0, _OBJECT_ID_ROLE)
         if not isinstance(value, str):

@@ -753,12 +753,17 @@ QToolButton#CraniozFilePickerBrowse:pressed {{
    QPushButton rule, so the transparent background wins. */
 QPushButton#home_page\\.top_bar\\.window_minimize,
 QPushButton#home_page\\.top_bar\\.window_maximize,
-QPushButton#home_page\\.top_bar\\.window_close,
 QPushButton#workspace\\.top_bar\\.extras_segment\\.minimize,
-QPushButton#workspace\\.top_bar\\.extras_segment\\.maximize,
+QPushButton#workspace\\.top_bar\\.extras_segment\\.maximize {{
+    background-color: transparent;
+    border: none;
+}}
+
+QPushButton#home_page\\.top_bar\\.window_close,
 QPushButton#workspace\\.top_bar\\.extras_segment\\.close {{
     background-color: transparent;
     border: none;
+    color: {c.feedback_error};
 }}
 
 QPushButton#home_page\\.top_bar\\.window_minimize:hover,

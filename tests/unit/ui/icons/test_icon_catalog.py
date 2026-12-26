@@ -45,7 +45,7 @@ def test_catalog_contains_required_names() -> None:
 
 def test_catalog_has_expected_count() -> None:
     # Baseline catalog plus file navigator, widget, dialog, and Material icons.
-    assert len(_DEFAULT_GLYPHS) == 147
+    assert len(_DEFAULT_GLYPHS) == 150
 
 
 def test_svg_catalog_names_have_unicode_fallbacks() -> None:
@@ -138,6 +138,7 @@ def test_object_list_context_icons_use_menu_assets() -> None:
         "object_list_show_hide": "show_hide.svg",
         "object_list_lock_unlock": "lock_unlock.svg",
         "object_list_boolean": "boolean.svg",
+        "object_list_tags": "tags.svg",
     }
 
     assert {
