@@ -121,7 +121,11 @@ class ObjectPropertiesEditor(Editor):
 
     def content_widget(self) -> QWidget:
         if self._content is None:
-            self._content = ObjectPropertiesWidget()
+            context = self._context
+            self._content = ObjectPropertiesWidget(
+                translation_service=context.translation_service if context is not None else None,
+                icon_provider=context.icon_provider if context is not None else None,
+            )
             self._content.property_change_requested.connect(self._on_property_change_requested)
             self._content.set_groups(self.resolve_properties())
         return self._content

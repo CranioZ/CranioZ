@@ -1596,6 +1596,22 @@ QWidget#material_editor\\.root QLabel[role="title"] {{
     font-size: {t.size_label}pt;
 }}
 
+QWidget#object_properties\\.root QLabel,
+QWidget#object_properties\\.root QPushButton,
+QWidget#object_properties\\.root QLineEdit,
+QWidget#object_properties\\.root QPlainTextEdit,
+QWidget#object_properties\\.root QComboBox,
+QWidget#object_properties\\.root QDoubleSpinBox,
+QWidget#object_properties\\.root QCheckBox,
+QWidget#object_properties\\.root QTreeWidget,
+QWidget#object_properties\\.root QHeaderView {{
+    font-size: {t.size_caption}pt;
+}}
+
+QWidget#object_properties\\.root QHeaderView::section {{
+    font-size: {t.size_caption}pt;
+}}
+
 /* ----- Scrollbars ------------------------------------------------ */
 QScrollBar:vertical {{
     background-color: {c.background_panel};
