@@ -270,6 +270,10 @@ class MaterialDefinitionInspector(QWidget):
             "material_editor.inspector.field.metallic",
             self._tr("inspector.field.metallic", "Metallic"),
         )
+        self._reflectivity_control = self._unit_control(
+            "material_editor.inspector.field.reflectivity",
+            self._tr("inspector.field.reflectivity", "Reflectivity"),
+        )
 
         form.addRow(
             self._tr("inspector.field.base_color", "Base color"),
@@ -286,6 +290,10 @@ class MaterialDefinitionInspector(QWidget):
         form.addRow(
             self._tr("inspector.field.metallic", "Metallic"),
             self._metallic_control,
+        )
+        form.addRow(
+            self._tr("inspector.field.reflectivity", "Reflectivity"),
+            self._reflectivity_control,
         )
         self._sections_layout.addWidget(self._visual_section)
 
@@ -452,6 +460,7 @@ class MaterialDefinitionInspector(QWidget):
         self._opacity_control.value_changed.connect(self._on_opacity_changed)
         self._roughness_control.value_changed.connect(self._on_roughness_changed)
         self._metallic_control.value_changed.connect(self._on_metallic_changed)
+        self._reflectivity_control.value_changed.connect(self._on_reflectivity_changed)
         self._mechanical_enabled.toggled.connect(self._on_mechanical_toggled)
 
     def _create_section(
@@ -672,6 +681,7 @@ class MaterialDefinitionInspector(QWidget):
         self._opacity_control.set_normalized_value(visual.opacity)
         self._roughness_control.set_normalized_value(visual.roughness)
         self._metallic_control.set_normalized_value(visual.metallic)
+        self._reflectivity_control.set_normalized_value(visual.reflectivity)
 
         mechanical = definition.mechanical_properties or MechanicalProperties()
         self._mechanical_enabled.setChecked(
@@ -759,6 +769,11 @@ class MaterialDefinitionInspector(QWidget):
                 self._metallic_control.normalized_value()
                 if "metallic" in self._edited_visual_fields
                 else base.metallic
+            ),
+            reflectivity=(
+                self._reflectivity_control.normalized_value()
+                if "reflectivity" in self._edited_visual_fields
+                else base.reflectivity
             ),
         )
 
@@ -878,6 +893,12 @@ class MaterialDefinitionInspector(QWidget):
         self._edited_visual_fields.add("metallic")
         self._on_form_changed()
 
+    def _on_reflectivity_changed(self, _value: float) -> None:
+        if self._loading:
+            return
+        self._edited_visual_fields.add("reflectivity")
+        self._on_form_changed()
+
     def _on_mechanical_toggled(self, checked: bool) -> None:
         self._set_mechanical_fields_enabled(checked)
         self._on_form_changed()
@@ -907,6 +928,7 @@ class MaterialDefinitionInspector(QWidget):
             self._opacity_control.normalized_value(),
             self._roughness_control.normalized_value(),
             self._metallic_control.normalized_value(),
+            self._reflectivity_control.normalized_value(),
             self._mechanical_enabled.isChecked(),
             self._young_modulus_field.text(),
             self._poisson_ratio_field.text(),

@@ -143,6 +143,7 @@ def _definition_to_dict(definition: MaterialDefinition) -> dict[str, Any]:
             "opacity": definition.visual_properties.opacity,
             "roughness": definition.visual_properties.roughness,
             "metallic": definition.visual_properties.metallic,
+            "reflectivity": definition.visual_properties.reflectivity,
         },
         "mechanical_properties": (
             _mechanical_to_dict(definition.mechanical_properties)
@@ -209,6 +210,7 @@ def _definition_from_dict(data: dict[str, Any]) -> MaterialDefinition:
                 opacity=_require_number(visual_data, "opacity", "visual_properties"),
                 roughness=_require_number(visual_data, "roughness", "visual_properties"),
                 metallic=_require_number(visual_data, "metallic", "visual_properties"),
+                reflectivity=_reflectivity_from_dict(visual_data),
             ),
             mechanical_properties=mechanical,
             provenance=provenance,
@@ -227,6 +229,19 @@ def _mechanical_to_dict(properties: MechanicalProperties) -> dict[str, Any]:
         "constitutive_model": properties.constitutive_model,
         "anisotropy": properties.anisotropy,
     }
+
+
+def _reflectivity_from_dict(visual_data: dict[str, Any]) -> float:
+    """Return reflectivity, defaulting to the domain neutral value when absent.
+
+    Kept separate so mypy can infer the non-optional float return type.
+    """
+    if "reflectivity" not in visual_data:
+        return 0.5
+    value = _require_number_value(
+        visual_data["reflectivity"], "visual_properties.reflectivity"
+    )
+    return value
 
 
 def _mechanical_from_dict(data: dict[str, Any]) -> MechanicalProperties:

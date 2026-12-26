@@ -212,6 +212,10 @@
         "message": "Metalicidade",
         "description": "Rótulo do campo de metalicidade do material."
       },
+      "reflectivity": {
+        "message": "Reflexo",
+        "description": "Rótulo do campo de refletividade do material."
+      },
       "young_modulus": {
         "message": "Módulo de Young (Pa)",
         "description": "Rótulo do campo de módulo de Young."
