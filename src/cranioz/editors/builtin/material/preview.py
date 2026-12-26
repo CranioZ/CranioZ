@@ -46,6 +46,7 @@ _BACKGROUND_COLORS: dict[PreviewBackground, tuple[str, str | None]] = {
     PreviewBackground.BLACK: ("#000000", None),
     PreviewBackground.GRAY: ("#808080", None),
     PreviewBackground.CHECKERBOARD: ("#E6E6E6", "#BFBFBF"),
+    PreviewBackground.CHECKERBOARD_BLACK: ("#FFFFFF", "#000000"),
 }
 
 

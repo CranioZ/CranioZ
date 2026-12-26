@@ -33,6 +33,7 @@ class PreviewBackground(StrEnum):
     BLACK = "black"
     GRAY = "gray"
     CHECKERBOARD = "checkerboard"
+    CHECKERBOARD_BLACK = "checkerboard_black"
 
 
 PREVIEW_SHAPE_ACTION_IDS: dict[PreviewShape, str] = {
@@ -145,6 +146,14 @@ PREVIEW_MATERIAL_MENU = MenuDef(
                     action_id=(PREVIEW_BACKGROUND_ACTION_IDS[PreviewBackground.CHECKERBOARD]),
                     radio_group=PREVIEW_MATERIAL_BACKGROUND_GROUP,
                     order=40,
+                ),
+                _radio_item(
+                    item_id=(PREVIEW_BACKGROUND_ACTION_IDS[PreviewBackground.CHECKERBOARD_BLACK]),
+                    label_key="material_editor.preview.menu.checkerboard_black",
+                    label_source="Checkerboard Black",
+                    action_id=(PREVIEW_BACKGROUND_ACTION_IDS[PreviewBackground.CHECKERBOARD_BLACK]),
+                    radio_group=PREVIEW_MATERIAL_BACKGROUND_GROUP,
+                    order=50,
                 ),
             ),
         ),

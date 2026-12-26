@@ -345,6 +345,10 @@
       "checkerboard": {
         "message": "Xadrez",
         "description": "Usa um fundo xadrez na pré-visualização."
+      },
+      "checkerboard_black": {
+        "message": "Xadrez Preto",
+        "description": "Usa um fundo xadrez preto e branco na pré-visualização."
       }
     }
   },
