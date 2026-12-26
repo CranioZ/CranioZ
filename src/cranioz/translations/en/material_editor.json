@@ -212,6 +212,10 @@
         "message": "Metallic",
         "description": "Material metallic field label."
       },
+      "reflectivity": {
+        "message": "Reflectivity",
+        "description": "Label of the material reflectivity field."
+      },
       "young_modulus": {
         "message": "Young's modulus (Pa)",
         "description": "Young's modulus field label."

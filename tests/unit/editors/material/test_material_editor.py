@@ -919,6 +919,45 @@ def test_visual_properties_convert_between_percent_ui_and_domain(
     editor.dispose()
 
 
+def test_reflectivity_converts_between_percent_ui_and_domain(
+    qapp: QApplication,
+) -> None:
+    del qapp
+    custom = _definition(
+        "material.custom",
+        "Custom",
+        visual=VisualProperties(reflectivity=0.42),
+    )
+    service = _FakeMaterialService(project=(custom,))
+    editor, widget = _initialize_editor(service)
+
+    reflectivity_spin = widget.findChild(
+        QDoubleSpinBox,
+        "material_editor.inspector.field.reflectivity",
+    )
+    reflectivity_slider = widget.findChild(
+        QSlider,
+        "material_editor.inspector.field.reflectivity.slider",
+    )
+    assert reflectivity_spin is not None
+    assert reflectivity_slider is not None
+    assert reflectivity_spin.value() == pytest.approx(42.0)
+    assert reflectivity_spin.suffix() == ""
+
+    reflectivity_spin.setValue(77.75)
+    reflectivity_slider.setValue(123)
+
+    preview = widget.preview.properties
+    assert preview is not None
+    assert preview.reflectivity == pytest.approx(0.123)
+    assert reflectivity_spin.value() == pytest.approx(12.3)
+
+    assert editor.apply_current() is True
+    saved = service.project[0].visual_properties
+    assert saved.reflectivity == pytest.approx(0.123)
+    editor.dispose()
+
+
 def test_unedited_visual_values_preserve_domain_precision(
     qapp: QApplication,
 ) -> None:

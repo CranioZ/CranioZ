@@ -46,7 +46,7 @@ _BACKGROUND_COLORS: dict[PreviewBackground, tuple[str, str | None]] = {
     PreviewBackground.BLACK: ("#000000", None),
     PreviewBackground.GRAY: ("#808080", None),
     PreviewBackground.CHECKERBOARD: ("#E6E6E6", "#BFBFBF"),
-    PreviewBackground.CHECKERBOARD_BLACK: ("#FFFFFF", "#000000"),
+    PreviewBackground.CHECKERBOARD_BLACK: ("#FFFFFF", "#333333"),
 }
 
 
@@ -65,10 +65,20 @@ class _MaterialPalette:
     base: QColor
     shadow: QColor
     roughness: float
+    reflectivity: float
 
 
 def _clamp_unit(value: float) -> float:
     return max(0.0, min(1.0, value))
+
+
+def _reflectivity_amount(reflectivity: float) -> float:
+    """Convert normalized reflectivity to a [-1, 1] presentation offset.
+
+    Values below 0.5 reduce the specular highlight, values above 0.5 increase
+    it. Zero is neutral: 0.5 leaves the existing highlight calculation untouched.
+    """
+    return (reflectivity - 0.5) * 2.0
 
 
 def _relative_luminance(color: QColor) -> float:
@@ -125,14 +135,18 @@ def _background_palette(background: PreviewBackground) -> _BackgroundPalette:
 def _material_palette(properties: VisualProperties) -> _MaterialPalette:
     roughness = _clamp_unit(properties.roughness)
     metallic = _clamp_unit(properties.metallic)
+    reflectivity = _clamp_unit(properties.reflectivity)
     base = QColor.fromRgbF(*properties.base_color)
-    highlight_amount = _clamp_unit(0.18 + (1.0 - roughness) * 0.52 + metallic * 0.12)
+    highlight_amount = _clamp_unit(
+        0.18 + (1.0 - roughness) * 0.52 + metallic * 0.12 + _reflectivity_amount(reflectivity)
+    )
     shadow_amount = _clamp_unit(0.30 + roughness * 0.25 + metallic * 0.10)
     return _MaterialPalette(
         highlight=_mix_colors(base, QColor(255, 255, 255), highlight_amount),
         base=base,
         shadow=_mix_colors(base, QColor(0, 0, 0), shadow_amount),
         roughness=roughness,
+        reflectivity=reflectivity,
     )
 
 

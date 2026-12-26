@@ -37,6 +37,8 @@ def _definition(material_id: str = "material.custom") -> MaterialDefinition:
         ({"opacity": float("nan")}, "opacity"),
         ({"roughness": -0.1}, "roughness"),
         ({"metallic": 1.1}, "metallic"),
+        ({"reflectivity": -0.1}, "reflectivity"),
+        ({"reflectivity": float("inf")}, "reflectivity"),
     ],
 )
 def test_visual_properties_validate_ranges(

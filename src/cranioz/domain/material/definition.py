@@ -31,6 +31,7 @@ class VisualProperties:
     opacity: float = 1.0
     roughness: float = 0.5
     metallic: float = 0.0
+    reflectivity: float = 0.5
 
     def __post_init__(self) -> None:
         if len(self.base_color) != 3:
@@ -45,6 +46,8 @@ class VisualProperties:
             raise ValueError("roughness must be between 0.0 and 1.0")
         if not isfinite(self.metallic) or not 0.0 <= self.metallic <= 1.0:
             raise ValueError("metallic must be between 0.0 and 1.0")
+        if not isfinite(self.reflectivity) or not 0.0 <= self.reflectivity <= 1.0:
+            raise ValueError("reflectivity must be between 0.0 and 1.0")
 
 
 @dataclass(frozen=True)

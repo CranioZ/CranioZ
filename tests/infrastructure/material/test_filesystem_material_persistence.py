@@ -122,3 +122,76 @@ def test_persistence_requires_project_binding(tmp_path) -> None:
 
     with pytest.raises(RuntimeError, match="set_project"):
         persistence.load()
+
+
+def test_reflectivity_roundtrips_through_serialization(tmp_path) -> None:
+    persistence = FilesystemMaterialPersistence(projects_root=tmp_path)
+    persistence.set_project(ProjectId("project.reflectivity"))
+    definition = MaterialDefinition(
+        id="material.custom",
+        name="Custom Material",
+        description="Reflectivity persistence.",
+        classification=MaterialClassification(("Metallic", "Custom")),
+        visual_properties=VisualProperties(
+            base_color=(0.1, 0.2, 0.3),
+            opacity=0.75,
+            roughness=0.4,
+            metallic=0.8,
+            reflectivity=0.9,
+        ),
+        provenance=MaterialProvenance(origin=MaterialOrigin.PROJECT),
+    )
+
+    persistence.save_library((definition,))
+    loaded = persistence.load()
+
+    assert loaded.definitions == (definition,)
+    assert loaded.definitions[0].visual_properties.reflectivity == pytest.approx(0.9)
+
+
+def test_legacy_material_without_reflectivity_loads_with_neutral_default(tmp_path) -> None:
+    project_dir = tmp_path / "project.legacy"
+    material_dir = project_dir / "materials"
+    material_dir.mkdir(parents=True)
+    (material_dir / "library.json").write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "definitions": [
+                    {
+                        "id": "material.custom",
+                        "name": "Custom Material",
+                        "description": "Legacy material.",
+                        "classification": {"path": ["Metallic", "Custom"]},
+                        "visual_properties": {
+                            "base_color": [0.1, 0.2, 0.3],
+                            "opacity": 0.75,
+                            "roughness": 0.4,
+                            "metallic": 0.8,
+                        },
+                        "mechanical_properties": None,
+                        "provenance": {
+                            "origin": "project",
+                            "author": None,
+                            "supplier": None,
+                            "material_standard": None,
+                            "commercial_designation": None,
+                            "source_reference": None,
+                            "notes": None,
+                            "derived_from": None,
+                        },
+                        "version": 1,
+                        "revision": 0,
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    persistence = FilesystemMaterialPersistence(projects_root=tmp_path)
+    persistence.set_project(ProjectId("project.legacy"))
+
+    state = persistence.load()
+
+    assert len(state.definitions) == 1
+    assert state.definitions[0].visual_properties.reflectivity == pytest.approx(0.5)
