@@ -13,8 +13,8 @@ Responsibilities (see themes-and-design-tokens.md §11):
   ``surface_color(role)``, and the legacy ``icon_name(logical_name)``.
 - Compile and apply appearance resources via ``ThemeCompiler``.
 - Resolve the persisted mode through ``ConfigurationManager`` on
-  construction. ``set_mode`` changes the runtime theme only; the
-  caller owns persistence.
+  construction and re-sync on configuration changes or committed events.
+  ``set_mode`` changes the runtime theme only; the caller owns persistence.
 
 The service does not own the settings file, does not read it directly,
 and does not decide *when* to persist a change.
@@ -30,6 +30,7 @@ from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QGuiApplication, QStyleHints
 
 from cranioz.application.configuration import (
+    ConfigurationCommitted,
     ConfigurationContext,
     ConfigurationError,
     ConfigurationManager,
@@ -85,6 +86,9 @@ class ThemeService(QObject):
     ) -> None:
         super().__init__(parent)
         self._compiler = compiler or ThemeCompiler()
+        self._configuration_manager = configuration_manager
+        self._configuration_context = configuration_context
+        self._default_mode = default_mode
 
         # Initial mode: the persisted preference, else the caller's default.
         self._mode = self._load_initial_mode(
@@ -122,6 +126,27 @@ class ThemeService(QObject):
         else:
             self._disconnect_system_reactivity()
         self._apply_theme(self._resolve(mode))
+
+    def sync_from_configuration(self) -> None:
+        """Re-resolve ``appearance.theme_mode`` and apply it if changed.
+
+        Reflects pending ``PREVIEW`` values, restored defaults, reverted
+        drafts, and committed changes without modifying persistence.
+        """
+        mode = self._load_initial_mode(
+            self._configuration_manager,
+            self._configuration_context,
+            self._default_mode,
+        )
+        self.set_mode(mode)
+
+    def on_configuration_committed(self, event: ConfigurationCommitted) -> None:
+        """Apply committed theme changes for the same application context."""
+        if event.context.application_id != self._configuration_context.application_id:
+            return
+        if not any(change.setting_id == THEME_MODE_SETTING_ID for change in event.changes):
+            return
+        self.sync_from_configuration()
 
     def theme(self) -> ThemeName:
         return self._theme

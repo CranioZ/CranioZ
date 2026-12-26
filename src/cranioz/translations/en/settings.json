@@ -7,18 +7,62 @@
     "ok": { "message": "OK", "description": "Primary action of the Preferences Window." },
     "cancel": { "message": "Cancel", "description": "Cancels pending changes and closes the Preferences Window." },
     "apply": { "message": "Apply", "description": "Commits pending changes without closing the Preferences Window." },
-    "restore_defaults": { "message": "Restore Defaults", "description": "Restores default values within the configured scope." }
+    "restore_defaults": { "message": "Restore Defaults", "description": "Restores default values within the configured scope." },
+    "revert": { "message": "Revert", "description": "Discards pending settings changes in the Workspace Editor." }
   },
   "navigation": {
     "accessible_name": { "message": "Settings categories", "description": "Accessible name of the Settings navigation." },
     "search_placeholder": { "message": "Search settings", "description": "Placeholder of the Settings search field." },
     "no_matches": { "message": "No settings match your search.", "description": "Shown when the Settings search has no matches." },
     "expanded": { "message": "Expanded", "description": "Accessible state of an expanded navigation group." },
-    "collapsed": { "message": "Collapsed", "description": "Accessible state of a collapsed navigation group." }
+    "collapsed": { "message": "Collapsed", "description": "Accessible state of a collapsed navigation group." },
+    "page_has_error": { "message": "This page contains invalid settings.", "description": "Accessible description for a Settings page with validation errors." },
+    "page_has_pending": { "message": "This page contains pending changes.", "description": "Accessible description for a Settings page with pending changes." }
   },
   "content": {
     "section_placeholder": { "message": "Settings controls will appear here.", "description": "Temporary placeholder inside a Settings section card." },
-    "page_placeholder": { "message": "Settings for this page will appear in a later part.", "description": "Temporary placeholder for a Settings page without sections." }
+    "page_placeholder": { "message": "No settings are available for this page.", "description": "Placeholder for a Settings page without sections." },
+    "section_empty": { "message": "No editable settings are available in this section.", "description": "Placeholder inside a Settings section with no editable items." },
+    "setting_unavailable": { "message": "This setting is not available in the current context.", "description": "Placeholder for a setting that cannot be edited in the current context." },
+    "section_error": { "message": "{count} invalid", "description": "Section status badge when settings are invalid." },
+    "section_pending": { "message": "{count} modified", "description": "Section status badge when settings are modified." },
+    "section_error_and_pending": { "message": "{invalid} invalid, {pending} modified", "description": "Section status badge with invalid and modified settings." }
+  },
+  "badges": {
+    "machine_local": { "message": "Machine-local", "description": "Scope badge for machine-local settings." },
+    "application": { "message": "Application", "description": "Scope badge for Application settings." },
+    "machine": { "message": "Machine", "description": "Scope badge for Machine settings." },
+    "project": { "message": "Project", "description": "Scope badge for Project settings." },
+    "study": { "message": "Study", "description": "Scope badge for Study settings." },
+    "policy_preview": { "message": "Preview", "description": "Policy badge for PREVIEW settings." },
+    "policy_immediate": { "message": "Applies immediately", "description": "Policy badge for IMMEDIATE settings." },
+    "policy_deferred": { "message": "Deferred", "description": "Policy badge for DEFERRED settings." },
+    "policy_restart_required": { "message": "Requires restart", "description": "Policy badge for RESTART_REQUIRED settings." },
+    "modified": { "message": "Modified", "description": "Dirty marker for pending or invalid changes." }
+  },
+  "controls": {
+    "enabled": { "message": "Enabled", "description": "Check box label for boolean settings." }
+  },
+  "choices": {
+    "dark": { "message": "Dark", "description": "Choice label for the dark theme." },
+    "light": { "message": "Light", "description": "Choice label for the light theme." },
+    "system": { "message": "System", "description": "Choice label for the system theme." }
+  },
+  "restore": {
+    "confirm_message": { "message": "Restore default values for the settings on the '{page}' page? This affects the following configuration scopes: {scopes}. Non-immediate restorations remain pending until you apply them.", "description": "Confirmation shown before restoring default settings." }
+  },
+  "messages": {
+    "invalid_title": { "message": "Invalid settings", "description": "Title of the dialog shown when invalid settings block a commit." },
+    "fix_errors": { "message": "Fix the invalid settings before continuing.", "description": "Message shown when invalid settings block a commit." },
+    "commit_failed_title": { "message": "Could not save settings", "description": "Title of the dialog shown when committing settings fails." },
+    "commit_failed": { "message": "The configuration could not be saved: {detail}", "description": "Message shown when committing settings fails." },
+    "restore_failed_title": { "message": "Could not restore defaults", "description": "Title of the dialog shown when restoring defaults fails." },
+    "restore_failed": { "message": "The defaults could not be restored: {detail}", "description": "Message shown when restoring defaults fails." },
+    "revert_failed_title": { "message": "Could not revert settings", "description": "Title of the dialog shown when reverting pending settings fails." },
+    "revert_failed": { "message": "The pending settings could not be reverted: {detail}", "description": "Message shown when reverting pending settings fails." }
+  },
+  "validation": {
+    "fix_errors": { "message": "Fix invalid settings before continuing.", "description": "Validation hint shown while settings contain errors." }
   },
   "groups": {
     "application": {

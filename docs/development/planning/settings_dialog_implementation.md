@@ -1,7 +1,7 @@
 # Settings Dialog — Implementation Plan
 
 **Document type:** Development plan
-**Status:** Part 1 and Part 2A implemented and verified (2026-12-25); Parts 2B–3 pending approval.
+**Status:** Part 1, Part 2A, and Part 2B implemented and verified (2026-12-25); Part 3 implementation started and the initial Workspace Right-Area host is implemented and verified (2026-12-26).
 **Created:** 2026-12-25
 **Scope:** Settings window structural and visual foundation, guided by the Configuration & Settings architecture.
 **Authoritative sources:**
@@ -15,8 +15,12 @@
 > `next_steps.md`, approved architecture specifications, or ADRs.
 > `configs_and_settings.md` remains authoritative for configuration behavior,
 > scopes, policies, ownership, and persistence. Implementation is split into
-> parts; Part 1 and Part 2A (backend) are implemented (see §11), and
-> remaining parts require separate approval.
+> parts; Part 1, Part 2A (configuration backend), and Part 2B (backend
+> bootstrap, legacy migration, consumer integration, editable UI, and host
+> integration) are implemented (see §§11–13). Part 3 is implemented only as
+> an initial Workspace Right-Area host; composition restoration and the
+> complete Module/Extension discovery matrix remain outside the verified
+> scope.
 
 ---
 
@@ -48,8 +52,9 @@ The prototype review established that:
 ## 2. Verified Current State
 
 The following facts were verified in the repository on 2026-12-25 after
-Part 1 and Part 2A were implemented. Historical pre-implementation
-constraints remain in §3–§5 where they define Part 1 scope.
+Part 1, Part 2A, and Part 2B were implemented. Historical
+pre-implementation constraints remain in §3–§5 where they define Part 1
+scope.
 
 ### 2.1 Configuration infrastructure
 
@@ -67,17 +72,23 @@ constraints remain in §3–§5 where they define Part 1 scope.
   commits with rollback, and restore defaults).
 - `src/cranioz/infrastructure/configuration/` implements
   `FilesystemConfigurationStore`, its provider for Application, Machine,
-  and Project scopes (Study unavailable), and
-  `InMemoryConfigurationStore`.
+  and Project scopes (Study unavailable), `InMemoryConfigurationStore`, and
+  `InMemoryConfigurationStoreProvider` for tests and scripts.
 - `src/cranioz/settings/preferences.py` defines the five initial built-in
   setting definitions matching legacy `KNOWN_KEYS`:
   `appearance.theme_mode` and `professional.ui.*`.
-- `src/cranioz/infrastructure/settings/` remains unchanged and active for
-  the legacy flat `settings.json` document. Legacy migration/integration
-  into the new configuration subsystem is deferred to Part 2B.
-- Real definitions, validation, transactions, and owner-scoped persistence
-  are available in the backend, but the Settings UI is not yet connected
-  to them.
+- `src/cranioz/__main__.py` builds the configuration subsystem at startup,
+  registers the built-in definitions, and runs the one-time legacy
+  migration before constructing consumers.
+- `src/cranioz/infrastructure/settings/` still contains the legacy flat
+  `settings.json` services, but production startup no longer instantiates
+  `FilesystemSettingsService`. `legacy_migration.py` migrates the legacy
+  file once into the owner-scoped configuration documents and renames it to
+  a unique `.migrated` backup.
+- Real definitions, validation, transactions, owner-scoped persistence,
+  `ThemeService`, and `ProfessionalEditorSettings` are connected to the
+  configuration subsystem. Part 2B connected the Settings UI as well
+  (see §13).
 
 ### 2.2 Existing UI infrastructure
 
@@ -111,17 +122,25 @@ constraints remain in §3–§5 where they define Part 1 scope.
   static English presentation catalog, navigation, and
   `ConfigurationView`) and
   `src/cranioz/ui/dialogs/settings/preferences_dialog.py`
-  (`SettingsDialog`). The catalog is presentation-only and
-  `ConfigurationView` has no configuration-backend wiring yet.
-- The workspace and homepage `settings_requested` signals still route to
-  `MainWindow._on_settings_requested()`, which shows a future-feature
-  placeholder ("piece 7.6d (Settings)"); the dialog is not wired into
-  `MainWindow` yet.
+  (`SettingsDialog`). Part 2B replaced the static catalog with a
+  definition-derived catalog, integrated `ConfigurationManager` +
+  `ConfigurationContext` into `ConfigurationView`, and connected
+  `SettingsDialog` to the backend (see §13).
+- Part 2B.1–2B.2 migrated `ThemeService` and
+  `ProfessionalEditorSettings` to `ConfigurationManager` +
+  `ConfigurationContext`; startup injects a ready
+  `ProfessionalEditorSettings` instance into
+  `PROFESSIONAL_SETTINGS_EXTRA`.
+- The workspace, homepage, and project-management `settings_requested`
+  signals open `SettingsDialog` through
+  `MainWindow._on_settings_requested()`; production bootstrap injects the
+  configuration manager and context (see §13).
 - Translation uses `tr(key, source_text)` with English catalogs in
   `src/cranioz/translations/en/` and fallback to the supplied English
   `source_text`; Part 1 added `translations/en/settings.json`.
-- `scripts/` contains `visual_object_list_tags.py` and Part 1's
-  `visual_settings_window.py`.
+- `scripts/` contains `visual_object_list_tags.py`,
+  `visual_settings_window.py`, and debug scripts updated to build the
+  configuration manager with `InMemoryConfigurationStoreProvider`.
 
 ### 2.3 Prototype findings adopted
 
@@ -218,8 +237,8 @@ Rules:
 - Empty `sections` is allowed for pages whose contents arrive in later
   parts; the page displays a localized neutral placeholder.
 - Descriptors contain no default values, allowed scopes, validation rules,
-  application policies, or ownership; those belong to configuration
-  definitions (Part 2B+).
+  application policies, or ownership; those belong to the configuration
+  definitions in `settings/preferences.py` and future definitions.
 
 `catalog.py` builds the full navigation tree from
 `configs_and_settings.md` §6 in English:
@@ -339,8 +358,9 @@ Layout:
 ### Step 5 — Preferences Window host (`ui/dialogs/settings/preferences_dialog.py`)
 
 - `SettingsDialog(BaseDialog[SettingsRequest | None])` or an initial
-  placeholder request type until Part 2B defines real changes; the dialog
-  must not mutate any configuration state in Part 1.
+  placeholder request type until the remaining Part 2B UI work defines
+  real changes; the dialog must not mutate any configuration state in
+  Part 1.
 - Window title: `Settings` (English source; aligned with existing
   `workspace.top_bar.extras_menu.settings` and homepage tooltip keys).
 - Modality: `WindowModal` (the `BaseDialog` default) and modal dialog
@@ -361,7 +381,7 @@ Layout:
   navigation/search state.
 - **Not wired into `MainWindow` in Part 1** unless explicitly confirmed
   (§10). This prevents exposing a non-functional settings screen before
-  Part 2B.
+  the remaining Part 2B UI work.
 
 ### Step 6 — Styling and theme integration
 
@@ -496,18 +516,19 @@ uv run mypy src
 ## 6. Out of Scope for Part 1 (Deferred Parts)
 
 Part 2A (configuration base, infrastructure, and persistence) is
-implemented and verified in §11. The remaining deferred work for Part 2B
-and Part 3 is kept below.
+implemented and verified in §11. Part 2B (backend bootstrap, legacy
+migration, consumer integration, editable UI, and host integration) is
+implemented and verified in §§12–13. Part 3 has an initial verified
+Right-Area implementation, with composition restoration and complete
+Module/Extension discovery still deferred.
 
-### Part 2B — Legacy migration, integration, and editable UI (future approval)
+### Part 2B — Editable UI and host integration (implemented in §13)
 - Use the existing `ConfigurationManager` (implemented in Part 2A, §11)
   and adapt it to UI transactions without bypassing its ports.
-- Extend registered setting definitions with IDs, owners, scopes, defaults,
-  validation, application policies, `machine_local`, and
-  `snapshot_on_create` metadata beyond the five initial definitions in
-  Part 2A.
-- Map and migrate legacy `settings.json` keys into the configuration
-  subsystem while preserving legacy data safety.
+- Extend registered setting definitions beyond the five initial built-in
+  definitions (`appearance.theme_mode` and `professional.ui.*`), adding
+  IDs, owners, scopes, defaults, validation, application policies,
+  `machine_local`, and `snapshot_on_create` metadata as needed.
 - Derive navigation and section content from definitions/metadata instead
   of the static catalog.
 - Reusable controls for setting types, validation feedback, pending
@@ -520,8 +541,9 @@ and Part 3 is kept below.
 - Connect `_on_settings_requested` to open the dialog and implement
   host request/transaction lifecycle.
 
-### Part 3 — Workspace Settings Editor (future approval)
-- Host `ConfigurationView` in a Workspace Area.
+### Part 3 — Workspace Settings Editor (initial implementation)
+- Host `ConfigurationView` in a Right Area (`Area.Right`) using
+  `editor.settings`.
 - `Apply / Revert` host action bar, no `OK / Cancel`.
 - Contextual Project/Study settings when contexts exist; no permanent
   Project/Study global nav categories.
@@ -531,25 +553,29 @@ and Part 3 is kept below.
   consent separate from provider configuration.
 - Clinical reproducibility snapshots and audit records per §4.4.
 
-These parts require separate approval because they touch configuration
-architecture, persistence, and application behavior.
+Part 3 requires separate approval because it touches Editor routing,
+Workspace composition, configuration persistence behavior, and application
+lifecycle.
 
 ---
 
 ## 7. Decisions and Recommended Defaults
 
-Part 1 and Part 2A were implemented using the recommended defaults below.
-The alternatives remain documented for future review:
+Part 1, Part 2A, and Part 2B were implemented using the relevant
+recommended defaults below. The alternatives remain documented for future
+review:
 
 - Native OS window decoration.
-- Neutral placeholder line inside each section body.
-- `Settings` menu entry not wired into `MainWindow` yet (deferred to
-  Part 2B).
+- Section cards render editable setting fields in Part 2B instead of
+  placeholders.
+- `Settings` menu entry opens `SettingsDialog` through
+  `MainWindow._on_settings_requested()` with injected manager/context.
 - Action order: `Restore Defaults` on the left; `Apply`, `Cancel`, `OK`
   on the right.
 - Collapsed active navigation group keeps the active page visible.
-- `Restore Defaults` remains disabled; its scope and behavior are deferred
-  to Part 2B.
+- `Restore Defaults` restores the current page's settings in their
+  editable scopes after confirmation; non-`IMMEDIATE` restorations remain
+  pending until commit.
 
 1. **Window decoration**
    - Recommended: native OS title bar (existing `BaseDialog` default).
@@ -564,10 +590,9 @@ The alternatives remain documented for future review:
    - Alternative: static visual examples of a few controls (not wired).
 
 3. **Main menu entry**
-   - Recommended: do not wire `Settings` to `MainWindow` yet; use the
-     visual debug script and tests. Wire in Part 2B when settings are real.
-   - Alternative: wire now to open the structural window with disabled
-     actions.
+   - Part 1 kept `Settings` unwired while controls were placeholders.
+     Part 2B wires it to `SettingsDialog` once real controls and the
+     transaction lifecycle are available (see §13).
 
 4. **Action order**
    - Recommended: `Restore Defaults` on the left; right side
@@ -583,8 +608,10 @@ The alternatives remain documented for future review:
      selected but hidden until expanded.
 
 6. **`Restore Defaults` scope/behavior**
-   - Deferred to Part 2B; only disabled button placement in Part 1.
-   - Needs explicit scope semantics and confirmation design before enabling.
+   - Part 1 kept only disabled button placement.
+   - Part 2B implements explicit current-page restoration in each setting's
+     editable scope after confirmation; non-`IMMEDIATE` restorations stay
+     pending until applied (see §13).
 
 ---
 
@@ -593,11 +620,11 @@ The alternatives remain documented for future review:
 | Risk | Mitigation |
 |---|---|
 | Shared `BaseDialog` changes regress existing dialogs | Keep changes additive; preserve existing method signatures/behavior; extend shell tests; run focused existing dialog tests. |
-| Static presentation catalog is mistaken for configuration definitions | Keep it under `ui/settings/`, document as temporary presentation-only, avoid values/scopes/policies, no imports from config infrastructure; replace in Part 2B. |
+| Static presentation catalog is mistaken for configuration definitions | Keep it under `ui/settings/`, document as temporary presentation-only, avoid values/scopes/policies, no imports from config infrastructure; replace in the remaining Part 2B UI work. |
 | Settings UI accesses persistence or invents keys prematurely | Explicitly forbid `QSettings`, JSON writes, and `KNOWN_KEYS` changes in Part 1; no persistence of expansion/splitter yet. |
 | Navigation too narrow / text truncation with future translations | Splitter with minimum/preferred widths, elision where needed, English source first; revisit with chosen translations. |
 | Search `Esc` conflicts with dialog cancel | Handle `Esc` in search field first (clear search) before dialog rejection; test both states. |
-| Accordion hides errors/search results once real settings exist | Part 1 lays groundwork; Part 2B requires error badges, auto-expand on error/search matches, first-expanded default. |
+| Accordion hides errors/search results once real settings exist | Part 1 lays groundwork; remaining Part 2B work requires error badges, auto-expand on error/search matches, first-expanded default. |
 | Visual drift from theme | All selectors/tokens in `ThemeCompiler`; verify DARK and LIGHT in visual script; no hardcoded colors. |
 | Over-engineering presentation descriptors | Keep minimal frozen dataclasses and a plain catalog builder; introduce no service/controller abstraction beyond concrete needs. |
 
@@ -607,7 +634,10 @@ The alternatives remain documented for future review:
 
 - New plan: `docs/development/planning/settings_dialog_implementation.md`
   (this document).
-- No changes proposed to:
+- Part 2B.1–2B.2 updated this plan and docstrings directly affected by the
+  backend integration (theme service, Professional settings, preferences,
+  and `AppPathResolver`).
+- No changes were made to:
   - `docs/architecture/settings/configs_and_settings.md` (authoritative);
   - `docs/development/planning/implementation_plan.md`;
   - `docs/development/planning/next_steps.md`;
@@ -627,9 +657,18 @@ the decisions in §7, and the additive changes to `BaseDialog` and
 Part 2A (configuration base, infrastructure, and persistence) was
 explicitly approved on 2026-12-25, implemented, and verified in §11.
 
-Part 2B (legacy migration/integration and editable UI) and Part 3
-(Workspace Settings Editor) remain subject to separate approval.
-Implementation must not begin until the user authorizes each part.
+Part 2B.1–2B.2 (backend configuration bootstrap, one-time legacy migration,
+and `ThemeService`/`ProfessionalEditorSettings` integration) was explicitly
+approved on 2026-12-25, implemented, and verified in §12.
+
+The remaining Part 2B work (editable UI, definition-driven navigation and
+controls, `Restore Defaults`, menu wiring, and host transaction lifecycle)
+was explicitly approved on 2026-12-25, implemented, and verified in §13.
+
+Part 3 (Workspace Settings Editor) was explicitly approved on 2026-12-25.
+The initial Right-Area implementation was implemented and verified on
+2026-12-26; composition restoration and complete discovery remain outside
+the delivered scope.
 
 ---
 
@@ -659,8 +698,8 @@ No new dependencies and no edits to `implementation_plan.md`,
    - Project: `<project_dir>/configuration/<owner_id>.json`, resolved
      through an additive `ProjectPathResolver.configuration_dir` property.
 3. **Legacy coexistence** — existing `settings.json` and its consumers
-   remain unchanged. Legacy migration/integration is the next separately
-   approved step before the editable UI.
+   remain unchanged in Part 2A. Legacy migration/integration was
+   implemented in §12 and the editable UI in §13.
 4. **Initial definitions** — the five existing keys are defined in
    `settings/preferences.py`: `appearance.theme_mode` (Machine,
    `machine_local=True`, `dark|light|system`, `PREVIEW`) and
@@ -880,3 +919,756 @@ Completion criteria:
   `infrastructure/material/filesystem_persistence.py`,
   `editors/builtin/object_properties/composer.py`); these are outside Part
   2A scope and left untouched.
+
+---
+
+## 12. Part 2B.1–2B.2 — Backend Bootstrap, Legacy Migration, and Consumer Integration
+
+**Status:** Implemented and verified (2026-12-25).
+**Authoritative contract:** `docs/architecture/settings/configs_and_settings.md`;
+legacy file safety consistent with the existing `SettingsMigrator`.
+**Scope boundary:** backend bootstrap, one-time legacy migration, and
+migration of `ThemeService` and `ProfessionalEditorSettings` to the
+configuration subsystem. No editable Settings UI, no `SettingsDialog` or
+`ConfigurationView` wiring, no static catalog replacement, no `MainWindow`
+menu wiring, no `Restore Defaults` behavior, no Project/Study configuration,
+and no removal of the legacy `infrastructure/settings/` classes. No new
+dependencies and no edits to approved ADRs, architecture specifications,
+`implementation_plan.md`, or `next_steps.md`.
+
+### 12.1 Settled decisions
+
+1. **Production bootstrap** — startup builds
+   `FilesystemConfigurationStoreProvider` from the application settings and
+   projects roots, creates `ConfigurationManager` with the publisher from
+   `EventBusAdapter`, registers all `builtin_setting_definitions()`, and
+   creates `ConfigurationContext(application_id="cranioz")`.
+2. **Startup order and failure isolation** — configuration is built after
+   paths and before consumer construction. Legacy migration runs once
+   before `ProfessionalEditorSettings`, `ThemeService`, and the UI are
+   created. Migration failures log without blocking startup.
+3. **Legacy migration policy** — only registered settings with a single
+   `MACHINE` or `APPLICATION` scope are migrated. Destination wins; already
+   persisted values are skipped. Invalid legacy values are logged and
+   skipped while remaining values migrate. Malformed JSON, invalid/future
+   schema versions, migration failures, corrupted destination documents,
+   pending-changes conflicts, and storage/commit failures leave the legacy
+   file untouched. Aborted migrations discard pending preview values.
+   After successful migration the legacy file is renamed to a unique backup
+   (`settings.json.migrated`, `.migrated.1`, `.migrated.2`, …). Migration is
+   idempotent, and logs omit persisted values.
+4. **`ThemeService` integration** — the service receives
+   `configuration_manager` and `configuration_context` and resolves
+   `appearance.theme_mode` through the manager. A missing persisted value
+   (`source_scope is None`) uses `default_mode`; invalid persisted values and
+   store/resolution errors log a warning and fall back to `default_mode`.
+   `set_mode()` remains runtime-only; the caller owns persistence.
+5. **`ProfessionalEditorSettings` integration** — the settings object
+   receives `configuration_manager` and `configuration_context`. Reads use
+   `ConfigurationManager.get` and fall back to defaults with a warning on
+   configuration/store errors. Writes use
+   `set_value(..., ConfigurationScope.APPLICATION)`; store/rollback errors
+   are logged without crashing the editor interaction. Empty section IDs
+   remain rejected locally with `ValueError`.
+6. **Editor extra contract** — `PROFESSIONAL_SETTINGS_EXTRA` carries a
+   ready `ProfessionalEditorSettings` instance built at startup.
+   `ProfessionalEditor` validates the type and logs a warning for invalid
+   extras instead of wrapping arbitrary objects.
+7. **Reusable in-memory provider** — `InMemoryConfigurationStoreProvider`
+   caches scope/context-keyed stores for tests and scripts. The test suite
+   and migrated debug scripts use it instead of a custom settings service.
+
+### 12.2 Package layout
+
+```text
+src/cranioz/__main__.py                         # bootstrap, migration call, injection
+src/cranioz/infrastructure/settings/legacy_migration.py
+src/cranioz/infrastructure/configuration/
+├── in_memory_store.py                          # InMemoryConfigurationStoreProvider (additive)
+└── __init__.py                                 # export
+src/cranioz/infrastructure/app/app_path_resolver.py  # docstring clarification
+src/cranioz/settings/preferences.py             # docstring clarification
+src/cranioz/ui/theme/service.py                 # manager/context integration
+src/cranioz/editors/builtin/professional/
+├── settings.py                                 # manager/context integration
+└── editor.py                                   # validated settings extra
+tests/conftest.py                               # manager/theme/context factories
+```
+
+### Block 2B.1 — Configuration bootstrap and consumer integration
+
+**Status:** Implemented (2026-12-25).
+**Files:** `src/cranioz/__main__.py`, `src/cranioz/ui/theme/service.py`,
+`src/cranioz/editors/builtin/professional/settings.py`,
+`src/cranioz/editors/builtin/professional/editor.py`.
+
+- `_build_configuration_subsystem()` creates the filesystem provider,
+  `ConfigurationManager`, registers `builtin_setting_definitions()`, and
+  returns the manager plus `ConfigurationContext(application_id="cranioz")`.
+- `_migrate_legacy_user_settings()` invokes `migrate_legacy_settings()` for
+  `AppPathResolver.user_settings_path()` and logs failures without blocking
+  startup.
+- Production startup no longer instantiates `FilesystemSettingsService` or
+  passes `SettingsService` into `ThemeService`.
+- `ThemeService` accepts keyword-only `configuration_manager` and
+  `configuration_context` parameters and keeps the persisted-resolution and
+  fallback behavior described in §12.1.
+- `ProfessionalEditorSettings` accepts keyword-only manager/context
+  parameters, preserves its existing typed accessor API, and surfaces
+  persistence failures via warnings.
+- `_build_theme_service()` and startup inject the same manager/context into
+  `ThemeService` and the `ProfessionalEditorSettings` instance placed in
+  `editor_context_extras`.
+
+### Block 2B.2 — Legacy settings migration
+
+**Status:** Implemented (2026-12-25).
+**Files:** `src/cranioz/infrastructure/settings/legacy_migration.py`.
+
+- Public entry point: `migrate_legacy_settings(*, legacy_path, manager,
+  context, migrator=None) -> bool`.
+- Uses `SettingsMigrator` to upgrade older legacy schema versions before
+  looking up registered dotted setting IDs (`appearance.theme_mode`,
+  `professional.ui.*`).
+- Respects `MACHINE`/`APPLICATION` scopes and preserves destination values.
+- Validates each migrated value through `ConfigurationManager.set_value`;
+  invalid values are logged and skipped without aborting the rest.
+- Commits only pending changes; on failure, discards pending values and
+  leaves the legacy file untouched.
+- Renames the legacy file only after successful commit to the next unused
+  backup name.
+
+### Block 2B.3 — Tests, scripts, and boundaries
+
+**Status:** Implemented (2026-12-25).
+**Files:** `tests/conftest.py`, updated icon/theme/Professional/workspace
+tests, new `tests/unit/infrastructure/settings/test_legacy_migration.py`,
+`tests/unit/ui/editors/professional/test_settings.py`,
+`tests/unit/ui/test_configuration_bootstrap.py`, and updated `scripts/`.
+
+- `tests/conftest.py` provides `make_configuration_manager` and
+  `make_theme_service` plus an in-memory provider for focused tests.
+- Migration tests cover destination-wins, invalid-value skipping, malformed
+  JSON, future/invalid schema versions, migration/storage/commit failures,
+  pending-change conflicts, and unique backups with idempotent retry.
+- Bootstrap tests cover provider construction and built-in definition
+  registration, migration-before-consumer ordering, and failure isolation
+  when migration raises unexpectedly.
+- `ProfessionalEditorSettings` tests cover read fallbacks, immediate
+  `APPLICATION`-scope persistence, definition validation, store/rollback
+  logging, and empty-section rejection.
+- Theme, icon, Professional Editor, and workspace tests were updated to the
+  new manager/context API.
+- `scripts/visual_settings_window.py` and debug scripts now construct the
+  manager with `InMemoryConfigurationStoreProvider`; the Professional debug
+  script injects a `ProfessionalEditorSettings` instance into editor
+  extras.
+- Architecture boundary tests continue to pass.
+
+### Block 2B.4 — Verification and completion criteria
+
+**Status:** Verified (2026-12-25).
+**Commands (executed and recorded with actual results):**
+
+```powershell
+uv run pytest tests/unit/infrastructure/settings tests/unit/infrastructure/configuration tests/unit/infrastructure/app/test_app_path_resolver.py tests/unit/application/configuration tests/unit/ui/theme tests/unit/ui/icons tests/unit/ui/editors/professional tests/integration/ui/editors/test_professional_editor_workspace.py tests/unit/ui/test_configuration_bootstrap.py tests/architecture -q
+uv run ruff check <changed src and tests files>
+uv run ruff format --check <changed src and tests files>
+uv run ruff check <changed scripts>
+uv run ruff format --check <changed scripts>
+uv run mypy src
+python -m py_compile <changed scripts>
+```
+
+Completion criteria:
+
+- Startup builds and registers the configuration subsystem before consumers
+  and runs legacy migration before constructing them.
+- Legacy `settings.json` migrates once with destination-wins safety and
+  preserves the file on any failure.
+- `ThemeService` and `ProfessionalEditorSettings` use the
+  `ConfigurationManager` directly with the required fallback/logging
+  behavior.
+- Tests, Ruff, and mypy results are recorded; no new mypy errors are
+  introduced.
+- No UI wiring, editable controls, legacy class removal, dependency
+  changes, or authoritative documentation edits occurred.
+
+### Verification results (2026-12-25)
+
+- Focused test command — `531 passed in 9.50s`.
+- `uv run ruff check` on the 20 changed `src/` and `tests/` files — all
+  checks passed.
+- `uv run ruff format --check` on those files — 20 files already formatted.
+- `python -m py_compile` on the 11 modified scripts — success.
+- `uv run ruff check .` and script-level checks report pre-existing lint
+  findings in debug scripts (unused imports, `assert`, `E402`, import
+  ordering/formatting, and long functions; 128 findings across the modified
+  debug scripts). Two debug scripts would be reformatted by Ruff. These
+  findings predate this part and were left untouched to avoid unrelated
+  scope expansion; the migrated lines themselves follow project style.
+- `uv run mypy src` — 4 errors in 3 unmodified files
+  (`domain/scene/domain_object_store.py`,
+  `infrastructure/material/filesystem_persistence.py`,
+  `editors/builtin/object_properties/composer.py`); these are the known
+  pre-existing baseline outside Part 2B scope. No new mypy errors appeared
+  in Part 2B files.
+- Full test suite and manual GUI script execution were not run (full suite
+  requires separate authorization; scripts were syntax-checked only).
+- Committed as `6b27cea`; commit subject:
+  `feat: bootstrap user configuration and migrate legacy settings`.
+
+---
+
+## 13. Part 2B — Editable UI and Host Integration
+
+**Status:** Implemented and verified (2026-12-25).
+**Authoritative contract:** `docs/architecture/settings/configs_and_settings.md`
+(§2.4, §4, §6–§10, §13–§14).
+**Scope boundary:** editable Settings UI, definition-derived presentation
+catalog, reusable controls, search/state indicators, host transaction
+lifecycle, `Restore Defaults`, menu wiring, translation keys, and semantic
+theme selectors. Part 3 (Workspace Settings Editor) and backend semantics
+were not changed. No new dependencies and no edits to
+`implementation_plan.md`, `next_steps.md`, approved ADRs, or architecture
+specifications.
+
+### 13.1 Settled decisions
+
+1. **Definition-derived catalog** — `build_settings_catalog()` derives
+   groups, pages, sections, and items from definitions registered in
+   `ConfigurationManager`. Presentation hints live only in
+   `SettingDefinition.metadata["ui"]` (titles, descriptions, keywords,
+   ordering, choices, numeric bounds); no configuration values, scopes,
+   validation, or persistence live in descriptors. Definitions without UI
+   metadata fall back deterministically by owner type. Only definitions
+   editable in the supplied `ConfigurationContext` are shown.
+2. **Editable scope selection** — `editable_scope(definition, context)`
+   selects `MACHINE` for machine-local settings and otherwise the most
+   specific context-supported scope (`STUDY → PROJECT → APPLICATION`).
+   Definitions with no editable scope in the current context are omitted.
+3. **Manager-owned state** — `ConfigurationView` reads definitions, values,
+   pending changes, and validation errors from `ConfigurationManager`; edits
+   call `set_value()` with the editable scope and context. The view never
+   accesses persistence, re-implements resolution, or validates values
+   itself.
+4. **Pending, preview, and dirty presentation** — pending drafts are shown
+   from `pending_changes(context)`; `PREVIEW` values reflect immediately in
+   resolution, `IMMEDIATE` edits persist through the manager, and
+   `DEFERRED`/`RESTART_REQUIRED` drafts remain visibly pending until commit.
+   Invalid edits show the manager's validation reason, mark the field dirty,
+   block `Apply`/`OK`, and auto-expand their section.
+5. **Indicators and search** — each field shows scope, machine-local,
+   policy, dirty, and error indicators. Sections show status badges
+   (`invalid`/`modified`) and auto-expand on errors or search matches.
+   Navigation marks pages with pending/error state and searches pages,
+   sections, item titles/descriptions/keywords, and setting IDs.
+6. **Host lifecycle** — `SettingsDialog` owns `OK` (commit + accept),
+   `Apply` (commit without closing), `Cancel`/`reject` (discard pending and
+   revert previews), and `Restore Defaults`. Commit failures keep the dialog
+   open and show a warning. The dialog requires injected manager/context; the
+   shared view stays host-agnostic.
+7. **Restore Defaults scope** — restores the current page's settings in each
+   setting's editable persistence scope after an explicit `Yes/No`
+   confirmation. Non-`IMMEDIATE` restorations remain pending until apply;
+   `IMMEDIATE` restorations persist through the manager.
+8. **MainWindow integration** — `MainWindow` accepts optional
+   `configuration_manager` and `configuration_context`, and
+   `_on_settings_requested()` opens the modal `SettingsDialog` when both are
+   available. Production bootstrap injects them; tests can omit them.
+   `scripts/visual_settings_window.py` passes the same manager/context.
+9. **Theme and i18n** — new controls/badges use semantic tokens via
+   `ThemeCompiler` only; no per-widget `setStyleSheet()` or hardcoded colors.
+   New English source keys were added to `translations/en/settings.json`.
+
+### 13.2 Package layout
+
+```text
+src/cranioz/ui/settings/
+├── __init__.py                 # exports catalog, descriptors, controls, view
+├── descriptors.py              # frozen presentation descriptors
+├── catalog.py                  # definition-derived catalog + editable_scope
+├── controls.py                 # reusable editors, SettingField, labels
+├── navigation.py               # search (incl. items/keywords) + state marks
+└── configuration_view.py       # manager-integrated shared view
+src/cranioz/ui/dialogs/settings/preferences_dialog.py
+                                # host transaction lifecycle + restore defaults
+src/cranioz/ui/widgets/sections/collapsible_section.py
+                                # additive status badge API
+src/cranioz/ui/theme/compiler.py
+                                # semantic selectors for fields/badges/status
+src/cranioz/translations/en/settings.json
+                                # badges, controls, choices, messages
+src/cranioz/ui/main_window.py   # optional manager/context + dialog wiring
+src/cranioz/__main__.py         # injects manager/context into MainWindow
+scripts/visual_settings_window.py
+                                # updated dialog construction
+```
+
+### Block 2B.5 — Controls, catalog, and shared view
+
+**Status:** Implemented (2026-12-25).
+**Files:** `src/cranioz/ui/settings/controls.py`,
+`src/cranioz/ui/settings/catalog.py`,
+`src/cranioz/ui/settings/configuration_view.py`,
+`src/cranioz/ui/settings/navigation.py`,
+`src/cranioz/settings/preferences.py`.
+
+- `SettingField` and typed editors (`StringSettingEditor`,
+  `IntegerSettingEditor`, `FloatSettingEditor`, `BooleanSettingEditor`,
+  `StringListSettingEditor`) map `SettingDataType` and `metadata["ui"]`
+  hints to standard Qt controls, with scope/policy/dirty/error indicators.
+- `ConfigurationView` renders `SettingField` per item, applies edits through
+  `ConfigurationManager.set_value()`, reflects pending/preview/dirty/error
+  state, toggles navigation indicators, and re-applies values on refresh,
+  commit, discard, retranslate, and page changes.
+- `SettingsNavigation` searches items/keywords and marks page error/pending
+  state; `search_changed` allows the view to auto-expand matching sections.
+- `CollapsibleSection` gained an additive `set_status(text, severity)` badge.
+
+### Block 2B.6 — Host lifecycle, wiring, and theme
+
+**Status:** Implemented (2026-12-25).
+**Files:** `src/cranioz/ui/dialogs/settings/preferences_dialog.py`,
+`src/cranioz/ui/main_window.py`, `src/cranioz/__main__.py`,
+`src/cranioz/ui/theme/compiler.py`,
+`src/cranioz/translations/en/settings.json`,
+`scripts/visual_settings_window.py`.
+
+- `SettingsDialog` requires `configuration_manager` and
+  `configuration_context`, builds the catalog through the view, and
+  implements `Apply`/`OK`/`Cancel`/`Restore Defaults` with manager commits,
+  discards, confirmation, validation gating, and failure warnings.
+- `MainWindow` accepts optional configuration manager/context and opens
+  `SettingsDialog` from `_on_settings_requested()`; production startup
+  passes the objects from `_build_configuration_subsystem()`.
+- Theme selectors and English translation keys cover fields, badges, status
+  badges, navigation states, restore confirmation, and error messages.
+
+### Block 2B.7 — Tests and verification
+
+**Status:** Verified (2026-12-25).
+
+**Files:** new `tests/unit/ui/settings/test_catalog.py`,
+`tests/unit/ui/settings/test_controls.py`; updated
+`tests/unit/ui/settings/test_navigation.py`,
+`tests/unit/ui/settings/test_configuration_view.py`,
+`tests/unit/ui/dialogs/settings/test_settings_dialog.py`,
+`tests/unit/ui/widgets/sections/test_collapsible_section.py`, and
+`tests/integration/ui/test_main_window.py`.
+
+**Focused test command executed:**
+
+```powershell
+uv run pytest tests/unit/ui/settings tests/unit/ui/dialogs/settings tests/unit/ui/dialogs/base/test_base_dialog.py tests/unit/ui/widgets/sections/test_collapsible_section.py tests/unit/settings tests/unit/ui/test_configuration_bootstrap.py tests/unit/ui/theme tests/integration/ui/test_main_window.py tests/architecture -q
+```
+
+**Actual results:**
+
+- Focused tests — `324 passed in 57.99s`.
+- `uv run ruff check` on the changed source/test paths — all checks passed.
+- `uv run ruff check .` — 8 pre-existing findings in unrelated files
+  (`domain/scene/domain_object_store.py`,
+  `ui/workspace/areas/editor_stack.py`,
+  `tests/integration/importing/test_mesh_pipeline.py`,
+  `tests/unit/ui/editors/object_list/test_object_list_context_import.py`);
+  left untouched as outside scope.
+- `uv run ruff format --check` on the changed source/test paths (excluding
+  `src/cranioz/ui/theme/compiler.py`) — `20 files already formatted`.
+  `compiler.py` also fails format check at `HEAD`; the inserted selectors
+  follow the surrounding style and were left with the rest of the file.
+- `uv run mypy src` — 4 pre-existing errors in 3 unmodified files
+  (`domain/scene/domain_object_store.py`,
+  `infrastructure/material/filesystem_persistence.py`,
+  `editors/builtin/object_properties/composer.py`); no new errors in Part
+  2B files.
+- `python -m py_compile scripts/visual_settings_window.py` — success.
+- Full test suite and manual GUI execution were not run (full suite requires
+  separate authorization; the visual script was syntax-checked only).
+- Committed as `f45024d`; commit subject:
+  `feat(settings): implement editable configuration UI and host integration`.
+
+---
+
+## 14. Detailed Part 3 — Workspace Settings Editor
+
+**Status:** Initial implementation verified (2026-12-26). The Settings
+Editor is hosted in `Area.Right`; full composition restoration and
+complete Module/Extension discovery remain follow-up work.
+
+**Authoritative contract:**
+`docs/architecture/settings/configs_and_settings.md` (§3, §4, §7.2–§7.3,
+§8–§10, §13–§14), `docs/architecture/editors/editors.md`,
+`docs/architecture/workspace/workspace.md`, and
+`docs/architecture/modules/modules.md`.
+
+**Objective:**
+
+Add an embedded `SettingsEditor` to the Workspace. It must reuse
+`ConfigurationView` and `ConfigurationManager` without duplicating settings
+logic or moving host responsibilities into the shared view.
+
+### 14.1 Scope and out of scope
+
+Part 3 may include:
+
+- a system Editor registered under a stable ID, recommended:
+  `editor.settings`, registered with `Placement.RIGHT` compatibility;
+- a Right-Area `ModuleUISpec` containing a Central Placeholder and the
+  Settings Editor;
+- a `SettingsEditor` that materializes `ConfigurationView`;
+- embedded `Apply` and `Revert` actions owned by the Workspace Editor host;
+- Project and active Study context propagation;
+- contextual Project and Study navigation provided only when those contexts
+  exist;
+- dynamic discovery of registered Module and Extension setting definitions;
+- availability states for Module and Extension settings;
+- lifecycle integration for Editor insertion, activation, deactivation,
+  removal, and disposal;
+- return to and preservation of the active clinical Module composition;
+- focused unit, integration, and architecture tests.
+
+Part 3 must not include:
+
+- credentials or secrets editing;
+- plugin loading or plugin security;
+- a clinical reproducibility snapshot implementation;
+- audit persistence;
+- dynamic security-sensitive settings;
+- changes to configuration backend semantics;
+- an implementation of a Study domain/application subsystem if it does not
+  already exist;
+- permanent Project or Study navigation categories when no context exists;
+- changes to `implementation_plan.md`, `next_steps.md`, approved ADRs,
+  or the configuration architecture specification.
+
+### 14.2 Requirements already established
+
+- The Workspace exists only when a Project is open.
+- `ConfigurationView` is already host-independent and definition-derived.
+- `ConfigurationManager` owns resolution, validation, pending changes,
+  preview, commit, discard, and restore semantics.
+- `ConfigurationContext` requires explicit identifiers and validates
+  `study_id` against `project_id`.
+- The Editor contract is the canonical integration point for a functional
+  experience hosted inside an Area.
+- Module and Extension settings are discoverable dynamically from setting
+  definitions; their availability does not require them to be active.
+- The Settings Editor must support Project settings and Study settings only
+  through real, explicit contexts.
+
+### 14.3 Known implementation gaps
+
+Before implementation, the code must resolve these existing gaps:
+
+1. No active `StudyContext` or Study identifier service is currently exposed
+   through the Workspace and `EditorContext`.
+2. The `ModuleRegistry` is initialized during application bootstrap, but
+   `MainWindow` does not currently receive or expose it for UI discovery.
+3. `editor.settings` is now registered and implemented as a Right-Area-only
+   system Editor.
+4. The Extras action currently opens the modal `SettingsDialog`, including
+   while the Workspace is active. Part 3 must replace or route this action
+   according to the active application context.
+
+These gaps are implementation prerequisites. They must not be filled with
+ad-hoc global state or inferred context.
+
+### 14.4 Recommended host model
+
+Use the existing Editor and Area architecture rather than create a parallel
+settings panel:
+
+1. Register `SettingsEditor` in `EditorRegistry`.
+2. Add `editor.settings` to `EditorCatalog` metadata and compatibility
+   data.
+3. Materialize the Editor in an explicit Workspace Area/Editor Layout
+   operation.
+4. Give `SettingsEditor` a construction contract that receives:
+   - `icon_provider`;
+   - `configuration_manager`;
+   - `configuration_context`;
+   - `translation_service` when required by the Editor lifecycle.
+5. Keep `ConfigurationView` unchanged in host ownership: it continues to
+   expose navigation, search, rendering, pending state, and field operations.
+
+The implemented navigation is a dedicated Settings `ModuleUISpec` whose
+Central Area contains a Placeholder and whose Right Area hosts
+`ConfigurationView`. The Editor is compatible only with `Placement.RIGHT`.
+Opening Settings shows the Right Area. Switching back and restoring the
+previous Module composition remains a follow-up requirement.
+
+The plan does not require an architectural change to `ModuleUISpec`.
+The implementation may use the existing `AreaEditorController` to insert
+and activate a system Editor, provided it is reconciled with the active
+Area Layout and does not break the active Module contract.
+
+### 14.5 Context construction
+
+Create the Workspace Settings Editor context from explicit application
+data:
+
+- `application_id` from the existing application configuration identity;
+- `project_id` from `ProjectContext.project_id`;
+- `study_id` only when a real Study context/identifier becomes available;
+- `module_id` from the definition owner or a selected module context;
+- `extension_id` from the definition owner or a selected extension context.
+
+The context must be immutable and recreated after a Project or Study context
+changes. The Settings Editor must not infer context from `ProjectManager`,
+global singletons, selected scene objects, or widgets.
+
+Project settings remain available whenever the Workspace is open. Study
+settings remain absent until `study_id` is available. Clinical object
+selection must not be a prerequisite for opening or using the editor.
+
+### 14.6 Host transaction lifecycle
+
+`SettingsEditor` owns only the embedded host lifecycle:
+
+- **Apply** commits pending changes through `ConfigurationManager.commit()`
+  without closing or detaching the Editor;
+- **Revert** discards pending changes and reverts preview values;
+- commit/revert failures show the existing warning pattern and preserve
+  pending state;
+- validation blocks Apply; Revert remains available to discard invalid
+  pending edits;
+- Apply remains disabled while validation errors exist;
+- switching or closing the Editor must discard preview/pending state with
+  no silent persistence.
+
+The exact warning and confirmation components must reuse existing Qt/i18n
+patterns. `SettingsEditor` must not persist directly or reimplement
+validation.
+
+### 14.7 ConfigurationView additions
+
+The existing `ConfigurationView` should remain reused. Part 3 may add only
+bounded presentation support where needed:
+
+- contextual page generation for Project and Study scopes;
+- no permanent Project or Study navigation nodes outside a real context;
+- owner labels for Core, Module, and Extension definitions;
+- active, inactive available, unavailable, and incompatible states;
+- module/extension availability metadata resolved from the configuration
+  catalog and module lifecycle;
+- section and page indicators for owner-specific pending and error states;
+- refresh behavior after context, module, or definition changes;
+- a clear host-neutral action contract for Apply/Revert state.
+
+The view must continue to obtain values and definitions from
+`ConfigurationManager`; it must not access configuration stores.
+
+### 14.8 Dynamic Module and Extension discovery
+
+Module and Extension settings should be discovered from registered
+definitions and owner metadata, not hardcoded IDs.
+
+For each owner, the catalog must distinguish:
+
+| State | Meaning |
+|---|---|
+| Active | Owner and definitions are loaded and available |
+| Inactive available | Definitions remain discoverable; owner is not active |
+| Unavailable | No compatible implementation or required resource is available |
+| Incompatible | Owner exists, but version/dependencies prevent activation |
+
+The UI may show unavailable definitions without allowing edits unless the
+setting's editable scope and context support it. Module and Extension
+ownership must not be confused with configuration scope.
+
+Discovery requires a stable application-facing service or registry contract.
+Part 3 must not pass the concrete ModuleRegistry indiscriminately through
+EditorContext; it may inject a narrow catalog/availability interface.
+
+### 14.9 Restore Defaults
+
+Retain the current Part 2B behavior and adapt it to the embedded host:
+
+- restore the current page only;
+- use each setting's editable scope;
+- require explicit confirmation;
+- keep non-`IMMEDIATE` restorations pending until Apply;
+- persist `IMMEDIATE` restorations only through `ConfigurationManager`;
+- disable Restore Defaults if the page has no editable settings;
+- show commit/restore failures in the existing host warning pattern.
+
+### 14.10 Workspace lifecycle
+
+The implementation must cover:
+
+- opening Settings Editor from Extras/Home actions while a Project is open;
+- opening Preferences Window while no Project is open;
+- context recreation when Project opens or closes;
+- preservation of the previous Workspace Module/Area composition;
+- deterministic restoration of the previous active Editor;
+- disposal of the Settings Editor and its preview state;
+- language changes through `LanguageChange/retranslate_ui`;
+- theme changes using the existing semantic theme service and no hardcoded
+  colors.
+
+MainWindow routing is responsible for selecting the host:
+
+- no Project: `SettingsDialog` (existing Preferences host);
+- open Project: `SettingsEditor` in `Area.Right` (Workspace host).
+
+This routing must not change until Part 3 is implemented and verified.
+
+### 14.11 Package layout
+
+Recommended additions:
+
+```text
+src/cranioz/editors/builtin/settings/
+├── __init__.py
+├── editor.py
+└── constants.py
+
+src/cranioz/ui/settings/
+└── existing ConfigurationView and controls (additive changes only)
+
+src/cranioz/ui/workspace/
+└── settings host routing/adaptation if required
+
+tests/unit/editors/builtin/settings/
+tests/unit/ui/settings/
+tests/unit/ui/workspace/
+tests/integration/ui/
+tests/architecture/
+```
+
+The exact package layout remains subject to implementation review and must
+reuse existing Editor conventions.
+
+### 14.12 Implementation blocks
+
+#### Block 3.1 — Editor shell and registration
+
+- add stable `SETTINGS_EDITOR_ID`;
+- implement `SettingsEditor(Editor)` and Qt content lifecycle;
+- register the Editor in bootstrap and `EditorRegistry`;
+- add Editor catalog metadata with `Placement.RIGHT` compatibility;
+- add constructor fixtures and unit tests.
+
+#### Block 3.2 — Embedded host lifecycle
+
+- add embedded Apply/Revert/Restore action bar;
+- connect the actions to `ConfigurationManager.commit()` and
+  `discard_pending_changes()`;
+- validate and gate Apply;
+- translate source text through existing catalogs;
+- apply semantic theme selectors.
+
+#### Block 3.3 — Project and context integration
+
+- construct `ConfigurationContext` from application and Project identity;
+- add context propagation to Editor initialization;
+- refresh the view on context changes;
+- ensure no context inference or accidental cross-Project access.
+
+#### Block 3.4 — Workspace open/close routing
+
+- route Extras/settings requests to the embedded Editor only when a Project
+  is open;
+- open the Right-Area Settings Editor and show `Placement.RIGHT`;
+- restore the previous Workspace composition as follow-up lifecycle work;
+- retain modal Preferences behavior outside the Workspace;
+- add MainWindow integration tests.
+
+#### Block 3.5 — Study context
+
+- add Study context integration only if an approved, implemented Study
+  context service exists;
+- otherwise defer Study navigation and tests as explicitly unavailable;
+- do not fabricate Study identifiers or persistence behavior.
+
+#### Block 3.6 — Module and Extension discovery
+
+- expose a narrow availability/discovery contract;
+- adapt the existing settings catalog to owner and availability metadata;
+- cover active, inactive, unavailable, and incompatible states;
+- prevent edits outside the definition and context-supported scopes.
+
+#### Block 3.7 — Verification and documentation
+
+- run focused Part 3 tests;
+- run relevant Ruff and mypy checks;
+- run only the visual script when explicitly relevant;
+- do not run the full suite or GUI manually without separate approval;
+- update this plan and directly affected technical documentation only;
+- do not update `implementation_plan.md` or `next_steps.md`.
+
+### 14.13 Planned tests
+
+Add focused unit and integration coverage for:
+
+- Settings Editor registration and content lifecycle;
+- Apply commits pending changes without closing;
+- Revert discards pending and preview changes;
+- commit and restore failures keep the host usable;
+- Project context exposes Project settings;
+- Study settings appear only with an explicit Study context;
+- no Project/Study context leaks across context changes;
+- Preferences routing remains modal outside the Workspace;
+- Workspace routing opens the embedded host when a Project is open;
+- previous Workspace Module composition is restored;
+- inactive available Module settings remain discoverable;
+- unavailable/incompatible owners cannot be edited;
+- invalid settings gate Apply;
+- retranslation and theme refresh behavior;
+- host disposal discards pending state.
+
+Use existing Qt fixtures and `InMemoryConfigurationStoreProvider` for
+deterministic tests.
+
+### 14.14 Acceptance criteria
+
+The verified initial Part 3 scope is complete when:
+
+- a Project-open Workspace exposes a real Settings Editor;
+- no Project context opens the existing Preferences Window;
+- the Editor reuses `ConfigurationView` and
+  `ConfigurationManager`;
+- Apply and Revert behave according to the embedded host contract;
+- Project and any real Study context are explicit;
+- no cross-Project or cross-Study leak occurs;
+- focused tests pass;
+- relevant source/test files pass Ruff;
+- no new mypy errors are introduced;
+- direct documentation is consistent with implementation.
+
+The full Part 3 scope remains incomplete until:
+
+- the previous Workspace Module composition is preserved and restored
+  deterministically;
+- dynamic Module/Extension definition discovery covers active, inactive,
+  unavailable, and incompatible states;
+- Study navigation is enabled only through an implemented Study context
+  service.
+
+### 14.15 Initial verification results
+
+Verified on 2026-12-26:
+
+- 44 focused Settings Editor and MainWindow tests passed;
+- 69 broader focused Settings/MainWindow tests passed before the final
+  Right-Area adjustment;
+- Ruff passed for the changed Settings and Workspace paths;
+- mypy passed for the changed Editor metadata, Workspace spec, and
+  MainWindow modules.
+
+### 14.16 Verification commands
+
+After implementation approval, execute the smallest relevant command set,
+for example:
+
+```powershell
+uv run pytest tests/unit/editors/builtin/settings tests/unit/ui/settings tests/unit/ui/workspace tests/unit/ui/dialogs/settings tests/integration/ui/test_main_window.py tests/architecture -q
+uv run ruff check <changed source and test paths>
+uv run ruff format --check <changed source and test paths>
+uv run mypy src
+python -m py_compile scripts/visual_settings_window.py
+```
+
+The visual script is optional and requires manual GUI verification only
+through an explicit follow-up authorization.

@@ -4,7 +4,7 @@
 Usage:
     uv run python scripts/visual_settings_window.py
 
-Opens the Preferences Window on the Processing page and allows toggling the
+Opens the Preferences Window on the Appearance page and allows toggling the
 application stylesheet between DARK and LIGHT for manual inspection.
 """
 
@@ -50,9 +50,10 @@ def main() -> int:
     )
     for definition in builtin_setting_definitions():
         configuration.register_definition(definition)
+    context = ConfigurationContext(application_id="cranioz")
     theme_service = ThemeService(
         configuration_manager=configuration,
-        configuration_context=ConfigurationContext(application_id="cranioz"),
+        configuration_context=context,
         default_mode=ThemeMode.DARK,
     )
     icon_provider = SvgIconProvider(
@@ -62,8 +63,11 @@ def main() -> int:
     )
     compiler = ThemeCompiler()
 
-    dialog = SettingsDialog(icon_provider=icon_provider)
-    dialog.configuration_view.select_page("processing")
+    dialog = SettingsDialog(
+        icon_provider=icon_provider,
+        configuration_manager=configuration,
+        configuration_context=context,
+    )
 
     host = QDialog()
     host.setWindowTitle("Settings visual debug")

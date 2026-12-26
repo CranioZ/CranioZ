@@ -468,9 +468,63 @@ QLabel[role="settings-no-matches"] {{
     font-size: {t.size_caption}pt;
 }}
 
+QPushButton[role="settings-page-item"][has_error="true"] {{
+    color: {c.feedback_error};
+}}
+
+QPushButton[role="settings-page-item"][has_pending="true"] {{
+    font-weight: {t.weight_semibold};
+}}
+
+QLabel[role="settings-setting-label"] {{
+    color: {c.text_primary};
+    font-size: {t.size_body}pt;
+    font-weight: {t.weight_medium};
+}}
+
+QLabel[role="settings-setting-description"] {{
+    color: {c.text_secondary};
+    font-size: {t.size_caption}pt;
+}}
+
+QLabel[role="settings-setting-error"] {{
+    color: {c.feedback_error};
+    font-size: {t.size_caption}pt;
+}}
+
+QLabel[role="settings-badge"] {{
+    background-color: {c.background_elevated};
+    color: {c.text_secondary};
+    border: {b.width_default}px solid {c.border_default};
+    border-radius: {b.radius_control}px;
+    padding: 0 {s.xs}px;
+    font-size: {t.size_caption}pt;
+}}
+
+QLabel[role="settings-badge"][kind="dirty"] {{
+    color: {c.feedback_information};
+}}
+
 QLabel#CraniozCollapsibleSectionSubtitle {{
     color: {c.text_secondary};
     font-size: {t.size_caption}pt;
+}}
+
+QLabel#CraniozCollapsibleSectionStatus {{
+    color: {c.text_secondary};
+    border: {b.width_default}px solid {c.border_default};
+    border-radius: {b.radius_control}px;
+    padding: 0 {s.xs}px;
+    font-size: {t.size_caption}pt;
+}}
+
+QLabel#CraniozCollapsibleSectionStatus[severity="error"] {{
+    color: {c.feedback_error};
+    border-color: {c.feedback_error};
+}}
+
+QLabel#CraniozCollapsibleSectionStatus[severity="pending"] {{
+    color: {c.feedback_information};
 }}
 
 /* ----- Selection cards ------------------------------------------- */
@@ -574,6 +628,102 @@ QWidget[surface="floating_glass"][role="top_bar"] {{
 QWidget[class="top-overlay-content"] {{
     background: transparent;
     border: none;
+}}
+
+QWidget[class="module-tab"] {{
+    background-color: transparent;
+    border: {b.width_default}px solid {c.border_subtle};
+    border-radius: {b.radius_control}px;
+    min-height: {d.control_height}px;
+}}
+
+QWidget[class="module-tab"]:hover {{
+    background-color: {tokens.effects.hover_overlay};
+}}
+
+QWidget[class="module-tab"][selected="true"] {{
+    background-color: {c.interactive_default};
+    border-color: {c.interactive_default};
+}}
+
+QWidget[class="module-tab"][selected="true"]:hover {{
+    background-color: {c.interactive_hover};
+    border-color: {c.interactive_hover};
+}}
+
+QWidget[class="module-tab"][unavailable="true"] {{
+    background-color: {c.background_elevated};
+    border-color: {c.border_default};
+}}
+
+QPushButton[role="module-tab-button"] {{
+    background: transparent;
+    color: {c.text_primary};
+    border: none;
+    border-radius: 0;
+    min-height: {d.control_height}px;
+    padding: 0 {s.xs}px 0 {s.sm}px;
+    font-weight: {t.weight_medium};
+}}
+
+QPushButton[role="module-tab-button"]:hover,
+QPushButton[role="module-tab-button"]:pressed {{
+    background: transparent;
+    border: none;
+}}
+
+QPushButton[role="module-tab-button"]:checked {{
+    color: {c.text_inverse};
+}}
+
+QPushButton[role="module-tab-button"]:disabled {{
+    background: transparent;
+    color: {c.text_disabled};
+    border: none;
+}}
+
+QPushButton[role="module-tab-close"] {{
+    background: transparent;
+    border: none;
+    border-radius: {b.radius_control}px;
+    min-height: 0px;
+    padding: 0;
+    margin: 0;
+}}
+
+QPushButton[role="module-tab-close"]:hover {{
+    background-color: #D61F3C;
+}}
+
+QPushButton[role="module-tab-close"]:pressed {{
+    background-color: #A6162E;
+}}
+
+QWidget[class="module-tab"][selected="true"] QPushButton[role="module-tab-close"] {{
+    background-color: #D61F3C;
+}}
+
+QWidget[class="module-tab"][selected="true"] QPushButton[role="module-tab-close"]:hover {{
+    background-color: #EF233C;
+}}
+
+QWidget[class="module-tab"][selected="true"] QPushButton[role="module-tab-close"]:pressed {{
+    background-color: #A6162E;
+}}
+
+QPushButton#workspace\\.top_bar\\.modules_segment\\.add {{
+    background: transparent;
+    border: none;
+    border-radius: {b.radius_control}px;
+    padding: 0;
+}}
+
+QPushButton#workspace\\.top_bar\\.modules_segment\\.add:hover {{
+    background-color: {tokens.effects.hover_overlay};
+}}
+
+QPushButton#workspace\\.top_bar\\.modules_segment\\.add:pressed {{
+    background-color: {c.interactive_pressed};
 }}
 
 QWidget[class="editor-stack-switcher-section"],

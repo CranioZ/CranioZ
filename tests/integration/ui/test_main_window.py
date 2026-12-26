@@ -28,7 +28,7 @@ from __future__ import annotations
 import pytest
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QMouseEvent
-from PySide6.QtWidgets import QMessageBox, QStackedWidget
+from PySide6.QtWidgets import QDialog, QMessageBox, QStackedWidget
 from pytestqt.qtbot import QtBot
 
 from cranioz.application.event_bus import EventBus
@@ -51,7 +51,9 @@ from cranioz.editors.builtin.tomography.editor import TomographyEditor
 from cranioz.editors.core.editor.editor_catalog import EditorCatalog
 from cranioz.editors.core.editor.editor_registry import EditorRegistry
 from cranioz.ui.diagnostics.qt_log_handler import QtLogHandler
+from cranioz.ui.dialogs.settings import SettingsDialog
 from cranioz.ui.main_window import MainWindow
+from cranioz.ui.theme.service import ThemeService
 from cranioz.ui.theme.tokens import ThemeMode
 from cranioz.ui.tools.builtin.log_tool import LogTool
 from cranioz.ui.tools.builtin.toggle_tool import ToggleTool
@@ -59,7 +61,11 @@ from cranioz.ui.tools.registry.tool_registry import ToolRegistry
 from cranioz.ui.workspace.areas.placement import Placement
 from cranioz.ui.workspace.structure import HomeSegment
 from cranioz.ui.workspace.structure.modules_segment import ModulesSegment
-from tests.conftest import make_icon_provider, make_theme_service
+from cranioz.ui.workspace.workspace_spec import SETTINGS as WORKSPACE_SPEC_SETTINGS
+from tests.conftest import (
+    make_configuration_manager,
+    make_icon_provider,
+)
 
 _ACTOR = "test"
 
@@ -99,7 +105,12 @@ def window(
     tool_registry.register("tool.log", LogTool)
     tool_registry.register("tool.toggle", ToggleTool)
 
-    theme_service = make_theme_service(ThemeMode.DARK)
+    configuration_manager, configuration_context, _ = make_configuration_manager()
+    theme_service = ThemeService(
+        configuration_manager=configuration_manager,
+        configuration_context=configuration_context,
+        default_mode=ThemeMode.DARK,
+    )
     icon_provider = make_icon_provider(theme_service)
     log_handler = QtLogHandler()
 
@@ -113,6 +124,8 @@ def window(
         theme_service=theme_service,
         icon_provider=icon_provider,
         qt_log_handler=log_handler,
+        configuration_manager=configuration_manager,
+        configuration_context=configuration_context,
     )
     qtbot.addWidget(
         w,
@@ -412,7 +425,6 @@ def test_open_missing_project_shows_error(
     [
         ("new_project_requested", "New project"),
         ("manage_flows_requested", "Manage flows"),
-        ("settings_requested", "Settings"),
         ("help_requested", "Help"),
         ("community_requested", "Community"),
         ("library_requested", "Object library"),
@@ -440,6 +452,80 @@ def test_placeholder_shows_information(
 
     assert len(calls) == 1
     assert calls[0][0] == expected_title
+
+
+def test_settings_requested_opens_settings_dialog(
+    window: MainWindow,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    opened: list[SettingsDialog] = []
+
+    def fake_exec(dialog: SettingsDialog) -> int:
+        opened.append(dialog)
+        return int(QDialog.DialogCode.Accepted)
+
+    monkeypatch.setattr(SettingsDialog, "exec", fake_exec)
+
+    window.home().settings_requested.emit()
+
+    assert len(opened) == 1
+    assert opened[0].configuration_view.current_page_id() == "appearance"
+
+
+def test_settings_requested_opens_workspace_editor_with_project(
+    window: MainWindow,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    loaded_specs: list[object] = []
+
+    class FakeWorkspace:
+        right_visible: bool = False
+
+        def load_spec(self, spec: object) -> None:
+            loaded_specs.append(spec)
+
+        def set_area_visible(self, placement: Placement, visible: bool) -> None:
+            if placement is Placement.RIGHT:
+                self.right_visible = visible
+
+    fake_workspace = FakeWorkspace()
+    window._workspace = fake_workspace  # noqa: SLF001
+    window._current_project_id = ProjectId("p-001")  # noqa: SLF001
+
+    def unexpected_dialog(*args: object, **kwargs: object) -> None:
+        del args, kwargs
+        raise AssertionError("Preferences dialog must not open while a Project is open")
+
+    monkeypatch.setattr(SettingsDialog, "exec", unexpected_dialog)
+    window._on_settings_requested()  # noqa: SLF001
+
+    assert loaded_specs == [WORKSPACE_SPEC_SETTINGS]
+    assert fake_workspace.right_visible is True
+    window._workspace = None  # noqa: SLF001
+    window._current_project_id = None  # noqa: SLF001
+
+
+def test_settings_dialog_previews_and_reverts_theme_mode(
+    window: MainWindow,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    observed_modes: list[ThemeMode] = []
+
+    def fake_exec(dialog: SettingsDialog) -> int:
+        view = dialog.configuration_view
+        field = view._fields["appearance.theme_mode"]  # noqa: SLF001
+        field.value_changed.emit("appearance.theme_mode", ThemeMode.LIGHT.value)
+        observed_modes.append(window._theme_service.mode())  # noqa: SLF001
+        dialog.reject()
+        return int(QDialog.DialogCode.Rejected)
+
+    monkeypatch.setattr(SettingsDialog, "exec", fake_exec)
+
+    assert window._theme_service.mode() is ThemeMode.DARK  # noqa: SLF001
+    window.home().settings_requested.emit()
+
+    assert observed_modes == [ThemeMode.LIGHT]
+    assert window._theme_service.mode() is ThemeMode.DARK  # noqa: SLF001
 
 
 def test_logs_requested_opens_and_reuses_monitor(

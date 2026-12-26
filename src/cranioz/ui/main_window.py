@@ -23,6 +23,8 @@ from PySide6.QtWidgets import (
 )
 
 from cranioz.application.commands.base import Command, CommandHandler
+from cranioz.application.configuration.context import ConfigurationContext
+from cranioz.application.configuration.manager import ConfigurationManager
 from cranioz.application.flows.catalog import FlowCatalog
 from cranioz.application.flows.definition import FlowDefinition
 from cranioz.application.importing.contracts import (
@@ -86,6 +88,7 @@ from cranioz.editors.core.editor.editor_registry import EditorRegistry
 from cranioz.infrastructure.i18n.translation_service import TranslationService
 from cranioz.infrastructure.scene.scene_query_adapter import SceneQueryAdapter
 from cranioz.ui.diagnostics.logs_dialog import LogsDialog
+from cranioz.ui.dialogs.settings import SettingsDialog
 from cranioz.ui.dialogs.system.import_objects_dialog import ImportObjectsDialog
 from cranioz.ui.home.home_page import HomePage
 from cranioz.ui.home.project_management_page import ProjectManagementPage
@@ -118,6 +121,9 @@ from cranioz.ui.workspace.workspace_spec import (
     NO_MODULE,
     PLACEHOLDER_EDITOR_CLASS,
     PLACEHOLDER_EDITOR_ID,
+)
+from cranioz.ui.workspace.workspace_spec import (
+    SETTINGS as WORKSPACE_SPEC_SETTINGS,
 )
 
 if TYPE_CHECKING:
@@ -249,6 +255,8 @@ class MainWindow(QMainWindow):
         editor_context_extras: dict[str, Any] | None = None,
         workspace_module_specs: Mapping[str, ModuleUISpec] | None = None,
         import_registry: ImportRegistry | None = None,
+        configuration_manager: ConfigurationManager | None = None,
+        configuration_context: ConfigurationContext | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -275,6 +283,8 @@ class MainWindow(QMainWindow):
             editor_context_extras=editor_context_extras,
             workspace_module_specs=workspace_module_specs,
             import_registry=import_registry,
+            configuration_manager=configuration_manager,
+            configuration_context=configuration_context,
         )
         self._init_window_chrome()
         self._ensure_builtin_tools()
@@ -310,6 +320,8 @@ class MainWindow(QMainWindow):
         editor_context_extras: dict[str, Any] | None,
         workspace_module_specs: Mapping[str, ModuleUISpec] | None,
         import_registry: ImportRegistry | None,
+        configuration_manager: ConfigurationManager | None,
+        configuration_context: ConfigurationContext | None,
     ) -> None:
         self._catalog = catalog
         self._manager = manager
@@ -327,6 +339,8 @@ class MainWindow(QMainWindow):
         self._command_bus = command_bus
         self._flow_catalog = flow_catalog
         self._import_registry = import_registry
+        self._configuration_manager = configuration_manager
+        self._configuration_context = configuration_context
         self._import_service: ImportApplicationService | None = None
         self._selection_service: SelectionServicePort | None = None
         self._configure_scene_services(
@@ -1457,11 +1471,30 @@ class MainWindow(QMainWindow):
         )
 
     def _on_settings_requested(self) -> None:
-        self._show_future_feature(
-            "workspace.placeholder.settings",
-            "Settings",
-            "piece 7.6d (Settings)",
+        if self._configuration_manager is None or self._configuration_context is None:
+            _logger.warning("Settings requested but the configuration subsystem is unavailable")
+            return
+        if self._workspace is not None and self._current_project_id is not None:
+            try:
+                self._workspace.load_spec(WORKSPACE_SPEC_SETTINGS)
+                self._workspace.set_area_visible(Placement.RIGHT, True)
+            except Exception:
+                _logger.exception("Failed to open the Workspace Settings Editor")
+            return
+        dialog = SettingsDialog(
+            icon_provider=self._icon_provider,
+            configuration_manager=self._configuration_manager,
+            configuration_context=self._configuration_context,
+            parent=self,
         )
+        view = dialog.configuration_view
+        view.state_changed.connect(self._theme_service.sync_from_configuration)
+        try:
+            dialog.exec()
+        finally:
+            with contextlib.suppress(RuntimeError, TypeError):
+                view.state_changed.disconnect(self._theme_service.sync_from_configuration)
+            self._theme_service.sync_from_configuration()
 
     def _on_help_requested(self) -> None:
         self._show_future_feature(

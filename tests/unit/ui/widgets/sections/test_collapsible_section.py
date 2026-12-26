@@ -170,3 +170,33 @@ def test_subtitle_can_be_set_updated_and_cleared(qtbot) -> None:
     section.set_subtitle("   ")
     assert section.subtitle == ""
     assert subtitle.isHidden() is True
+
+
+def test_status_is_hidden_by_default(qtbot) -> None:
+    section = CollapsibleSection("Agenda")
+    qtbot.addWidget(section)
+    status = section.findChild(QLabel, "CraniozCollapsibleSectionStatus")
+    assert status is not None
+    assert section.status == ""
+    assert status.isHidden() is True
+    assert status.property("severity") == "neutral"
+
+
+def test_status_can_be_set_updated_and_cleared(qtbot) -> None:
+    section = CollapsibleSection("Agenda")
+    qtbot.addWidget(section)
+    status = section.findChild(QLabel, "CraniozCollapsibleSectionStatus")
+    assert status is not None
+
+    section.set_status("1 invalid", "error")
+    assert section.status == "1 invalid"
+    assert status.isHidden() is False
+    assert status.property("severity") == "error"
+
+    section.set_status("1 modified", "pending")
+    assert section.status == "1 modified"
+    assert status.property("severity") == "pending"
+
+    section.set_status("", "neutral")
+    assert section.status == ""
+    assert status.isHidden() is True

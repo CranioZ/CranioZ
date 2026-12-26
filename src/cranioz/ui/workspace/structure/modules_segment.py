@@ -8,6 +8,7 @@ display_label) pairs via ``set_modules`` and reflects the selected
 module via ``set_selected``. Each user intention emits a signal:
 
 - ``module_selected(module_id)`` — a module button was clicked.
+- ``module_close_requested(module_id)`` — a module's close button was clicked.
 - ``add_module_requested()`` — the "+" button was clicked.
 
 The MainWindow supplies the modules declared by the selected Flow.
@@ -16,7 +17,7 @@ Modules without a ``ModuleUISpec`` are shown as unavailable.
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QPushButton,
@@ -31,6 +32,7 @@ class ModulesSegment(QWidget):
     """Center zone of the Workspace Top Bar."""
 
     module_selected = Signal(str)
+    module_close_requested = Signal(str)
     add_module_requested = Signal()
     modules_changed = Signal()
 
@@ -53,13 +55,16 @@ class ModulesSegment(QWidget):
         self._add_button.setFlat(True)
         self._add_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self._add_button.setIcon(self._icon_provider.icon("new"))
+        self._add_button.setIconSize(QSize(16, 16))
         self._add_button.setToolTip(tr("workspace.top_bar.add_module", "Add module"))
         self._add_button.setAccessibleName(tr("workspace.top_bar.add_module", "Add module"))
-        self._add_button.setFixedWidth(28)
+        self._add_button.setFixedSize(28, 28)
         self._add_button.clicked.connect(self.add_module_requested)
         self._layout.addWidget(self._add_button)
 
+        self._module_tabs: dict[str, QWidget] = {}
         self._module_buttons: dict[str, QPushButton] = {}
+        self._close_buttons: dict[str, QPushButton] = {}
         self._unavailable_ids: frozenset[str] = frozenset()
         self._selected_id: str | None = None
         self._selection_required = False
@@ -81,36 +86,33 @@ class ModulesSegment(QWidget):
         Workspace can reapply splitter sizes (the Top Bar's minimum
         width depends on the number of modules).
         """
-        # Remove existing module buttons (keep the "+" button at the end).
-        for button in self._module_buttons.values():
-            self._layout.removeWidget(button)
-            button.setParent(None)
-            button.deleteLater()
+        # Remove existing module tabs (keep the add button at the end).
+        for tab in self._module_tabs.values():
+            self._layout.removeWidget(tab)
+            tab.setParent(None)
+            tab.deleteLater()
+        self._module_tabs.clear()
         self._module_buttons.clear()
+        self._close_buttons.clear()
         self._unavailable_ids = unavailable_ids
 
         previous = self._selected_id
         self._selected_id = None
 
+        close_text = tr("workspace.top_bar.close_module", "Close module")
+
         for module_id, label in modules:
-            button = QPushButton(label, self)
-            button.setObjectName(f"workspace.top_bar.modules_segment.module.{module_id}")
-            button.setCheckable(True)
-            button.setCursor(Qt.CursorShape.PointingHandCursor)
-            if module_id in unavailable_ids:
-                button.setEnabled(False)
-                unavailable_text = tr(
-                    "workspace.top_bar.module_unavailable",
-                    "Module not implemented yet",
-                )
-                button.setToolTip(unavailable_text)
-                button.setAccessibleName(label)
-            button.clicked.connect(
-                lambda _checked=False, mid=module_id: self._on_module_clicked(mid)
+            tab, button, close_button = self._build_module_tab(
+                module_id,
+                label,
+                is_unavailable=module_id in unavailable_ids,
+                close_text=close_text,
             )
-            # Insert before the "+" button so it stays at the end.
-            self._layout.insertWidget(self._layout.count() - 1, button)
+            # Insert before the add button so it stays at the end.
+            self._layout.insertWidget(self._layout.count() - 1, tab)
+            self._module_tabs[module_id] = tab
             self._module_buttons[module_id] = button
+            self._close_buttons[module_id] = close_button
 
         if (
             previous is not None
@@ -150,7 +152,15 @@ class ModulesSegment(QWidget):
             raise ValueError(f"module_id is unavailable: {module_id!r}")
         self._selected_id = module_id
         for mid, button in self._module_buttons.items():
-            button.setChecked(mid == module_id)
+            is_selected = mid == module_id
+            button.setChecked(is_selected)
+            tab = self._module_tabs[mid]
+            if tab.property("selected") != is_selected:
+                tab.setProperty("selected", is_selected)
+                style = tab.style()
+                style.unpolish(tab)
+                style.polish(tab)
+                tab.update()
         self.modules_changed.emit()
 
     def selected_module_id(self) -> str | None:
@@ -163,6 +173,57 @@ class ModulesSegment(QWidget):
         return tuple(mid for mid in self._module_buttons if mid not in self._unavailable_ids)
 
     # ----- Internals ------------------------------------------------
+
+    def _build_module_tab(
+        self,
+        module_id: str,
+        label: str,
+        *,
+        is_unavailable: bool,
+        close_text: str,
+    ) -> tuple[QWidget, QPushButton, QPushButton]:
+        tab = QWidget(self)
+        tab.setObjectName(f"workspace.top_bar.modules_segment.tab.{module_id}")
+        tab.setProperty("class", "module-tab")
+        tab.setProperty("selected", False)
+        tab.setProperty("unavailable", is_unavailable)
+        tab.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        tab_layout = QHBoxLayout(tab)
+        tab_layout.setContentsMargins(0, 0, 2, 0)
+        tab_layout.setSpacing(0)
+
+        button = QPushButton(label, tab)
+        button.setObjectName(f"workspace.top_bar.modules_segment.module.{module_id}")
+        button.setProperty("role", "module-tab-button")
+        button.setCheckable(True)
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
+        if is_unavailable:
+            button.setEnabled(False)
+            unavailable_text = tr(
+                "workspace.top_bar.module_unavailable",
+                "Module not implemented yet",
+            )
+            button.setToolTip(unavailable_text)
+            button.setAccessibleName(label)
+        button.clicked.connect(lambda _checked=False, mid=module_id: self._on_module_clicked(mid))
+
+        close_button = QPushButton(tab)
+        close_button.setObjectName(f"workspace.top_bar.modules_segment.close.{module_id}")
+        close_button.setProperty("role", "module-tab-close")
+        close_button.setFlat(True)
+        close_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        close_button.setIcon(self._icon_provider.icon("close_module"))
+        close_button.setIconSize(QSize(12, 12))
+        close_button.setFixedSize(20, 20)
+        close_button.setToolTip(close_text)
+        close_button.setAccessibleName(f"{close_text}: {label}")
+        close_button.clicked.connect(
+            lambda _checked=False, mid=module_id: self.module_close_requested.emit(mid)
+        )
+
+        tab_layout.addWidget(button)
+        tab_layout.addWidget(close_button)
+        return tab, button, close_button
 
     def _on_module_clicked(self, module_id: str) -> None:
         # setCheckable(True) already toggled the button. If the user

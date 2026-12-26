@@ -256,3 +256,134 @@ def test_main_window_populates_modules_from_selected_flow(qtbot) -> None:
 
     assert segment.selected_module_id() == "module_b"
     assert workspace.areas()[0].title == "Module B"
+
+
+@pytest.mark.qt
+@pytest.mark.integration
+def test_controller_closes_inactive_and_unavailable_modules_without_switching(qtbot) -> None:
+    workspace = _workspace(qtbot)
+    theme_service = make_theme_service(ThemeMode.DARK)
+    segment = ModulesSegment(make_icon_provider(theme_service))
+    qtbot.addWidget(segment)
+    controller = WorkspaceModuleController(
+        workspace=workspace,
+        segment=segment,
+        modules=(
+            WorkspaceModule("module_a", "Module A", _module_spec("Module A")),
+            WorkspaceModule("unavailable", "Unavailable", None),
+            WorkspaceModule("module_b", "Module B", _module_spec("Module B")),
+        ),
+        fallback_spec=NO_MODULE,
+    )
+    controller.bind_initial()
+
+    segment._close_buttons["unavailable"].click()  # noqa: SLF001
+    assert segment.module_ids() == ("module_a", "module_b")
+    assert controller.active_module_id == "module_a"
+    assert segment.selected_module_id() == "module_a"
+    assert workspace.areas()[0].title == "Module A"
+
+    segment._close_buttons["module_b"].click()  # noqa: SLF001
+    assert segment.module_ids() == ("module_a",)
+    assert controller.active_module_id == "module_a"
+    assert segment.selected_module_id() == "module_a"
+    assert workspace.areas()[0].title == "Module A"
+
+
+@pytest.mark.qt
+@pytest.mark.integration
+def test_controller_activates_previous_available_module_on_close_and_falls_back(qtbot) -> None:
+    workspace = _workspace(qtbot)
+    theme_service = make_theme_service(ThemeMode.DARK)
+    segment = ModulesSegment(make_icon_provider(theme_service))
+    qtbot.addWidget(segment)
+    controller = WorkspaceModuleController(
+        workspace=workspace,
+        segment=segment,
+        modules=(
+            WorkspaceModule("module_a", "Module A", _module_spec("Module A")),
+            WorkspaceModule("module_b", "Module B", _module_spec("Module B")),
+            WorkspaceModule("module_c", "Module C", _module_spec("Module C")),
+        ),
+        fallback_spec=NO_MODULE,
+    )
+    controller.bind_initial()
+    controller.activate("module_c")
+
+    # Closing the active module activates the previous available one.
+    segment._close_buttons["module_c"].click()  # noqa: SLF001
+    assert segment.module_ids() == ("module_a", "module_b")
+    assert controller.active_module_id == "module_b"
+    assert segment.selected_module_id() == "module_b"
+    assert workspace.areas()[0].title == "Module B"
+
+    # Closing the active module again activates module_a.
+    segment._close_buttons["module_b"].click()  # noqa: SLF001
+    assert segment.module_ids() == ("module_a",)
+    assert controller.active_module_id == "module_a"
+    assert segment.selected_module_id() == "module_a"
+    assert workspace.areas()[0].title == "Module A"
+
+    # Closing the last module falls back to NO_MODULE while keeping the add button.
+    segment._close_buttons["module_a"].click()  # noqa: SLF001
+    assert segment.module_ids() == ()
+    assert controller.active_module_id is None
+    assert segment.selected_module_id() is None
+    assert workspace.areas()[0].title == "No Module"
+    assert segment._layout.count() == 1  # noqa: SLF001
+    assert segment._layout.itemAt(0).widget() is segment._add_button  # noqa: SLF001
+
+
+@pytest.mark.qt
+@pytest.mark.integration
+def test_controller_activates_next_when_closing_first_active_module(qtbot) -> None:
+    workspace = _workspace(qtbot)
+    theme_service = make_theme_service(ThemeMode.DARK)
+    segment = ModulesSegment(make_icon_provider(theme_service))
+    qtbot.addWidget(segment)
+    controller = WorkspaceModuleController(
+        workspace=workspace,
+        segment=segment,
+        modules=(
+            WorkspaceModule("module_a", "Module A", _module_spec("Module A")),
+            WorkspaceModule("module_b", "Module B", _module_spec("Module B")),
+        ),
+        fallback_spec=NO_MODULE,
+    )
+    controller.bind_initial()
+
+    segment._close_buttons["module_a"].click()  # noqa: SLF001
+
+    assert segment.module_ids() == ("module_b",)
+    assert controller.active_module_id == "module_b"
+    assert segment.selected_module_id() == "module_b"
+    assert workspace.areas()[0].title == "Module B"
+
+
+@pytest.mark.qt
+@pytest.mark.integration
+def test_controller_close_module_edge_cases_and_dispose(qtbot) -> None:
+    workspace = _workspace(qtbot)
+    theme_service = make_theme_service(ThemeMode.DARK)
+    segment = ModulesSegment(make_icon_provider(theme_service))
+    qtbot.addWidget(segment)
+    controller = WorkspaceModuleController(
+        workspace=workspace,
+        segment=segment,
+        modules=(WorkspaceModule("module_a", "Module A", _module_spec("Module A")),),
+        fallback_spec=NO_MODULE,
+    )
+    controller.bind_initial()
+
+    with pytest.raises(KeyError, match="unknown module_id"):
+        controller.close_module("missing")
+
+    assert controller.close_module("module_a") is True
+    assert controller.close_module("module_a") is False
+
+    # Re-bind, dispose, and verify close signals no longer mutate controller state.
+    controller.bind_initial()
+    controller.dispose()
+    segment._close_buttons["module_a"].click()  # noqa: SLF001
+    assert controller.active_module_id == "module_a"
+    assert len(controller.open_modules()) == 1
