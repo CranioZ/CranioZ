@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 from PySide6.QtCore import QMimeData, QPointF, Qt
-from PySide6.QtGui import QDropEvent
+from PySide6.QtGui import QDragLeaveEvent, QDragMoveEvent, QDropEvent
 
 from cranioz.ui.widgets.sections import CollapsibleSection, DragList
 
@@ -106,10 +106,50 @@ def test_section_lookup_and_mapping_copy(qtbot) -> None:
     assert widget.keys() == ["agenda"]
 
 
+def test_drag_move_shows_insertion_indicator_and_leave_clears_it(qtbot) -> None:
+    widget, sections = _make_list(qtbot, ("agenda", "budgets", "procedures"))
+    widget.resize(320, 400)
+    widget.show()
+    qtbot.wait(10)
+
+    mime_data = QMimeData()
+    mime_data.setData(DragList._MIME_TYPE, b"agenda")
+    event = QDragMoveEvent(
+        QPointF(0, sections["procedures"].geometry().center().y()),
+        Qt.DropAction.MoveAction,
+        mime_data,
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+    )
+
+    widget.dragMoveEvent(event)
+
+    expected_y = (
+        sections["budgets"].geometry().bottom() + sections["procedures"].geometry().top()
+    ) // 2
+    assert widget._drop_indicator_y == expected_y  # noqa: SLF001
+    assert not widget._drop_indicator.isHidden()  # noqa: SLF001
+
+    widget.dragLeaveEvent(QDragLeaveEvent())
+
+    assert widget._drop_indicator_y is None  # noqa: SLF001
+    assert widget._drop_indicator.isHidden()  # noqa: SLF001
+
+
 def test_drop_event_reorders_using_stable_key(qtbot) -> None:
     widget, _ = _make_list(qtbot, ("agenda", "budgets"))
     mime_data = QMimeData()
     mime_data.setData(DragList._MIME_TYPE, b"budgets")
+    move_event = QDragMoveEvent(
+        QPointF(0, 0),
+        Qt.DropAction.MoveAction,
+        mime_data,
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+    )
+    widget.dragMoveEvent(move_event)
+    assert widget._drop_indicator_y is not None  # noqa: SLF001
+
     event = QDropEvent(
         QPointF(0, 0),
         Qt.DropAction.MoveAction,
@@ -121,3 +161,4 @@ def test_drop_event_reorders_using_stable_key(qtbot) -> None:
     widget.dropEvent(event)
 
     assert widget.keys() == ["budgets", "agenda"]
+    assert widget._drop_indicator_y is None  # noqa: SLF001

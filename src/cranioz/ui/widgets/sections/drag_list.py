@@ -5,10 +5,41 @@ from __future__ import annotations
 from typing import override
 
 from PySide6.QtCore import QMimeData, QPoint, Qt, Signal
-from PySide6.QtGui import QDrag, QDragEnterEvent, QDragMoveEvent, QDropEvent
+from PySide6.QtGui import (
+    QDrag,
+    QDragEnterEvent,
+    QDragLeaveEvent,
+    QDragMoveEvent,
+    QDropEvent,
+    QPainter,
+    QPaintEvent,
+    QPalette,
+    QResizeEvent,
+)
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from cranioz.ui.widgets.sections.collapsible_section import CollapsibleSection
+
+
+class _DropIndicator(QWidget):
+    """Paint the temporary insertion line above the list's section widgets."""
+
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.hide()
+
+    @override
+    def paintEvent(self, event: QPaintEvent) -> None:
+        painter = QPainter(self)
+        try:
+            painter.fillRect(
+                self.rect(),
+                self.palette().color(QPalette.ColorRole.Highlight),
+            )
+        finally:
+            painter.end()
 
 
 class DragList(QWidget):
@@ -31,11 +62,13 @@ class DragList(QWidget):
         self._sections: dict[str, CollapsibleSection] = {}
         self._order: list[str] = []
         self._connected_section_ids: set[int] = set()
+        self._drop_indicator_y: int | None = None
 
         self._layout = QVBoxLayout(self)
         self._layout.setContentsMargins(0, 0, 0, 0)
         self._layout.setSpacing(4)
         self._layout.addStretch(1)
+        self._drop_indicator = _DropIndicator(self)
         self.setAcceptDrops(True)
         self.setAccessibleName(self.tr("Reorderable section list"))
 
@@ -112,14 +145,40 @@ class DragList(QWidget):
     @override
     def dragMoveEvent(self, event: QDragMoveEvent) -> None:
         if event.mimeData().hasFormat(self._MIME_TYPE):
+            key = self._key_from_mime_data(event.mimeData())
+            if key is not None and key in self._sections:
+                old_index = self._order.index(key)
+                raw_target = self._drop_index(float(event.position().y()))
+                new_index = raw_target - 1 if raw_target > old_index else raw_target
+                self._show_drop_indicator(key, new_index)
+            else:
+                self._clear_drop_indicator()
             event.acceptProposedAction()
             return
+        self._clear_drop_indicator()
         super().dragMoveEvent(event)
+
+    @override
+    def dragLeaveEvent(self, event: QDragLeaveEvent) -> None:
+        self._clear_drop_indicator()
+        super().dragLeaveEvent(event)
+
+    @override
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        if self._drop_indicator_y is not None:
+            self._drop_indicator.setGeometry(
+                0,
+                self._drop_indicator_y - 1,
+                self.width(),
+                3,
+            )
+        super().resizeEvent(event)
 
     @override
     def dropEvent(self, event: QDropEvent) -> None:
         key = self._key_from_mime_data(event.mimeData())
         if key is None or key not in self._sections:
+            self._clear_drop_indicator()
             event.ignore()
             return
 
@@ -131,6 +190,7 @@ class DragList(QWidget):
             self._order.insert(new_index, key)
             self._rebuild_layout()
             self.order_changed.emit(self.keys())
+        self._clear_drop_indicator()
         event.acceptProposedAction()
 
     def _on_section_drag_started(self) -> None:
@@ -150,6 +210,36 @@ class DragList(QWidget):
         drag.setPixmap(pixmap)
         drag.setHotSpot(QPoint(12, 12))
         drag.exec(Qt.DropAction.MoveAction)
+        self._clear_drop_indicator()
+
+    def _show_drop_indicator(self, dragged_key: str, index: int) -> None:
+        remaining_sections = [
+            self._sections[key]
+            for key in self._order
+            if key != dragged_key and self._sections[key].isVisible()
+        ]
+        if not remaining_sections:
+            y = self._sections[dragged_key].geometry().top()
+        elif index <= 0:
+            y = remaining_sections[0].geometry().top()
+        elif index >= len(remaining_sections):
+            y = remaining_sections[-1].geometry().bottom() + 1
+        else:
+            previous_bottom = remaining_sections[index - 1].geometry().bottom()
+            next_top = remaining_sections[index].geometry().top()
+            y = (previous_bottom + next_top) // 2
+
+        self._drop_indicator_y = y
+        self._drop_indicator.setGeometry(0, y - 1, self.width(), 3)
+        self._drop_indicator.show()
+        self._drop_indicator.raise_()
+        self._drop_indicator.update()
+
+    def _clear_drop_indicator(self) -> None:
+        if self._drop_indicator_y is None:
+            return
+        self._drop_indicator_y = None
+        self._drop_indicator.hide()
 
     def _drop_index(self, y: float) -> int:
         index = 0
