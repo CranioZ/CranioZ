@@ -134,6 +134,14 @@ double-click restores the normal Area layout. This follows the empty-space
 gesture used by the Object Manager in the Left Area: interactive controls and
 populated list items keep their own double-click behavior.
 
+Editors hosted in the Right Area have a compact, theme-styled header with an
+area-wide toggle for expanding or collapsing `CollapsibleSection` content
+inside active Editors, the localized Editor title, and an overflow affordance
+for Editor-specific options. The toggle icon reflects the next action. Section
+headings remain visible while their content is collapsed. The overflow
+affordance is always visible; Editors can provide a menu when they implement
+relevant options.
+
 The Workspace does not define a default layout. It is an empty skeleton until a Module declares the UI composition it wants.
 
 Who decides how many and which Areas exist is the Module loaded by the Flow:

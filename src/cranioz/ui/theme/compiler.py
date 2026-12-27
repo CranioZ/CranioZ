@@ -732,6 +732,58 @@ QWidget[class="editor-stack-tab"] {{
     border: none;
 }}
 
+QWidget[class="editor-header"] {{
+    background-color: {c.background_elevated};
+    border-bottom: {b.width_default}px solid {c.border_subtle};
+}}
+
+QWidget[class="editor-header-controls"] {{
+    background: transparent;
+    border: none;
+}}
+
+QLabel[role="editor-header-title"] {{
+    color: {c.text_secondary};
+    font-size: {t.size_caption}pt;
+    font-weight: {t.weight_medium};
+}}
+
+QPushButton[role="editor-header-action"],
+QToolButton[role="editor-header-action"] {{
+    background-color: transparent;
+    color: {c.text_secondary};
+    border: {b.width_default}px solid transparent;
+    border-radius: {b.radius_control}px;
+    min-width: 20px;
+    max-width: 20px;
+    min-height: 20px;
+    max-height: 20px;
+    padding: 0;
+}}
+
+QPushButton[role="editor-header-action"]:hover,
+QToolButton[role="editor-header-action"]:hover {{
+    background-color: {tokens.effects.hover_overlay};
+    color: {c.text_primary};
+    border-color: {c.border_subtle};
+}}
+
+QPushButton[role="editor-header-action"]:pressed,
+QToolButton[role="editor-header-action"]:pressed {{
+    background-color: {tokens.effects.selection_highlight};
+    border-color: {c.border_focus};
+}}
+
+QPushButton[role="editor-header-action"]:focus,
+QToolButton[role="editor-header-action"]:focus {{
+    border-color: {c.border_focus};
+}}
+
+QToolButton[role="editor-header-action"]::menu-indicator {{
+    image: none;
+    width: 0;
+}}
+
 QWidget[class="editor-stack-switcher"][docked="true"] {{
     background-color: {area_side_bg};
     border: none;

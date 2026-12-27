@@ -58,6 +58,9 @@ class AreaWidget(QWidget):
         self._expand_handler = expand_handler
         self._split_handler = split_handler
         self._attach_enabled = True
+        self._section_expansion_state: bool | None = (
+            False if area.placement is Placement.RIGHT else None
+        )
 
         self._area_layout_renderer = AreaLayoutRenderer(
             icon_provider=icon_provider,
@@ -65,6 +68,8 @@ class AreaWidget(QWidget):
             add_handler=(self._on_editor_add_requested if attach_handler is not None else None),
             expand_handler=self._on_editor_expand_toggled,
             split_handler=self._on_editor_split_requested,
+            theme_service=theme_service,
+            section_expansion_toggle_handler=self._toggle_editor_sections_expanded,
         )
 
         self.setObjectName(f"area_widget.{area.area_id}")
@@ -131,6 +136,7 @@ class AreaWidget(QWidget):
 
         for stack in self.findChildren(EditorStack):
             stack.set_add_enabled(self._attach_enabled and self._attach_handler is not None)
+        self._apply_editor_section_expansion()
         QTimer.singleShot(0, self._force_vtk_render)
         QTimer.singleShot(100, self._force_vtk_render)
         self.style().unpolish(self)
@@ -179,6 +185,18 @@ class AreaWidget(QWidget):
         self.editor_split_requested.emit(area_id, editor_id, direction.value)
         if self._split_handler is not None:
             self._split_handler(area_id, editor_id, direction)
+
+    def _toggle_editor_sections_expanded(self) -> None:
+        if self._section_expansion_state is None:
+            return
+        self._section_expansion_state = not self._section_expansion_state
+        self._apply_editor_section_expansion()
+
+    def _apply_editor_section_expansion(self) -> None:
+        if self._section_expansion_state is None:
+            return
+        for stack in self.findChildren(EditorStack):
+            stack.set_sections_expanded(self._section_expansion_state)
 
     # ----- Content build / teardown ---------------------------------
     def _clear_layout(self) -> None:

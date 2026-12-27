@@ -24,12 +24,14 @@ from PySide6.QtGui import QPaintEvent, QResizeEvent, QShowEvent
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
+    QMenu,
     QPushButton,
     QSizePolicy,
     QStackedWidget,
     QStyle,
     QStyleOptionButton,
     QStylePainter,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -37,6 +39,10 @@ from PySide6.QtWidgets import (
 from cranioz.editors.core.editor.base_editor import Editor
 from cranioz.infrastructure.i18n import tr
 from cranioz.ui.icons.provider import IconProvider
+from cranioz.ui.menus.base.presentation import QtMenuPresenter
+from cranioz.ui.menus.base.registry import MenuRegistry
+from cranioz.ui.theme.service import ThemeService
+from cranioz.ui.widgets.sections import CollapsibleSection
 from cranioz.ui.workspace.areas.editor_layout_spec import EditorStackOrientation
 
 _logger = logging.getLogger(__name__)
@@ -47,6 +53,150 @@ def _editor_tab_title(editor: Editor) -> str:
     identifier = editor.editor_id.removeprefix("editor.")
     slug = "_".join(part for part in re.split(r"[^a-z0-9]+", identifier.casefold()) if part)
     return tr(f"workspace.editor_tab.editor.{slug}", editor.title)
+
+
+class EditorHeaderControls(QWidget):
+    """Toggle all CollapsibleSection content in an Area."""
+
+    toggle_requested = Signal()
+
+    def __init__(
+        self,
+        icon_provider: IconProvider | None,
+        *,
+        object_name_prefix: str,
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self.setProperty("class", "editor-header-controls")
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(2)
+
+        self._icon_provider = icon_provider
+        self._toggle_button = self._make_button(
+            icon_provider,
+            "editor_header_expand_all",
+            f"{object_name_prefix}.toggle_sections",
+            tr("workspace.editor_header.expand_all", "Expand all editor sections"),
+        )
+        self._toggle_button.clicked.connect(self.toggle_requested)
+        layout.addWidget(self._toggle_button)
+
+    def set_sections_expanded(self, expanded: bool) -> None:
+        if expanded:
+            icon_name = "editor_header_collapse_all"
+            tooltip = tr(
+                "workspace.editor_header.collapse_all",
+                "Collapse all editor sections",
+            )
+        else:
+            icon_name = "editor_header_expand_all"
+            tooltip = tr(
+                "workspace.editor_header.expand_all",
+                "Expand all editor sections",
+            )
+        self._toggle_button.setToolTip(tooltip)
+        self._toggle_button.setAccessibleName(tooltip)
+        if self._icon_provider is not None:
+            self._toggle_button.setIcon(self._icon_provider.icon(icon_name, size=16))
+
+    @staticmethod
+    def _make_button(
+        icon_provider: IconProvider | None,
+        icon_name: str,
+        object_name: str,
+        tooltip: str,
+    ) -> QPushButton:
+        button = QPushButton()
+        button.setObjectName(object_name)
+        button.setProperty("role", "editor-header-action")
+        button.setFlat(True)
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
+        button.setFixedSize(20, 20)
+        button.setIconSize(QSize(14, 14))
+        button.setToolTip(tooltip)
+        button.setAccessibleName(tooltip)
+        if icon_provider is not None:
+            button.setIcon(icon_provider.icon(icon_name, size=16))
+        return button
+
+
+class EditorHeader(QWidget):
+    """Compact, theme-styled header for an Editor in the Right Area."""
+
+    sections_toggle_requested = Signal()
+
+    def __init__(
+        self,
+        editor: Editor,
+        icon_provider: IconProvider | None,
+        *,
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self.setObjectName(f"editor_stack.header.{editor.editor_id}")
+        self.setProperty("class", "editor-header")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(2, 2, 2, 2)
+        layout.setSpacing(4)
+
+        self.controls = EditorHeaderControls(
+            icon_provider,
+            object_name_prefix=f"editor_stack.header.{editor.editor_id}",
+            parent=self,
+        )
+        self.controls.toggle_requested.connect(self.sections_toggle_requested)
+        self.controls.setFixedWidth(42)
+        layout.addWidget(self.controls)
+
+        self._title = QLabel(_editor_tab_title(editor), self)
+        self._title.setObjectName(f"editor_stack.header.{editor.editor_id}.title")
+        self._title.setProperty("role", "editor-header-title")
+        self._title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._title.setToolTip(_editor_tab_title(editor))
+        self._title.setAccessibleName(_editor_tab_title(editor))
+        self._title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        layout.addWidget(self._title, 1)
+
+        self._menu_button = QToolButton(self)
+        self._menu_button.setObjectName(f"editor_stack.header.{editor.editor_id}.more")
+        self._menu_button.setProperty("role", "editor-header-action")
+        self._menu_button.setAutoRaise(True)
+        self._menu_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._menu_button.setFixedSize(20, 20)
+        self._menu_button.setIconSize(QSize(16, 16))
+        self._menu_button.setToolTip(tr("workspace.editor_header.options", "Editor options"))
+        self._menu_button.setAccessibleName(self._menu_button.toolTip())
+        if icon_provider is not None:
+            self._menu_button.setIcon(icon_provider.icon("editor_header_more", size=16))
+        self._menu: QMenu | None = None
+        self._menu_button.clicked.connect(self._show_menu)
+        self._menu_section = QWidget(self)
+        self._menu_section.setFixedWidth(42)
+        menu_layout = QHBoxLayout(self._menu_section)
+        menu_layout.setContentsMargins(0, 0, 4, 0)
+        menu_layout.addStretch(1)
+        menu_layout.addWidget(self._menu_button)
+        layout.addWidget(self._menu_section)
+        self.set_menu(None)
+
+    def set_title(self, title: str) -> None:
+        self._title.setText(title)
+        self._title.setToolTip(title)
+        self._title.setAccessibleName(title)
+
+    def set_menu(self, menu: QMenu | None) -> None:
+        self._menu = menu if menu is not None and menu.actions() else None
+        self._menu_button.setVisible(True)
+
+    def _show_menu(self) -> None:
+        if self._menu is not None:
+            self._menu.popup(
+                self._menu_button.mapToGlobal(self._menu_button.rect().bottomLeft())
+            )
 
 
 class _EastTabButton(QPushButton):
@@ -345,6 +495,7 @@ class EditorStack(QWidget):
     expand_toggled = Signal(str)
     close_requested = Signal(str)
     split_requested = Signal(str, str, str)
+    editor_sections_toggle_requested = Signal()
 
     def __init__(
         self,
@@ -357,7 +508,9 @@ class EditorStack(QWidget):
         show_switcher: bool = True,
         docked_switcher: bool = False,
         show_split_controls: bool = True,
+        show_editor_header: bool = False,
         icon_provider: IconProvider | None = None,
+        theme_service: ThemeService | None = None,
         empty_text: str = "",
         parent: QWidget | None = None,
     ) -> None:
@@ -370,6 +523,13 @@ class EditorStack(QWidget):
         self._overlay_margin = 8
         self._show_switcher = show_switcher
         self._docked_switcher = docked_switcher
+        self._show_editor_header = show_editor_header
+        self._theme_service = theme_service
+        self._icon_provider = icon_provider
+        self._header: EditorHeader | None = None
+        self._header_menu_presenters: dict[str, QtMenuPresenter] = {}
+        self._header_menus: dict[str, QMenu | None] = {}
+        self._sections_expanded: bool | None = None
         # CORREÇÃO: Inicializa como None para que _set_active não pule a
         # primeira ativação devido à verificação de "já é o ativo".
         self._active_editor_id: str | None = None
@@ -415,6 +575,19 @@ class EditorStack(QWidget):
 
         self._switcher.editor_selected.connect(self._set_active)
 
+        content_pane: QWidget = self._stack
+        if self._show_editor_header and editors:
+            self._header = EditorHeader(editors[0], self._icon_provider, parent=self)
+            self._header.sections_toggle_requested.connect(
+                self.editor_sections_toggle_requested
+            )
+            content_pane = QWidget(self)
+            content_layout = QVBoxLayout(content_pane)
+            content_layout.setContentsMargins(0, 0, 0, 0)
+            content_layout.setSpacing(0)
+            content_layout.addWidget(self._header)
+            content_layout.addWidget(self._stack, 1)
+
         outer: QHBoxLayout | QVBoxLayout
         vertical_switcher = self._orientation in (
             EditorStackOrientation.LEFT,
@@ -432,12 +605,12 @@ class EditorStack(QWidget):
                 EditorStackOrientation.LEFT,
             ):
                 outer.addWidget(self._switcher)
-                outer.addWidget(self._stack, 1)
+                outer.addWidget(content_pane, 1)
             else:
-                outer.addWidget(self._stack, 1)
+                outer.addWidget(content_pane, 1)
                 outer.addWidget(self._switcher)
         else:
-            outer.addWidget(self._stack, 1)
+            outer.addWidget(content_pane, 1)
         self._stack.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self._stack.setMinimumSize(0, 0)
 
@@ -527,13 +700,67 @@ class EditorStack(QWidget):
 
         self._stack.setCurrentIndex(index)
         self._switcher.set_active(editor_id)
+        if self._header is not None:
+            self._header.set_title(_editor_tab_title(active_editor))
+            self._header.set_menu(self._header_menu(active_editor))
         active_editor.activate()
+        self._apply_section_expansion()
 
         if emit_signal:
             self.active_editor_changed.emit(editor_id)
 
     def set_add_enabled(self, enabled: bool) -> None:
         self._switcher.set_add_enabled(enabled)
+
+    def set_sections_expanded(self, expanded: bool) -> None:
+        """Expand or collapse the active Editor's CollapsibleSection widgets."""
+        self._sections_expanded = expanded
+        if self._header is not None:
+            self._header.controls.set_sections_expanded(expanded)
+        self._apply_section_expansion()
+
+    def _apply_section_expansion(self) -> None:
+        if self._sections_expanded is None:
+            return
+        content = self._stack.currentWidget()
+        if content is None:
+            return
+        sections = list(content.findChildren(CollapsibleSection))
+        if isinstance(content, CollapsibleSection):
+            sections.insert(0, content)
+        for section in sections:
+            section.set_expanded(self._sections_expanded)
+
+    def _header_menu(self, editor: Editor) -> QMenu | None:
+        if editor.editor_id in self._header_menus:
+            return self._header_menus[editor.editor_id]
+
+        menu_spec = editor.header_menu()
+        if menu_spec is None:
+            self._header_menus[editor.editor_id] = None
+            return None
+
+        definition, action_provider = menu_spec
+        if not definition.items:
+            self._header_menus[editor.editor_id] = None
+            return None
+        if self._theme_service is None or self._icon_provider is None:
+            raise RuntimeError(
+                "Editor header menus require ThemeService and IconProvider."
+            )
+
+        registry = MenuRegistry()
+        registry.register_menu(definition)
+        presenter = QtMenuPresenter(
+            registry=registry,
+            theme_service=self._theme_service,
+            icon_provider=self._icon_provider,
+            action_provider=action_provider,
+        )
+        self._header_menu_presenters[editor.editor_id] = presenter
+        menu = presenter.create_menu(definition.id, parent=self._header)
+        self._header_menus[editor.editor_id] = menu
+        return menu
 
     def set_expanded(self, editor_id: str, expanded: bool) -> None:
         if editor_id not in self._editors:

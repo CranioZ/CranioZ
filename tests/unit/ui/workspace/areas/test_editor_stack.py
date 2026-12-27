@@ -1,9 +1,15 @@
 import pytest
 from PySide6.QtCore import QPoint, QSize, Qt
-from PySide6.QtWidgets import QLabel, QPushButton, QSizePolicy, QTabWidget
+from PySide6.QtWidgets import QLabel, QPushButton, QSizePolicy, QTabWidget, QToolButton
+from tests.conftest import make_icon_provider, make_theme_service
 
 from cranioz.editors.core.editor.base_editor import Editor
+from cranioz.ui.menus.base.actions import MenuActionState
+from cranioz.ui.menus.base.definition import MenuDef, MenuItemDef, MenuItemKind
+from cranioz.ui.theme.tokens import ThemeMode
 from cranioz.ui.workspace.areas.editor_stack import (
+    EditorHeader,
+    EditorHeaderControls,
     EditorStack,
     EditorStackOrientation,
     EditorStackSwitcher,
@@ -32,6 +38,45 @@ class FakeEditor(Editor):
         self.dispose_calls += 1
 
 
+class _HeaderMenuActionProvider:
+    def __init__(self) -> None:
+        self.invoked: list[str] = []
+
+    def state(self, action_id: str) -> MenuActionState:
+        assert action_id == "editor.a.configure"
+        return MenuActionState()
+
+    def invoke(self, action_id: str) -> None:
+        self.invoked.append(action_id)
+
+
+class _EditorWithHeaderMenu(FakeEditor):
+    def __init__(
+        self,
+        editor_id: str,
+        action_provider: _HeaderMenuActionProvider,
+    ) -> None:
+        super().__init__(editor_id)
+        self.action_provider = action_provider
+
+    def header_menu(self):
+        return (
+            MenuDef(
+                id=f"{self.editor_id}.header",
+                items=(
+                    MenuItemDef(
+                        id="configure",
+                        kind=MenuItemKind.ACTION,
+                        label_key="workspace.editor_header.options",
+                        label_source="Configure editor",
+                        action_id="editor.a.configure",
+                    ),
+                ),
+            ),
+            self.action_provider,
+        )
+
+
 @pytest.fixture
 def editors():
     return (FakeEditor("editor.a"), FakeEditor("editor.b"), FakeEditor("editor.c"))
@@ -41,6 +86,30 @@ def test_editor_stack_is_not_a_qtabwidget(qtbot, editors):
     stack = EditorStack(editors, EditorStackOrientation.BOTTOM)
     qtbot.addWidget(stack)
     assert stack.findChildren(QTabWidget) == []
+
+
+def test_header_controls_toggle_expand_and_collapse_icon(qtbot):
+    theme_service = make_theme_service(ThemeMode.DARK)
+    icon_provider = make_icon_provider(theme_service)
+    controls = EditorHeaderControls(
+        icon_provider,
+        object_name_prefix="test.header",
+    )
+    qtbot.addWidget(controls)
+
+    button = controls.findChild(QPushButton, "test.header.toggle_sections")
+    assert button is not None
+    assert button.toolTip() == "Expand all editor sections"
+    assert not button.icon().isNull()
+    expand_icon_key = button.icon().cacheKey()
+
+    controls.set_sections_expanded(True)
+    assert button.toolTip() == "Collapse all editor sections"
+    assert button.icon().cacheKey() != expand_icon_key
+
+    controls.set_sections_expanded(False)
+    assert button.toolTip() == "Expand all editor sections"
+    assert button.icon().cacheKey() == expand_icon_key
 
 
 def test_single_editor_stack_renders_one_materialized_editor(qtbot):
@@ -73,6 +142,108 @@ def test_editor_tab_uses_localized_catalog_title(qtbot, monkeypatch):
     assert button.text() == "Tomografia"
     assert button.toolTip() == "Tomografia"
     assert button.accessibleName() == "Tomografia"
+
+
+def test_right_editor_header_shows_small_title_and_declared_menu(qtbot):
+    theme_service = make_theme_service(ThemeMode.DARK)
+    icon_provider = make_icon_provider(theme_service)
+    action_provider = _HeaderMenuActionProvider()
+    editor = _EditorWithHeaderMenu("editor.a", action_provider)
+    stack = EditorStack(
+        (editor,),
+        EditorStackOrientation.RIGHT,
+        show_editor_header=True,
+        docked_switcher=True,
+        icon_provider=icon_provider,
+        theme_service=theme_service,
+    )
+    qtbot.addWidget(stack)
+
+    header = stack.findChild(EditorHeader, "editor_stack.header.editor.a")
+    assert header is not None
+    title = stack.findChild(QLabel, "editor_stack.header.editor.a.title")
+    assert title is not None
+    assert title.text() == "editor.a"
+    assert title.alignment() & Qt.AlignmentFlag.AlignCenter
+    header_layout = header.layout()
+    assert header_layout is not None
+    assert header_layout.contentsMargins().left() == 2
+
+    menu_button = stack.findChild(QToolButton, "editor_stack.header.editor.a.more")
+    assert menu_button is not None
+    assert not menu_button.isHidden()
+    assert menu_button.autoRaise()
+    assert header._menu is not None
+    stack.resize(400, 200)
+    stack.show()
+    with qtbot.waitSignal(header._menu.aboutToShow, timeout=1000):
+        menu_button.click()
+    assert header._menu.isVisible()
+    header._menu.actions()[0].trigger()
+    assert action_provider.invoked == ["editor.a.configure"]
+
+
+def test_right_editor_header_shows_menu_affordance_without_menu(qtbot):
+    theme_service = make_theme_service(ThemeMode.DARK)
+    icon_provider = make_icon_provider(theme_service)
+    editor = FakeEditor("editor.a")
+    stack = EditorStack(
+        (editor,),
+        EditorStackOrientation.RIGHT,
+        show_editor_header=True,
+        docked_switcher=True,
+        icon_provider=icon_provider,
+        theme_service=theme_service,
+    )
+    qtbot.addWidget(stack)
+
+    menu_button = stack.findChild(QToolButton, "editor_stack.header.editor.a.more")
+    assert menu_button is not None
+    assert not menu_button.isHidden()
+    assert not menu_button.icon().isNull()
+    header = stack.findChild(EditorHeader, "editor_stack.header.editor.a")
+    assert header is not None
+    assert header._menu is None
+
+
+def test_right_editor_header_tracks_active_editor_menu(qtbot):
+    theme_service = make_theme_service(ThemeMode.DARK)
+    icon_provider = make_icon_provider(theme_service)
+    action_provider = _HeaderMenuActionProvider()
+    editors = (
+        FakeEditor("editor.a"),
+        _EditorWithHeaderMenu("editor.b", action_provider),
+    )
+    stack = EditorStack(
+        editors,
+        EditorStackOrientation.RIGHT,
+        show_editor_header=True,
+        docked_switcher=True,
+        icon_provider=icon_provider,
+        theme_service=theme_service,
+    )
+    qtbot.addWidget(stack)
+
+    title = stack.findChild(QLabel, "editor_stack.header.editor.a.title")
+    menu_button = stack.findChild(QToolButton, "editor_stack.header.editor.a.more")
+    header = stack.findChild(EditorHeader, "editor_stack.header.editor.a")
+    assert title is not None
+    assert menu_button is not None
+    assert header is not None
+    assert title.text() == "editor.a"
+    assert not menu_button.isHidden()
+    assert header._menu is None
+
+    stack._set_active("editor.b")
+
+    assert title.text() == "editor.b"
+    assert not menu_button.isHidden()
+    assert header._menu is not None
+
+    stack._set_active("editor.a")
+    assert title.text() == "editor.a"
+    assert not menu_button.isHidden()
+    assert header._menu is None
 
 
 def test_switcher_uses_reusable_floating_glass_surface(qtbot, editors):

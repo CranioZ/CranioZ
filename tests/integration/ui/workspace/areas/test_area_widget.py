@@ -30,6 +30,8 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QSplitter,
     QTabWidget,
+    QVBoxLayout,
+    QWidget,
 )
 from tests.conftest import make_icon_provider, make_theme_service
 from tests.fixtures.editors.test_editor import DummyEditor
@@ -41,6 +43,7 @@ from cranioz.ui.toolbars.base import Toolbar
 from cranioz.ui.tools.builtin.log_tool import LogTool
 from cranioz.ui.tools.builtin.toggle_tool import ToggleTool
 from cranioz.ui.tools.registry.tool_registry import ToolRegistry
+from cranioz.ui.widgets.sections import CollapsibleSection
 from cranioz.ui.workspace.areas.area import Area
 from cranioz.ui.workspace.areas.area_widget import AreaWidget
 from cranioz.ui.workspace.areas.editor_layout_spec import (
@@ -48,7 +51,7 @@ from cranioz.ui.workspace.areas.editor_layout_spec import (
     EditorStackOrientation,
     SplitDirection,
 )
-from cranioz.ui.workspace.areas.editor_stack import EditorStack
+from cranioz.ui.workspace.areas.editor_stack import EditorHeader, EditorStack
 from cranioz.ui.workspace.areas.placement import Placement
 
 # ----- Local helpers ------------------------------------------------
@@ -81,6 +84,30 @@ def _add_editor(
     editor = DummyEditor(**kwargs)
     area.add_editor(editor)
     return editor
+
+
+class _SectionEditor(DummyEditor):
+    def __init__(self, editor_id: str) -> None:
+        super().__init__(editor_id=editor_id, show_toolbar=False)
+        self._content = QWidget()
+        layout = QVBoxLayout(self._content)
+        self.sections = (
+            CollapsibleSection(
+                f"{editor_id} section one",
+                expanded=True,
+                parent=self._content,
+            ),
+            CollapsibleSection(
+                f"{editor_id} section two",
+                expanded=True,
+                parent=self._content,
+            ),
+        )
+        for section in self.sections:
+            layout.addWidget(section)
+
+    def content_widget(self) -> QWidget:
+        return self._content
 
 
 # ----- Fixtures local to this module --------------------------------
@@ -307,6 +334,84 @@ def test_area_widget_exposes_area_id(
     qtbot.addWidget(widget)
 
     assert widget.area_id == "area.left"
+
+
+def test_right_area_controls_expand_sections_without_hiding_headers(
+    qtbot,
+    tool_registry: ToolRegistry,
+    theme_service: ThemeService,
+    icon_provider: IconProvider,
+) -> None:
+    area = _area("area.right", "Right", Placement.RIGHT)
+    editor_a = _SectionEditor("editor.a")
+    editor_b = _SectionEditor("editor.b")
+    area.add_editor(editor_a)
+    area.add_editor(editor_b)
+
+    widget = AreaWidget(area, tool_registry, theme_service, icon_provider=icon_provider)
+    qtbot.addWidget(widget)
+    widget.resize(600, 700)
+    widget.show()
+    qtbot.waitExposed(widget)
+    qtbot.wait(0)
+
+    headers = widget.findChildren(EditorHeader)
+    sections = (*editor_a.sections, *editor_b.sections)
+    assert len(headers) == 2
+    assert all(not header.isHidden() for header in headers)
+    assert all(section.expanded is False for section in sections)
+
+    toggle = widget.findChild(
+        QPushButton,
+        "editor_stack.header.editor.a.toggle_sections",
+    )
+    second_toggle = widget.findChild(
+        QPushButton,
+        "editor_stack.header.editor.b.toggle_sections",
+    )
+    assert toggle is not None
+    assert second_toggle is not None
+    assert toggle.toolTip() == "Expand all editor sections"
+    assert second_toggle.toolTip() == "Expand all editor sections"
+
+    toggle.click()
+    assert all(section.expanded for section in sections)
+    assert toggle.toolTip() == "Collapse all editor sections"
+    assert second_toggle.toolTip() == "Collapse all editor sections"
+    assert all(not header.isHidden() for header in headers)
+
+    toggle.click()
+    assert all(section.expanded is False for section in sections)
+    assert toggle.toolTip() == "Expand all editor sections"
+    assert second_toggle.toolTip() == "Expand all editor sections"
+    assert all(not header.isHidden() for header in headers)
+
+    widget.refresh()
+    refreshed_headers = widget.findChildren(EditorHeader)
+    refreshed_toggle = widget.findChild(
+        QPushButton,
+        "editor_stack.header.editor.a.toggle_sections",
+    )
+    assert len(refreshed_headers) == 2
+    assert refreshed_toggle is not None
+    assert refreshed_toggle.toolTip() == "Expand all editor sections"
+    assert all(not header.isHidden() for header in refreshed_headers)
+    assert all(section.expanded is False for section in sections)
+
+
+def test_non_right_area_does_not_render_editor_headers(
+    qtbot,
+    tool_registry: ToolRegistry,
+    theme_service: ThemeService,
+    icon_provider: IconProvider,
+) -> None:
+    area = _area()
+    _add_editor(area, "editor.a")
+
+    widget = AreaWidget(area, tool_registry, theme_service, icon_provider=icon_provider)
+    qtbot.addWidget(widget)
+
+    assert widget.findChildren(EditorHeader) == []
 
 
 # ----- Refresh ------------------------------------------------------

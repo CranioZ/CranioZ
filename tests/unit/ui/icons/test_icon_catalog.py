@@ -45,7 +45,7 @@ def test_catalog_contains_required_names() -> None:
 
 def test_catalog_has_expected_count() -> None:
     # Baseline catalog plus file navigator, widget, dialog, and Material icons.
-    assert len(_DEFAULT_GLYPHS) == 150
+    assert len(_DEFAULT_GLYPHS) == 162
 
 
 def test_svg_catalog_names_have_unicode_fallbacks() -> None:
@@ -56,6 +56,16 @@ def test_svg_catalog_names_have_unicode_fallbacks() -> None:
 def test_split_icon_assets_match_the_split_direction() -> None:
     assert SVG_ICON_ASSETS["split_horizontal"] == "workspace/areas/view_column.svg"
     assert SVG_ICON_ASSETS["split_vertical"] == "workspace/areas/horizontal_view.svg"
+
+
+def test_editor_header_icons_use_editor_assets() -> None:
+    editor_header_icons = {
+        "editor_header_collapse_all": "editors/collapse_all.svg",
+        "editor_header_expand_all": "editors/expand_all.svg",
+        "editor_header_more": "editors/more_vert.svg",
+    }
+
+    assert {name: SVG_ICON_ASSETS[name] for name in editor_header_icons} == editor_header_icons
 
 
 def test_widget_icons_use_widget_assets() -> None:

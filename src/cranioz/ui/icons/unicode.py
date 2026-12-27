@@ -130,6 +130,10 @@ _DEFAULT_GLYPHS: Final[dict[str, str]] = {
     "object_list_tags": "🏷",
     "object_list_material": "◑",
     "object_list_properties": "⚙",
+    # Right Area editor headers.
+    "editor_header_collapse_all": "⌃",
+    "editor_header_expand_all": "⌄",
+    "editor_header_more": "⋮",
     # Dialog window controls.
     "dialog.close": "\u2715",
     "dialog.expand": "\u26f6",
