@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   version="1.1"
+   id="svg1"
+   width="334.93958"
+   height="502.55298"
+   viewBox="0 0 334.93958 502.55298"
+   sodipodi:docname="trans.png"
+   inkscape:export-filename="sphere.svg"
+   inkscape:export-xdpi="96"
+   inkscape:export-ydpi="96"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs1" />
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1">
+    <inkscape:page
+       x="0"
+       y="0"
+       width="334.93958"
+       height="502.55298"
+       id="page2"
+       margin="0"
+       bleed="0" />
+  </sodipodi:namedview>
+  <g
+     inkscape:groupmode="layer"
+     inkscape:label="Image"
+     id="g1"
+     transform="translate(-88.530219,-4.7235117)">
+    <path
+       id="ellipse6"
+       style="fill:#ececec;stroke:#2f3e42;stroke-width:5.54006"
+       d="M 91.387881,59.456905 V 450.90503 a 164.67805,51.915267 0 0 0 -0.08763,1.68788 164.67805,51.915267 0 0 0 164.677659,51.91355 164.67805,51.915267 0 0 0 164.67765,-51.91355 164.67805,51.915267 0 0 0 0,-0.0163 V 59.456905 Z" />
+    <ellipse
+       style="fill:#ececec;stroke:#2f3e42;stroke-width:5.54006"
+       id="path6"
+       cx="256.0217"
+       cy="59.40881"
+       rx="164.67805"
+       ry="51.915268" />
+    <path
+       id="path7"
+       style="fill:#b3b3b3;stroke:none;stroke-width:4.53181"
+       d="m 413.48659,90.397041 c -19.61143,11.528299 -29.40425,16.210329 -57.28013,24.306979 l 0.32853,367.06141 c 35.49276,-8.49183 56.9516,-21.12522 56.9516,-36.83774 v -12 z"
+       sodipodi:nodetypes="cccscc" />
+  </g>
+</svg>
