@@ -350,16 +350,23 @@ class PropertyComposer:
         change_definition_id = "change_material"
 
         available_ids: list[str] = []
+        available_labels: list[str] = []
         for definition in self._material_service.list_definitions():
             available_ids.append(definition.id)
+            available_labels.append(definition.name)
         for definition in self._material_service.list_built_in_definitions():
             if definition.id not in available_ids:
                 available_ids.append(definition.id)
+                available_labels.append(definition.name)
 
         assigned_name = "—"
         if assignment is not None and assignment.material_id is not None:
-            definition = self._material_service.get_definition(assignment.material_id)
-            assigned_name = definition.name if definition is not None else assignment.material_id
+            assigned_definition = self._material_service.get_definition(assignment.material_id)
+            assigned_name = (
+                assigned_definition.name
+                if assigned_definition is not None
+                else assignment.material_id
+            )
 
         definitions = (
             PropertyDefinition(
@@ -385,6 +392,7 @@ class PropertyComposer:
                 "object",
                 "editable",
                 options=tuple(available_ids),
+                option_labels=tuple(available_labels),
             ),
         )
         return PropertyGroup(

@@ -93,6 +93,7 @@ class ObjectPropertiesWidget(QWidget):
         self._updating = False
         self._object_id: str | None = None
         self._assigned_material_id: str | None = None
+        self._group_sections: dict[str, tuple[PropertyGroup, CollapsibleSection]] = {}
         self.set_groups(())
 
     # ----- Public API -----------------------------------------------
@@ -104,12 +105,11 @@ class ObjectPropertiesWidget(QWidget):
         controls are kept inactive (disabled) so the editor is not an empty
         panel.
         """
-        self._clear_groups()
         self.clear_error()
-
-        has_object = self._object_id is not None
+        self._assigned_material_id = self._resolve_assigned_material_id(groups)
 
         if not groups:
+            self._clear_groups()
             self._scroll.hide()
             self._empty_label.show()
             self._scroll.setEnabled(False)
@@ -117,15 +117,15 @@ class ObjectPropertiesWidget(QWidget):
 
         self._empty_label.hide()
         self._scroll.show()
-        # Show the content but keep it inactive when nothing is selected.
-        self._scroll.setEnabled(has_object)
-        self._container.setEnabled(has_object)
+        # Keep the content active even when nothing is selected, so the editor
+        # is usable (sections visible and interactive) without requiring an
+        # object to be selected first.
+        self._scroll.setEnabled(True)
+        self._container.setEnabled(True)
 
         self._updating = True
         try:
-            for group in groups:
-                section = self._build_section(group)
-                self._section_list.add_section(group.id, section)
+            self._reconcile_sections(groups)
         finally:
             self._updating = False
 
@@ -160,16 +160,61 @@ class ObjectPropertiesWidget(QWidget):
             section = self._section_list.section(key)
             self._section_list.remove_section(key)
             section.deleteLater()
+        self._group_sections.clear()
+
+    @staticmethod
+    def _resolve_assigned_material_id(groups: Sequence[PropertyGroup]) -> str | None:
+        for group in groups:
+            if group.id != "material":
+                continue
+            prop_value = group.value_for("change_material")
+            if prop_value is not None and isinstance(prop_value.value, str):
+                return prop_value.value
+        return None
+
+    def _reconcile_sections(self, groups: Sequence[PropertyGroup]) -> None:
+        incoming_ids = {group.id for group in groups}
+        for key in list(self._section_list.keys()):
+            if key in incoming_ids:
+                continue
+            self._group_sections.pop(key, None)
+            section = self._section_list.section(key)
+            self._section_list.remove_section(key)
+            section.deleteLater()
+
+        for group in groups:
+            entry = self._group_sections.get(group.id)
+            if entry is None:
+                section = self._build_section(group)
+                self._group_sections[group.id] = (group, section)
+                self._section_list.add_section(group.id, section)
+                continue
+            previous_group, section = entry
+            if previous_group.label != group.label:
+                section.set_title(group.label)
+            if previous_group != group:
+                old_body = section.body_widget
+                section.set_body_widget(self._build_section_body(group, section))
+                if old_body is not None:
+                    old_body.deleteLater()
+            self._group_sections[group.id] = (group, section)
 
     def _build_section(self, group: PropertyGroup) -> CollapsibleSection:
         section = CollapsibleSection(
             group.label,
-            expanded=True,
+            expanded=False,
             icon_provider=self._icon_provider,
             parent=self._container,
         )
         section.setObjectName(f"object_properties.group.{group.id}")
+        section.set_body_widget(self._build_section_body(group, section))
+        return section
 
+    def _build_section_body(
+        self,
+        group: PropertyGroup,
+        section: CollapsibleSection,
+    ) -> QWidget:
         body = QWidget(section)
         body.setObjectName(f"object_properties.group.{group.id}.body")
         body_layout = QVBoxLayout(body)
@@ -182,8 +227,7 @@ class ObjectPropertiesWidget(QWidget):
             reason.setWordWrap(True)
             reason.setEnabled(False)
             body_layout.addWidget(reason)
-            section.set_body_widget(body)
-            return section
+            return body
 
         form = QFormLayout()
         form.setContentsMargins(0, 0, 0, 0)
@@ -200,19 +244,21 @@ class ObjectPropertiesWidget(QWidget):
             button_layout = QHBoxLayout()
             button_layout.setContentsMargins(0, 8, 0, 0)
             button_layout.setSpacing(6)
+            has_assignment = self._assigned_material_id is not None
             edit_button = QPushButton(self._tr("material.edit", "Edit Material"), body)
             edit_button.setObjectName("object_properties.material.edit")
+            edit_button.setEnabled(has_assignment)
             edit_button.clicked.connect(self._on_edit_material_clicked)
             remove_button = QPushButton(self._tr("material.remove", "Remove Assignment"), body)
             remove_button.setObjectName("object_properties.material.remove")
+            remove_button.setEnabled(has_assignment and self._object_id is not None)
             remove_button.clicked.connect(self._on_remove_material_clicked)
             button_layout.addStretch(1)
             button_layout.addWidget(edit_button)
             button_layout.addWidget(remove_button)
             body_layout.addLayout(button_layout)
 
-        section.set_body_widget(body)
-        return section
+        return body
 
     def _build_control(
         self,
@@ -221,10 +267,6 @@ class ObjectPropertiesWidget(QWidget):
         parent: QWidget,
     ) -> QWidget:
         value = prop_value.value if prop_value is not None else definition.default
-        if definition.id == "assigned_material" and prop_value is not None:
-            self._assigned_material_id = (
-                prop_value.value if isinstance(prop_value.value, str) else None
-            )
         is_mixed = value is MIXED_VALUE
         availability = prop_value.availability if prop_value is not None else "editable"
         editable = definition.editable and availability == "editable"
@@ -306,46 +348,84 @@ class ObjectPropertiesWidget(QWidget):
             spin.setSpecialValueText("Mixed")
             spin.setValue(minimum)
             slider.setValue(0)
+            last_committed: float | None = None
         else:
             numeric = float(value) if isinstance(value, (int, float)) else minimum
             spin.setValue(numeric)
-            ratio = (numeric - minimum) / (maximum - minimum) if maximum > minimum else 0.0
-            slider.setValue(round(max(0.0, min(1.0, ratio)) * _SLIDER_STEPS))
+            slider.setValue(self._slider_position(numeric, minimum, maximum))
+            last_committed = numeric
 
-        def _slider_to_float(raw: int) -> float:
-            ratio = raw / _SLIDER_STEPS
-            return round(minimum + ratio * (maximum - minimum), precision)
+        self._wire_float_control(
+            slider,
+            spin,
+            definition=definition,
+            minimum=minimum,
+            maximum=maximum,
+            precision=precision,
+            last_committed=last_committed,
+        )
+        layout.addWidget(slider, stretch=1)
+        layout.addWidget(spin)
+        return wrapper
 
-        def _on_slider_moved(raw: int) -> None:
+    def _wire_float_control(
+        self,
+        slider: QSlider,
+        spin: QDoubleSpinBox,
+        *,
+        definition: PropertyDefinition,
+        minimum: float,
+        maximum: float,
+        precision: int,
+        last_committed: float | None,
+    ) -> None:
+        def _commit(numeric_value: float) -> None:
+            nonlocal last_committed
             if self._updating:
                 return
+            if (
+                last_committed is not None
+                and abs(last_committed - numeric_value) < 10 ** (-precision) / 2
+            ):
+                return
+            last_committed = numeric_value
+            self.property_change_requested.emit(definition.id, numeric_value)
+
+        def _on_slider_changed(raw: int) -> None:
+            if self._updating:
+                return
+            ratio = raw / _SLIDER_STEPS
+            numeric = round(minimum + ratio * (maximum - minimum), precision)
             spin.blockSignals(True)
             spin.setSpecialValueText("")
-            spin.setValue(_slider_to_float(raw))
+            spin.setValue(numeric)
             spin.blockSignals(False)
+            # Commit immediately for clicks on the groove, keyboard and wheel;
+            # during an active drag wait for sliderReleased so the control is
+            # not rebuilt while the handle is being dragged.
+            if not slider.isSliderDown():
+                _commit(numeric)
 
         def _on_slider_released() -> None:
-            if self._updating:
-                return
-            self.property_change_requested.emit(definition.id, spin.value())
+            _commit(spin.value())
 
         def _on_spin_finished() -> None:
             if self._updating:
                 return
             numeric = spin.value()
-            ratio = (numeric - minimum) / (maximum - minimum) if maximum > minimum else 0.0
             slider.blockSignals(True)
-            slider.setValue(round(max(0.0, min(1.0, ratio)) * _SLIDER_STEPS))
+            slider.setValue(self._slider_position(numeric, minimum, maximum))
             slider.blockSignals(False)
-            self.property_change_requested.emit(definition.id, numeric)
+            _commit(numeric)
 
-        slider.valueChanged.connect(_on_slider_moved)
+        slider.valueChanged.connect(_on_slider_changed)
         slider.sliderReleased.connect(_on_slider_released)
         spin.editingFinished.connect(_on_spin_finished)
 
-        layout.addWidget(slider, stretch=1)
-        layout.addWidget(spin)
-        return wrapper
+    @staticmethod
+    def _slider_position(numeric: float, minimum: float, maximum: float) -> int:
+        ratio = (numeric - minimum) / (maximum - minimum) if maximum > minimum else 0.0
+        return round(max(0.0, min(1.0, ratio)) * _SLIDER_STEPS)
 
     def _build_color_control(
         self,
@@ -439,12 +519,18 @@ class ObjectPropertiesWidget(QWidget):
         combo.setObjectName(f"object_properties.combo.{definition.id}")
         combo.addItem("—", None)
         options = prop_value.options if prop_value is not None else ()
+        labels = (
+            prop_value.option_labels
+            if prop_value is not None and len(prop_value.option_labels) == len(options)
+            else ()
+        )
         current = prop_value.value if prop_value is not None else None
         selected_index = 0
-        for index, option in enumerate(options, start=1):
-            combo.addItem(option, option)
+        for offset, option in enumerate(options):
+            label = labels[offset] if labels else option
+            combo.addItem(label, option)
             if option == current:
-                selected_index = index
+                selected_index = offset + 1
         combo.setCurrentIndex(selected_index)
         combo.setEnabled(not is_mixed and bool(options))
 
