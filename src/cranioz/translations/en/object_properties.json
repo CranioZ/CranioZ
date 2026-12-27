@@ -1,0 +1,153 @@
+{
+  "_metadata": {
+    "module": "object_properties",
+    "language": "en",
+    "format_version": 1
+  },
+  "group": {
+    "information": {
+      "message": "Information",
+      "description": "Section header for object identity and type metadata."
+    },
+    "visibility": {
+      "message": "Visibility",
+      "description": "Section header for object visibility and transform lock controls."
+    },
+    "appearance": {
+      "message": "Appearance",
+      "description": "Section header for object color and tags controls."
+    },
+    "material": {
+      "message": "Material",
+      "description": "Section header for object material assignment controls."
+    }
+  },
+  "field": {
+    "object_id": {
+      "message": "Object ID",
+      "description": "Label of the object identifier field."
+    },
+    "display_name": {
+      "message": "Name",
+      "description": "Label of the object display name field."
+    },
+    "classification": {
+      "message": "Classification",
+      "description": "Label of the object classification field."
+    },
+    "data_type": {
+      "message": "Data Type",
+      "description": "Label of the object data type field."
+    },
+    "mesh_vertices": {
+      "message": "Points",
+      "description": "Label of the mesh vertex count field."
+    },
+    "mesh_faces": {
+      "message": "Cells",
+      "description": "Label of the mesh face count field."
+    },
+    "volume_dimensions": {
+      "message": "Dimensions",
+      "description": "Label of the volume dimensions field."
+    },
+    "volume_voxels": {
+      "message": "Voxel Count",
+      "description": "Label of the volume voxel count field."
+    },
+    "volume_spacing": {
+      "message": "Spacing",
+      "description": "Label of the volume voxel spacing field."
+    },
+    "visible": {
+      "message": "Visible",
+      "description": "Label of the object visibility checkbox."
+    },
+    "opacity": {
+      "message": "Opacity",
+      "description": "Label of the object opacity control."
+    },
+    "manipulation_locked": {
+      "message": "Transform Lock",
+      "description": "Label of the object transform lock checkbox."
+    },
+    "color": {
+      "message": "Color",
+      "description": "Label of the object color picker."
+    },
+    "tags": {
+      "message": "Tags",
+      "description": "Label of the object tags field."
+    },
+    "assigned_material": {
+      "message": "Assigned Material",
+      "description": "Label of the assigned material read-only field."
+    },
+    "change_material": {
+      "message": "Change Material",
+      "description": "Label of the material change combo box."
+    }
+  },
+  "empty": {
+    "message": "No object selected.",
+    "description": "Empty state message when no object is selected."
+  },
+  "unavailable": {
+    "message": "Unavailable in current context.",
+    "description": "Reason text shown for property groups unavailable in the current context."
+  },
+  "read_only": {
+    "message": "—",
+    "description": "Placeholder shown for read-only fields without a value."
+  },
+  "mixed": {
+    "message": "Mixed",
+    "description": "Placeholder shown when values diverge across a multi-selection."
+  },
+  "default": {
+    "message": "Default",
+    "description": "Button text shown when a color field has no assigned color."
+  },
+  "reset": {
+    "message": "Reset",
+    "description": "Button text for resetting a color field to its default."
+  },
+  "material": {
+    "edit": {
+      "message": "Edit Material",
+      "description": "Button text for opening the material editor."
+    },
+    "remove": {
+      "message": "Remove Assignment",
+      "description": "Button text for removing a material assignment."
+    }
+  },
+  "error": {
+    "no_command_bus": {
+      "message": "Property editing is unavailable (no command bus).",
+      "description": "Error message shown when no CommandDispatcher is available."
+    },
+    "could_not_update": {
+      "message": "Could not update {label}: {detail}",
+      "description": "Error message shown when a property update fails."
+    },
+    "could_not_assign_material": {
+      "message": "Could not assign material: {detail}",
+      "description": "Error message shown when material assignment fails."
+    },
+    "could_not_remove_material": {
+      "message": "Could not remove material assignment: {detail}",
+      "description": "Error message shown when material removal fails."
+    }
+  },
+  "reason": {
+    "no_object_selected": {
+      "message": "No object selected.",
+      "description": "Reason shown for the material group when no object is selected."
+    },
+    "unavailable": {
+      "message": "Unavailable in current context.",
+      "description": "Reason text shown for property groups unavailable in the current context."
+    }
+  }
+}

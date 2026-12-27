@@ -1,0 +1,153 @@
+{
+  "_metadata": {
+    "module": "object_properties",
+    "language": "pt-BR",
+    "format_version": 1
+  },
+  "group": {
+    "information": {
+      "message": "Informações",
+      "description": "Cabeçalho da seção de identidade e metadados de tipo do objeto."
+    },
+    "visibility": {
+      "message": "Visibilidade",
+      "description": "Cabeçalho da seção de visibilidade e bloqueio de transformação do objeto."
+    },
+    "appearance": {
+      "message": "Aparência",
+      "description": "Cabeçalho da seção de cor e tags do objeto."
+    },
+    "material": {
+      "message": "Material",
+      "description": "Cabeçalho da seção de atribuição de material do objeto."
+    }
+  },
+  "field": {
+    "object_id": {
+      "message": "ID do objeto",
+      "description": "Rótulo do campo de identificador do objeto."
+    },
+    "display_name": {
+      "message": "Nome",
+      "description": "Rótulo do campo de nome de exibição do objeto."
+    },
+    "classification": {
+      "message": "Classificação",
+      "description": "Rótulo do campo de classificação do objeto."
+    },
+    "data_type": {
+      "message": "Tipo de dado",
+      "description": "Rótulo do campo de tipo de dado do objeto."
+    },
+    "mesh_vertices": {
+      "message": "Vértices",
+      "description": "Rótulo do campo de contagem de vértices da malha."
+    },
+    "mesh_faces": {
+      "message": "Faces",
+      "description": "Rótulo do campo de contagem de faces da malha."
+    },
+    "volume_dimensions": {
+      "message": "Dimensões",
+      "description": "Rótulo do campo de dimensões do volume."
+    },
+    "volume_voxels": {
+      "message": "Contagem de voxels",
+      "description": "Rótulo do campo de contagem de voxels do volume."
+    },
+    "volume_spacing": {
+      "message": "Espaçamento",
+      "description": "Rótulo do campo de espaçamento de voxels do volume."
+    },
+    "visible": {
+      "message": "Visível",
+      "description": "Rótulo da caixa de seleção de visibilidade do objeto."
+    },
+    "opacity": {
+      "message": "Opacidade",
+      "description": "Rótulo do controle de opacidade do objeto."
+    },
+    "manipulation_locked": {
+      "message": "Bloqueio de transformação",
+      "description": "Rótulo da caixa de seleção de bloqueio de transformação do objeto."
+    },
+    "color": {
+      "message": "Cor",
+      "description": "Rótulo do seletor de cor do objeto."
+    },
+    "tags": {
+      "message": "Tags",
+      "description": "Rótulo do campo de tags do objeto."
+    },
+    "assigned_material": {
+      "message": "Material atribuído",
+      "description": "Rótulo do campo somente leitura do material atribuído."
+    },
+    "change_material": {
+      "message": "Alterar material",
+      "description": "Rótulo da caixa de seleção de alteração de material."
+    }
+  },
+  "empty": {
+    "message": "Nenhum objeto selecionado.",
+    "description": "Mensagem de estado vazio quando nenhum objeto está selecionado."
+  },
+  "unavailable": {
+    "message": "Indisponível no contexto atual.",
+    "description": "Texto de motivo exibido para grupos de propriedade indisponíveis no contexto atual."
+  },
+  "read_only": {
+    "message": "—",
+    "description": "Espaço reservado exibido para campos somente leitura sem valor."
+  },
+  "mixed": {
+    "message": "Misto",
+    "description": "Espaço reservado exibido quando os valores divergem entre uma seleção múltipla."
+  },
+  "default": {
+    "message": "Padrão",
+    "description": "Texto do botão exibido quando um campo de cor não tem cor atribuída."
+  },
+  "reset": {
+    "message": "Redefinir",
+    "description": "Texto do botão para redefinir um campo de cor para o padrão."
+  },
+  "material": {
+    "edit": {
+      "message": "Editar material",
+      "description": "Texto do botão para abrir o editor de material."
+    },
+    "remove": {
+      "message": "Remover atribuição",
+      "description": "Texto do botão para remover uma atribuição de material."
+    }
+  },
+  "error": {
+    "no_command_bus": {
+      "message": "A edição de propriedade está indisponível (sem barramento de comandos).",
+      "description": "Mensagem de erro exibida quando nenhum CommandDispatcher está disponível."
+    },
+    "could_not_update": {
+      "message": "Não foi possível atualizar {label}: {detail}",
+      "description": "Mensagem de erro exibida quando a atualização de uma propriedade falha."
+    },
+    "could_not_assign_material": {
+      "message": "Não foi possível atribuir o material: {detail}",
+      "description": "Mensagem de erro exibida quando a atribuição de material falha."
+    },
+    "could_not_remove_material": {
+      "message": "Não foi possível remover a atribuição de material: {detail}",
+      "description": "Mensagem de erro exibida quando a remoção de atribuição de material falha."
+    }
+  },
+  "reason": {
+    "no_object_selected": {
+      "message": "Nenhum objeto selecionado.",
+      "description": "Motivo exibido para o grupo de material quando nenhum objeto está selecionado."
+    },
+    "unavailable": {
+      "message": "Indisponível no contexto atual.",
+      "description": "Texto de motivo exibido para grupos de propriedade indisponíveis no contexto atual."
+    }
+  }
+}

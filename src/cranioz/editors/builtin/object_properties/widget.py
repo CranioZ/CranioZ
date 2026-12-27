@@ -73,8 +73,8 @@ class ObjectPropertiesWidget(QWidget):
 
         self._container = QWidget(self._scroll)
         self._container_layout = QVBoxLayout(self._container)
-        self._container_layout.setContentsMargins(8, 8, 8, 8)
-        self._container_layout.setSpacing(8)
+        self._container_layout.setContentsMargins(0, 2, 0, 2)
+        self._container_layout.setSpacing(2)
 
         self._section_list = DragList(self._container)
         self._section_list.setObjectName("object_properties.sections")
@@ -201,7 +201,7 @@ class ObjectPropertiesWidget(QWidget):
 
     def _build_section(self, group: PropertyGroup) -> CollapsibleSection:
         section = CollapsibleSection(
-            group.label,
+            self._tr(f"group.{group.id}", group.label),
             expanded=False,
             icon_provider=self._icon_provider,
             parent=self._container,
@@ -218,11 +218,17 @@ class ObjectPropertiesWidget(QWidget):
         body = QWidget(section)
         body.setObjectName(f"object_properties.group.{group.id}.body")
         body_layout = QVBoxLayout(body)
-        body_layout.setContentsMargins(8, 8, 8, 8)
-        body_layout.setSpacing(6)
+        body_layout.setContentsMargins(0, 2, 0, 2)
+        body_layout.setSpacing(2)
 
         if not group.available:
-            reason = QLabel(group.reason or "Unavailable in current context.", body)
+            if group.reason == "No object selected.":
+                reason_text = self._tr("reason.no_object_selected", "No object selected.")
+            elif group.reason:
+                reason_text = self._tr(f"reason.{group.id}", group.reason)
+            else:
+                reason_text = self._tr("reason.unavailable", "Unavailable in current context.")
+            reason = QLabel(reason_text, body)
             reason.setObjectName(f"object_properties.group.{group.id}.reason")
             reason.setWordWrap(True)
             reason.setEnabled(False)
@@ -236,14 +242,14 @@ class ObjectPropertiesWidget(QWidget):
         for definition in group.definitions:
             prop_value = group.value_for(definition.id)
             control = self._build_control(definition, prop_value, body)
-            label_text = f"{definition.label}:"
+            label_text = f"{self._tr(f'field.{definition.id}', definition.label)}:"
             form.addRow(label_text, control)
         body_layout.addLayout(form)
 
         if group.id == "material":
             button_layout = QHBoxLayout()
-            button_layout.setContentsMargins(0, 8, 0, 0)
-            button_layout.setSpacing(6)
+            button_layout.setContentsMargins(0, 2, 0, 2)
+            button_layout.setSpacing(2)
             has_assignment = self._assigned_material_id is not None
             edit_button = QPushButton(self._tr("material.edit", "Edit Material"), body)
             edit_button.setObjectName("object_properties.material.edit")
@@ -273,7 +279,12 @@ class ObjectPropertiesWidget(QWidget):
 
         control: QWidget
         if not editable:
-            text = "Mixed" if is_mixed else self._format_read_only(value, definition)
+            if value is None:
+                text = self._tr("read_only", "—")
+            elif is_mixed:
+                text = self._tr("mixed", "Mixed")
+            else:
+                text = self._format_read_only(value, definition)
             control = QLabel(text, parent)
             control.setObjectName(f"object_properties.value.{definition.id}")
             control.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -327,7 +338,7 @@ class ObjectPropertiesWidget(QWidget):
         wrapper = QWidget(parent)
         layout = QHBoxLayout(wrapper)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(6)
+        layout.setSpacing(2)
 
         minimum = float(definition.minimum) if definition.minimum is not None else 0.0
         maximum = float(definition.maximum) if definition.maximum is not None else 1.0
@@ -436,23 +447,23 @@ class ObjectPropertiesWidget(QWidget):
     ) -> QWidget:
         wrapper = QWidget(parent)
         layout = QHBoxLayout(wrapper)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(6)
+        layout.setContentsMargins(0, 2, 0, 2)
+        layout.setSpacing(2)
 
         color_str = value if isinstance(value, str) else None
         if is_mixed:
-            button_text = "Mixed"
+            button_text = self._tr("mixed", "Mixed")
         elif color_str:
             button_text = color_str
         else:
-            button_text = "Default"
+            button_text = self._tr("default", "Default")
 
         pick_btn = QPushButton(button_text, wrapper)
         pick_btn.setObjectName(f"object_properties.field.{definition.id}")
         if color_str and not is_mixed:
             pick_btn.setStyleSheet(f"border-left: 12px solid {color_str};")
 
-        clear_btn = QPushButton("Reset", wrapper)
+        clear_btn = QPushButton(self._tr("reset", "Reset"), wrapper)
         clear_btn.setObjectName(f"object_properties.clear.{definition.id}")
         clear_btn.setEnabled(bool(color_str) or is_mixed)
 
@@ -512,7 +523,7 @@ class ObjectPropertiesWidget(QWidget):
         wrapper = QWidget(parent)
         wrapper.setObjectName(f"object_properties.field.{definition.id}")
         layout = QHBoxLayout(wrapper)
-        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setContentsMargins(0, 2, 0, 2)
         layout.setSpacing(6)
 
         combo = QComboBox(wrapper)

@@ -300,7 +300,12 @@ class ObjectPropertiesEditor(Editor):
                 definition_id,
             )
             if self._content is not None:
-                self._content.show_error("Property editing is unavailable (no command bus).")
+                self._content.show_error(
+                    self._tr(
+                        "error.no_command_bus",
+                        "Property editing is unavailable (no command bus).",
+                    )
+                )
             return False
 
         target_ids = self._resolve_target_ids()
@@ -362,7 +367,15 @@ class ObjectPropertiesEditor(Editor):
                     definition_id,
                 )
                 if self._content is not None:
-                    self._content.show_error(f"Could not update {definition.label}: {exc}")
+                    label_text = self._tr(f"field.{definition_id}", definition.label)
+                    self._content.show_error(
+                        self._tr(
+                            "error.could_not_update",
+                            f"Could not update {definition.label}: {exc}",
+                            label=label_text,
+                            detail=str(exc),
+                        )
+                    )
                 return False
         return applied
 
@@ -404,7 +417,13 @@ class ObjectPropertiesEditor(Editor):
                 material_id,
             )
             if self._content is not None:
-                self._content.show_error(f"Could not assign material: {exc}")
+                self._content.show_error(
+                    self._tr(
+                        "error.could_not_assign_material",
+                        f"Could not assign material: {exc}",
+                        detail=str(exc),
+                    )
+                )
             return False
         if self._content is not None:
             self.refresh_scene()
@@ -421,7 +440,13 @@ class ObjectPropertiesEditor(Editor):
         except Exception as exc:
             _logger.exception("Material removal rejected: object_id=%s", object_id)
             if self._content is not None:
-                self._content.show_error(f"Could not remove material assignment: {exc}")
+                self._content.show_error(
+                    self._tr(
+                        "error.could_not_remove_material",
+                        f"Could not remove material assignment: {exc}",
+                        detail=str(exc),
+                    )
+                )
             return False
         if self._content is not None:
             self.refresh_scene()
@@ -469,6 +494,12 @@ class ObjectPropertiesEditor(Editor):
                 if definition.id == definition_id:
                     return definition
         return None
+
+    def _tr(self, key: str, source: str, **params: object) -> str:
+        service = self._context.translation_service if self._context is not None else None
+        if service is None:
+            return source.format(**params) if params else source
+        return service.tr(f"object_properties.{key}", source, **params)
 
     @staticmethod
     def _build_command(
