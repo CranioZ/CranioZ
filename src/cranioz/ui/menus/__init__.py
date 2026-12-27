@@ -5,7 +5,7 @@ presentation. Action state and execution are supplied through an
 injected adapter so the menu system does not own application behavior.
 """
 
-from cranioz.ui.menus.actions import (
+from cranioz.ui.menus.base.actions import (
     MenuActionError,
     MenuActionNotFoundError,
     MenuActionProvider,
@@ -13,20 +13,20 @@ from cranioz.ui.menus.actions import (
     MenuDynamicItemProvider,
     MenuSubmenuStateProvider,
 )
-from cranioz.ui.menus.composer import (
+from cranioz.ui.menus.base.composer import (
     ComposedMenu,
     MenuComposer,
     MenuCompositionError,
 )
-from cranioz.ui.menus.definition import (
+from cranioz.ui.menus.base.definition import (
     MenuContribution,
     MenuDef,
     MenuDefinitionError,
     MenuItemDef,
     MenuItemKind,
 )
-from cranioz.ui.menus.presentation import QtMenuPresenter
-from cranioz.ui.menus.registry import (
+from cranioz.ui.menus.base.presentation import QtMenuPresenter
+from cranioz.ui.menus.base.registry import (
     MenuConflictError,
     MenuNotFoundError,
     MenuRegistrationError,

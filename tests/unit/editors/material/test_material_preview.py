@@ -22,9 +22,11 @@ from cranioz.editors.builtin.material.widget import MaterialEditorWidget
 from cranioz.editors.core.editor.editor_context import EditorContext
 from cranioz.editors.core.editor.editor_metadata import MATERIAL_EDITOR_ID
 from cranioz.infrastructure.i18n.translation_service import IdentityTranslationService
-from cranioz.ui.menus.preview_material import (
+from cranioz.ui.menus.preview_material.definition import (
     PREVIEW_BACKGROUND_ACTION_IDS,
     PREVIEW_SHAPE_ACTION_IDS,
+)
+from cranioz.ui.menus.preview_material.types import (
     PreviewBackground,
     PreviewShape,
 )
