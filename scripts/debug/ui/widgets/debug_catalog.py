@@ -51,6 +51,7 @@ from cranioz.ui.widgets.advanced import (
     SearchField,
     TaskProgressSurface,
 )
+from cranioz.ui.widgets.buttons import IconButton, PrimaryButton
 from cranioz.ui.widgets.files import FileNavigator
 from cranioz.ui.widgets.forms import (
     DateField,
@@ -175,6 +176,8 @@ class WidgetCatalogWindow(QWidget):
         self._icon_provider = UnicodeIconProvider(theme_service=self._theme_service)
         self._double_click_filter: EmptyAreaDoubleClickFilter | None = None
         self._double_click_count = 0
+        self._icon_buttons: list[IconButton] = []
+        self._primary_buttons: list[PrimaryButton] = []
 
         self._signal_label = QLabel("Last event: —")
         self._signal_label.setProperty("role", "caption")
@@ -417,26 +420,144 @@ class WidgetCatalogWindow(QWidget):
     def _build_buttons_page(self) -> QWidget:
         page, layout = self._page_shell(
             "Buttons",
-            "Action button modules under cranioz.ui.widgets.buttons.",
+            "Action button widgets under cranioz.ui.widgets.buttons.",
         )
+
+        # IconButton
+        icon_box = QWidget()
+        icon_layout = QVBoxLayout(icon_box)
+        icon_layout.setContentsMargins(0, 0, 0, 0)
+        icon_row = QHBoxLayout()
+        icon_row.setSpacing(12)
+
+        btn_home = IconButton("home", self._icon_provider, tooltip="Home")
+        btn_home.clicked.connect(lambda: self._log("IconButton(home).clicked"))
+
+        btn_checkable = IconButton(
+            "settings",
+            self._icon_provider,
+            tooltip="Settings",
+            checkable=True,
+        )
+        btn_checkable.toggled.connect(
+            lambda checked: self._log(f"IconButton(settings).toggled({checked})")
+        )
+
+        btn_checked = IconButton(
+            "eye-open",
+            self._icon_provider,
+            tooltip="Visible",
+            checkable=True,
+            checked=True,
+        )
+        btn_checked.toggled.connect(
+            lambda checked: self._log(f"IconButton(eye-open).toggled({checked})")
+        )
+
+        btn_disabled = IconButton(
+            "clear",
+            self._icon_provider,
+            tooltip="Clear (disabled)",
+            enabled=False,
+        )
+        btn_disabled.clicked.connect(lambda: self._log("IconButton(clear).clicked"))
+
+        btn_large = IconButton(
+            "search",
+            self._icon_provider,
+            tooltip="Search (size 36)",
+            size=36,
+        )
+        btn_large.clicked.connect(lambda: self._log("IconButton(search, 36).clicked"))
+
+        btn_fallback = IconButton("edit", tooltip="Fallback without provider")
+        btn_fallback.clicked.connect(lambda: self._log("IconButton(fallback).clicked"))
+
+        self._icon_buttons.extend(
+            [btn_home, btn_checkable, btn_checked, btn_disabled, btn_large]
+        )
+
+        for label, button in (
+            ("Default", btn_home),
+            ("Checkable", btn_checkable),
+            ("Checked", btn_checked),
+            ("Disabled", btn_disabled),
+            ("Size 36", btn_large),
+            ("No provider", btn_fallback),
+        ):
+            col = QVBoxLayout()
+            col.setSpacing(4)
+            caption = QLabel(label)
+            caption.setProperty("role", "caption")
+            caption.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            col.addWidget(button, alignment=Qt.AlignmentFlag.AlignCenter)
+            col.addWidget(caption)
+            icon_row.addLayout(col)
+        icon_row.addStretch(1)
+
+        toggle_icon = QCheckBox("Enable Disabled IconButton")
+        toggle_icon.toggled.connect(btn_disabled.setEnabled)
+        icon_layout.addLayout(icon_row)
+        icon_layout.addWidget(toggle_icon, alignment=Qt.AlignmentFlag.AlignLeft)
+
         layout.addWidget(
             _make_card(
                 WidgetEntry(
                     "IconButton",
                     "cranioz.ui.widgets.buttons.icon_button",
-                    "Module file exists in the repository but is currently empty.",
-                    implemented=False,
-                )
+                    "Square transparent QToolButton with checkable state, configurable size, "
+                    "and IconProvider resolution with text fallback.",
+                ),
+                icon_box,
             )
         )
+
+        # PrimaryButton
+        primary_box = QWidget()
+        primary_layout = QVBoxLayout(primary_box)
+        primary_layout.setContentsMargins(0, 0, 0, 0)
+        primary_row = QHBoxLayout()
+        primary_row.setSpacing(12)
+
+        btn_continue = PrimaryButton("Continue")
+        btn_continue.clicked.connect(lambda: self._log("PrimaryButton(Continue).clicked"))
+
+        btn_search = PrimaryButton(
+            "Search",
+            icon_name="search",
+            icon_provider=self._icon_provider,
+            tooltip="Run search",
+        )
+        btn_search.clicked.connect(lambda: self._log("PrimaryButton(Search).clicked"))
+
+        btn_primary_disabled = PrimaryButton(
+            "Disabled",
+            icon_name="settings",
+            icon_provider=self._icon_provider,
+            enabled=False,
+        )
+        btn_primary_disabled.clicked.connect(lambda: self._log("PrimaryButton(Disabled).clicked"))
+
+        self._primary_buttons.extend([btn_continue, btn_search, btn_primary_disabled])
+
+        for button in self._primary_buttons:
+            primary_row.addWidget(button)
+        primary_row.addStretch(1)
+
+        toggle_primary = QCheckBox("Enable Disabled PrimaryButton")
+        toggle_primary.toggled.connect(btn_primary_disabled.setEnabled)
+        primary_layout.addLayout(primary_row)
+        primary_layout.addWidget(toggle_primary, alignment=Qt.AlignmentFlag.AlignLeft)
+
         layout.addWidget(
             _make_card(
                 WidgetEntry(
                     "PrimaryButton",
                     "cranioz.ui.widgets.buttons.primary_button",
-                    "Module file exists in the repository but is currently empty.",
-                    implemented=False,
-                )
+                    "Primary call-to-action QPushButton styled via global theme tokens, "
+                    "with optional logical icon.",
+                ),
+                primary_box,
             )
         )
         layout.addStretch(1)
@@ -939,6 +1060,11 @@ class WidgetCatalogWindow(QWidget):
 
     def _apply_theme(self) -> None:
         self._theme_service.compiler().apply(self._theme_service.compiled())
+        self._icon_provider.invalidate_cache()
+        for button in self._icon_buttons:
+            button.refresh_icon()
+        for button in self._primary_buttons:
+            button.refresh_icon()
 
     def _log(self, message: str) -> None:
         self._signal_label.setText(f"Last event: {message}")

@@ -1025,6 +1025,72 @@ QPushButton[class="secondary"]:disabled, QToolButton[class="secondary"]:disabled
     border-color: {c.border_default};
 }}
 
+/* PrimaryButton: explicit primary call-to-action styling. */
+QPushButton[class="primary-button"] {{
+    background-color: {c.interactive_default};
+    color: {c.text_inverse};
+    border: {b.width_default}px solid {c.interactive_default};
+    border-radius: {b.radius_control}px;
+    min-height: {d.control_height}px;
+    padding: 0 {s.md}px;
+    font-weight: {t.weight_semibold};
+}}
+
+QPushButton[class="primary-button"]:hover {{
+    background-color: {c.interactive_hover};
+    border-color: {c.interactive_hover};
+}}
+
+QPushButton[class="primary-button"]:pressed {{
+    background-color: {c.interactive_pressed};
+    border-color: {c.interactive_pressed};
+}}
+
+QPushButton[class="primary-button"]:focus {{
+    border: {b.width_focus}px solid {c.border_focus};
+}}
+
+QPushButton[class="primary-button"]:disabled {{
+    background-color: {c.background_elevated};
+    color: {c.text_disabled};
+    border-color: {c.border_default};
+}}
+
+/* IconButton: square transparent action button with checkable state. */
+QToolButton[class="icon-button"] {{
+    background-color: transparent;
+    color: {c.text_primary};
+    border: {b.width_default}px solid transparent;
+    border-radius: {b.radius_control}px;
+    min-height: 0px;
+    padding: 0;
+}}
+
+QToolButton[class="icon-button"]:hover {{
+    background-color: {c.background_elevated};
+    border-color: {c.border_default};
+}}
+
+QToolButton[class="icon-button"]:pressed {{
+    background-color: {c.background_input};
+    border-color: {c.interactive_default};
+}}
+
+QToolButton[class="icon-button"]:checked {{
+    background-color: {tokens.effects.selection_highlight};
+    border-color: {c.interactive_default};
+}}
+
+QToolButton[class="icon-button"]:focus {{
+    border: {b.width_focus}px solid {c.border_focus};
+}}
+
+QToolButton[class="icon-button"]:disabled {{
+    background-color: transparent;
+    color: {c.text_disabled};
+    border-color: transparent;
+}}
+
 /* IconSidebar: borderless navigation items centered in a narrow rail. */
 QToolButton#CraniozIconSidebarItem {{
     background-color: transparent;

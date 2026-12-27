@@ -40,18 +40,18 @@
      inkscape:label="Image"
      id="g1">
     <circle
-       style="fill:#00ffff;stroke:#2f3e42;stroke-width:4.48859"
+       style="fill:none;stroke:currentColor;stroke-width:20"
        id="circle5"
        cx="256"
        cy="256"
-       r="253.75571" />
+       r="242" />
     <path
        id="path5"
-       style="fill:#008080;stroke:none;stroke-width:4.31149"
+       style="fill:currentColor;fill-opacity:0.35;stroke:none"
        d="M 449.23965,106.6137 A 378.50007,305.8282 45.107646 0 1 389.64318,382.77871 378.50007,305.8282 45.107646 0 1 120.48398,458.04828 242.25701,245.23925 0 0 0 433.70543,425.01859 242.25701,245.23925 0 0 0 449.23965,106.6137 Z" />
     <path
        id="path6"
-       style="fill:#ececec;stroke:none;stroke-width:4.31149"
+       style="fill:currentColor;fill-opacity:0.12;stroke:none"
        d="M 49.130789,383.06416 A 378.50007,305.8282 52.492919 0 1 143.7313,116.85072 378.50007,305.8282 52.492919 0 1 420.33282,76.803476 242.25701,245.23925 7.3852728 0 0 105.46413,69.297457 242.25701,245.23925 7.3852728 0 0 49.130789,383.06416 Z" />
   </g>
 </svg>

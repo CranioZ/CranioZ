@@ -42,10 +42,10 @@
      transform="translate(-88.530219,-4.7235117)">
     <path
        id="ellipse6"
-       style="fill:#ececec;stroke:#2f3e42;stroke-width:5.54006"
+       style="fill:none;stroke:currentColor;stroke-width:20;stroke-linejoin:round"
        d="M 91.387881,59.456905 V 450.90503 a 164.67805,51.915267 0 0 0 -0.08763,1.68788 164.67805,51.915267 0 0 0 164.677659,51.91355 164.67805,51.915267 0 0 0 164.67765,-51.91355 164.67805,51.915267 0 0 0 0,-0.0163 V 59.456905 Z" />
     <ellipse
-       style="fill:#ececec;stroke:#2f3e42;stroke-width:5.54006"
+       style="fill:currentColor;fill-opacity:0.15;stroke:currentColor;stroke-width:20"
        id="path6"
        cx="256.0217"
        cy="59.40881"
@@ -53,7 +53,7 @@
        ry="51.915268" />
     <path
        id="path7"
-       style="fill:#b3b3b3;stroke:none;stroke-width:4.53181"
+       style="fill:currentColor;fill-opacity:0.3;stroke:none"
        d="m 413.48659,90.397041 c -19.61143,11.528299 -29.40425,16.210329 -57.28013,24.306979 l 0.32853,367.06141 c 35.49276,-8.49183 56.9516,-21.12522 56.9516,-36.83774 v -12 z"
        sodipodi:nodetypes="cccscc" />
   </g>
