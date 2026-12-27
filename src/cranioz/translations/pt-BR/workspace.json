@@ -52,6 +52,7 @@
       "tomography": { "message": "Tomografia", "description": "Título da aba do editor de tomografia." },
       "professional": { "message": "Profissional", "description": "Título da aba do editor profissional." },
       "object_list": { "message": "Objetos", "description": "Título da aba do editor de objetos." },
+      "object_properties": { "message": "Propriedades", "description": "Título da aba do editor de propriedades do objeto." },
       "material": { "message": "Materiais", "description": "Título da aba do editor de materiais." }
     }
   },
@@ -71,6 +72,7 @@
       "tomography": { "message": "Tomografia", "description": "Título do editor." },
       "professional": { "message": "Profissional", "description": "Título do editor." },
       "object_list": { "message": "Objetos", "description": "Título do editor." },
+      "object_properties": { "message": "Propriedades", "description": "Título do editor de propriedades do objeto." },
       "material": { "message": "Materiais", "description": "Título do editor." }
     },
     "category": {
