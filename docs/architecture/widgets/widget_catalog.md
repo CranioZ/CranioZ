@@ -224,6 +224,7 @@ Components used to navigate between sections or configure their presentation.
 | Component | Classification | Status | Milestone | Notes |
 |---|---|---|---|---|
 | IconSidebar | Composite Widget | Existing | L.0.2 | Vertical navigation component with selectable icon items. |
+| SegmentedControl | Custom Widget | Existing | — | Horizontal mutually exclusive segmented control with QSS-styled sliding indicator and optional icons. |
 | EyeToggleButton | Qt Component | Existing | L.0.2 | Toggles the visibility of an item or section. |
 | DragHandle | Qt Component | Existing | L.0.2 | Visual handle indicating that an item can be reordered. |
 | DragList | Custom Widget | Existing | L.0.2 | List supporting item reordering through drag-and-drop. |
