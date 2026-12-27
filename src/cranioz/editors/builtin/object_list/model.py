@@ -8,7 +8,7 @@ from enum import StrEnum
 
 from PySide6.QtCore import Qt
 
-from cranioz.ui.menus import MenuDef, MenuItemDef, MenuItemKind
+from cranioz.ui.menus.base.definition import MenuDef, MenuItemDef, MenuItemKind
 
 _OBJECT_ID_ROLE = int(Qt.ItemDataRole.UserRole)
 _VISIBILITY_ROLE = _OBJECT_ID_ROLE + 1

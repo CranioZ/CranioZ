@@ -61,7 +61,9 @@ from cranioz.editors.builtin.object_list.row_provider import ObjectRowProvider
 from cranioz.infrastructure.i18n.translation_service import TranslationService
 from cranioz.ui.icons.provider import IconProvider
 from cranioz.ui.icons.state import IconState
-from cranioz.ui.menus import MenuItemKind, MenuRegistry, QtMenuPresenter
+from cranioz.ui.menus.base.definition import MenuItemKind
+from cranioz.ui.menus.base.presentation import QtMenuPresenter
+from cranioz.ui.menus.base.registry import MenuRegistry
 from cranioz.ui.theme.service import ThemeService
 
 if TYPE_CHECKING:
