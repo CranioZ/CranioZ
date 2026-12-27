@@ -20,11 +20,11 @@ from cranioz.application.configuration import (
     ConfigurationManager,
 )
 from cranioz.application.event_bus import EventBus
-from cranioz.application.project.in_memory_repository import (
-    InMemoryProjectRepository,
-)
 from cranioz.application.project.access_policy import (
     AllowAllProjectAccessPolicy,
+)
+from cranioz.application.project.in_memory_repository import (
+    InMemoryProjectRepository,
 )
 from cranioz.application.project.manager import ProjectManager
 from cranioz.domain.patient.value_objects.patient_id import PatientId
@@ -34,9 +34,9 @@ from cranioz.editors.core.editor.editor_registry import EditorRegistry
 from cranioz.infrastructure.configuration import InMemoryConfigurationStoreProvider
 from cranioz.settings.preferences import builtin_setting_definitions
 from cranioz.ui.editors.mock.console import MockConsoleEditor
+from cranioz.ui.editors.mock.mpr import MockMPREditor
 from cranioz.ui.editors.mock.objetos import MockObjetosEditor
 from cranioz.ui.editors.mock.posicao import MockPosicaoEditor
-from cranioz.ui.editors.mock.mpr import MockMPREditor
 from cranioz.ui.icons.unicode import UnicodeIconProvider
 from cranioz.ui.theme.service import ThemeService
 from cranioz.ui.theme.tokens import ThemeMode
@@ -47,9 +47,9 @@ from cranioz.ui.workspace.areas.placement import Placement
 from cranioz.ui.workspace.specs.area_spec import AreaSpec
 from cranioz.ui.workspace.specs.editor_layout_spec import EditorLayoutSpec
 from cranioz.ui.workspace.specs.module_ui_spec import ModuleUISpec
+from cranioz.ui.workspace.structure.extras_segment import ExtrasSegment
 from cranioz.ui.workspace.structure.home_segment import HomeSegment
 from cranioz.ui.workspace.structure.modules_segment import ModulesSegment
-from cranioz.ui.workspace.structure.extras_segment import ExtrasSegment
 from cranioz.ui.workspace.workspace import Workspace
 
 

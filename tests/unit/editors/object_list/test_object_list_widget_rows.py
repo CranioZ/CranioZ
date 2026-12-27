@@ -40,7 +40,7 @@ def test_collect_rows_uses_stored_object_display_name(qtbot):
     rows = widget._collect_rows()  # noqa: SLF001
     assert len(rows) == 1
     assert rows[0].display_name == "arch.stl"
-    assert rows[0].kind_key == "arches"
+    assert rows[0].kind_key == "scans"
     assert "Arches" in rows[0].kind_label or rows[0].kind_label == "scans.arches"
 
 

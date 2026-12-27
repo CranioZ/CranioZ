@@ -238,9 +238,7 @@ def _reflectivity_from_dict(visual_data: dict[str, Any]) -> float:
     """
     if "reflectivity" not in visual_data:
         return 0.5
-    value = _require_number_value(
-        visual_data["reflectivity"], "visual_properties.reflectivity"
-    )
+    value = _require_number_value(visual_data["reflectivity"], "visual_properties.reflectivity")
     return value
 
 

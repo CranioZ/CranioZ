@@ -281,16 +281,12 @@ def test_qss_styles_docked_editor_switchers_by_orientation() -> None:
     for tokens in (DARK_TOKENS, LIGHT_TOKENS):
         qss = compiler.compile(tokens).qss
 
-        top_selector = (
-            'QWidget[class="editor-stack-switcher"]'
-            '[docked="true"][orientation="top"]'
-        )
+        top_selector = 'QWidget[class="editor-stack-switcher"][docked="true"][orientation="top"]'
         top_rule = qss.split(top_selector, 1)[1].split("}", 1)[0]
         assert f"border-bottom: {tokens.borders.width_default}px solid" in top_rule
 
         right_selector = (
-            'QWidget[class="editor-stack-switcher"]'
-            '[docked="true"][orientation="right"]'
+            'QWidget[class="editor-stack-switcher"][docked="true"][orientation="right"]'
         )
         right_rule = qss.split(right_selector, 1)[1].split("}", 1)[0]
         assert f"border-left: {tokens.borders.width_default}px solid" in right_rule

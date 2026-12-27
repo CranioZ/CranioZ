@@ -90,11 +90,7 @@ def test_editor_reuses_configuration_view(qtbot, icon_provider) -> None:
 
 
 def test_settings_spec_hosts_editor_in_right_area() -> None:
-    right_areas = [
-        area
-        for area in SETTINGS.areas
-        if area.placement is Placement.RIGHT
-    ]
+    right_areas = [area for area in SETTINGS.areas if area.placement is Placement.RIGHT]
 
     assert len(right_areas) == 1
     assert right_areas[0].editor_layout.editor_id == SETTINGS_EDITOR_ID

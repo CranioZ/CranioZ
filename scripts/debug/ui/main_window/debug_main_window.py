@@ -12,13 +12,13 @@ from cranioz.application.configuration import (
     ConfigurationManager,
 )
 from cranioz.application.event_bus import EventBus
-from cranioz.application.project.in_memory_repository import (
-    InMemoryProjectRepository,
-)
 from cranioz.application.project.access_policy import (
     AllowAllProjectAccessPolicy,
 )
 from cranioz.application.project.catalog import ProjectCatalog
+from cranioz.application.project.in_memory_repository import (
+    InMemoryProjectRepository,
+)
 from cranioz.application.project.manager import ProjectManager
 from cranioz.domain.project.project import Project
 from cranioz.domain.project.project_id import ProjectId

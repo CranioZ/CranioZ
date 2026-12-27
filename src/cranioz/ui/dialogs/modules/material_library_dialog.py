@@ -12,8 +12,8 @@ from cranioz.ui.icons.provider import IconProvider
 from cranioz.ui.icons.state import IconState
 from cranioz.ui.icons.svg import default_svg_icons_root
 
-_DEFAULT_WIDTH = 900
-_DEFAULT_HEIGHT = 500
+_DEFAULT_WIDTH = 950
+_DEFAULT_HEIGHT = 600
 _MIN_WIDTH = 600
 _MIN_HEIGHT = 400
 _ACTION_ICON_SIZE = QSize(16, 16)
@@ -40,9 +40,7 @@ class MaterialLibraryDialog(BaseDialog[str]):
     ) -> None:
         self._icon_provider = icon_provider
         resolved_window_icon = (
-            window_icon
-            if window_icon is not None
-            else self._icon("object_list_material")
+            window_icon if window_icon is not None else self._icon("object_list_material")
         )
         super().__init__(
             title,

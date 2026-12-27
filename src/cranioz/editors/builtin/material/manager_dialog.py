@@ -171,12 +171,8 @@ class MaterialLibraryManager:
             theme_service=self._theme_service,
         )
         self._preview.setObjectName("material_editor.dialog.preview")
-        self._preview.setAccessibleName(
-            self._tr("preview.accessible_name", "Material preview")
-        )
-        self._preview.set_placeholder(
-            self._tr("preview.empty", "No material selected.")
-        )
+        self._preview.setAccessibleName(self._tr("preview.accessible_name", "Material preview"))
+        self._preview.set_placeholder(self._tr("preview.empty", "No material selected."))
         layout.addWidget(self._preview)
 
         scroll = QScrollArea(panel)
@@ -351,9 +347,7 @@ class MaterialLibraryManager:
         except OSError as exc:
             self._show_status(str(exc), error=True)
             return False
-        self._show_status(
-            self._tr("dialog.status.exported", "Material exported.")
-        )
+        self._show_status(self._tr("dialog.status.exported", "Material exported."))
         return True
 
     def import_materials(self, path: Path) -> tuple[MaterialDefinition, ...]:
@@ -368,9 +362,7 @@ class MaterialLibraryManager:
         imported: list[MaterialDefinition] = []
         for definition in definitions:
             target_id = (
-                new_project_material_id(known_ids)
-                if definition.id in known_ids
-                else definition.id
+                new_project_material_id(known_ids) if definition.id in known_ids else definition.id
             )
             provenance = (
                 replace(definition.provenance, origin=MaterialOrigin.IMPORTED)

@@ -6,23 +6,26 @@ import os
 import sys
 from pathlib import Path
 
+import vtk
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QSurfaceFormat
+from PySide6.QtWidgets import QApplication, QMainWindow
+
+from cranioz.editors.views.mpr_viewer.view import MPRView
+from cranioz.infrastructure.imaging.dicom.dicom_series_reader import (
+    DicomSeriesReader,
+    DicomSeriesReaderError,
+)
+
 # >>> CORREÇÃO CRÍTICA <<<
 # O PySide6 6.5+ usa Core Profile por padrão. O VTK 9 com
 # QVTKRenderWindowInteractor ainda espera Compatibility Profile no
 # Windows. Essa incompatibilidade produz tela branca silenciosa.
 # Forçar Compatibility Profile ANTES de criar o QApplication faz o
 # QVTKRenderWindowInteractor renderizar corretamente.
-import vtk
 vtk.vtkObject.GlobalWarningDisplayOff()
 
 os.environ.setdefault("VTK_DEFAULT_OPENGL_WINDOW", "vtkWin32OpenGLRenderWindow")
-
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QSurfaceFormat
-
-QApplication_attr = None  # placeholder para evitar import_objets circular
-
-from PySide6.QtWidgets import QApplication
 
 QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
 
@@ -34,12 +37,6 @@ _fmt.setProfile(QSurfaceFormat.OpenGLContextProfile.CompatibilityProfile)
 QSurfaceFormat.setDefaultFormat(_fmt)
 
 # A partir daqui, o QApplication pode ser criado.
-from PySide6.QtWidgets import QMainWindow
-from cranioz.infrastructure.imaging.dicom.dicom_series_reader import (
-    DicomSeriesReader,
-    DicomSeriesReaderError,
-)
-from cranioz.editors.views.mpr_viewer.view import MPRView
 
 print(">>> PySide6 + VTK configurados para Compatibility Profile", flush=True)
 
@@ -57,7 +54,7 @@ def main() -> int:
     print(">>> 2. Lendo DICOM...", flush=True)
     reader = DicomSeriesReader()
     try:
-        volume, report = reader.read(dicom_path)
+        volume, _report = reader.read(dicom_path)
     except DicomSeriesReaderError as exc:
         print(f">>> ERRO ao ler DICOM: {exc}", flush=True)
         return 1

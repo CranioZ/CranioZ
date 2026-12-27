@@ -25,6 +25,7 @@ _KNOWN_DEBT_FILES: frozenset[str] = frozenset(
         "src/cranioz/ui/workspace/workspace.py",
         "src/cranioz/editors/views/viewport_3d/presets.py",
         "src/cranioz/editors/core/editor/placeholder_editor.py",
+        "src/cranioz/ui/widgets/sliders/color_control.py",
     }
 )
 
@@ -33,11 +34,16 @@ _DEBT_MAX_LITERALS: dict[str, int] = {
     "src/cranioz/ui/workspace/workspace.py": 3,
     "src/cranioz/editors/views/viewport_3d/presets.py": 3,
     "src/cranioz/editors/core/editor/placeholder_editor.py": 1,
+    "src/cranioz/ui/widgets/sliders/color_control.py": 3,
 }
 
 _SCAN_ROOT = Path("src/cranioz/ui")
 
-_COLOR_LITERAL_RE = re.compile(r"#[0-9A-Fa-f]{6}\b|#[0-9A-Fa-f]{3}\b|rgba?\([^)]*\)")
+_COLOR_LITERAL_RE = re.compile(
+    r"#[0-9A-Fa-f]{6}\b|#[0-9A-Fa-f]{3}\b|"
+    r"(?<![\w])rgba?\(\s*\d+(?:\.\d+)?\s*,\s*\d+(?:\.\d+)?\s*,\s*"
+    r"\d+(?:\.\d+)?(?:\s*,\s*\d+(?:\.\d+)?%?)?\s*\)"
+)
 
 _OPACITY_LITERAL_RE = re.compile(r"\b0\.9[0-9]\b")
 
@@ -88,6 +94,12 @@ def test_known_debt_files_exist() -> None:
 
 def test_debt_max_matches_debt_files() -> None:
     assert set(_DEBT_MAX_LITERALS) == _KNOWN_DEBT_FILES
+
+
+def test_color_literal_regex_matches_numeric_colors_not_rgb_helpers() -> None:
+    assert _COLOR_LITERAL_RE.findall("rgba(20, 20, 20, 220)") == ["rgba(20, 20, 20, 220)"]
+    assert _COLOR_LITERAL_RE.findall("_validate_rgb(color)") == []
+    assert _COLOR_LITERAL_RE.findall('f"rgb({red}, {green}, {blue})"') == []
 
 
 @pytest.mark.parametrize("debt_file", sorted(_KNOWN_DEBT_FILES))

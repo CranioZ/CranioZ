@@ -30,8 +30,6 @@ import sys
 from datetime import UTC, datetime
 
 import numpy as np
-import vtk
-from vtkmodules.vtkCommonDataModel import vtkImageData
 from vtkmodules.vtkImagingColor import vtkImageMapToWindowLevelColors
 from vtkmodules.vtkImagingCore import vtkImageReslice
 from vtkmodules.vtkRenderingCore import (
@@ -92,7 +90,7 @@ def _render_slice(volume: Volume, view_type: str, slice_index: int) -> None:
     dims = image.GetDimensions()
     spacing = image.GetSpacing()
     origin = image.GetOrigin()
-    nx, ny, nz = dims
+    _nx, _ny, _nz = dims
 
     if view_type == "axial":
         reslice.SetResliceAxesDirectionCosines(1, 0, 0, 0, 1, 0, 0, 0, 1)

@@ -9,6 +9,7 @@ tests/unit/application/commands/test_executor.py.
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,7 @@ from cranioz.application.importing.contracts import (
     GeometricType,
     HandlerId,
     ImportContext,
+    ImportMetadata,
     ImportOptions,
     ImportOrigin,
     ImportRequest,
@@ -29,6 +31,7 @@ from cranioz.application.importing.definitions.model import (
     ImportCategoryDefinition,
     ImportSubcategoryDefinition,
 )
+from cranioz.application.importing.handler import PreparedImportObject
 from cranioz.application.importing.handlers.mesh import MeshImportHandler
 from cranioz.application.importing.registry import ImportRegistry
 from cranioz.application.importing.service import ImportApplicationService
@@ -138,13 +141,6 @@ class _TagProducingHandler:
         progress: Callable[[float], None],
         cancel_token: Any,
     ) -> tuple[Any, ...]:
-        from cranioz.application.importing.handler import PreparedImportObject
-        from cranioz.application.importing.contracts import (
-            GeometricType,
-            ImportMetadata,
-        )
-        from datetime import UTC, datetime
-
         path = request.source.paths[0]
         metadata = ImportMetadata(
             source_name=Path(path).name,

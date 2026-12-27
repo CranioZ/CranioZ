@@ -13,6 +13,7 @@ from __future__ import annotations
 from cranioz.application.importing.contracts import (
     GeometricType,
     HandlerId,
+    ImportOrigin,
     SourceStructure,
 )
 from cranioz.application.importing.definitions.loader import load_categories
@@ -69,3 +70,52 @@ def test_packaged_registry_exposes_volume_dicom() -> None:
     available = registry.available_subcategories("volume")
     assert any(sub.id == "dicom" for sub in available)
     assert isinstance(registry.handler_for("volume", "dicom"), VolumeImportHandler)
+
+
+def test_packaged_new_subcategories_and_default_tags() -> None:
+    categories = {c.id: {s.id: s for s in c.subcategories} for c in load_categories()}
+
+    periapical = categories["radiographs"]["periapical"]
+    assert periapical.enabled is True
+    assert periapical.default_tags == ("Radiograph",)
+
+    intraoral = categories["photographs"]["intraoral"]
+    assert intraoral.enabled is True
+    assert intraoral.default_tags == ("Photograph", "Intraoral")
+
+    smile = categories["photographs"]["smile"]
+    assert smile.enabled is True
+    assert smile.default_tags == ("Template",)
+
+    pins = categories["dental_implants"]["pins"]
+    assert pins.enabled is True
+    assert pins.default_tags == ("Component",)
+
+    guide = categories["dental_implants"]["guide"]
+    assert guide.enabled is True
+    assert guide.default_tags == ("Guide",)
+
+    zygomatic = categories["facial_implants"]["zygomatic"]
+    assert zygomatic.enabled is True
+    assert zygomatic.default_tags == ("Facial implant",)
+
+    paranasal = categories["facial_implants"]["paranasal"]
+    assert paranasal.enabled is True
+    assert paranasal.default_tags == ("Facial implant",)
+
+    semi_adjustable = categories["articulator"]["semi_adjustable"]
+    assert semi_adjustable.enabled is True
+    assert semi_adjustable.handler == HandlerId("articulator.mesh")
+    assert semi_adjustable.geometric_type is GeometricType.MESH
+    assert semi_adjustable.origins == (ImportOrigin.FROM_LIBRARY,)
+    assert semi_adjustable.default_tags == ("Articulator",)
+
+
+def test_packaged_registry_exposes_articulator_semi_adjustable() -> None:
+    registry = ImportRegistry(
+        categories=load_categories(),
+        handlers={HandlerId("articulator.mesh"): MeshImportHandler()},
+    )
+    available = registry.available_subcategories("articulator")
+    assert any(sub.id == "semi_adjustable" for sub in available)
+    assert isinstance(registry.handler_for("articulator", "semi_adjustable"), MeshImportHandler)

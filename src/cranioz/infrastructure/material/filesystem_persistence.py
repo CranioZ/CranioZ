@@ -38,16 +38,21 @@ class FilesystemMaterialPersistence:
 
     def load(self) -> MaterialPersistedState:
         resolver = self._resolver()
-        definitions = self._read_optional(
+        definitions: tuple[MaterialDefinition, ...] = self._read_optional(
             resolver.material_library_file,
             material_library_from_dict,
             default=(),
         )
-        assignments, recovery_snapshots = self._read_optional(
-            resolver.material_assignments_file,
-            material_assignments_from_dict,
-            default=((), ()),
+        empty_assignments: tuple[MaterialAssignment, ...] = ()
+        empty_definitions: tuple[MaterialDefinition, ...] = ()
+        state: tuple[tuple[MaterialAssignment, ...], tuple[MaterialDefinition, ...]] = (
+            self._read_optional(
+                resolver.material_assignments_file,
+                material_assignments_from_dict,
+                default=(empty_assignments, empty_definitions),
+            )
         )
+        assignments, recovery_snapshots = state
         return MaterialPersistedState(
             definitions=definitions,
             assignments=assignments,

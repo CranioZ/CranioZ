@@ -174,9 +174,7 @@ class _FakeMaterialService:
         used_by = self.usage.get(material_id, ())
         if used_by:
             raise MaterialDefinitionInUse(material_id, tuple(used_by))
-        self.project = [
-            definition for definition in self.project if definition.id != material_id
-        ]
+        self.project = [definition for definition in self.project if definition.id != material_id]
         self.deleted.append(material_id)
 
     def list_referencing_object_ids(self, material_id: str) -> tuple[str, ...]:
@@ -643,9 +641,7 @@ def test_create_draft_commits_validated_definition(qapp: QApplication) -> None:
     assert len(service.created) == 1
     created = service.created[0]
     assert created.name == "Custom Implant"
-    assert created.classification == MaterialClassification(
-        ("Metallic", "Titanium", "Grade 5")
-    )
+    assert created.classification == MaterialClassification(("Metallic", "Titanium", "Grade 5"))
     assert created.mechanical_properties is not None
     assert created.mechanical_properties.young_modulus == pytest.approx(110e9)
     assert created.mechanical_properties.poisson_ratio == pytest.approx(0.34)
@@ -1055,8 +1051,7 @@ def test_all_sections_start_collapsed_and_preserve_state(
     editor, widget = _initialize_editor(service)
 
     sections = {
-        section.objectName(): section
-        for section in widget.findChildren(CollapsibleSection)
+        section.objectName(): section for section in widget.findChildren(CollapsibleSection)
     }
     assert set(sections) == {
         "material_editor.inspector.group.library",
@@ -1096,9 +1091,7 @@ def test_material_editor_sections_are_reorderable_in_drag_list(
         "metadata",
     ]
     assert section_list.keys() == expected_keys
-    assert all(
-        section_list.section(key).draggable is True for key in expected_keys
-    )
+    assert all(section_list.section(key).draggable is True for key in expected_keys)
 
     section_list.move_section("library", 2)
     assert section_list.keys() == [
@@ -1192,7 +1185,7 @@ def test_open_library_dialog_hosts_full_manager_and_selects_material(
 
     selected = editor.open_library_dialog()
 
-    assert captured_sizes == [(900, 560)]
+    assert captured_sizes == [(950, 600)]
     assert captured_mins == [(600, 400)]
     assert selected == "builtin.material.bone"
     assert _active_inspector(editor).definition is not None

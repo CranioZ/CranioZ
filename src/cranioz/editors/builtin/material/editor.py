@@ -172,12 +172,8 @@ class MaterialEditor(Editor):
             )
             return
 
-        self._built_in_definitions = {
-            definition.id: definition for definition in built_in
-        }
-        self._project_definitions = {
-            definition.id: definition for definition in project
-        }
+        self._built_in_definitions = {definition.id: definition for definition in built_in}
+        self._project_definitions = {definition.id: definition for definition in project}
         entries = tuple(
             MaterialBrowserEntry(
                 definition=definition,
@@ -187,9 +183,7 @@ class MaterialEditor(Editor):
         )
         self._entries = entries
         content.clear_status()
-        preserve_inspector = (
-            not force_inspector_refresh and content.has_unsaved_changes
-        )
+        preserve_inspector = not force_inspector_refresh and content.has_unsaved_changes
         if preserve_inspector:
             self._sync_browser()
             return
@@ -198,9 +192,7 @@ class MaterialEditor(Editor):
             known_ids = {definition.id for definition in definitions}
             if self._selected_id not in known_ids:
                 self._selected_id = (
-                    project[0].id
-                    if project
-                    else (built_in[0].id if built_in else None)
+                    project[0].id if project else (built_in[0].id if built_in else None)
                 )
         else:
             self._selected_id = None
@@ -551,8 +543,7 @@ class MaterialEditor(Editor):
             self._show_status(
                 self._tr(
                     "status.conflict",
-                    "The material was changed elsewhere. "
-                    "The current definition has been reloaded.",
+                    "The material was changed elsewhere. The current definition has been reloaded.",
                 ),
                 error=True,
             )

@@ -4,6 +4,11 @@
 .venv\Scripts\python.exe -m pytest -q
 
 
+uv run pytest
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy src/cranioz
+
 # Code quality
 .venv\Scripts\python.exe -m ruff check . --fix
 .venv\Scripts\python.exe -m ruff check .

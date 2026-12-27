@@ -30,24 +30,30 @@ _fmt.setProfile(QSurfaceFormat.OpenGLContextProfile.CoreProfile)
 QSurfaceFormat.setDefaultFormat(_fmt)
 
 # CranioZ imports
-from cranioz.domain.patient.enums.patient_sex import PatientSex
-from cranioz.domain.patient.patient_summary import PatientSummary
-from cranioz.domain.patient.value_objects.patient_id import PatientId
+# Mock Editors
+from src.cranioz.ui.editors.mock import (
+    MockConsoleEditor,
+    MockObjetosEditor,
+    MockPosicaoEditor,
+)
 
-from cranioz.application.project.context import ProjectContext
-from cranioz.application.scene.scene_query import InMemorySceneQuery
-from cranioz.domain.project.project_id import ProjectId
-from cranioz.domain.project.project_metadata import ProjectMetadata
-from cranioz.domain.project.project_status import ProjectStatus
-from cranioz.domain.scene.domain_object_store import DomainObjectStore
-from cranioz.editors.core.editor.editor_catalog import EditorCatalog
-from cranioz.editors.core.editor.editor_registry import EditorRegistry
-from cranioz.editors.builtin.tomography.editor import TomographyEditor
 from cranioz.application.configuration import (
     ConfigurationContext,
     ConfigurationManager,
 )
 from cranioz.application.event_bus import EventBus
+from cranioz.application.project.context import ProjectContext
+from cranioz.application.scene.scene_query import InMemorySceneQuery
+from cranioz.domain.patient.enums.patient_sex import PatientSex
+from cranioz.domain.patient.patient_summary import PatientSummary
+from cranioz.domain.patient.value_objects.patient_id import PatientId
+from cranioz.domain.project.project_id import ProjectId
+from cranioz.domain.project.project_metadata import ProjectMetadata
+from cranioz.domain.project.project_status import ProjectStatus
+from cranioz.domain.scene.domain_object_store import DomainObjectStore
+from cranioz.editors.builtin.tomography.editor import TomographyEditor
+from cranioz.editors.core.editor.editor_catalog import EditorCatalog
+from cranioz.editors.core.editor.editor_registry import EditorRegistry
 from cranioz.infrastructure.configuration import InMemoryConfigurationStoreProvider
 from cranioz.settings.preferences import builtin_setting_definitions
 from cranioz.ui.icons.unicode import UnicodeIconProvider
@@ -61,14 +67,6 @@ from cranioz.ui.workspace.specs.area_spec import AreaSpec
 from cranioz.ui.workspace.specs.editor_layout_spec import EditorLayoutSpec
 from cranioz.ui.workspace.specs.module_ui_spec import ModuleUISpec
 from cranioz.ui.workspace.workspace import Workspace
-
-# Mock Editors
-
-from src.cranioz.ui.editors.mock import (
-    MockConsoleEditor,
-    MockObjetosEditor,
-    MockPosicaoEditor,
-)
 
 
 def build_project_context() -> ProjectContext:

@@ -72,9 +72,10 @@ def test_theme_name_members() -> None:
 # ----- Canonical values ---------------------------------------------
 
 
-def test_count_tokens_is_48() -> None:
-    """Phase 2 closes at 48 tokens across 7 categories."""
-    assert count_tokens() == 48
+def test_count_tokens_is_51() -> None:
+    """Phase 2 closes at 51 tokens across 7 categories (including the 3
+    Object List tag button color tokens)."""
+    assert count_tokens() == 51
 
 
 def test_theme_tokens_cover_all_concrete_names() -> None:

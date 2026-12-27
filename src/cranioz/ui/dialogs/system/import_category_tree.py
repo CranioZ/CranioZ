@@ -29,6 +29,7 @@ _CATEGORY_ORDER = [
     "teeth",
     "dental_implants",
     "facial_implants",
+    "articulator",
 ]
 
 

@@ -7,8 +7,6 @@ from pathlib import Path
 from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
 
 from cranioz.ui.theme.compiler import ThemeCompiler
-from cranioz.ui.theme.tokens import
-from cranioz.ui.theme.tokens import
 from cranioz.ui.widgets.advanced.task_progress_surface import (
     TaskProgressState,
     TaskProgressSurface,

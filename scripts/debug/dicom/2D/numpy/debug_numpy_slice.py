@@ -4,8 +4,10 @@ Se o Matplotlib mostrar o crânio, o dado está íntegro e o bug
 está no pipeline VTK (vtkImageReslice / câmera).
 """
 from pathlib import Path
+
 import matplotlib.pyplot as plt
 import numpy as np
+
 from cranioz.infrastructure.imaging.dicom.dicom_series_reader import DicomSeriesReader
 
 _DEFAULT = Path(r"C:\Users\JozeiasNote2026\Downloads\TC")
@@ -13,7 +15,7 @@ _SLICE_INDEX = 32
 
 def main():
     reader = DicomSeriesReader()
-    volume, report = reader.read(_DEFAULT)
+    volume, _report = reader.read(_DEFAULT)
     print(f"Volume: dims={volume.dimensions}, spacing={volume.spacing}")
 
     # O Volume.data é (nz, ny, nx). Fatia axial = data[k, :, :].

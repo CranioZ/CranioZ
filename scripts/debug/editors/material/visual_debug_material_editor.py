@@ -167,8 +167,8 @@ def _build_window() -> QMainWindow:
     )
     layout.addWidget(editor.content_widget(), 1)
     window.setCentralWidget(root)
-    setattr(window, "_material_session", session)
-    setattr(window, "_material_editor", editor)
+    window._material_session = session
+    window._material_editor = editor
     app.aboutToQuit.connect(session.close)
     return window
 

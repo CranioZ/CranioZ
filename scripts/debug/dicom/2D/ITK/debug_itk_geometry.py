@@ -28,7 +28,7 @@ from cranioz.infrastructure.imaging.dicom.dicom_series_reader import (
 )
 
 try:
-    import SimpleITK as sitk  # noqa: F401
+    import SimpleITK as sitk  # noqa: N813
 except ImportError as exc:
     raise SystemExit(
         "SimpleITK is required for this debug script.\n"

@@ -173,7 +173,7 @@ The Appearance System defines seven token categories:
 
 This is the closed token set for Phase 2. Tokens are listed by their Python attribute path.
 
-### 5.1 Colors (19 tokens)
+### 5.1 Colors (22 tokens)
 
 ```python
 color.background.application
@@ -199,6 +199,10 @@ color.feedback.information
 color.feedback.success
 color.feedback.warning
 color.feedback.error
+
+color.tag_button.background
+color.tag_button.border
+color.tag_button.text
 ```
 
 ### 5.2 Typography (8 tokens)
@@ -269,7 +273,7 @@ surface.opacity.popover  # 0.96
 surface.opacity.modal_backdrop  # 0.60 in DARK / 0.40 in LIGHT
 ```
 
-**Total: 48 tokens.**
+**Total: 51 tokens.**
 
 ---
 

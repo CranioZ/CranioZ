@@ -114,7 +114,7 @@ def main() -> int:
     print(f"Loading DICOM series from {dicom_path}...")
     reader = DicomSeriesReader()
     try:
-        volume, report = reader.read(dicom_path)
+        volume, _report = reader.read(dicom_path)
     except DicomSeriesReaderError as exc:
         print(f"Failed to load DICOM: {exc}")
         return 1
@@ -142,7 +142,7 @@ def main() -> int:
     reslice.SetBackgroundLevel(0.0)
     reslice.SetResliceAxesDirectionCosines(*_reslice_axes_from_volume(volume))
 
-    dims = image.GetDimensions()
+    image.GetDimensions()
     spacing = image.GetSpacing()
     origin = image.GetOrigin()
     z = origin[2] + _SLICE_INDEX * spacing[2]

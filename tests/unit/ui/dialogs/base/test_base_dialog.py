@@ -51,9 +51,7 @@ def test_shell_defaults(qtbot) -> None:
     assert dialog.window_header is None
     assert dialog.close_button is None
     assert dialog.expand_button is None
-    assert bool(
-        dialog.windowFlags() & Qt.WindowType.FramelessWindowHint
-    ) is False
+    assert bool(dialog.windowFlags() & Qt.WindowType.FramelessWindowHint) is False
 
 
 def test_shell_uses_expand_icon_by_default(qtbot) -> None:
@@ -92,9 +90,7 @@ def test_optional_in_window_header_adds_window_controls(qtbot) -> None:
     assert dialog.expand_button.accessibleName() == "Expand"
     assert dialog.close_button.icon().isNull() is False
     assert dialog.expand_button.icon().isNull() is False
-    assert bool(
-        dialog.windowFlags() & Qt.WindowType.FramelessWindowHint
-    ) is True
+    assert bool(dialog.windowFlags() & Qt.WindowType.FramelessWindowHint) is True
 
 
 def test_in_window_close_button_rejects_dialog(qtbot) -> None:

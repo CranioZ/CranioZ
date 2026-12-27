@@ -14,7 +14,7 @@ Rules enforced by ``validate_tokens``:
 - Dimensions, spacings, radii, border widths >= 0.
 - Elevation specifications well-formed.
 
-The token set is closed for Phase 2 (48 tokens, 7 categories).
+The token set is closed for Phase 2 (51 tokens, 7 categories).
 Adding a token requires a PR that updates the specification and the
 token count in §5 of the specification document.
 
@@ -230,7 +230,8 @@ DARK_TOKENS: Final[ThemeTokens] = ThemeTokens(
         tag_button_background="#3A424D",
         tag_button_border="#454D58",
         tag_button_text="#E1E5EA",
-    ),    typography=TypographyTokens(
+    ),
+    typography=TypographyTokens(
         family_interface='"Segoe UI", "Inter", sans-serif',
         size_caption=11,
         size_body=13,
@@ -461,7 +462,7 @@ def validate_all_themes() -> None:
 def count_tokens() -> int:
     """Return the total number of tokens across the 7 categories.
 
-    Phase 2 target: 48. Used by the completeness test.
+    Phase 2 target: 51. Used by the completeness test.
     """
     return (
         len(fields(ColorTokens))

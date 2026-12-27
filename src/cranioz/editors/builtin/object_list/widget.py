@@ -107,6 +107,7 @@ class ObjectListWidget(QWidget):
         self._items_by_object_id: dict[str, QTreeWidgetItem] = {}
         self._sort_mode = ObjectListSortMode.ALPHABETICAL
         self._active_tag_filter: frozenset[str] = frozenset()
+        self._name_filter: str = ""
         self._tag_filter_button: QToolButton | None = None
         self._more_menu: QMenu | None = None
         self._context_menu: QMenu | None = None
@@ -160,6 +161,10 @@ class ObjectListWidget(QWidget):
             for row in rows
             if not self._active_tag_filter or set(row.properties.tags) & self._active_tag_filter
         ]
+        if self._name_filter:
+            visible_rows = [
+                row for row in visible_rows if ObjectRowProvider.matches(row, self._name_filter)
+            ]
         visible_rows = self._row_provider.sorted_rows(visible_rows, self._sort_mode)
         assert self._renderer is not None  # noqa: S101
         self._suppress_selection_sync = True
@@ -252,7 +257,7 @@ class ObjectListWidget(QWidget):
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
-        root.setContentsMargins(0,1, 0, 1)
+        root.setContentsMargins(0, 1, 0, 1)
         root.setSpacing(0)
 
         splitter = QSplitter(Qt.Orientation.Vertical, self)
@@ -348,10 +353,47 @@ class ObjectListWidget(QWidget):
         layout.setContentsMargins(0, 1, 0, 1)
         layout.setSpacing(1)
 
+        name_filter = self._build_name_filter()
+        layout.addWidget(name_filter)
+
         tag_filter = self._build_tag_filter()
         layout.addWidget(tag_filter)
 
         return frame
+
+    def _build_name_filter(self) -> QWidget:
+        """Build the text filter that matches objects by name or ID."""
+        container = QWidget(self)
+        container.setObjectName("object_list.name_filter")
+        layout = QVBoxLayout(container)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(1)
+
+        self._name_filter_field = QLineEdit()
+        self._name_filter_field.setObjectName("object_list.filter")
+        placeholder = self._tr(
+            "object_list.filter.search_placeholder",
+            "Filter by name or ID",
+        )
+        self._name_filter_field.setPlaceholderText(placeholder)
+        self._name_filter_field.setClearButtonEnabled(True)
+        accessible = self._tr(
+            "object_list.filter.search_accessible",
+            "Filter objects by name or ID",
+        )
+        self._name_filter_field.setAccessibleName(accessible)
+        icon = self._icon("object_list_search")
+        if icon is not None:
+            self._name_filter_field.addAction(icon, QLineEdit.ActionPosition.LeadingPosition)
+        self._name_filter_field.textChanged.connect(self._on_name_filter_changed)
+        layout.addWidget(self._name_filter_field)
+
+        return container
+
+    def _on_name_filter_changed(self, text: str) -> None:
+        """Update the name/ID filter text and refresh the list."""
+        self._name_filter = text.strip()
+        self.refresh()
 
     def _build_list_frame(self) -> QWidget:
         frame = QWidget(self)

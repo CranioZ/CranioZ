@@ -241,10 +241,12 @@ class ObjectTreeRenderer:
                 "teeth",
                 "radiographs",
                 "photographs",
+                "mesh",
                 "meshes",
                 "graphics",
                 "facial_implants",
                 "dental_implants",
+                "articulator",
                 "object",
             )
             if key in grouped
@@ -259,10 +261,12 @@ class ObjectTreeRenderer:
             "teeth": self._tr("object_list.group.teeth", "Teeth"),
             "radiographs": self._tr("object_list.group.radiographs", "Radiographs"),
             "photographs": self._tr("object_list.group.photographs", "Photographs"),
+            "mesh": self._tr("object_list.group.meshes", "Meshes"),
             "meshes": self._tr("object_list.group.meshes", "Meshes"),
             "graphics": self._tr("object_list.group.graphics", "Graphics"),
             "facial_implants": self._tr("object_list.group.facial_implants", "Facial Implants"),
             "dental_implants": self._tr("object_list.group.dental_implants", "Dental Implants"),
+            "articulator": self._tr("object_list.group.articulator", "Articulator"),
             "group": self._tr("object_list.group.groups", "Groups"),
         }
         return group_map.get(kind_key, self._tr("object_list.group.others", "Other objects"))

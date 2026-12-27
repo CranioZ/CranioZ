@@ -214,12 +214,14 @@ class SettingsSectionDescriptor:
     subtitle: str | None = None
     description: str | None = None
 
+
 @dataclass(frozen=True)
 class SettingsPageDescriptor:
     page_id: str
     title_key: str
     title: str | None
     sections: tuple[SettingsSectionDescriptor, ...]
+
 
 @dataclass(frozen=True)
 class SettingsGroupDescriptor:

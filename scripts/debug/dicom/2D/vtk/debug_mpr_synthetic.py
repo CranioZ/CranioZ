@@ -82,7 +82,7 @@ def main() -> int:
     # has processed show()/resize(). If this is what makes the image
     # appear, the MPRView's own scheduling is still too early.
     def _force_render() -> None:
-        interactor = view._interactor  # noqa: SLF001 - debug script
+        interactor = view._interactor
         if interactor is not None:
             interactor.GetRenderWindow().Render()
 

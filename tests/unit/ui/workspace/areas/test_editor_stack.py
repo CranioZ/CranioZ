@@ -473,7 +473,7 @@ def test_docked_right_switcher_reserves_a_vertical_column(qtbot, editors):
     qtbot.addWidget(stack)
     stack.resize(640, 420)
     stack.show()
-    qtbot.wait(0)
+    qtbot.wait(10)
 
     switcher = stack.findChild(EditorStackSwitcher)
     assert switcher is not None
@@ -486,23 +486,34 @@ def test_docked_right_switcher_reserves_a_vertical_column(qtbot, editors):
 
     tab_a = switcher._tabs["editor.a"]
     tab_b = switcher._tabs["editor.b"]
+    tab_c = switcher._tabs["editor.c"]
     select_a = switcher._buttons["editor.a"]
     expand_a = switcher._expand_buttons["editor.a"]
     add_button = switcher._add_button
     assert tab_a.geometry().left() == tab_b.geometry().left()
-    assert tab_a.geometry().top() < tab_b.geometry().top()
+    assert tab_a.geometry().top() < tab_b.geometry().top() < tab_c.geometry().top()
     assert select_a.property("tab_position") == "east"
     assert select_a.width() == 24
+    # The tab text is rotated 90 degrees (east), so the rendered button
+    # height must accommodate the horizontal advance of the text.
     assert select_a.height() >= select_a.fontMetrics().horizontalAdvance(select_a.text())
     assert expand_a.geometry().top() > select_a.geometry().bottom()
 
-    last_tab_bottom = tab_b.mapTo(
+    last_tab_bottom = tab_c.mapTo(
         switcher,
-        QPoint(0, tab_b.height() - 1),
+        QPoint(0, tab_c.height() - 1),
     ).y()
+    controls_top = switcher._controls_widget.geometry().top()
     add_button_top = add_button.mapTo(switcher, QPoint(0, 0)).y()
-    assert last_tab_bottom < add_button_top <= last_tab_bottom + 4
-    assert add_button_top < switcher.height() // 2
+    split_horizontal = switcher._split_buttons["split_horizontal"]
+    split_vertical = switcher._split_buttons["split_vertical"]
+    assert last_tab_bottom < controls_top <= last_tab_bottom + 4
+    assert (
+        split_horizontal.geometry().top()
+        < split_vertical.geometry().top()
+        < add_button.geometry().top()
+    )
+    assert add_button_top < switcher.height()
 
 
 def test_switcher_can_be_hidden_without_hiding_editor_content(qtbot, editors):

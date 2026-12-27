@@ -269,9 +269,7 @@ class AreaLayoutRenderer:
         )
         stack.close_requested.connect(self._on_close_requested)
         if self._section_expansion_toggle_handler is not None:
-            stack.editor_sections_toggle_requested.connect(
-                self._section_expansion_toggle_handler
-            )
+            stack.editor_sections_toggle_requested.connect(self._section_expansion_toggle_handler)
         stack.add_requested.connect(self._on_add_requested)
         stack.split_requested.connect(
             lambda _area_id, eid, direction, a=area: self._on_split_requested(

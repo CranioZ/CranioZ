@@ -15,3 +15,27 @@ source_structure = "files"
 source_types = ["file_collection"]
 origins = ["from_project", "from_file"]
 default_tags = ["Dental implants"]
+
+[[subcategory]]
+id = "zygomatic"
+label = "Zygomatic"
+enabled = true
+handler = "facial_implants.mesh"
+geometric_type = "mesh"
+accepted_formats = ["stl"]
+source_structure = "files"
+source_types = ["file_collection"]
+origins = ["from_project", "from_file"]
+default_tags = ["Facial implant"]
+
+[[subcategory]]
+id = "paranasal"
+label = "Paranasal"
+enabled = true
+handler = "facial_implants.mesh"
+geometric_type = "mesh"
+accepted_formats = ["stl"]
+source_structure = "files"
+source_types = ["file_collection"]
+origins = ["from_project", "from_file"]
+default_tags = ["Facial implant"]

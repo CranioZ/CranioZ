@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import pydicom
 import vtk
-from PySide6.QtCore import QTimer, Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -257,7 +257,7 @@ class Uint8Window(QMainWindow):
 def main() -> int:
     _logger.info("=== Benchmark: uint8 ===")
     data, spacing = load_volume()
-    vtk_image, metrics = build_uint8_image(data, spacing)
+    vtk_image, _metrics = build_uint8_image(data, spacing)
 
     app = QApplication.instance() or QApplication([])
     app.setStyle("Fusion")

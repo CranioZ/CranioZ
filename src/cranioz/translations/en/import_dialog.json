@@ -10,7 +10,8 @@
     "meshes": { "message": "3D meshes", "description": "Import category: 3D meshes." },
     "teeth": { "message": "Teeth", "description": "Import category: teeth." },
     "dental_implants": { "message": "Dental implants", "description": "Import category: dental implants." },
-    "facial_implants": { "message": "Facial implants", "description": "Import category: facial implants." }
+    "facial_implants": { "message": "Facial implants", "description": "Import category: facial implants." },
+    "articulator": { "message": "Articulator", "description": "Import category: articulator." }
   },
   "subcategories": {
     "volume": {
@@ -24,7 +25,9 @@
       "face_photogrammetry": { "message": "Face Photogrammetry", "description": "Import subcategory: face photogrammetry." }
     },
     "photographs": {
-      "face": { "message": "Face", "description": "Import subcategory: facial photograph." }
+      "face": { "message": "Face", "description": "Import subcategory: facial photograph." },
+      "intraoral": { "message": "Intraoral", "description": "Import subcategory: intraoral photograph." },
+      "smile": { "message": "Smile", "description": "Import subcategory: smile template photograph." }
     },
     "graphics": {
       "smile_template": { "message": "Smile Template", "description": "Import subcategory: smile design template." }
@@ -37,13 +40,21 @@
       "tooth": { "message": "Tooth", "description": "Import subcategory: individual tooth." }
     },
     "radiographs": {
-      "panoramic": { "message": "Panoramic", "description": "Import subcategory: panoramic radiograph." }
+      "panoramic": { "message": "Panoramic", "description": "Import subcategory: panoramic radiograph." },
+      "periapical": { "message": "Periapical", "description": "Import subcategory: periapical radiograph." }
     },
     "facial_implants": {
-      "mandibular_angle": { "message": "Mandibular Angle", "description": "Import subcategory: mandibular angle implant." }
+      "mandibular_angle": { "message": "Mandibular Angle", "description": "Import subcategory: mandibular angle implant." },
+      "zygomatic": { "message": "Zygomatic", "description": "Import subcategory: zygomatic implant." },
+      "paranasal": { "message": "Paranasal", "description": "Import subcategory: paranasal implant." }
     },
     "dental_implants": {
-      "implants": { "message": "Dental Implants", "description": "Import subcategory: dental implants." }
+      "implants": { "message": "Dental Implants", "description": "Import subcategory: dental implants." },
+      "pins": { "message": "Pins", "description": "Import subcategory: dental implant pins." },
+      "guide": { "message": "Guide", "description": "Import subcategory: dental implant guide." }
+    },
+    "articulator": {
+      "semi_adjustable": { "message": "Semi-adjustable", "description": "Import subcategory: semi-adjustable articulator." }
     }
   },
   "sources": {

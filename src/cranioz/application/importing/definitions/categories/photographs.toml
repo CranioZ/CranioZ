@@ -15,3 +15,27 @@ source_structure = "files"
 source_types = ["file_collection"]
 origins = ["from_project", "from_file"]
 default_tags = ["Photograph"]
+
+[[subcategory]]
+id = "intraoral"
+label = "Intraoral"
+enabled = true
+handler = "photographs.image_2d"
+geometric_type = "image_2d"
+accepted_formats = ["png", "jpg"]
+source_structure = "files"
+source_types = ["file_collection"]
+origins = ["from_project", "from_file"]
+default_tags = ["Photograph", "Intraoral"]
+
+[[subcategory]]
+id = "smile"
+label = "Smile"
+enabled = true
+handler = "photographs.image_2d"
+geometric_type = "image_2d"
+accepted_formats = ["png", "jpg"]
+source_structure = "files"
+source_types = ["file_collection"]
+origins = ["from_project", "from_file"]
+default_tags = ["Template"]

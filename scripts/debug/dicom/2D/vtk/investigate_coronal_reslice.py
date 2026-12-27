@@ -15,13 +15,11 @@ or paste directly into the PyCharm console.
 from __future__ import annotations
 
 import numpy as np
-
+from tests.fixtures.imaging.reference_phantom import build_reference_phantom
 from vtkmodules.util.numpy_support import vtk_to_numpy
 from vtkmodules.vtkImagingCore import vtkImageReslice
 
 from cranioz.infrastructure.visualization.vtk_image_adapter import VtkImageAdapter
-from tests.fixtures.imaging.reference_phantom import build_reference_phantom
-
 
 # ----------------------------------------------------------------------
 # Reslice helper (mirrors the production contract, plane-agnostic)
@@ -149,7 +147,7 @@ def main() -> None:
     geom = volume.geometry
     d = geom.direction_array
     sx, sy, sz = geom.spacing
-    _, _, nz = geom.dimensions
+    _, _, _nz = geom.dimensions
 
     print("=" * 72)
     print("PHANTOM")

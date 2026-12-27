@@ -175,11 +175,7 @@ class BaseDialog(QDialog, Generic[TRequest]):
         self._expand_button = self._window_control_button(
             header,
             control_id="expand",
-            icon=(
-                expand_icon
-                if expand_icon is not None
-                else self._packaged_dialog_icon("expand")
-            ),
+            icon=(expand_icon if expand_icon is not None else self._packaged_dialog_icon("expand")),
         )
         self._expand_button.clicked.connect(self._toggle_maximized)
         header.expand_requested.connect(self._toggle_maximized)
@@ -187,11 +183,7 @@ class BaseDialog(QDialog, Generic[TRequest]):
         self._close_button = self._window_control_button(
             header,
             control_id="close",
-            icon=(
-                close_icon
-                if close_icon is not None
-                else self._packaged_dialog_icon("close")
-            ),
+            icon=(close_icon if close_icon is not None else self._packaged_dialog_icon("close")),
         )
         self._close_button.clicked.connect(self.reject)
 
@@ -442,9 +434,7 @@ class BaseDialog(QDialog, Generic[TRequest]):
             self._close_button.setToolTip(close_text)
             self._close_button.setAccessibleName(close_text)
         if self._expand_button is not None:
-            expand_text = (
-                self.tr("Restore") if self.isMaximized() else self.tr("Expand")
-            )
+            expand_text = self.tr("Restore") if self.isMaximized() else self.tr("Expand")
             self._expand_button.setToolTip(expand_text)
             self._expand_button.setAccessibleName(expand_text)
 

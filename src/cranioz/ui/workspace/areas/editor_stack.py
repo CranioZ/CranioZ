@@ -194,9 +194,7 @@ class EditorHeader(QWidget):
 
     def _show_menu(self) -> None:
         if self._menu is not None:
-            self._menu.popup(
-                self._menu_button.mapToGlobal(self._menu_button.rect().bottomLeft())
-            )
+            self._menu.popup(self._menu_button.mapToGlobal(self._menu_button.rect().bottomLeft()))
 
 
 class _EastTabButton(QPushButton):
@@ -289,6 +287,28 @@ class EditorStackSwitcher(QWidget):
         controls_layout.setContentsMargins(0, 0, 0, 0)
         controls_layout.setSpacing(1)
 
+        self._build_controls(
+            controls_layout,
+            orientation,
+            show_split_controls=show_split_controls,
+        )
+
+        if orientation in (EditorStackOrientation.TOP, EditorStackOrientation.BOTTOM):
+            self._layout.addWidget(self._tabs_widget, 1)
+            self._layout.addWidget(self._controls_widget)
+        else:
+            self._layout.addWidget(self._tabs_widget)
+            self._layout.addWidget(self._controls_widget)
+            self._layout.addStretch(1)
+
+    def _build_controls(
+        self,
+        controls_layout: QHBoxLayout | QVBoxLayout,
+        orientation: EditorStackOrientation,
+        *,
+        show_split_controls: bool,
+    ) -> None:
+        """Build the switcher split controls and add-editor button."""
         if show_split_controls:
             self._build_split_controls(controls_layout)
 
@@ -306,14 +326,6 @@ class EditorStackSwitcher(QWidget):
             )
         else:
             controls_layout.addWidget(self._add_button)
-
-        if orientation in (EditorStackOrientation.TOP, EditorStackOrientation.BOTTOM):
-            self._layout.addWidget(self._tabs_widget, 1)
-            self._layout.addWidget(self._controls_widget)
-        else:
-            self._layout.addWidget(self._tabs_widget)
-            self._layout.addWidget(self._controls_widget)
-            self._layout.addStretch(1)
 
     def _build_split_controls(
         self,
@@ -374,10 +386,7 @@ class EditorStackSwitcher(QWidget):
         btn.setToolTip(title)
         btn.setAccessibleName(title)
 
-        if self._icon_provider is not None:
-            icon_name = getattr(editor, "icon_name", None)
-            if callable(icon_name):
-                btn.setIcon(self._icon_provider.icon(icon_name()))
+        self._configure_tab_icon(btn, editor)
 
         btn.clicked.connect(
             lambda _checked=False, eid=editor.editor_id: self.editor_selected.emit(eid)
@@ -420,6 +429,13 @@ class EditorStackSwitcher(QWidget):
         self._expand_buttons[editor.editor_id] = expand_button
         self._close_buttons[editor.editor_id] = close_button
         self._tabs_layout.insertWidget(self._tabs_layout.count() - 1, tab)
+
+    def _configure_tab_icon(self, btn: QPushButton, editor: Editor) -> None:
+        if self._icon_provider is None:
+            return
+        icon_name = getattr(editor, "icon_name", None)
+        if callable(icon_name):
+            btn.setIcon(self._icon_provider.icon(icon_name()))
 
     def set_active(self, editor_id: str) -> None:
         if editor_id not in self._buttons:
@@ -578,9 +594,7 @@ class EditorStack(QWidget):
         content_pane: QWidget = self._stack
         if self._show_editor_header and editors:
             self._header = EditorHeader(editors[0], self._icon_provider, parent=self)
-            self._header.sections_toggle_requested.connect(
-                self.editor_sections_toggle_requested
-            )
+            self._header.sections_toggle_requested.connect(self.editor_sections_toggle_requested)
             content_pane = QWidget(self)
             content_layout = QVBoxLayout(content_pane)
             content_layout.setContentsMargins(0, 0, 0, 0)
@@ -745,9 +759,7 @@ class EditorStack(QWidget):
             self._header_menus[editor.editor_id] = None
             return None
         if self._theme_service is None or self._icon_provider is None:
-            raise RuntimeError(
-                "Editor header menus require ThemeService and IconProvider."
-            )
+            raise RuntimeError("Editor header menus require ThemeService and IconProvider.")
 
         registry = MenuRegistry()
         registry.register_menu(definition)

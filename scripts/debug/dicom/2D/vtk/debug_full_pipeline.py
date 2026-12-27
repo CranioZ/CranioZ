@@ -39,13 +39,11 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import vtk
-from vtkmodules.util.numpy_support import numpy_to_vtk, vtk_to_numpy
 from vtkmodules.vtkCommonDataModel import vtkImageData
-from vtkmodules.vtkIOImage import vtkPNGWriter
-from vtkmodules.vtkIOXML import vtkXMLImageDataWriter
 from vtkmodules.vtkImagingColor import vtkImageMapToWindowLevelColors
 from vtkmodules.vtkImagingCore import vtkImageReslice
+from vtkmodules.vtkIOImage import vtkPNGWriter
+from vtkmodules.vtkIOXML import vtkXMLImageDataWriter
 from vtkmodules.vtkRenderingCore import (
     vtkImageActor,
     vtkRenderer,
@@ -113,7 +111,7 @@ def step_2_read_dicom(dicom_path: Path):
         volume, report = reader.read(dicom_path)
     except DicomSeriesReaderError as exc:
         print(f"  [FAIL] DicomSeriesReaderError: {exc}")
-        raise SystemExit(1)
+        raise SystemExit(1) from exc
 
     print(f"  Report: {report.summary()}")
     _check(report.success, "Import report says success")
@@ -138,7 +136,8 @@ def step_3_convert_to_vtk(volume):
     scalars = image.GetPointData().GetScalars()
     _check(scalars is not None, "Scalars were set on the vtkImageData")
     _check(
-        scalars.GetDataTypeAsString() in ("short", "unsigned short", "int", "unsigned int", "float"),
+        scalars.GetDataTypeAsString()
+        in ("short", "unsigned short", "int", "unsigned int", "float"),
         f"Scalar type is a supported numeric type (got {scalars.GetDataTypeAsString()})",
     )
     _check(
@@ -172,7 +171,10 @@ def step_5_extract_slice(image: vtkImageData, slice_index: int):
     spacing = image.GetSpacing()
     origin = image.GetOrigin()
     z = origin[2] + slice_index * spacing[2]
-    print(f"  Slice {slice_index}: origin_z={origin[2]:.4f}, spacing_z={spacing[2]:.4f}, reslice_z={z:.4f}")
+    print(
+        f"  Slice {slice_index}: origin_z={origin[2]:.4f}, "
+        f"spacing_z={spacing[2]:.4f}, reslice_z={z:.4f}"
+    )
     reslice.SetResliceAxesOrigin(origin[0], origin[1], z)
     reslice.Update()
 

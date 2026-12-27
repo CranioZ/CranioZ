@@ -74,9 +74,7 @@ class SettingsEditor(Editor):
         if project_id is None:
             _logger.warning("SettingsEditor requires a Project context")
             return
-        project_id_value = (
-            project_id.value if hasattr(project_id, "value") else str(project_id)
-        )
+        project_id_value = project_id.value if hasattr(project_id, "value") else str(project_id)
 
         self._configuration_manager = manager
         self._configuration_context = ConfigurationContext(

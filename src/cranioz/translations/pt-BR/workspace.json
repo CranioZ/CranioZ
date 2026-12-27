@@ -10,6 +10,7 @@
     "toggle_area_bottom": { "message": "Alternar Área Inferior", "description": "Tooltip para alternar a Área Inferior." },
     "add_module": { "message": "Adicionar módulo", "description": "Tooltip do botão '+' em Módulos." },
     "module_unavailable": { "message": "Módulo ainda não implementado", "description": "Tooltip para módulos declarados no flow que ainda não possuem uma composição de UI." },
+    "close_module_accessible_name": { "message": "Fechar módulo: {module}", "description": "Nome acessível do botão para fechar uma aba de módulo." },
     "window": {
       "minimize": { "message": "Minimizar", "description": "Tooltip do controle de minimizar janela." },
       "maximize": { "message": "Maximizar", "description": "Tooltip do controle de maximizar janela." },

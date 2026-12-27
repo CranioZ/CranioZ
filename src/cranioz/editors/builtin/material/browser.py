@@ -108,9 +108,7 @@ class MaterialLibraryBrowser(QWidget):
         controls.addWidget(self._search_button)
 
         self._classification_filter = QComboBox(self)
-        self._classification_filter.setObjectName(
-            "material_editor.browser.classification_filter"
-        )
+        self._classification_filter.setObjectName("material_editor.browser.classification_filter")
         self._classification_filter.setAccessibleName(
             self._tr("browser.filter.accessible_name", "Filter by classification")
         )
@@ -145,9 +143,7 @@ class MaterialLibraryBrowser(QWidget):
         self._tree.setRootIsDecorated(True)
         self._tree.setAlternatingRowColors(True)
         self._tree.setUniformRowHeights(True)
-        self._tree.setSelectionMode(
-            QAbstractItemView.SelectionMode.SingleSelection
-        )
+        self._tree.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         header = self._tree.header()
         header.setStretchLastSection(False)
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
@@ -434,9 +430,7 @@ class MaterialLibraryBrowser(QWidget):
             )
             item = QTreeWidgetItem([definition.name, str(definition.classification), usage])
             item.setData(0, _MATERIAL_ID_ROLE, definition.id)
-            item.setFlags(
-                Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
-            )
+            item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
             origin = (
                 self._tr("browser.origin.built_in", "Built-in")
                 if entry.is_builtin

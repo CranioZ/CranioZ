@@ -976,7 +976,7 @@ class WidgetCatalogWindow(QWidget):
         def update_swatch(rgb: object) -> None:
             if not isinstance(rgb, tuple) or len(rgb) != 3:
                 return
-            r, g, b = (int(round(c * 255)) for c in rgb)
+            r, g, b = (round(c * 255) for c in rgb)
             swatch.setStyleSheet(f"background-color: rgb({r}, {g}, {b}); border-radius: 6px;")
             self._log(f"ColorControl.color_changed({rgb[0]:.2f}, {rgb[1]:.2f}, {rgb[2]:.2f})")
 

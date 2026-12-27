@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from PySide6.QtWidgets import QWidgetAction
 from tests.conftest import make_icon_provider, make_theme_service
 
 from cranioz.domain.scene.domain_object_store import DomainObjectStore
@@ -32,7 +33,6 @@ def test_import_context_action_emits_signal(qtbot) -> None:
     assert menu is not None
     menu.aboutToShow.emit()
 
-    from PySide6.QtWidgets import QWidgetAction
     action = menu.findChild(QWidgetAction, "menu.item.object_list.object.import")
     assert action is not None
     action.trigger()

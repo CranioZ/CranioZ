@@ -25,9 +25,7 @@ from PySide6.QtGui import QSurfaceFormat
 from PySide6.QtWidgets import (
     QApplication,
     QMainWindow,
-    QPushButton,
     QSplitter,
-    QWidget,
 )
 
 QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
@@ -68,14 +66,12 @@ from cranioz.editors.core.editor.placeholder_editor import (
 from cranioz.infrastructure.configuration import InMemoryConfigurationStoreProvider
 from cranioz.settings.preferences import builtin_setting_definitions
 from cranioz.ui.icons.provider import IconProvider
-from cranioz.ui.icons.svg import SvgIconProvider
 from cranioz.ui.icons.unicode import UnicodeIconProvider
 from cranioz.ui.theme.service import ThemeService
 from cranioz.ui.theme.tokens import ThemeMode
 from cranioz.ui.tools.builtin.log_tool import LogTool
 from cranioz.ui.tools.builtin.toggle_tool import ToggleTool
 from cranioz.ui.tools.registry.tool_registry import ToolRegistry
-from cranioz.ui.workspace.areas.area_layout_renderer import AreaLayoutRenderer
 from cranioz.ui.workspace.areas.area_widget import AreaWidget
 from cranioz.ui.workspace.areas.editor_layout_spec import (
     EditorLayoutSpec,
@@ -183,7 +179,7 @@ def build_spec() -> ModuleUISpec:
 def _find_area_widget(workspace: Workspace, area_id: str) -> AreaWidget | None:
     for area in workspace.areas():
         if area.area_id == area_id:
-            return workspace._layout_renderer.cached_area_widget(area_id)  # noqa: SLF001
+            return workspace._layout_renderer.cached_area_widget(area_id)
     return None
 
 
@@ -298,7 +294,7 @@ def _force_splitter_sizes(workspace: Workspace) -> None:
 
 
 def _force_reposition_overlays(workspace: Workspace) -> None:
-    workspace._reposition_overlays()  # noqa: SLF001
+    workspace._reposition_overlays()
 
 
 # ----- Main ---------------------------------------------------------
@@ -327,7 +323,7 @@ def main() -> int:
     scene_query = InMemorySceneQuery()
     volume = build_synthetic_volume()
     domain_object_store.add(volume.volume_id, volume)
-    scene_query._add(volume.volume_id, volume)  # noqa: SLF001
+    scene_query._add(volume.volume_id, volume)
 
     editor_registry = build_editor_registry()
     workspace = Workspace(

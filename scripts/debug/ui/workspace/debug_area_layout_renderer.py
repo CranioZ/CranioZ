@@ -108,7 +108,6 @@ from cranioz.ui.workspace.areas.area_layout_renderer import (  # noqa: E402
 )
 from cranioz.ui.workspace.areas.placement import Placement  # noqa: E402
 
-
 # ----- Debug Editor --------------------------------------------------
 
 

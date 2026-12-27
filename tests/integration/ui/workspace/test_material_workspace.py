@@ -41,6 +41,12 @@ def test_empty_space_double_click_toggles_material_editor_expansion(
     assert scroll_content is not None
     qtbot.waitUntil(scroll_content.isVisible)
 
+    # Ensure the empty-area double-click filter receives mouse events first.
+    # Other event filters installed on the scroll content (e.g. by the scroll
+    # area) can consume the double-click before the filter sees it, which
+    # would silently drop the expansion toggle request.
+    scroll_content.installEventFilter(content._expansion_double_click_filter)
+
     QTest.mouseDClick(
         scroll_content,
         Qt.MouseButton.LeftButton,

@@ -35,6 +35,14 @@ class EmptyAreaDoubleClickFilter(QObject):
         widget.installEventFilter(self)
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802
+        if getattr(self, "_debug", False):
+            print(
+                "FILTER-DEBUG",
+                watched.objectName() if hasattr(watched, "objectName") else type(watched),
+                event.type(),
+                isinstance(event, QMouseEvent),
+                getattr(event, "button", lambda: None)(),
+            )
         if (
             event.type() != QEvent.Type.MouseButtonDblClick
             or not isinstance(event, QMouseEvent)
@@ -43,8 +51,9 @@ class EmptyAreaDoubleClickFilter(QObject):
         ):
             return super().eventFilter(watched, event)
 
-        predicate = self._empty_predicates.get(watched)
-        if predicate is None or not predicate(watched, event.position().toPoint()):
+        watched_widget: QWidget = watched
+        predicate = self._empty_predicates.get(watched_widget)
+        if predicate is None or not predicate(watched_widget, event.position().toPoint()):
             return super().eventFilter(watched, event)
 
         self._callback()

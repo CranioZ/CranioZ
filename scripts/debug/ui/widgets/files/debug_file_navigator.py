@@ -17,17 +17,15 @@ It also includes automated regression tests (run them with the
 
 from __future__ import annotations
 
-import os
 import shutil
 import sys
 import tempfile
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, Qt
-from PySide6.QtGui import QCloseEvent, QKeyEvent, QKeySequence
+from PySide6.QtGui import QCloseEvent, QKeyEvent
 from PySide6.QtWidgets import (
     QApplication,
-    QCheckBox,
     QComboBox,
     QHBoxLayout,
     QLabel,
@@ -283,7 +281,6 @@ class DebugWindow(QWidget):
 
     def _run_automated_tests(self) -> None:
         """Executa todos os testes automatizados e exibe os resultados."""
-        results: list[tuple[str, bool, str]] = []
 
         tests = [
             ("Estado inicial", self._test_initial_state),
@@ -326,7 +323,7 @@ class DebugWindow(QWidget):
                 fn()
                 passed += 1
                 details.append(f"  ✓ {name}")
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 failed += 1
                 details.append(f"  ✗ {name}: {exc}")
 

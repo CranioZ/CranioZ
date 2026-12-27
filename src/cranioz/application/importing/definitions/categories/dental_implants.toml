@@ -15,3 +15,27 @@ source_structure = "files"
 source_types = ["file_collection"]
 origins = ["from_library", "from_project", "from_file"]
 default_tags = ["Dental implants"]
+
+[[subcategory]]
+id = "pins"
+label = "Pins"
+enabled = true
+handler = "dental_implants.implants"
+geometric_type = "mesh"
+accepted_formats = ["stl", "obj", "ply"]
+source_structure = "files"
+source_types = ["file_collection"]
+origins = ["from_library", "from_project", "from_file"]
+default_tags = ["Component"]
+
+[[subcategory]]
+id = "guide"
+label = "Guide"
+enabled = true
+handler = "dental_implants.implants"
+geometric_type = "mesh"
+accepted_formats = ["stl", "obj", "ply"]
+source_structure = "files"
+source_types = ["file_collection"]
+origins = ["from_library", "from_project", "from_file"]
+default_tags = ["Guide"]

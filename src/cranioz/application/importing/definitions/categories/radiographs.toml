@@ -15,3 +15,15 @@ source_structure = "files"
 source_types = ["file_collection"]
 origins = ["from_project", "from_file"]
 default_tags = ["Radiograph"]
+
+[[subcategory]]
+id = "periapical"
+label = "Periapical"
+enabled = true
+handler = "radiographs.image_2d"
+geometric_type = "image_2d"
+accepted_formats = ["png", "jpg"]
+source_structure = "files"
+source_types = ["file_collection"]
+origins = ["from_project", "from_file"]
+default_tags = ["Radiograph"]

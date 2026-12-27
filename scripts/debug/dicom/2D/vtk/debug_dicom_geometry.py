@@ -27,11 +27,20 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pydicom
 
 from cranioz.infrastructure.imaging.dicom.dicom_sorter import DicomSorter
 from cranioz.infrastructure.imaging.dicom.dicom_validator import DicomValidator
 
 _DEFAULT_DICOM_PATH = Path(r"C:\Users\JozeiasNote2026\Downloads\TC")
+
+
+def _read_dicom_file(path: Path):
+    """Read a DICOM file, returning None on failure."""
+    try:
+        return pydicom.dcmread(str(path), force=False)
+    except Exception:
+        return None
 
 
 def main() -> int:
@@ -43,17 +52,12 @@ def main() -> int:
         print(f"Not a directory: {dicom_path}")
         return 1
 
-    import pydicom
-
     print(f"Reading DICOM from {dicom_path}...")
     files = sorted(p for p in dicom_path.iterdir() if p.is_file())
     slices = []
     for f in files:
-        try:
-            ds = pydicom.dcmread(str(f), force=False)
-        except Exception:
-            continue
-        if hasattr(ds, "PixelData"):
+        ds = _read_dicom_file(f)
+        if ds is not None and hasattr(ds, "PixelData"):
             slices.append(ds)
     print(f"Loaded {len(slices)} image slices.")
 

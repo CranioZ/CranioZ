@@ -136,9 +136,12 @@ class DomainObjectStore:
             material_version = (
                 pending_assignment.material_version if pending_assignment is not None else None
             )
-        elif material_version is None and pending_assignment is not None:
-            if pending_assignment.material_id == material_id:
-                material_version = pending_assignment.material_version
+        elif (
+            material_version is None
+            and pending_assignment is not None
+            and pending_assignment.material_id == material_id
+        ):
+            material_version = pending_assignment.material_version
         self._validate_material_reference(material_id, material_version)
         self._pending_material_assignments.pop(object_id, None)
         if material_id is not None and (
@@ -280,11 +283,15 @@ class DomainObjectStore:
             mapping[assignment.object_id] = assignment
 
         for object_id, record in tuple(self._records.items()):
-            assignment = mapping.pop(object_id, None)
+            active_assignment = mapping.pop(object_id) if object_id in mapping else None
             replacement = replace(
                 record,
-                material_id=(assignment.material_id if assignment is not None else None),
-                material_version=(assignment.material_version if assignment is not None else None),
+                material_id=(
+                    active_assignment.material_id if active_assignment is not None else None
+                ),
+                material_version=(
+                    active_assignment.material_version if active_assignment is not None else None
+                ),
             )
             self._records[object_id] = replacement
         self._pending_material_assignments = mapping

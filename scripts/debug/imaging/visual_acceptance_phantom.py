@@ -52,15 +52,11 @@ from PySide6.QtGui import QSurfaceFormat  # noqa: E402
 from PySide6.QtWidgets import (  # noqa: E402
     QApplication,
     QGridLayout,
-    QLabel,
     QMainWindow,
     QPlainTextEdit,
     QSplitter,
     QWidget,
 )
-
-from cranioz.editors.views.mpr_viewer.view import MPRView  # noqa: E402
-from cranioz.editors.views.viewport_3d.view import Viewport3DView  # noqa: E402
 from tests.fixtures.imaging.reference_phantom import (  # noqa: E402
     PHANTOM_DIMENSIONS,
     PHANTOM_DIRECTION,
@@ -69,6 +65,9 @@ from tests.fixtures.imaging.reference_phantom import (  # noqa: E402
     PHANTOM_SPACING,
     build_reference_phantom,
 )
+
+from cranioz.editors.views.mpr_viewer.view import MPRView  # noqa: E402
+from cranioz.editors.views.viewport_3d.view import Viewport3DView  # noqa: E402
 
 
 def _marker_report() -> str:

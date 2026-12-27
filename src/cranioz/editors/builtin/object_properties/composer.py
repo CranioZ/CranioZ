@@ -160,8 +160,7 @@ class PropertyComposer:
             )
         elif all(isinstance(p, Volume) for p in payloads):
             dimensions = [
-                f"{p.data.shape[2]} x {p.data.shape[1]} x {p.data.shape[0]}"
-                for p in payloads
+                f"{p.data.shape[2]} x {p.data.shape[1]} x {p.data.shape[0]}" for p in payloads
             ]
             voxel_counts = [int(p.data.size) for p in payloads]
             spacings = [

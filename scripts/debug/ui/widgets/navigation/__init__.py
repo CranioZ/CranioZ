@@ -4,4 +4,4 @@ from __future__ import annotations
 
 from cranioz.ui.widgets.navigation import SegmentedControl, SegmentItem
 
-__all__ = ["SegmentedControl", "SegmentItem"]
+__all__ = ["SegmentItem", "SegmentedControl"]

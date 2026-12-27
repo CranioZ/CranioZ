@@ -243,9 +243,13 @@ class _NormalizedValueControl(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(6)
 
-        self._slider = slider if slider is not None else QSlider(
-            Qt.Orientation.Horizontal,
-            self,
+        self._slider = (
+            slider
+            if slider is not None
+            else QSlider(
+                Qt.Orientation.Horizontal,
+                self,
+            )
         )
         self._slider.setParent(self)
         self._slider.setObjectName(f"{object_name}.slider")
@@ -505,9 +509,7 @@ class MaterialDefinitionInspector(QWidget):
             ),
             self._mechanical_section,
         )
-        self._mechanical_enabled.setObjectName(
-            "material_editor.inspector.field.mechanical_enabled"
-        )
+        self._mechanical_enabled.setObjectName("material_editor.inspector.field.mechanical_enabled")
         self._young_modulus_field = self._optional_line_edit(
             "material_editor.inspector.field.young_modulus",
             self._mechanical_section,
@@ -592,12 +594,8 @@ class MaterialDefinitionInspector(QWidget):
         self._notes_field = QPlainTextEdit(self._metadata_section)
         self._notes_field.setObjectName("material_editor.inspector.field.notes")
         self._notes_field.setMaximumHeight(68)
-        self._notes_field.setPlaceholderText(
-            self._tr("inspector.field.optional", "Optional")
-        )
-        self._derived_from_field = self._line_edit(
-            "material_editor.inspector.field.derived_from"
-        )
+        self._notes_field.setPlaceholderText(self._tr("inspector.field.optional", "Optional"))
+        self._derived_from_field = self._line_edit("material_editor.inspector.field.derived_from")
         self._derived_from_field.setReadOnly(True)
 
         form.addRow(
@@ -798,16 +796,12 @@ class MaterialDefinitionInspector(QWidget):
         """Validate the form values and return an immutable definition object."""
         base = self._definition
         if base is None:
-            raise ValueError(
-                self._tr("validation.no_definition", "No material is selected.")
-            )
+            raise ValueError(self._tr("validation.no_definition", "No material is selected."))
 
         raw_name = self._name_field.text()
         name = base.name if raw_name == base.name else raw_name.strip()
         if not name.strip():
-            raise ValueError(
-                self._tr("validation.name_required", "Name is required.")
-            )
+            raise ValueError(self._tr("validation.name_required", "Name is required."))
 
         classification_text = self._classification_field.text().strip()
         if not classification_text:
@@ -820,9 +814,7 @@ class MaterialDefinitionInspector(QWidget):
         if classification_text == str(base.classification):
             classification = base.classification
         else:
-            parts = tuple(
-                part.strip() for part in classification_text.split(">") if part.strip()
-            )
+            parts = tuple(part.strip() for part in classification_text.split(">") if part.strip())
             if not parts:
                 raise ValueError(
                     self._tr(
@@ -833,15 +825,11 @@ class MaterialDefinitionInspector(QWidget):
             classification = MaterialClassification(parts)
 
         mechanical = (
-            self._mechanical_from_fields()
-            if self._mechanical_enabled.isChecked()
-            else None
+            self._mechanical_from_fields() if self._mechanical_enabled.isChecked() else None
         )
         raw_description = self._description_field.toPlainText()
         description = (
-            base.description
-            if raw_description == base.description
-            else raw_description.strip()
+            base.description if raw_description == base.description else raw_description.strip()
         )
         return MaterialDefinition(
             id=base.id,
@@ -883,9 +871,7 @@ class MaterialDefinitionInspector(QWidget):
         self._reflectivity_control.set_normalized_value(visual.reflectivity)
 
         mechanical = definition.mechanical_properties or MechanicalProperties()
-        self._mechanical_enabled.setChecked(
-            definition.mechanical_properties is not None
-        )
+        self._mechanical_enabled.setChecked(definition.mechanical_properties is not None)
         self._set_text(
             self._young_modulus_field,
             self._format_optional_number(mechanical.young_modulus),
@@ -950,9 +936,7 @@ class MaterialDefinitionInspector(QWidget):
         )
         return VisualProperties(
             base_color=(
-                self._base_color
-                if "base_color" in self._edited_visual_fields
-                else base.base_color
+                self._base_color if "base_color" in self._edited_visual_fields else base.base_color
             ),
             opacity=(
                 self._opacity_control.normalized_value()
@@ -1027,9 +1011,7 @@ class MaterialDefinitionInspector(QWidget):
             manufacturer=self._optional_text(self._manufacturer_field),
             supplier=self._optional_text(self._supplier_field),
             material_standard=self._optional_text(self._standard_field),
-            commercial_designation=self._optional_text(
-                self._commercial_designation_field
-            ),
+            commercial_designation=self._optional_text(self._commercial_designation_field),
             source_reference=self._optional_text(self._source_reference_field),
             author=self._optional_text(self._author_field),
             notes=self._optional_plain_text(self._notes_field),

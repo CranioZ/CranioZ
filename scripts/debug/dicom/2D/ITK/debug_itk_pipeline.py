@@ -59,7 +59,7 @@ from cranioz.infrastructure.visualization.vtk_image_adapter import (
 )
 
 try:
-    import SimpleITK as sitk  # noqa: F401
+    import SimpleITK as sitk  # noqa: N813
 except ImportError as exc:
     raise SystemExit(
         "SimpleITK is required for this debug script.\n"
@@ -163,7 +163,7 @@ def _load_via_sitk(dicom_path: Path) -> vtkImageData:
 def _load_via_current(dicom_path: Path) -> vtkImageData:
     reader = DicomSeriesReader()
     try:
-        volume, report = reader.read(dicom_path)
+        volume, _report = reader.read(dicom_path)
     except DicomSeriesReaderError as exc:
         raise RuntimeError(f"current reader failed: {exc}") from exc
 
@@ -240,25 +240,25 @@ def _build_scene(image: vtkImageData, slice_index: int, title: str):
     shifts the slice by half its width/height (the -79.8 x/y bug).
     """
     dims = image.GetDimensions()
-    S = np.array(image.GetSpacing(), dtype=np.float64)
-    O = np.array(image.GetOrigin(), dtype=np.float64)
+    spacing = np.array(image.GetSpacing(), dtype=np.float64)
+    origin = np.array(image.GetOrigin(), dtype=np.float64)
 
     m = image.GetDirectionMatrix()
-    D = np.array(
+    direction = np.array(
         [[m.GetElement(i, j) for j in range(3)] for i in range(3)],
         dtype=np.float64,
     )
-    x_axis = D[:, 0]
-    y_axis = D[:, 1]
-    normal = D[:, 2]
+    x_axis = direction[:, 0]
+    y_axis = direction[:, 1]
+    normal = direction[:, 2]
 
-    # Slice center in world space: O + D @ (0, 0, k * sz).
-    offset_local = np.array([0.0, 0.0, slice_index * S[2]], dtype=np.float64)
-    world = O + D @ offset_local
+    # Slice center in world space: origin + direction @ (0, 0, k * sz).
+    offset_local = np.array([0.0, 0.0, slice_index * spacing[2]], dtype=np.float64)
+    world = origin + direction @ offset_local
 
     # Axial slice dimensions.
     nx, ny = dims[0], dims[1]
-    sx, sy = S[0], S[1]
+    sx, sy = spacing[0], spacing[1]
 
     print(f"[{title}] slice index = {slice_index}, world = {world}")
     print(f"[{title}] slice dims = ({nx}, {ny}, 1), "

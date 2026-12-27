@@ -38,29 +38,18 @@ _DEFAULT_DICOM_PATH = Path(r"C:\Users\JozeiasNote2026\Downloads\TC")
 _SLICE_INDEX = 32
 
 
-def main() -> int:
-    if len(sys.argv) > 2:
-        print("Usage: debug_render_fix.py [path_to_dicom_folder]")
-        return 1
-
-    dicom_path = Path(sys.argv[1]) if len(sys.argv) == 2 else _DEFAULT_DICOM_PATH
-    if not dicom_path.is_dir():
-        print(f"Not a directory: {dicom_path}")
-        return 1
-
-    print(f"Loading DICOM series from {dicom_path}...")
+def _load_volume(dicom_path: Path):
     reader = DicomSeriesReader()
     try:
-        volume, report = reader.read(dicom_path)
+        volume, _ = reader.read(dicom_path)
     except DicomSeriesReaderError as exc:
         print(f"Failed to load DICOM: {exc}")
-        return 1
-
+        return None
     print(f"Volume loaded: dims={volume.dimensions}, spacing={volume.spacing}")
+    return volume
 
-    adapter = VtkImageAdapter()
-    image = adapter.to_vtk(volume)
 
+def _reslice_slice(image, slice_index: int):
     reslice = vtkImageReslice()
     reslice.SetInputData(image)
     reslice.SetOutputDimensionality(2)
@@ -71,23 +60,22 @@ def main() -> int:
         0, 1, 0,
         0, 0, 1,
     )
-    dims = image.GetDimensions()
     spacing = image.GetSpacing()
     origin = image.GetOrigin()
-    z = origin[2] + _SLICE_INDEX * spacing[2]
+    z = origin[2] + slice_index * spacing[2]
     reslice.SetResliceAxesOrigin(origin[0], origin[1], z)
     reslice.Update()
+    return reslice.GetOutput()
 
-    slice_image = reslice.GetOutput()
-    print(f"Slice dims: {slice_image.GetDimensions()}")
-    print(f"Slice origin: {slice_image.GetOrigin()}")
-    print(f"Slice spacing: {slice_image.GetSpacing()}")
-    print(f"Slice range: {slice_image.GetPointData().GetScalars().GetRange()}")
 
+def _compute_window_level(slice_image):
     slice_range = slice_image.GetPointData().GetScalars().GetRange()
     window = max(slice_range[1] - slice_range[0], 1.0)
     level = (slice_range[0] + slice_range[1]) / 2.0
+    return window, level
 
+
+def _build_renderer(slice_image, window, level):
     window_level = vtkImageMapToWindowLevelColors()
     window_level.SetInputData(slice_image)
     window_level.SetWindow(window)
@@ -104,25 +92,10 @@ def main() -> int:
     renderer = vtkRenderer()
     renderer.SetBackground(0.1, 0.1, 0.1)
     renderer.AddViewProp(image_slice)
+    return renderer, image_slice
 
-    app = QApplication.instance() or QApplication([])
-    app.setStyle("Fusion")
 
-    interactor = QVTKRenderWindowInteractor()
-    render_window = interactor.GetRenderWindow()
-    render_window.AddRenderer(renderer)
-    render_window.SetSize(800, 800)
-
-    window = QMainWindow()
-    window.setWindowTitle(f"CranioZ - Render Fix (slice {_SLICE_INDEX})")
-    window.setCentralWidget(interactor)
-    window.resize(800, 800)
-    window.show()
-
-    interactor.Initialize()
-
-    # Explicit camera setup: position above the slice, look at slice center,
-    # and set a clipping range that includes the slice.
+def _setup_camera(renderer, image_slice):
     bounds = image_slice.GetBounds()  # (xmin, xmax, ymin, ymax, zmin, zmax)
     cx = (bounds[0] + bounds[1]) / 2.0
     cy = (bounds[2] + bounds[3]) / 2.0
@@ -146,6 +119,54 @@ def main() -> int:
     print(f"Camera focal point: {camera.GetFocalPoint()}")
     print(f"Camera clipping range: {camera.GetClippingRange()}")
     print(f"Camera parallel scale: {camera.GetParallelScale()}")
+
+
+def main() -> int:
+    if len(sys.argv) > 2:
+        print("Usage: debug_render_fix.py [path_to_dicom_folder]")
+        return 1
+
+    dicom_path = Path(sys.argv[1]) if len(sys.argv) == 2 else _DEFAULT_DICOM_PATH
+    if not dicom_path.is_dir():
+        print(f"Not a directory: {dicom_path}")
+        return 1
+
+    print(f"Loading DICOM series from {dicom_path}...")
+    volume = _load_volume(dicom_path)
+    if volume is None:
+        return 1
+
+    adapter = VtkImageAdapter()
+    image = adapter.to_vtk(volume)
+
+    slice_image = _reslice_slice(image, _SLICE_INDEX)
+    print(f"Slice dims: {slice_image.GetDimensions()}")
+    print(f"Slice origin: {slice_image.GetOrigin()}")
+    print(f"Slice spacing: {slice_image.GetSpacing()}")
+    print(f"Slice range: {slice_image.GetPointData().GetScalars().GetRange()}")
+
+    window, level = _compute_window_level(slice_image)
+    print(f"Window: {window:.1f}")
+    print(f"Level: {level:.1f}")
+
+    app = QApplication.instance() or QApplication([])
+    app.setStyle("Fusion")
+
+    renderer, image_slice = _build_renderer(slice_image, window, level)
+    _setup_camera(renderer, image_slice)
+
+    interactor = QVTKRenderWindowInteractor()
+    render_window = interactor.GetRenderWindow()
+    render_window.AddRenderer(renderer)
+    render_window.SetSize(800, 800)
+
+    window = QMainWindow()
+    window.setWindowTitle(f"CranioZ - Render Fix (slice {_SLICE_INDEX})")
+    window.setCentralWidget(interactor)
+    window.resize(800, 800)
+    window.show()
+
+    interactor.Initialize()
 
     render_window.Render()
 

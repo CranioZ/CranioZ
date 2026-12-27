@@ -10,7 +10,8 @@
     "meshes": { "message": "Malhas 3D", "description": "Categoria: malhas 3D." },
     "teeth": { "message": "Dentes", "description": "Categoria: dentes." },
     "dental_implants": { "message": "Implantes dentários", "description": "Categoria: implantes dentários." },
-    "facial_implants": { "message": "Implantes faciais", "description": "Categoria: implantes faciais." }
+    "facial_implants": { "message": "Implantes faciais", "description": "Categoria: implantes faciais." },
+    "articulator": { "message": "Articulador", "description": "Categoria: articulador." }
   },
   "subcategories": {
     "volume": {
@@ -24,7 +25,9 @@
       "face_photogrammetry": { "message": "Fotogrametria facial", "description": "Subcategoria: fotogrametria facial." }
     },
     "photographs": {
-      "face": { "message": "Face", "description": "Subcategoria: fotografia facial." }
+      "face": { "message": "Face", "description": "Subcategoria: fotografia facial." },
+      "intraoral": { "message": "Intrabucais", "description": "Subcategoria: fotografia intrabucal." },
+      "smile": { "message": "Sorriso", "description": "Subcategoria: fotografia de template de sorriso." }
     },
     "graphics": {
       "smile_template": { "message": "Template de sorriso", "description": "Subcategoria: template de design do sorriso." }
@@ -37,13 +40,21 @@
       "tooth": { "message": "Dente", "description": "Subcategoria: dente individual." }
     },
     "radiographs": {
-      "panoramic": { "message": "Panorâmica", "description": "Subcategoria: radiografia panorâmica." }
+      "panoramic": { "message": "Panorâmica", "description": "Subcategoria: radiografia panorâmica." },
+      "periapical": { "message": "Periapical", "description": "Subcategoria: radiografia periapical." }
     },
     "facial_implants": {
-      "mandibular_angle": { "message": "Ângulo mandibular", "description": "Subcategoria: implante de ângulo mandibular." }
+      "mandibular_angle": { "message": "Ângulo mandibular", "description": "Subcategoria: implante de ângulo mandibular." },
+      "zygomatic": { "message": "Zigomático", "description": "Subcategoria: implante zigomático." },
+      "paranasal": { "message": "Paranasal", "description": "Subcategoria: implante paranasal." }
     },
     "dental_implants": {
-      "implants": { "message": "Implantes dentários", "description": "Subcategoria: implantes dentários." }
+      "implants": { "message": "Implantes dentários", "description": "Subcategoria: implantes dentários." },
+      "pins": { "message": "Pins", "description": "Subcategoria: pins de implante dentário." },
+      "guide": { "message": "Guia", "description": "Subcategoria: guia de implante dentário." }
+    },
+    "articulator": {
+      "semi_adjustable": { "message": "Semiajustável", "description": "Subcategoria: articulador semiajustável." }
     }
   },
   "sources": {

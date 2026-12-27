@@ -216,7 +216,13 @@ class ModulesSegment(QWidget):
         close_button.setIconSize(QSize(12, 12))
         close_button.setFixedSize(16, 16)
         close_button.setToolTip(close_text)
-        close_button.setAccessibleName(f"{close_text}: {label}")
+        close_button.setAccessibleName(
+            tr(
+                "workspace.top_bar.close_module_accessible_name",
+                "Close module: {module}",
+                module=label,
+            )
+        )
         close_button.clicked.connect(
             lambda _checked=False, mid=module_id: self.module_close_requested.emit(mid)
         )

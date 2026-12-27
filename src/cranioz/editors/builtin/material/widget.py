@@ -224,9 +224,7 @@ class MaterialEditorWidget(QWidget):
             if not icon.isNull():
                 button.setIcon(icon)
             else:
-                button.setText(
-                    icon_provider.text_glyph("material.open_in_window") or "↗"
-                )
+                button.setText(icon_provider.text_glyph("material.open_in_window") or "↗")
         else:
             button.setText("↗")
         button.clicked.connect(self.open_library_dialog_requested.emit)
