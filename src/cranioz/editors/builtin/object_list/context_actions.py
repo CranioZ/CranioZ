@@ -34,7 +34,7 @@ from cranioz.editors.builtin.object_list.model import (
     _VISIBILITY_COLUMN,
     _VISIBILITY_ROLE,
 )
-from cranioz.ui.menus import MenuActionState
+from cranioz.ui.menus.base.actions import MenuActionState
 
 if TYPE_CHECKING:
     from cranioz.application.commands.dispatcher import CommandDispatcher

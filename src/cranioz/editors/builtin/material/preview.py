@@ -22,8 +22,9 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QMenu, QSizePolicy, QWidget
 
 from cranioz.domain.material.definition import VisualProperties
-from cranioz.ui.menus import MenuRegistry, QtMenuPresenter
 from cranioz.ui.menus.base.definition import MenuItemDef, MenuItemKind
+from cranioz.ui.menus.base.presentation import QtMenuPresenter
+from cranioz.ui.menus.base.registry import MenuRegistry
 from cranioz.ui.menus.preview_material.actions import (
     PreviewMaterialMenuActionProvider,
 )

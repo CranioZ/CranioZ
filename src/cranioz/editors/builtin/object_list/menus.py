@@ -14,9 +14,11 @@ from cranioz.editors.builtin.object_list.context_menu import (
 from cranioz.editors.builtin.object_list.model import (
     ObjectListSortMode,
 )
-from cranioz.ui.menus import (
+from cranioz.ui.menus.base.actions import (
     MenuActionNotFoundError,
     MenuActionState,
+)
+from cranioz.ui.menus.base.definition import (
     MenuItemDef,
     MenuItemKind,
 )
