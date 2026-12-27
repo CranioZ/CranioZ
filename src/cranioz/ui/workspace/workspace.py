@@ -365,6 +365,15 @@ class Workspace(QWidget):
     def layout_state(self) -> WorkspaceLayoutState:
         return self._layout_state
 
+    def area_widget(self, area_id: str) -> AreaWidget | None:
+        """Return the Qt widget materializing the given Area, if any.
+
+        Useful for callers that need to interact with a specific
+        AreaWidget (for example, to install event filters) without
+        reaching into the LayoutRenderer directly.
+        """
+        return self._layout_renderer.cached_area_widget(area_id)
+
     def set_area_visible(self, placement: Placement, visible: bool) -> None:
         self._layout_state.set_visible(placement, visible)
         if self._build_result is None:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from PySide6.QtCore import Qt
 
 from cranioz.application.event_bus import EventBus
 from cranioz.application.project.access_policy import (
@@ -206,6 +207,62 @@ def test_extras_toggle_bottom_and_right(
     extras.toggle_area_right_requested.emit()
     qtbot.wait(50)
     assert state.is_visible(Placement.RIGHT) is False
+
+
+# ----- Double-click on Area Right toggles visibility -----------------
+
+
+@pytest.mark.qt
+@pytest.mark.integration
+def test_area_right_double_click_toggles_visibility(
+    main_window_with_open_project: MainWindow,
+    qtbot,
+) -> None:
+    """Double-clicking the Area Right toggles its visibility.
+
+    This is the quick hide/show gesture for a docked editor (e.g. the
+    Material Editor) without using the Top Bar toggle button.
+    """
+    window = main_window_with_open_project
+    workspace = window.current_workspace()
+    assert workspace is not None
+
+    state = workspace.layout_state()
+
+    # Right starts hidden.
+    assert state.is_visible(Placement.RIGHT) is False
+
+    right_area = next(
+        (a for a in workspace.areas() if a.placement is Placement.RIGHT),
+        None,
+    )
+    assert right_area is not None
+
+    right_widget = workspace.area_widget(right_area.area_id)
+    assert right_widget is not None
+
+    # Show the Area so the widget has geometry to receive clicks.
+    workspace.set_area_visible(Placement.RIGHT, True)
+    qtbot.wait(50)
+    assert state.is_visible(Placement.RIGHT) is True
+
+    # Double-click on the Area Right hides it.
+    qtbot.mouseDClick(
+        right_widget,
+        Qt.MouseButton.LeftButton,
+        pos=right_widget.rect().center(),
+    )
+    qtbot.wait(50)
+    assert state.is_visible(Placement.RIGHT) is False
+
+    # Double-click again shows it.
+    qtbot.mouseDClick(
+        right_widget,
+        Qt.MouseButton.LeftButton,
+        pos=right_widget.rect().center(),
+    )
+    qtbot.wait(50)
+    assert state.is_visible(Placement.RIGHT) is True
 
 
 # ----- Hidden Areas are excluded from Region bounds -----------------
