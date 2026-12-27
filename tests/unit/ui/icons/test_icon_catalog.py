@@ -45,7 +45,7 @@ def test_catalog_contains_required_names() -> None:
 
 def test_catalog_has_expected_count() -> None:
     # Baseline catalog plus file navigator, widget, dialog, and Material icons.
-    assert len(_DEFAULT_GLYPHS) == 162
+    assert len(_DEFAULT_GLYPHS) == 165
 
 
 def test_svg_catalog_names_have_unicode_fallbacks() -> None:
@@ -85,6 +85,9 @@ def test_dialog_and_material_icons_use_expected_assets() -> None:
         "dialog.expand": "dialog/expand.svg",
         "material.filter": "editors/right/material/filter.svg",
         "material.open_in_window": "editors/right/material/open_in_window.svg",
+        "material.preview.cube": "editors/right/material/preview/cube.svg",
+        "material.preview.cylinder": "editors/right/material/preview/cylinder.svg",
+        "material.preview.sphere": "editors/right/material/preview/sphere.svg",
         "material.search": "editors/right/material/search.svg",
     }
     assert {name: SVG_ICON_ASSETS[name] for name in expected} == expected

@@ -64,6 +64,11 @@ def test_preview_menu_declares_objects_and_background_radio_submenus() -> None:
         PREVIEW_SHAPE_ACTION_IDS[PreviewShape.SPHERE],
         PREVIEW_SHAPE_ACTION_IDS[PreviewShape.CYLINDER],
     ]
+    assert [item.icon_id for item in objects.children] == [
+        "material.preview.cube",
+        "material.preview.sphere",
+        "material.preview.cylinder",
+    ]
     assert {item.radio_group for item in objects.children} == {PREVIEW_MATERIAL_SHAPE_GROUP}
 
     assert background.id == PREVIEW_MATERIAL_BACKGROUND_SUBMENU_ID

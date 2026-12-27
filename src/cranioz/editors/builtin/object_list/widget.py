@@ -252,13 +252,13 @@ class ObjectListWidget(QWidget):
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
-        root.setContentsMargins(0,2, 0, 2)
+        root.setContentsMargins(0,1, 0, 1)
         root.setSpacing(0)
 
         splitter = QSplitter(Qt.Orientation.Vertical, self)
         splitter.setObjectName("object_list.splitter")
         splitter.setChildrenCollapsible(False)
-        splitter.setHandleWidth(2)
+        splitter.setHandleWidth(1)
 
         # Frame 1: botões de ação (header) — não redimensionável pelo usuário
         buttons_frame = self._build_buttons_frame()
@@ -280,7 +280,7 @@ class ObjectListWidget(QWidget):
         splitter.setStretchFactor(2, 0)
 
         # Altura fixa para o frame de botões (não redimensionável)
-        buttons_frame.setFixedHeight(24)
+        buttons_frame.setFixedHeight(26)
 
         self._renderer = ObjectTreeRenderer(
             tree=self._tree,
@@ -294,8 +294,8 @@ class ObjectListWidget(QWidget):
         frame = QWidget(self)
         frame.setObjectName("object_list.buttons_frame")
         layout = QHBoxLayout(frame)
-        layout.setContentsMargins(0, 2, 0, 2)
-        layout.setSpacing(2)
+        layout.setContentsMargins(0, 1, 0, 1)
+        layout.setSpacing(1)
 
         self._import_button = self._make_tool_button(
             "object_list_import",
@@ -308,8 +308,8 @@ class ObjectListWidget(QWidget):
         layout.addStretch(1)
 
         center_actions = QHBoxLayout()
-        center_actions.setContentsMargins(0, 2, 0, 2)
-        center_actions.setSpacing(2)
+        center_actions.setContentsMargins(0, 1, 0, 1)
+        center_actions.setSpacing(1)
         focus_button = self._make_tool_button(
             "object_list_focus",
             "object_list.action.focus",
@@ -345,8 +345,8 @@ class ObjectListWidget(QWidget):
         frame = QWidget(self)
         frame.setObjectName("object_list.filters_frame")
         layout = QVBoxLayout(frame)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(2)
+        layout.setContentsMargins(0, 1, 0, 1)
+        layout.setSpacing(1)
 
         tag_filter = self._build_tag_filter()
         layout.addWidget(tag_filter)
@@ -371,7 +371,7 @@ class ObjectListWidget(QWidget):
     def _build_header(self) -> QHBoxLayout:
         header = QHBoxLayout()
         header.setContentsMargins(0, 0, 0, 0)
-        header.setSpacing(2)
+        header.setSpacing(1)
 
         self._import_button = self._make_tool_button(
             "object_list_import",
@@ -384,8 +384,8 @@ class ObjectListWidget(QWidget):
         header.addStretch(1)
 
         center_actions = QHBoxLayout()
-        center_actions.setContentsMargins(0, 2, 0, 2)
-        center_actions.setSpacing(2)
+        center_actions.setContentsMargins(0, 1, 0, 1)
+        center_actions.setSpacing(1)
         focus_button = self._make_tool_button(
             "object_list_focus",
             "object_list.action.focus",
@@ -531,8 +531,8 @@ class ObjectListWidget(QWidget):
         container = QWidget(self)
         container.setObjectName("object_list.tag_filter")
         layout = QVBoxLayout(container)
-        layout.setContentsMargins(2, 2, 2, 2)
-        layout.setSpacing(2)
+        layout.setContentsMargins(1, 1, 1, 1)
+        layout.setSpacing(1)
 
         # Scrollable tag rows area
         self._tag_scroll = QScrollArea(container)
@@ -546,7 +546,7 @@ class ObjectListWidget(QWidget):
         self._tag_container.setObjectName("object_list.tag_filter.container")
         self._tag_layout = QVBoxLayout(self._tag_container)
         self._tag_layout.setContentsMargins(0, 0, 0, 0)
-        self._tag_layout.setSpacing(2)
+        self._tag_layout.setSpacing(1)
         self._tag_scroll.setWidget(self._tag_container)
         layout.addWidget(self._tag_scroll)
 
@@ -556,7 +556,7 @@ class ObjectListWidget(QWidget):
         placeholder = self._tr("object_list.tag_filter.search_placeholder", "Filtrar etiquetas")
         self._tag_search.setPlaceholderText(placeholder)
         self._tag_search.setClearButtonEnabled(True)
-        self._tag_search.setFixedHeight(16)
+        self._tag_search.setFixedHeight(12)
         accessible = self._tr("object_list.tag_filter.search_accessible", "Filter tags")
         self._tag_search.setAccessibleName(accessible)
         icon = self._icon("object_list_search")
@@ -604,7 +604,7 @@ class ObjectListWidget(QWidget):
             btn.setText(tag)
             btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn.setFixedHeight(16)
+            btn.setFixedHeight(12)
             btn.setObjectName(f"object_list.tag_filter.btn.{tag}")
             # Structure comes from the global QSS (object_list_tag class);
             # only the per-tag background hue is applied inline here.
@@ -717,7 +717,7 @@ class ObjectListWidget(QWidget):
         self._tree.setIndentation(12)
         self._tree.setUniformRowHeights(True)
         self._tree.setAlternatingRowColors(True)
-        self._tree.setIconSize(QSize(16, 16))
+        self._tree.setIconSize(QSize(12, 12))
         self._tree.setAllColumnsShowFocus(True)
         self._tree.setSelectionMode(QTreeWidget.SelectionMode.ExtendedSelection)
         self._tree.setAccessibleName(
