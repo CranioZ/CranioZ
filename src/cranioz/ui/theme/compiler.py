@@ -995,6 +995,67 @@ QToolButton#CraniozIconSidebarItem:checked {{
     border: {b.width_default}px solid {c.interactive_hover};
 }}
 
+/* SegmentedControl: unified pill track with a QSS-styled sliding indicator. */
+QFrame[class="segmented-control"] {{
+    background-color: {c.background_input};
+    border: {b.width_default}px solid {c.border_default};
+    border-radius: {b.radius_dialog + b.radius_control * 2}px;
+}}
+
+QFrame[role="segmented-control-indicator"] {{
+    background-color: {c.interactive_default};
+    border: none;
+    border-radius: {d.control_height // 2}px;
+}}
+
+QFrame[role="segmented-control-indicator"][variant="tonal"] {{
+    background-color: {c.background_elevated};
+    border: {b.width_default}px solid {c.border_default};
+    border-radius: {d.control_height // 2}px;
+}}
+
+QPushButton[role="segmented-control-item"] {{
+    background-color: transparent;
+    color: {c.text_secondary};
+    border: {b.width_focus}px solid transparent;
+    border-radius: {d.control_height // 2}px;
+    min-height: {d.control_height}px;
+    padding: 0 {s.sm}px;
+    font-size: {t.size_body}pt;
+    font-weight: {t.weight_medium};
+}}
+
+QPushButton[role="segmented-control-item"]:hover {{
+    background-color: {tokens.effects.hover_overlay};
+    color: {c.text_primary};
+}}
+
+QPushButton[role="segmented-control-item"]:checked {{
+    background-color: transparent;
+    color: {c.text_inverse};
+    font-weight: {t.weight_semibold};
+}}
+
+QPushButton[role="segmented-control-item"]:checked:hover {{
+    background-color: transparent;
+}}
+
+QPushButton[role="segmented-control-item"][variant="tonal"]:checked {{
+    background-color: transparent;
+    color: {c.text_primary};
+    font-weight: {t.weight_semibold};
+}}
+
+QPushButton[role="segmented-control-item"]:focus {{
+    border-color: {c.border_focus};
+}}
+
+QPushButton[role="segmented-control-item"]:disabled {{
+    background-color: transparent;
+    color: {c.text_disabled};
+    border-color: transparent;
+}}
+
 
 /* FilePicker browse button: compact secondary variant.
    The objectName selector has higher specificity than the generic
