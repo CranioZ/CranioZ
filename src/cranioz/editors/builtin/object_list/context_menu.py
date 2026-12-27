@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from cranioz.ui.menus.definition import MenuDef, MenuItemDef, MenuItemKind
+from cranioz.ui.menus.base.definition import MenuDef, MenuItemDef, MenuItemKind
 
 OBJECT_CONTEXT_MENU_ID = "object_list.context"
 OBJECT_TAGS_SUBMENU_ID = "object_list.object.tags"

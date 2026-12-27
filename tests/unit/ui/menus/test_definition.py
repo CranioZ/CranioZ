@@ -6,7 +6,7 @@ import dataclasses
 
 import pytest
 
-from cranioz.ui.menus.definition import (
+from cranioz.ui.menus.base.definition import (
     MenuContribution,
     MenuDef,
     MenuDefinitionError,

@@ -9,11 +9,11 @@ import pytest
 from cranioz.infrastructure.i18n.catalog_loader import CatalogLoader
 from cranioz.infrastructure.i18n.catalog_registry import TranslationCatalogRegistry
 from cranioz.infrastructure.i18n.translation_service import CatalogTranslationService
-from cranioz.ui.menus.actions import (
+from cranioz.ui.menus.base.actions import (
     MenuActionNotFoundError,
     MenuActionProvider,
 )
-from cranioz.ui.menus.definition import MenuItemDef, MenuItemKind
+from cranioz.ui.menus.base.definition import MenuItemDef, MenuItemKind
 from cranioz.ui.menus.preview_material import (
     PREVIEW_BACKGROUND_ACTION_IDS,
     PREVIEW_MATERIAL_BACKGROUND_GROUP,
@@ -74,12 +74,14 @@ def test_preview_menu_declares_objects_and_background_radio_submenus() -> None:
         MenuItemKind.RADIO,
         MenuItemKind.RADIO,
         MenuItemKind.RADIO,
+        MenuItemKind.RADIO,
     )
     assert [item.action_id for item in background.children] == [
         PREVIEW_BACKGROUND_ACTION_IDS[PreviewBackground.WHITE],
         PREVIEW_BACKGROUND_ACTION_IDS[PreviewBackground.BLACK],
         PREVIEW_BACKGROUND_ACTION_IDS[PreviewBackground.GRAY],
         PREVIEW_BACKGROUND_ACTION_IDS[PreviewBackground.CHECKERBOARD],
+        PREVIEW_BACKGROUND_ACTION_IDS[PreviewBackground.CHECKERBOARD_BLACK],
     ]
     assert {item.radio_group for item in background.children} == {PREVIEW_MATERIAL_BACKGROUND_GROUP}
 
@@ -131,6 +133,7 @@ def test_preview_menu_labels_resolve_in_portuguese() -> None:
         "Black": "Preto",
         "Gray": "Cinza",
         "Checkerboard": "Xadrez",
+        "Checkerboard Black": "Xadrez Preto",
     }
 
     for item in _all_items():

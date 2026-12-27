@@ -48,7 +48,7 @@ from cranioz.settings.preferences import builtin_setting_definitions
 from cranioz.ui.icons.provider import IconProvider
 from cranioz.ui.icons.svg import SvgIconProvider, default_svg_icons_root
 from cranioz.ui.icons.unicode import UnicodeIconProvider
-from cranioz.ui.menus.preview_material import PreviewBackground, PreviewShape
+from cranioz.ui.menus.preview_material.types import PreviewBackground, PreviewShape
 from cranioz.ui.theme.service import ThemeService
 from cranioz.ui.widgets.sliders import ColorControl
 

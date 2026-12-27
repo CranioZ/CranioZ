@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import pytest
 
-from cranioz.ui.menus.composer import MenuComposer, MenuCompositionError
-from cranioz.ui.menus.definition import (
+from cranioz.ui.menus.base.composer import MenuComposer, MenuCompositionError
+from cranioz.ui.menus.base.definition import (
     MenuContribution,
     MenuDef,
     MenuItemDef,
     MenuItemKind,
 )
-from cranioz.ui.menus.registry import (
+from cranioz.ui.menus.base.registry import (
     MenuConflictError,
     MenuRegistrationError,
     MenuRegistry,

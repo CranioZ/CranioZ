@@ -9,18 +9,18 @@ from PySide6.QtWidgets import QLabel, QMenu, QWidget, QWidgetAction
 from pytestqt.qtbot import QtBot
 
 from cranioz.ui.icons.provider import IconProvider
-from cranioz.ui.menus.actions import (
+from cranioz.ui.menus.base.actions import (
     MenuActionNotFoundError,
     MenuActionState,
 )
-from cranioz.ui.menus.definition import (
+from cranioz.ui.menus.base.definition import (
     MenuContribution,
     MenuDef,
     MenuItemDef,
     MenuItemKind,
 )
-from cranioz.ui.menus.presentation import QtMenuPresenter, _MenuRow
-from cranioz.ui.menus.registry import MenuRegistry
+from cranioz.ui.menus.base.presentation import QtMenuPresenter, _MenuRow
+from cranioz.ui.menus.base.registry import MenuRegistry
 from cranioz.ui.theme.service import ThemeService
 
 
