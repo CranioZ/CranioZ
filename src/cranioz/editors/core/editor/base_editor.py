@@ -37,6 +37,8 @@ if TYPE_CHECKING:
     from cranioz.editors.core.editor.editor_context import EditorContext
     from cranioz.editors.core.view.view import View
     from cranioz.editors.core.view.view_layout_spec import ViewLayoutSpec
+    from cranioz.ui.menus.base.actions import MenuActionProvider
+    from cranioz.ui.menus.base.definition import MenuDef
     from cranioz.ui.toolbars.specification import ToolbarSpec
 
 _logger = logging.getLogger(__name__)
@@ -208,6 +210,15 @@ class Editor(ABC):
         the Editor. See ADR-0013 §2.6.
         """
         return []
+
+    def header_menu(self) -> tuple[MenuDef, MenuActionProvider] | None:
+        """Return the optional declarative menu for this Editor's header.
+
+        The Area Right header always shows its overflow affordance. When this
+        method returns a menu with items, the shared Qt menu presenter renders
+        it; action execution remains with its provider.
+        """
+        return None
 
     def tool_context(self) -> ToolContext:
         """Return the ToolContext used to materialize this Editor's Toolbars.

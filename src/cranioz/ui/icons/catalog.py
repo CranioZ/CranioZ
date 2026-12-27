@@ -48,6 +48,10 @@ SVG_ICON_ASSETS: Final[dict[str, str]] = {
     "minimize": "workspace/areas/collapse_content.svg",
     "split_horizontal": "workspace/areas/view_column.svg",
     "split_vertical": "workspace/areas/horizontal_view.svg",
+    # Right Area editor headers.
+    "editor_header_collapse_all": "editors/collapse_all.svg",
+    "editor_header_expand_all": "editors/expand_all.svg",
+    "editor_header_more": "editors/more_vert.svg",
     # Object-list editor.
     "object_list_collapse_all": "editors/left/objects/collapse_all.svg",
     "object_list_expand_all": "editors/left/objects/expand_all.svg",

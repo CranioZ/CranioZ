@@ -56,6 +56,11 @@
       "material": { "message": "Materials", "description": "Material editor tab title." }
     }
   },
+  "editor_header": {
+    "collapse_all": { "message": "Collapse all editor sections", "description": "Tooltip for collapsing all CollapsibleSection content in the Right Area." },
+    "expand_all": { "message": "Expand all editor sections", "description": "Tooltip for expanding all CollapsibleSection content in the Right Area." },
+    "options": { "message": "Editor options", "description": "Accessible name for the Editor header menu button." }
+  },
   "add_editor": {
     "title": { "message": "Editor list", "description": "Title of the Editor-selection dialog." },
     "context": { "message": "Choose an editor to add to the {area} Area.", "description": "Context shown above the Editor list." },

@@ -26,6 +26,7 @@ from cranioz.ui.workspace.areas.placement import Placement
 
 if TYPE_CHECKING:
     from cranioz.ui.icons.provider import IconProvider
+    from cranioz.ui.theme.service import ThemeService
 
 _logger = logging.getLogger(__name__)
 
@@ -40,12 +41,17 @@ class AreaLayoutRenderer:
         add_handler: Callable[[], None] | None = None,
         expand_handler: Callable[[str, str | None], None] | None = None,
         split_handler: Callable[[str, str, SplitDirection], None] | None = None,
+        *,
+        theme_service: ThemeService | None = None,
+        section_expansion_toggle_handler: Callable[[], None] | None = None,
     ) -> None:
         self._icon_provider = icon_provider
         self._close_handler = close_handler
         self._add_handler = add_handler
         self._expand_handler = expand_handler
         self._split_handler = split_handler
+        self._theme_service = theme_service
+        self._section_expansion_toggle_handler = section_expansion_toggle_handler
 
     # ----- Public API -----------------------------------------------
 
@@ -256,10 +262,16 @@ class AreaLayoutRenderer:
             show_switcher=area.placement in (Placement.CENTRAL, Placement.LEFT, Placement.RIGHT),
             docked_switcher=docked_switcher,
             show_split_controls=area.placement not in (Placement.LEFT, Placement.RIGHT),
+            show_editor_header=area.placement is Placement.RIGHT,
             icon_provider=self._icon_provider,
+            theme_service=self._theme_service,
             empty_text=f"{area.title} (empty)",
         )
         stack.close_requested.connect(self._on_close_requested)
+        if self._section_expansion_toggle_handler is not None:
+            stack.editor_sections_toggle_requested.connect(
+                self._section_expansion_toggle_handler
+            )
         stack.add_requested.connect(self._on_add_requested)
         stack.split_requested.connect(
             lambda _area_id, eid, direction, a=area: self._on_split_requested(

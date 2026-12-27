@@ -107,11 +107,19 @@ class Editor(ABC):
     # Content and internal chrome
     def content_widget(self) -> "QWidget": ...
     def toolbar_specs(self) -> list["ToolbarSpec"]: return []
+    def header_menu(self) -> tuple["MenuDef", "MenuActionProvider"] | None: return None
     def overlays(self) -> list["Overlay"]: return []
 
     # Persistence contract (optional state)
     def persistent_state(self) -> dict: return {}
     def restore_state(self, state: dict) -> None: ...
+
+`header_menu()` optionally declares the Editor's contextual options menu.
+The Area Right header always shows its overflow affordance; when the returned
+`MenuDef` has items, the shared `QtMenuPresenter` populates it and the supplied
+`MenuActionProvider` remains responsible for action state and invocation.
+Editors without relevant contextual options return `None`.
+
 Lifecycle
 text
 instantiated → registered → inserted → activated ⇄ deactivated → removed → disposed
