@@ -62,6 +62,7 @@ class DragList(QWidget):
         self._layout.removeWidget(section)
         section.hide()
         section.setParent(None)
+        self._connected_section_ids.discard(id(section))
         self.section_removed.emit(key)
         self.order_changed.emit(self.keys())
 

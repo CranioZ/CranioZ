@@ -74,6 +74,8 @@ class PropertyValue:
     reason: str = ""
     options: tuple[str, ...] = ()
     """Optional enumeration of selectable values (e.g. available material ids)."""
+    option_labels: tuple[str, ...] = ()
+    """Optional display labels parallel to ``options``."""
 
 
 @dataclass(frozen=True)

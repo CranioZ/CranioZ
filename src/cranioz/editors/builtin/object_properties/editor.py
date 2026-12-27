@@ -89,7 +89,7 @@ class ObjectPropertiesEditor(Editor):
         self._domain_object_store = domain_object_store
         self._selection_service = selection_service
         self._command_dispatcher = command_dispatcher
-        self._material_service: MaterialApplicationService | None = None
+        self._material_service: MaterialApplicationService | None = material_service
         self._composer: PropertyComposer | None = (
             PropertyComposer(domain_object_store, material_service)
             if domain_object_store is not None
@@ -117,6 +117,8 @@ class ObjectPropertiesEditor(Editor):
                 self._domain_object_store, material_service=self._material_service
             )
         self._connect_selection()
+        if self._content is not None:
+            self.refresh_scene()
         _logger.info("Object Properties editor initialized: editor_id=%s", self.editor_id)
 
     def content_widget(self) -> QWidget:
@@ -135,8 +137,9 @@ class ObjectPropertiesEditor(Editor):
         self.refresh_scene()
 
     def refresh_scene(self) -> None:
+        previous_groups = self._property_groups
         groups = self.resolve_properties()
-        if self._content is not None:
+        if self._content is not None and groups != previous_groups:
             self._content.set_groups(groups)
 
     def dispose(self) -> None:
@@ -161,12 +164,16 @@ class ObjectPropertiesEditor(Editor):
         if self._selection_service is None:
             self._active_object_ids = ()
             self._property_groups = self._empty_groups()
+            if self._content is not None:
+                self._content.set_object_id(None)
             return self._property_groups
 
         object_id = self._selection_service.selected_object_id
         if object_id is None:
             self._active_object_ids = ()
             self._property_groups = self._empty_groups()
+            if self._content is not None:
+                self._content.set_object_id(None)
             return self._property_groups
 
         return self.resolve_properties_for((object_id,))
@@ -258,6 +265,8 @@ class ObjectPropertiesEditor(Editor):
         if self._composer is None:
             self._active_object_ids = ()
             self._property_groups = ()
+            if self._content is not None:
+                self._content.set_object_id(None)
             return ()
 
         ids = tuple(object_ids)
@@ -283,8 +292,7 @@ class ObjectPropertiesEditor(Editor):
 
         store = self._domain_object_store
         dispatcher = self._command_dispatcher
-        target_ids = self._active_object_ids
-        if store is None or not target_ids:
+        if store is None:
             return False
         if dispatcher is None:
             _logger.warning(
@@ -293,6 +301,47 @@ class ObjectPropertiesEditor(Editor):
             )
             if self._content is not None:
                 self._content.show_error("Property editing is unavailable (no command bus).")
+            return False
+
+        target_ids = self._resolve_target_ids()
+        if not target_ids:
+            return False
+
+        applied = self._dispatch_property_updates(definition, definition_id, value, target_ids)
+        if applied:
+            groups = self.resolve_properties_for(target_ids)
+            if self._content is not None:
+                self._content.set_groups(groups)
+            self.scene_changed.emit()
+        return applied
+
+    def _resolve_target_ids(self) -> tuple[str, ...]:
+        """Return the object ids to target for property updates.
+
+        Uses the cached ``_active_object_ids`` when set, falling back to the
+        selection service's currently selected object when the cache is empty.
+        """
+        target_ids = self._active_object_ids
+        if not target_ids and self._selection_service is not None:
+            selected = self._selection_service.selected_object_id
+            if selected is not None:
+                target_ids = (selected,)
+        return target_ids
+
+    def _dispatch_property_updates(
+        self,
+        definition: PropertyDefinition,
+        definition_id: str,
+        value: Any,
+        target_ids: Sequence[str],
+    ) -> bool:
+        """Dispatch property update commands for each target.
+
+        Returns ``True`` when at least one update was dispatched.
+        """
+        store = self._domain_object_store
+        dispatcher = self._command_dispatcher
+        if store is None or dispatcher is None:
             return False
 
         applied = False
@@ -315,12 +364,6 @@ class ObjectPropertiesEditor(Editor):
                 if self._content is not None:
                     self._content.show_error(f"Could not update {definition.label}: {exc}")
                 return False
-
-        if applied:
-            groups = self.resolve_properties_for(target_ids)
-            if self._content is not None:
-                self._content.set_groups(groups)
-            self.scene_changed.emit()
         return applied
 
     # ----- Material assignment ---------------------------------------
@@ -332,6 +375,8 @@ class ObjectPropertiesEditor(Editor):
             self._composer = PropertyComposer(
                 self._domain_object_store, material_service=self._material_service
             )
+        if self._content is not None:
+            self.refresh_scene()
 
     def get_assignment(self, object_id: str) -> MaterialAssignment | None:
         """Return the current material assignment of an object, if any."""
@@ -361,6 +406,8 @@ class ObjectPropertiesEditor(Editor):
             if self._content is not None:
                 self._content.show_error(f"Could not assign material: {exc}")
             return False
+        if self._content is not None:
+            self.refresh_scene()
         self.scene_changed.emit()
         return True
 
@@ -376,6 +423,8 @@ class ObjectPropertiesEditor(Editor):
             if self._content is not None:
                 self._content.show_error(f"Could not remove material assignment: {exc}")
             return False
+        if self._content is not None:
+            self.refresh_scene()
         self.scene_changed.emit()
         return True
 
@@ -504,9 +553,13 @@ def _build_tags_command(object_id: str, record: Any, value: Any) -> Any:
 
 
 def _build_change_material_command(object_id: str, record: Any, value: Any) -> Any:
-    new_material_id = str(value).strip() if value is not None else None
     current_material_id = record.material_id if record is not None else None
-    if not new_material_id or new_material_id == current_material_id:
+    new_material_id = str(value).strip() if value is not None else ""
+    if not new_material_id:
+        if current_material_id is None:
+            return None
+        return RemoveMaterialAssignmentCommand(object_id=object_id)
+    if new_material_id == current_material_id:
         return None
     return AssignMaterialCommand(object_id=object_id, material_id=new_material_id)
 

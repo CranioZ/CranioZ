@@ -57,6 +57,17 @@ def test_remove_section_emits_signals(qtbot) -> None:
     assert widget.keys() == ["budgets"]
 
 
+def test_remove_section_clears_drag_connection_tracking(qtbot) -> None:
+    widget, sections = _make_list(qtbot, ("agenda",))
+    section = sections["agenda"]
+
+    widget.remove_section("agenda")
+    assert id(section) not in widget._connected_section_ids  # noqa: SLF001
+
+    widget.add_section("agenda", section)
+    assert widget.keys() == ["agenda"]
+
+
 def test_move_section_emits_key_order(qtbot) -> None:
     widget, _ = _make_list(qtbot, ("agenda", "budgets", "procedures"))
     orders: list[list[str]] = []
