@@ -117,8 +117,8 @@ class EditorStackSwitcher(QWidget):
             self._layout = QVBoxLayout(self)
             self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
 
-        self._layout.setContentsMargins(2, 2, 2, 2)
-        self._layout.setSpacing(2)
+        self._layout.setContentsMargins(1, 1, 1, 1)
+        self._layout.setSpacing(1)
 
         self._tabs_widget = QWidget(self)
         self._tabs_widget.setProperty("class", "editor-stack-switcher-section")
@@ -127,7 +127,7 @@ class EditorStackSwitcher(QWidget):
         else:
             self._tabs_layout = QVBoxLayout(self._tabs_widget)
         self._tabs_layout.setContentsMargins(0, 0, 0, 0)
-        self._tabs_layout.setSpacing(2)
+        self._tabs_layout.setSpacing(1)
         self._tabs_layout.addStretch(1)
 
         self._controls_widget = QWidget(self)
@@ -137,7 +137,7 @@ class EditorStackSwitcher(QWidget):
         else:
             controls_layout = QVBoxLayout(self._controls_widget)
         controls_layout.setContentsMargins(0, 0, 0, 0)
-        controls_layout.setSpacing(2)
+        controls_layout.setSpacing(1)
 
         if show_split_controls:
             self._build_split_controls(controls_layout)

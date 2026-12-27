@@ -139,8 +139,8 @@ if TYPE_CHECKING:
 
 _logger = logging.getLogger(__name__)
 
-BORDER_WIDTH = 8
-CONTAINER_MARGIN = 4
+BORDER_WIDTH = 4
+CONTAINER_MARGIN = 2
 AUTOSAVE_INTERVAL_MS = 5_000
 
 
@@ -199,6 +199,25 @@ class WindowMaximizeDoubleClickFilter(QObject):
 
     def eventFilter(self, obj: QObject, event: QEvent) -> bool:  # noqa: N802
         if event.type() == QEvent.Type.MouseButtonDblClick and not isinstance(obj, QPushButton):
+            self._toggle()
+            event.accept()
+            return True
+        return super().eventFilter(obj, event)
+
+
+class AreaDoubleClickFilter(QObject):
+    """Toggle an Area's visibility on a double-click anywhere inside it."""
+
+    def __init__(
+        self,
+        toggle: Callable[[], None],
+        parent: QObject | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self._toggle = toggle
+
+    def eventFilter(self, obj: QObject, event: QEvent) -> bool:  # noqa: N802
+        if event.type() == QEvent.Type.MouseButtonDblClick:
             self._toggle()
             event.accept()
             return True
@@ -793,6 +812,8 @@ class MainWindow(QMainWindow):
             controller.bind_initial()
             self._workspace_module_controller = controller
 
+        self._install_area_right_double_click(workspace)
+
         return workspace
 
     def _resolve_workspace_flow(self, context: ProjectContext) -> FlowDefinition | None:
@@ -1016,6 +1037,24 @@ class MainWindow(QMainWindow):
     def _toggle_area(self, workspace: Workspace, placement: Placement) -> None:
         current = workspace.layout_state().is_visible(placement)
         workspace.set_area_visible(placement, not current)
+
+    def _install_area_right_double_click(self, workspace: Workspace) -> None:
+        """Install a double-click toggle on the Area Right widget.
+
+        Double-clicking anywhere inside the Area Right (including over
+        its hosted editors and tabs) toggles the area's visibility,
+        offering a quick way to hide/show a docked editor such as the
+        Material Editor without using the Top Bar toggle button.
+        """
+        widget = workspace.area_widget("area.right")
+        if widget is None:
+            return
+        filter_ = AreaDoubleClickFilter(
+            lambda: self._toggle_area(workspace, Placement.RIGHT),
+            widget,
+        )
+        for target in (widget, *widget.findChildren(QWidget)):
+            target.installEventFilter(filter_)
 
     def _on_home_clicked(self) -> None:
         self._close_active_project()
