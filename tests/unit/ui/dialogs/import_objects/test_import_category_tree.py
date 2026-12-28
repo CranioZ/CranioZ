@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QTreeWidgetItem
 
 from cranioz.application.importing.contracts import CategoryId, SubcategoryId
 from cranioz.application.importing.registry import ImportRegistry
-from cranioz.ui.dialogs.system.import_category_tree import ImportCategoryTree
+from cranioz.ui.dialogs.import_objects.import_category_tree import ImportCategoryTree
 
 
 def _find_top_item(tree: ImportCategoryTree, category_id: str) -> QTreeWidgetItem:

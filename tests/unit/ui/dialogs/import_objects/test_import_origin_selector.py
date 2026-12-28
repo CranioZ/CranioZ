@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from cranioz.application.importing.contracts import ImportOrigin
-from cranioz.ui.dialogs.system.import_origin_selector import ImportOriginSelector
+from cranioz.ui.dialogs.import_objects.import_origin_selector import ImportOriginSelector
 
 
 def test_populates_origins(qtbot) -> None:

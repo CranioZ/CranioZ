@@ -15,7 +15,7 @@ from cranioz.application.importing.contracts import (
     SubcategoryId,
 )
 from cranioz.application.importing.definitions.model import ImportSubcategoryDefinition
-from cranioz.ui.dialogs.system.import_source_panel import ImportSourcePanel
+from cranioz.ui.dialogs.import_objects.import_source_panel import ImportSourcePanel
 
 
 def _make_def(
