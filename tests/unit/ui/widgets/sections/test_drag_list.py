@@ -18,6 +18,13 @@ def _make_list(qtbot, keys: tuple[str, ...]) -> tuple[DragList, dict[str, Collap
     return widget, sections
 
 
+def test_compact_list_uses_reduced_section_spacing(qtbot) -> None:
+    widget = DragList(compact=True)
+    qtbot.addWidget(widget)
+
+    assert widget.layout().spacing() == 2
+
+
 def test_add_section_emits_signals_and_sets_draggable(qtbot) -> None:
     widget = DragList()
     qtbot.addWidget(widget)

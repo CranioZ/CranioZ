@@ -1,17 +1,17 @@
 schema_version = 1
 
-id = "articulator"
-label = "Articulator"
+id = "articulators"
+label = "Articulators"
 description = "Dental articulators from the CranioZ library"
 
 [[subcategory]]
 id = "semi_adjustable"
 label = "Semi-adjustable"
 enabled = true
-handler = "articulator.mesh"
+handler = "articulators.mesh"
 geometric_type = "mesh"
 accepted_formats = ["stl", "obj", "ply"]
 source_structure = "files"
 source_types = ["file_collection"]
 origins = ["from_library"]
-default_tags = ["Articulator"]
+default_tags = ["Articulators"]

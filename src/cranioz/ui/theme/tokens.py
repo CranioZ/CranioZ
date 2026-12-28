@@ -233,7 +233,7 @@ DARK_TOKENS: Final[ThemeTokens] = ThemeTokens(
     ),
     typography=TypographyTokens(
         family_interface='"Segoe UI", "Inter", sans-serif',
-        size_caption=11,
+        size_caption=10,
         size_body=13,
         size_label=14,
         size_heading=18,
@@ -312,7 +312,7 @@ LIGHT_TOKENS: Final[ThemeTokens] = ThemeTokens(
     ),
     typography=TypographyTokens(
         family_interface='"Segoe UI", "Inter", sans-serif',
-        size_caption=11,
+        size_caption=10,
         size_body=13,
         size_label=14,
         size_heading=18,

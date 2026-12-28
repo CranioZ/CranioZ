@@ -31,6 +31,24 @@ def test_header_uses_compact_margins(qtbot) -> None:
     assert layout.spacing() == 4
 
 
+def test_compact_variant_reduces_header_and_handle_dimensions(qtbot) -> None:
+    section = CollapsibleSection("Agenda", draggable=True, compact=True)
+    qtbot.addWidget(section)
+    layout = section.header_widget.layout()
+    margins = layout.contentsMargins()
+    handle = section.findChild(DragHandle)
+
+    assert section.property("density") == "compact"
+    assert (margins.left(), margins.top(), margins.right(), margins.bottom()) == (2, 0, 2, 0)
+    assert layout.spacing() == 2
+    arrow = section.findChild(QLabel, "CraniozCollapsibleSectionArrow")
+    assert arrow is not None
+    assert (arrow.width(), arrow.height()) == (18, 18)
+    assert handle is not None
+    assert (handle.width(), handle.height()) == (18, 18)
+    assert (handle.iconSize().width(), handle.iconSize().height()) == (14, 14)
+
+
 def test_toggle_emits_expanded_changed(qtbot) -> None:
     section = CollapsibleSection("Agenda")
     qtbot.addWidget(section)

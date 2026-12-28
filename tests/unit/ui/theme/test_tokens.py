@@ -260,7 +260,7 @@ def test_top_bar_opacity_differs_by_theme() -> None:
 
 def test_typography_sizes_match_spec() -> None:
     for tokens in (DARK_TOKENS, LIGHT_TOKENS):
-        assert tokens.typography.size_caption == 11
+        assert tokens.typography.size_caption == 10
         assert tokens.typography.size_body == 13
         assert tokens.typography.size_label == 14
         assert tokens.typography.size_heading == 18

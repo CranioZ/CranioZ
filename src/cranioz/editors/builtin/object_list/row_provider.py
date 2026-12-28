@@ -471,7 +471,7 @@ class ObjectRowProvider:
             "graphics": self._tr("object_list.group.graphics", "Graphics"),
             "facial_implants": self._tr("object_list.group.facial_implants", "Facial Implants"),
             "dental_implants": self._tr("object_list.group.dental_implants", "Dental Implants"),
-            "articulator": self._tr("object_list.group.articulator", "Articulator"),
+            "articulators": self._tr("object_list.group.articulators", "Articulators"),
             "group": self._tr("object_list.group.groups", "Groups"),
         }
         return group_map.get(kind_key, self._tr("object_list.group.others", "Other objects"))

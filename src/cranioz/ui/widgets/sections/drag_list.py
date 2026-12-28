@@ -45,6 +45,8 @@ class _DropIndicator(QWidget):
 class DragList(QWidget):
     """Reorderable vertical container for CollapsibleSection children.
 
+    ``compact`` reduces only the spacing between sections.
+
     Sections are identified by stable string keys. Signals:
         order_changed(list[str]): keys in current order.
         section_added(str): emitted after a section is added.
@@ -57,7 +59,12 @@ class DragList(QWidget):
 
     _MIME_TYPE = "application/x-cranioz-drag-list-section"
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        parent: QWidget | None = None,
+        *,
+        compact: bool = False,
+    ) -> None:
         super().__init__(parent)
         self._sections: dict[str, CollapsibleSection] = {}
         self._order: list[str] = []
@@ -66,7 +73,7 @@ class DragList(QWidget):
 
         self._layout = QVBoxLayout(self)
         self._layout.setContentsMargins(0, 0, 0, 0)
-        self._layout.setSpacing(4)
+        self._layout.setSpacing(2 if compact else 4)
         self._layout.addStretch(1)
         self._drop_indicator = _DropIndicator(self)
         self.setAcceptDrops(True)

@@ -227,18 +227,73 @@ def test_qss_uses_caption_font_for_import_category_filter() -> None:
 
 def test_qss_styles_import_dialog_regions_and_splitters() -> None:
     compiler = ThemeCompiler()
-    region_selector = 'QFrame[class="import_dialog_region"]'
-    splitter_selector = 'QSplitter[class="import_dialog_splitter"]::handle:horizontal'
+    region_selector = "QFrame#cranioz\\.import_dialog\\.categories_panel"
 
     for tokens in (DARK_TOKENS, LIGHT_TOKENS):
         qss = compiler.compile(tokens).qss
         assert region_selector in qss
         region_rule = qss.split(region_selector, 1)[1].split("}", 1)[0]
-        assert f"border-radius: {tokens.borders.radius_panel}px;" in region_rule
+        assert f"border-radius: {tokens.borders.radius_control}px;" in region_rule
+        assert "margin: 0px;" in region_rule
 
-        assert splitter_selector in qss
-        splitter_rule = qss.split(splitter_selector, 1)[1].split("}", 1)[0]
-        assert "width: 4px;" in splitter_rule
+        assert 'QSplitter[class="import_dialog_splitter"]::handle' not in qss
+        assert r"QSplitter#cranioz\.file_navigator\.splitter::handle" not in qss
+
+
+def test_qss_uses_empty_two_pixel_splitter_handles() -> None:
+    compiler = ThemeCompiler()
+
+    for tokens in (DARK_TOKENS, LIGHT_TOKENS):
+        qss = compiler.compile(tokens).qss
+
+        handle_selector = "QSplitter::handle"
+        handle_rule = qss.split(handle_selector, 1)[1].split("}", 1)[0]
+        assert (
+            f"background-color: {tokens.colors.background_application};" in handle_rule
+        )
+        assert "border:" not in handle_rule
+
+        horizontal_selector = "QSplitter::handle:horizontal"
+        horizontal_rule = qss.split(horizontal_selector, 1)[1].split("}", 1)[0]
+        assert "width: 2px;" in horizontal_rule
+
+        vertical_selector = "QSplitter::handle:vertical"
+        vertical_rule = qss.split(vertical_selector, 1)[1].split("}", 1)[0]
+        assert "height: 2px;" in vertical_rule
+
+
+def test_qss_uses_caption_font_for_import_dialog_titles() -> None:
+    selector = "QLabel#cranioz\\.import_dialog\\.selection_title"
+
+    for tokens in (DARK_TOKENS, LIGHT_TOKENS):
+        qss = ThemeCompiler().compile(tokens).qss
+        rule = qss.split(selector, 1)[1].split("}", 1)[0]
+        assert f"font-size: {tokens.typography.size_caption}pt;" in rule
+
+
+def test_qss_standardizes_compact_dialog_font_size() -> None:
+    selector = 'QDialog#cranioz\\.dialog[density="compact"] QWidget'
+
+    for tokens in (DARK_TOKENS, LIGHT_TOKENS):
+        qss = ThemeCompiler().compile(tokens).qss
+        rule = qss.split(selector, 1)[1].split("}", 1)[0]
+        assert f"font-size: {tokens.typography.size_caption}pt;" in rule
+
+
+def test_qss_uses_compact_file_navigator_controls() -> None:
+    title_selector = 'QFrame[density="compact"] QLabel#CraniozCollapsibleSectionTitle'
+    button_selector = (
+        'QToolButton#cranioz\\.file_navigator\\.back_button,\n'
+        'QToolButton#cranioz\\.file_navigator\\.forward_button'
+    )
+
+    for tokens in (DARK_TOKENS, LIGHT_TOKENS):
+        qss = ThemeCompiler().compile(tokens).qss
+        title_rule = qss.split(title_selector, 1)[1].split("}", 1)[0]
+        button_rule = qss.split(button_selector, 1)[1].split("}", 1)[0]
+        assert f"font-size: {tokens.typography.size_caption}pt;" in title_rule
+        assert "min-width: 18px;" in button_rule
+        assert "qproperty-iconSize: 14px 14px;" in button_rule
 
 
 def test_qss_differs_between_themes() -> None:

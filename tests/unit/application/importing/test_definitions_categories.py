@@ -103,19 +103,19 @@ def test_packaged_new_subcategories_and_default_tags() -> None:
     assert paranasal.enabled is True
     assert paranasal.default_tags == ("Facial implant",)
 
-    semi_adjustable = categories["articulator"]["semi_adjustable"]
+    semi_adjustable = categories["articulators"]["semi_adjustable"]
     assert semi_adjustable.enabled is True
-    assert semi_adjustable.handler == HandlerId("articulator.mesh")
+    assert semi_adjustable.handler == HandlerId("articulators.mesh")
     assert semi_adjustable.geometric_type is GeometricType.MESH
     assert semi_adjustable.origins == (ImportOrigin.FROM_LIBRARY,)
-    assert semi_adjustable.default_tags == ("Articulator",)
+    assert semi_adjustable.default_tags == ("Articulators",)
 
 
-def test_packaged_registry_exposes_articulator_semi_adjustable() -> None:
+def test_packaged_registry_exposes_articulators_semi_adjustable() -> None:
     registry = ImportRegistry(
         categories=load_categories(),
-        handlers={HandlerId("articulator.mesh"): MeshImportHandler()},
+        handlers={HandlerId("articulators.mesh"): MeshImportHandler()},
     )
-    available = registry.available_subcategories("articulator")
+    available = registry.available_subcategories("articulators")
     assert any(sub.id == "semi_adjustable" for sub in available)
-    assert isinstance(registry.handler_for("articulator", "semi_adjustable"), MeshImportHandler)
+    assert isinstance(registry.handler_for("articulators", "semi_adjustable"), MeshImportHandler)

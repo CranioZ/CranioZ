@@ -401,7 +401,7 @@ None of these values applies to clinical overlays, segmentation palettes, or vie
 | Token | DARK | LIGHT |
 |---|---|---|
 | `typography.family.interface` | `"Segoe UI", "Inter", sans-serif` | `"Segoe UI", "Inter", sans-serif` |
-| `typography.size.caption` | 11 pt | 11 pt |
+| `typography.size.caption` | 10 pt | 10 pt |
 | `typography.size.body` | 13 pt | 13 pt |
 | `typography.size.label` | 14 pt | 14 pt |
 | `typography.size.heading` | 18 pt | 18 pt |
@@ -410,6 +410,10 @@ None of these values applies to clinical overlays, segmentation palettes, or vie
 | `typography.weight.semibold` | 600 | 600 |
 
 The font family is a preference list. The runtime MUST use an available font and MUST provide a valid fallback.
+
+Compact file-selection surfaces use `typography.size.caption` as their single
+text size. Hierarchy in those surfaces is conveyed through font weight, color,
+and spacing rather than additional font sizes.
 
 ### 7.3 Spacing
 

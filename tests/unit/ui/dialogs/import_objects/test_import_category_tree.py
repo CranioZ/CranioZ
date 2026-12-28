@@ -18,6 +18,16 @@ def _find_top_item(tree: ImportCategoryTree, category_id: str) -> QTreeWidgetIte
     raise AssertionError(f"Top-level category {category_id!r} not found")
 
 
+def test_uses_reduced_subcategory_indentation(
+    qtbot,
+    fake_registry: ImportRegistry,
+) -> None:
+    tree = ImportCategoryTree(fake_registry)
+    qtbot.addWidget(tree)
+
+    assert tree.indentation() == 10
+
+
 def test_populates_categories_and_subcategories(qtbot, fake_registry: ImportRegistry) -> None:
     tree = ImportCategoryTree(fake_registry)
     qtbot.addWidget(tree)

@@ -309,18 +309,6 @@ QFrame[class="import_dialog_region"] {{
     border-radius: {b.radius_panel}px;
 }}
 
-QSplitter[class="import_dialog_splitter"]::handle {{
-    background-color: {splitter_handle_bg};
-}}
-
-QSplitter[class="import_dialog_splitter"]::handle:horizontal {{
-    width: 4px;
-}}
-
-QSplitter[class="import_dialog_splitter"]::handle:vertical {{
-    height: 4px;
-}}
-
 /* ----- Panels ---------------------------------------------------- */
 QFrame#Panel, QWidget#Panel {{
     background-color: {c.background_panel};
@@ -1340,24 +1328,28 @@ QToolButton[class="object_list_tag"]:disabled {{
 }}
 
 /* ----- Import dialog regions ------------------------------------- */
+QDialog#cranioz\\.dialog[density="compact"] QWidget {{
+    font-size: {t.size_caption}pt;
+}}
+
 QFrame#cranioz\\.import_dialog\\.categories_panel,
 QFrame#cranioz\\.import_dialog\\.origin_panel,
 QFrame#cranioz\\.import_dialog\\.selection_area {{
     background-color: {c.background_panel};
     border: {b.width_default}px solid {c.border_default};
-    border-radius: {b.radius_panel}px;
-    margin: {s.xs}px;
+    border-radius: {b.radius_control}px;
+    margin: 0px;
 }}
 
 QFrame#cranioz\\.import_dialog\\.origin_panel {{
     background-color: {c.background_elevated};
-    margin: 2px;
+    margin: 0px;
     border-width: 1px;
     border-radius: 4px;
 }}
 
 QLabel#cranioz\\.import_dialog\\.origin_title {{
-    padding: 2px 4px 2px 4px;
+    padding: 0px 2px 1px 2px;
 }}
 
 /* Títulos das regiões do import dialog */
@@ -1365,9 +1357,9 @@ QLabel#cranioz\\.import_dialog\\.categories_title,
 QLabel#cranioz\\.import_dialog\\.origin_title,
 QLabel#cranioz\\.import_dialog\\.selection_title {{
     color: {c.text_primary};
-    font-size: {t.size_label}pt;
+    font-size: {t.size_caption}pt;
     font-weight: {t.weight_semibold};
-    padding: 0 {s.xs}px {s.xs}px {s.xs}px;
+    padding: 0px 2px 1px 2px;
 }}
 
 /* Labels secundários dentro das regiões */
@@ -1390,16 +1382,40 @@ QWidget#cranioz\\.import_dialog\\.source_selection {{
     border: none;
 }}
 
+QTreeWidget#cranioz\\.import_dialog\\.category_tree::item {{
+    padding: 1px 2px;
+    font-size: {t.size_caption}pt;
+}}
+
+QLineEdit#cranioz\\.import_dialog\\.category_filter {{
+    min-height: 24px;
+    max-height: 24px;
+    padding: 0 4px;
+    font-size: {t.size_caption}pt;
+}}
+
+QToolButton#cranioz\\.import_dialog\\.filter_toggle,
+QToolButton#cranioz\\.import_dialog\\.toggle_expansion,
+QToolButton#cranioz\\.import_dialog\\.more {{
+    min-width: 18px;
+    max-width: 18px;
+    min-height: 18px;
+    max-height: 18px;
+    padding: 0px;
+    qproperty-iconSize: 14px 14px;
+}}
+
 /* ----- Import dialog origin cards -------------------------------- */
 QPushButton#cranioz\\.import_dialog\\.origin_card {{
     background-color: {c.background_panel};
     color: {c.text_primary};
     border: {b.width_default}px solid {c.border_default};
     border-radius: {b.radius_control}px;
-    min-height: {d.control_height}px;
-    padding: 0 {s.sm}px;
+    min-height: 24px;
+    max-height: 24px;
+    padding: 0 4px;
     text-align: left;
-    font-size: {t.size_body}pt;
+    font-size: {t.size_caption}pt;
     font-weight: {t.weight_medium};
 }}
 
@@ -1432,6 +1448,15 @@ QToolButton#cranioz\\.import_dialog\\.more::menu-indicator {{
 }}
 
 /* ----- File navigator -------------------------------------------- */
+QWidget#cranioz\\.file_navigator {{
+    background: transparent;
+    border: none;
+}}
+
+QWidget#cranioz\\.file_navigator QWidget {{
+    font-size: {t.size_caption}pt;
+}}
+
 QWidget#cranioz\\.file_navigator\\.navigation {{
     background: transparent;
     border: none;
@@ -1439,36 +1464,52 @@ QWidget#cranioz\\.file_navigator\\.navigation {{
 
 QLineEdit#cranioz\\.file_navigator\\.path,
 QLineEdit#cranioz\\.file_navigator\\.search {{
+    min-height: 24px;
+    max-height: 24px;
+    padding: 0 4px;
     font-size: {t.size_caption}pt;
 }}
 
-QListWidget#cranioz\\.file_navigator\\.sidebar,
+QWidget#cranioz\\.file_navigator\\.sidebar {{
+    background: transparent;
+    border: none;
+}}
+
 QListWidget#cranioz\\.file_navigator\\.selection_summary {{
     background-color: {c.background_panel};
     color: {c.text_primary};
     border: {b.width_default}px solid {c.border_default};
-    border-radius: {b.radius_panel}px;
+    border-radius: {b.radius_control}px;
     outline: none;
-    padding: {s.xs}px;
+    padding: 1px;
 }}
 
-QListWidget#cranioz\\.file_navigator\\.sidebar::item {{
+QListWidget[role="file-navigator-sidebar-list"] {{
+    background: transparent;
+    color: {c.text_primary};
+    border: none;
+    border-radius: 0px;
+    outline: none;
+    padding: 0px;
+}}
+
+QListWidget[role="file-navigator-sidebar-list"]::item {{
     border-radius: {b.radius_control}px;
-    padding: 1px 4px;
-    font-size: 9pt;
+    padding: 1px 3px;
+    font-size: {t.size_caption}pt;
 }}
 
 QListWidget#cranioz\\.file_navigator\\.selection_summary::item {{
     border-radius: {b.radius_control}px;
-    padding: {s.xs}px {s.sm}px;
+    padding: 1px 4px;
 }}
 
-QListWidget#cranioz\\.file_navigator\\.sidebar::item:hover,
+QListWidget[role="file-navigator-sidebar-list"]::item:hover,
 QListWidget#cranioz\\.file_navigator\\.selection_summary::item:hover {{
     background-color: {c.background_elevated};
 }}
 
-QListWidget#cranioz\\.file_navigator\\.sidebar::item:selected {{
+QListWidget[role="file-navigator-sidebar-list"]::item:selected {{
     background-color: {c.interactive_selected};
     color: {c.text_inverse};
 }}
@@ -1478,53 +1519,38 @@ QListWidget#cranioz\\.file_navigator\\.selection_summary::item:selected {{
     color: {c.text_primary};
 }}
 
-/* Seções da sidebar: cada seção com cor de fundo diferente e padding reduzido. */
-QLabel#cranioz\\.file_navigator\\.sidebar\\.section {{
-    color: {c.text_primary};
+/* Compact file-navigator sections preserve hierarchy without nested card spacing. */
+QFrame[class="card"][variant="collapsible-section"][density="compact"] {{
+    background-color: {c.background_panel};
+    border: {b.width_default}px solid {c.border_subtle};
+    border-radius: {b.radius_control}px;
+    padding: 0px;
+}}
+
+QFrame[density="compact"] QWidget#CraniozCollapsibleSectionHeader {{
+    background: transparent;
     border: none;
-    border-top: {b.width_default}px solid {c.border_default};
-    border-radius: 0;
-    padding: 3px 4px;
-    font-weight: {t.weight_semibold};
+}}
+
+QFrame[density="compact"] QWidget#CraniozCollapsibleSectionBody {{
+    background: transparent;
+    border: none;
+}}
+
+QFrame[density="compact"] QLabel#CraniozCollapsibleSectionTitle {{
+    color: {c.text_primary};
+    padding: 0px;
     font-size: {t.size_caption}pt;
-    letter-spacing: 0.5px;
-    text-transform: uppercase;
+    font-weight: {t.weight_medium};
+    letter-spacing: 0px;
 }}
 
-QLabel#cranioz\\.file_navigator\\.sidebar\\.section\\.favorites {{
-}}
-
-QLabel#cranioz\\.file_navigator\\.sidebar\\.section\\.recent {{
-}}
-
-QLabel#cranioz\\.file_navigator\\.sidebar\\.section\\.locations {{
-}}
-
-QLabel#cranioz\\.file_navigator\\.sidebar\\.section\\.volumes {{
-}}
-
-/* Ícones das seções da sidebar. */
-QLabel#cranioz\\.file_navigator\\.sidebar\\.section\\.favorites\\.icon,
-QLabel#cranioz\\.file_navigator\\.sidebar\\.section\\.recent\\.icon,
-QLabel#cranioz\\.file_navigator\\.sidebar\\.section\\.locations\\.icon,
-QLabel#cranioz\\.file_navigator\\.sidebar\\.section\\.volumes\\.icon {{
-    color: {c.text_primary};
-    background: transparent;
-    border: none;
-    padding: 0;
-    min-width: 16px;
-    max-width: 16px;
-    min-height: 16px;
-    max-height: 16px;
-}}
-
-QSplitter#cranioz\\.file_navigator\\.splitter::handle {{
-    background: transparent;
-    border: none;
-}}
-
-QSplitter#cranioz\\.file_navigator\\.splitter::handle:horizontal {{
-    width: 4px;
+QFrame[density="compact"] QToolButton[class="compact-icon"] {{
+    min-width: 18px;
+    max-width: 18px;
+    min-height: 18px;
+    max-height: 18px;
+    qproperty-iconSize: 14px 14px;
 }}
 
 /* Tabela de arquivos do navigator: alinha com o visual dos painéis da área. */
@@ -1537,10 +1563,11 @@ QTableView#cranioz\\.file_navigator\\.files {{
     gridline-color: {c.border_subtle};
     selection-background-color: {c.interactive_selected};
     selection-color: {c.text_inverse};
+    font-size: {t.size_caption}pt;
 }}
 
 QTableView#cranioz\\.file_navigator\\.files::item {{
-    padding: {s.xs}px {s.sm}px;
+    padding: 1px 4px;
     border: none;
 }}
 
@@ -1555,7 +1582,7 @@ QHeaderView#cranioz\\.file_navigator\\.files::section {{
     border: none;
     border-bottom: {b.width_default}px solid {c.border_default};
     border-right: {b.width_default}px solid {c.border_subtle};
-    padding: {s.xs}px {s.sm}px;
+    padding: 1px 4px;
     font-weight: {t.weight_medium};
     font-size: {t.size_caption}pt;
 }}
@@ -1575,12 +1602,12 @@ QToolButton#cranioz\\.file_navigator\\.settings_button {{
     color: {c.text_primary};
     border: {b.width_default}px solid transparent;
     border-radius: {b.radius_control}px;
-    min-width: 24px;
-    max-width: 24px;
-    min-height: 24px;
-    max-height: 24px;
+    min-width: 18px;
+    max-width: 18px;
+    min-height: 18px;
+    max-height: 18px;
     padding: 0;
-    qproperty-iconSize: 16px 16px;
+    qproperty-iconSize: 14px 14px;
 }}
 
 QToolButton#cranioz\\.file_navigator\\.back_button:hover,
@@ -1610,19 +1637,6 @@ QToolButton#cranioz\\.file_navigator\\.refresh_button:disabled,
 QToolButton#cranioz\\.file_navigator\\.bookmark_button:disabled,
 QToolButton#cranioz\\.file_navigator\\.settings_button:disabled {{
     color: {c.text_disabled};
-}}
-
-QSplitter[class="import_dialog_splitter"]::handle {{
-    background: transparent;
-    border: none;
-}}
-
-QSplitter[class="import_dialog_splitter"]::handle:horizontal {{
-    width: 4px;
-}}
-
-QSplitter[class="import_dialog_splitter"]::handle:vertical {{
-    height: 4px;
 }}
 
 /* ----- View overlay controls ------------------------------------- */

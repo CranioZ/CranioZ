@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QItemSelectionModel, Qt
+from PySide6.QtCore import QItemSelectionModel, QSize, Qt
 from PySide6.QtWidgets import QListWidget, QTableView
 
 from cranioz.ui.widgets.files import FileNavigator, FileSelectionMode
@@ -152,6 +152,9 @@ def test_current_directory_can_be_bookmarked(
     assert navigator.add_current_directory_bookmark() is True
     assert navigator.add_current_directory_bookmark() is False
     assert navigator.bookmarks() == (target.resolve(),)
+    sidebar = navigator.findChild(DragList, "cranioz.file_navigator.sidebar")
+    assert sidebar is not None
+    assert sidebar.section("favorites").expanded is True
 
 
 def test_navigation_updates_recent_directories(
@@ -167,6 +170,9 @@ def test_navigation_updates_recent_directories(
     navigator.navigate_to(second)
 
     assert navigator.recent_directories() == (second.resolve(), first.resolve())
+    sidebar = navigator.findChild(DragList, "cranioz.file_navigator.sidebar")
+    assert sidebar is not None
+    assert sidebar.section("recent").expanded is False
 
 
 def test_sidebar_uses_collapsible_sections(
@@ -197,6 +203,50 @@ def test_sidebar_section_order_is_kept_in_memory(
     sidebar.set_order(["volumes", "locations", "recent", "favorites"])
 
     assert sidebar.keys() == ["volumes", "locations", "recent", "favorites"]
+
+
+def test_sidebar_uses_compact_sections_and_collapses_empty_groups(
+    navigator: FileNavigator,
+) -> None:
+    sidebar = navigator.findChild(DragList, "cranioz.file_navigator.sidebar")
+    assert sidebar is not None
+    assert sidebar.layout().spacing() == 2
+    assert sidebar.keys() == ["favorites", "recent", "locations", "volumes"]
+
+    sidebar_keys = sidebar.keys()
+    for key in sidebar_keys:
+        section = sidebar.section(key)
+        assert section.property("density") == "compact"
+        assert isinstance(section.body_widget, QListWidget)
+        assert section.body_widget.property("role") == "file-navigator-sidebar-list"
+        assert section.body_widget.iconSize() == QSize(18, 18)
+
+    assert sidebar.section("favorites").expanded is False
+    assert sidebar.section("recent").expanded is False
+
+
+def test_navigation_controls_and_tables_use_compact_dimensions(
+    navigator: FileNavigator,
+) -> None:
+    compact_icon = QSize(14, 14)
+    button_size = QSize(18, 18)
+    buttons = (
+        navigator._back_button,
+        navigator._forward_button,
+        navigator._up_button,
+        navigator._refresh_button,
+        navigator._bookmark_button,
+        navigator._settings_button,
+    )
+
+    assert navigator._splitter.handleWidth() == 2
+    assert navigator._selection_summary.minimumHeight() == 30
+    assert navigator._selection_summary.maximumHeight() == 34
+    assert navigator._selection_summary.iconSize() == QSize(18, 18)
+    assert _file_view(navigator).verticalHeader().defaultSectionSize() == 26
+    assert _file_view(navigator).iconSize() == QSize(18, 18)
+    assert all(button.iconSize() == compact_icon for button in buttons)
+    assert all(button.size() == button_size for button in buttons)
 
 
 def test_extension_filter_keeps_directories_visible(
@@ -263,6 +313,10 @@ def test_single_file_selection(
 
     assert blocker.args == [(source.resolve(),)]
     assert navigator.selected_paths() == (source.resolve(),)
+    summary_item = navigator._selection_summary.item(0)
+    assert summary_item is not None
+    assert "\n" not in summary_item.text()
+    assert summary_item.sizeHint().height() == 26
 
 
 def test_multiple_file_selection(

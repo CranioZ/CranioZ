@@ -29,7 +29,7 @@ _CATEGORY_ORDER = [
     "teeth",
     "dental_implants",
     "facial_implants",
-    "articulator",
+    "articulators",
 ]
 
 
@@ -54,6 +54,7 @@ class ImportCategoryTree(QTreeWidget):
 
         self.setHeaderHidden(True)
         self.header().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        self.setIndentation(10)
         self.setSelectionMode(QTreeWidget.SelectionMode.SingleSelection)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 

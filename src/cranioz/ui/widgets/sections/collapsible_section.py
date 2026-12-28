@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import override
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QKeyEvent, QMouseEvent
 from PySide6.QtWidgets import (
     QFrame,
@@ -30,6 +30,8 @@ class _SectionHeader(QWidget):
         drag_handle: DragHandle,
         icon_provider: IconProvider | None,
         parent: QWidget | None = None,
+        *,
+        compact: bool = False,
     ) -> None:
         super().__init__(parent)
         self.setObjectName("CraniozCollapsibleSectionHeader")
@@ -38,9 +40,10 @@ class _SectionHeader(QWidget):
 
         self._drag_handle = drag_handle
         self._icon_provider = icon_provider
+        self._arrow_size = 18 if compact else 16
         self._arrow = QLabel(self)
         self._arrow.setObjectName("CraniozCollapsibleSectionArrow")
-        self._arrow.setFixedSize(16, 16)
+        self._arrow.setFixedSize(self._arrow_size, self._arrow_size)
         self._arrow.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._title = QLabel(self)
         self._title.setObjectName("CraniozCollapsibleSectionTitle")
@@ -61,8 +64,12 @@ class _SectionHeader(QWidget):
         title_column.addWidget(self._subtitle)
 
         self._layout = QHBoxLayout(self)
-        self._layout.setContentsMargins(4, 2, 4, 2)
-        self._layout.setSpacing(4)
+        if compact:
+            self._layout.setContentsMargins(2, 0, 2, 0)
+            self._layout.setSpacing(2)
+        else:
+            self._layout.setContentsMargins(4, 2, 4, 2)
+            self._layout.setSpacing(4)
         self._layout.addWidget(self._arrow)
         self._layout.addLayout(title_column, 1)
         self._layout.addWidget(self._status)
@@ -111,12 +118,12 @@ class _SectionHeader(QWidget):
             icon_name = "arrow_drop_down" if expanded else "arrow_right"
             icon = self._icon_provider.icon(
                 icon_name,
-                size=16,
+                size=self._arrow_size,
                 state=IconState.DEFAULT,
             )
             if not icon.isNull():
                 self._arrow.clear()
-                self._arrow.setPixmap(icon.pixmap(16, 16))
+                self._arrow.setPixmap(icon.pixmap(self._arrow_size, self._arrow_size))
                 return
         self._arrow.clear()
         self._arrow.setText("▼" if expanded else "▶")
@@ -141,6 +148,8 @@ class _SectionHeader(QWidget):
 class CollapsibleSection(QFrame):
     """Reusable section with a clickable header and expandable body.
 
+    ``compact`` reduces intrinsic spacing without changing the widget hierarchy.
+
     Signals:
         expanded_changed(bool): emitted when the expanded state changes.
         drag_started: forwarded from the optional right-side drag handle.
@@ -158,26 +167,37 @@ class CollapsibleSection(QFrame):
         parent: QWidget | None = None,
         *,
         subtitle: str = "",
+        compact: bool = False,
     ) -> None:
         super().__init__(parent)
         self.setProperty("class", "card")
         self.setProperty("variant", "collapsible-section")
+        self.setProperty("density", "compact" if compact else "regular")
 
         self._expanded = bool(expanded)
         self._draggable = bool(draggable)
         self._drag_handle = DragHandle(icon_provider, self)
+        if compact:
+            self._drag_handle.setFixedSize(18, 18)
+            self._drag_handle.setIconSize(QSize(14, 14))
         self._header = _SectionHeader(
             title,
             self._drag_handle,
             icon_provider,
             self,
+            compact=compact,
         )
         self._header.set_subtitle(subtitle)
 
         self._body_container = QWidget(self)
+        self._body_container.setObjectName("CraniozCollapsibleSectionBody")
         self._body_layout = QVBoxLayout(self._body_container)
-        self._body_layout.setContentsMargins(4, 4, 4, 4)
-        self._body_layout.setSpacing(4)
+        if compact:
+            self._body_layout.setContentsMargins(0, 1, 0, 1)
+            self._body_layout.setSpacing(0)
+        else:
+            self._body_layout.setContentsMargins(4, 4, 4, 4)
+            self._body_layout.setSpacing(4)
         self._body_widget: QWidget | None = None
 
         layout = QVBoxLayout(self)

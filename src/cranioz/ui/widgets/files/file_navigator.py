@@ -53,7 +53,16 @@ from cranioz.ui.widgets.sections import CollapsibleSection, DragList
 
 _PATH_ROLE = Qt.ItemDataRole.UserRole
 _MAX_RECENT_DIRECTORIES = 8
-_SUMMARY_ITEM_HEIGHT = 44
+_FILE_ICON_SIZE = QSize(18, 18)
+_FILE_ROW_HEIGHT = 26
+_NAVIGATION_BUTTON_SIZE = QSize(18, 18)
+_NAVIGATION_ICON_SIZE = QSize(14, 14)
+_SELECTION_SUMMARY_MAX_HEIGHT = 34
+_SELECTION_SUMMARY_MIN_HEIGHT = 30
+_SIDEBAR_ICON_SIZE = QSize(18, 18)
+_SIDEBAR_ITEM_HEIGHT = 22
+_SPLITTER_HANDLE_WIDTH = 2
+_SUMMARY_ITEM_HEIGHT = 26
 
 
 def _refilter(model: QSortFilterProxyModel) -> None:
@@ -289,7 +298,7 @@ class FileNavigator(QWidget):
         layout.addWidget(navigation)
 
     def _build_browser(self, layout: QVBoxLayout) -> None:
-        self._sidebar = DragList(self)
+        self._sidebar = DragList(self, compact=True)
         self._sidebar.setObjectName("cranioz.file_navigator.sidebar")
         self._sidebar_lists: dict[str, QListWidget] = {}
 
@@ -302,7 +311,10 @@ class FileNavigator(QWidget):
         for key, title in sidebar_sections:
             path_list = QListWidget(self)
             path_list.setObjectName(f"cranioz.file_navigator.sidebar.{key}")
+            path_list.setProperty("role", "file-navigator-sidebar-list")
             path_list.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+            path_list.setIconSize(_SIDEBAR_ICON_SIZE)
+            path_list.setUniformItemSizes(True)
             path_list.itemClicked.connect(self._on_sidebar_item_clicked)
 
             section = CollapsibleSection(
@@ -310,6 +322,7 @@ class FileNavigator(QWidget):
                 expanded=True,
                 icon_provider=self._icon_provider,
                 parent=self,
+                compact=True,
             )
             section.setObjectName(f"cranioz.file_navigator.sidebar.section.{key}")
             section.set_body_widget(path_list)
@@ -319,6 +332,7 @@ class FileNavigator(QWidget):
         self._file_view = QTableView(self)
         self._file_view.setObjectName("cranioz.file_navigator.files")
         self._file_view.setModel(self._filter_model)
+        self._file_view.setIconSize(_FILE_ICON_SIZE)
         self._file_view.setAlternatingRowColors(True)
         self._file_view.setShowGrid(False)
         self._file_view.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
@@ -326,6 +340,7 @@ class FileNavigator(QWidget):
         self._file_view.setSortingEnabled(True)
         self._file_view.sortByColumn(0, Qt.SortOrder.AscendingOrder)
         self._file_view.verticalHeader().hide()
+        self._file_view.verticalHeader().setDefaultSectionSize(_FILE_ROW_HEIGHT)
         header = self._file_view.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
@@ -339,12 +354,12 @@ class FileNavigator(QWidget):
         self._splitter = QSplitter(Qt.Orientation.Horizontal, self)
         self._splitter.setObjectName("cranioz.file_navigator.splitter")
         self._splitter.setChildrenCollapsible(False)
-        self._splitter.setHandleWidth(2)
+        self._splitter.setHandleWidth(_SPLITTER_HANDLE_WIDTH)
         self._splitter.addWidget(self._sidebar)
         self._splitter.addWidget(self._file_view)
         self._splitter.setStretchFactor(0, 1)
         self._splitter.setStretchFactor(1, 4)
-        self._splitter.setSizes([180, 620])
+        self._splitter.setSizes([155, 645])
         layout.addWidget(self._splitter, 1)
 
     def _build_selection_summary(self, layout: QVBoxLayout) -> None:
@@ -352,8 +367,9 @@ class FileNavigator(QWidget):
         self._selection_summary.setObjectName("cranioz.file_navigator.selection_summary")
         self._selection_summary.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self._selection_summary.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self._selection_summary.setMinimumHeight(40)
-        self._selection_summary.setMaximumHeight(64)
+        self._selection_summary.setIconSize(_SIDEBAR_ICON_SIZE)
+        self._selection_summary.setMinimumHeight(_SELECTION_SUMMARY_MIN_HEIGHT)
+        self._selection_summary.setMaximumHeight(_SELECTION_SUMMARY_MAX_HEIGHT)
         layout.addWidget(self._selection_summary)
 
         self.setAccessibleName(self._ts.tr("file_navigator.name", "File navigator"))
@@ -371,9 +387,10 @@ class FileNavigator(QWidget):
     ) -> QToolButton:
         button = QToolButton(self)
         button.setProperty("class", "compact-icon")
+        button.setFixedSize(_NAVIGATION_BUTTON_SIZE)
         button.setAutoRaise(True)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
-        button.setIconSize(QSize(14, 14))
+        button.setIconSize(_NAVIGATION_ICON_SIZE)
         button.setIcon(self._icon_provider.icon(icon_name))
         self._set_button_text(button, tooltip)
         return button
@@ -489,6 +506,7 @@ class FileNavigator(QWidget):
             return False
         self._bookmarks = (*self._bookmarks, current)
         self._rebuild_sidebar()
+        self._sidebar.section("favorites").set_expanded(True)
         return True
 
     def set_search_text(self, text: str) -> None:
@@ -662,7 +680,7 @@ class FileNavigator(QWidget):
             )
             item = QListWidgetItem(
                 self._qt_icon_provider.icon(info),
-                f"{name}\n{detail} • {modified}",
+                f"{name} | {detail} | {modified}",
             )
             item.setFlags(Qt.ItemFlag.ItemIsEnabled)
             item.setSizeHint(QSize(0, _SUMMARY_ITEM_HEIGHT))
@@ -684,9 +702,20 @@ class FileNavigator(QWidget):
         self._rebuild_locations()
         self._rebuild_volumes()
 
+        for key, path_list in self._sidebar_lists.items():
+            if self._sidebar_section_is_empty(key, path_list):
+                self._sidebar.section(key).set_expanded(False)
+
         self._highlight_current_directory_in_sidebar()
         for path_list in self._sidebar_lists.values():
             path_list.blockSignals(False)
+
+    def _sidebar_section_is_empty(self, key: str, path_list: QListWidget) -> bool:
+        if key == "favorites":
+            return not self._bookmarks
+        if key == "recent":
+            return not self._recent_directories
+        return path_list.count() == 0
 
     def _rebuild_favorites(self) -> None:
         favorites = self._sidebar_lists["favorites"]
@@ -744,6 +773,7 @@ class FileNavigator(QWidget):
     def _add_sidebar_caption(self, path_list: QListWidget, title: str) -> None:
         item = QListWidgetItem(title)
         item.setFlags(Qt.ItemFlag.NoItemFlags)
+        item.setSizeHint(QSize(0, _SIDEBAR_ITEM_HEIGHT))
         path_list.addItem(item)
 
     def _add_sidebar_path(
@@ -757,6 +787,7 @@ class FileNavigator(QWidget):
         item = QListWidgetItem(self._icon_provider.icon("file_navigator.folder"), display)
         item.setData(_PATH_ROLE, str(path))
         item.setToolTip(str(path))
+        item.setSizeHint(QSize(0, _SIDEBAR_ITEM_HEIGHT))
         path_list.addItem(item)
 
     @staticmethod
