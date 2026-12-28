@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QItemSelectionModel, QSize, Qt
-from PySide6.QtWidgets import QListWidget, QTableView
+from PySide6.QtWidgets import QApplication, QListWidget, QTableView
+from pytestqt.qtbot import QtBot
 
 from cranioz.ui.widgets.files import FileNavigator, FileSelectionMode
 from cranioz.ui.widgets.sections import CollapsibleSection, DragList
@@ -15,7 +16,7 @@ _FILE_VIEW_NAME = "cranioz.file_navigator.files"
 
 
 @pytest.fixture
-def navigator(qtbot, tmp_path: Path) -> FileNavigator:
+def navigator(qtbot: QtBot, tmp_path: Path) -> FileNavigator:
     widget = FileNavigator()
     qtbot.addWidget(widget)
     widget.set_start_directory(tmp_path)
@@ -64,7 +65,7 @@ def test_default_state(navigator: FileNavigator, tmp_path: Path) -> None:
 
 def test_directory_mode_selects_current_directory(
     navigator: FileNavigator,
-    qtbot,
+    qtbot: QtBot,
     tmp_path: Path,
 ) -> None:
     target = tmp_path / "series"
@@ -189,9 +190,10 @@ def test_sidebar_uses_collapsible_sections(
 
     favorites = sidebar.section("favorites")
     assert isinstance(favorites, CollapsibleSection)
-    assert favorites.body_widget is not None
     assert isinstance(favorites.body_widget, QListWidget)
-    assert favorites.body_widget.item(0).data(Qt.ItemDataRole.UserRole) == str(target.resolve())
+    item = favorites.body_widget.item(0)
+    assert item is not None
+    assert item.data(Qt.ItemDataRole.UserRole) == str(target.resolve())
 
 
 def test_sidebar_section_order_is_kept_in_memory(
@@ -210,11 +212,14 @@ def test_sidebar_uses_compact_sections_and_collapses_empty_groups(
 ) -> None:
     sidebar = navigator.findChild(DragList, "cranioz.file_navigator.sidebar")
     assert sidebar is not None
-    assert sidebar.layout().spacing() == 2
-    assert sidebar.keys() == ["favorites", "recent", "locations", "volumes"]
+    layout = sidebar.layout()
+    assert layout is not None
+    assert layout.spacing() == 2
 
-    sidebar_keys = sidebar.keys()
-    for key in sidebar_keys:
+    keys = sidebar.keys()
+    assert keys == ["favorites", "recent", "locations", "volumes"]
+
+    for key in keys:
         section = sidebar.section(key)
         assert section.property("density") == "compact"
         assert isinstance(section.body_widget, QListWidget)
@@ -227,6 +232,7 @@ def test_sidebar_uses_compact_sections_and_collapses_empty_groups(
 
 def test_navigation_controls_and_tables_use_compact_dimensions(
     navigator: FileNavigator,
+    qtbot: QtBot,
 ) -> None:
     compact_icon = QSize(14, 14)
     button_size = QSize(18, 18)
@@ -239,19 +245,43 @@ def test_navigation_controls_and_tables_use_compact_dimensions(
         navigator._settings_button,
     )
 
+    navigator.show()
+    qtbot.waitExposed(navigator)
+
     assert navigator._splitter.handleWidth() == 2
     assert navigator._selection_summary.minimumHeight() == 30
     assert navigator._selection_summary.maximumHeight() == 34
     assert navigator._selection_summary.iconSize() == QSize(18, 18)
     assert _file_view(navigator).verticalHeader().defaultSectionSize() == 26
     assert _file_view(navigator).iconSize() == QSize(18, 18)
-    assert all(button.iconSize() == compact_icon for button in buttons)
-    assert all(button.size() == button_size for button in buttons)
+
+    icon_mismatches = {
+        (button.objectName() or f"btn_{idx}"): button.iconSize()
+        for idx, button in enumerate(buttons)
+        if button.iconSize() != compact_icon
+    }
+    assert not icon_mismatches, f"Unexpected button icon sizes: {icon_mismatches}"
+
+    size_mismatches = {
+        (button.objectName() or f"btn_{idx}"): {
+            "size": (button.size().width(), button.size().height()),
+            "min": (button.minimumSize().width(), button.minimumSize().height()),
+            "max": (button.maximumSize().width(), button.maximumSize().height()),
+            "qss": button.styleSheet(),
+        }
+        for idx, button in enumerate(buttons)
+        if button.size() != button_size
+    }
+    q_app = QApplication.instance()
+    app_qss_len = len(q_app.styleSheet()) if isinstance(q_app, QApplication) else 0
+    assert not size_mismatches, (
+        f"Unexpected button sizes (app_qss_len={app_qss_len}): {size_mismatches}"
+    )
 
 
 def test_extension_filter_keeps_directories_visible(
     navigator: FileNavigator,
-    qtbot,
+    qtbot: QtBot,
     tmp_path: Path,
 ) -> None:
     folder = tmp_path / "series"
@@ -273,7 +303,7 @@ def test_extension_filter_keeps_directories_visible(
 
 def test_search_filters_files_and_keeps_directories(
     navigator: FileNavigator,
-    qtbot,
+    qtbot: QtBot,
     tmp_path: Path,
 ) -> None:
     folder = tmp_path / "series"
@@ -299,7 +329,7 @@ def test_search_filters_files_and_keeps_directories(
 
 def test_single_file_selection(
     navigator: FileNavigator,
-    qtbot,
+    qtbot: QtBot,
     tmp_path: Path,
 ) -> None:
     source = tmp_path / "accepted.stl"
@@ -321,7 +351,7 @@ def test_single_file_selection(
 
 def test_multiple_file_selection(
     navigator: FileNavigator,
-    qtbot,
+    qtbot: QtBot,
     tmp_path: Path,
 ) -> None:
     first = tmp_path / "first.stl"

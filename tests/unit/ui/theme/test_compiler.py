@@ -248,9 +248,7 @@ def test_qss_uses_empty_two_pixel_splitter_handles() -> None:
 
         handle_selector = "QSplitter::handle"
         handle_rule = qss.split(handle_selector, 1)[1].split("}", 1)[0]
-        assert (
-            f"background-color: {tokens.colors.background_application};" in handle_rule
-        )
+        assert f"background-color: {tokens.colors.background_application};" in handle_rule
         assert "border:" not in handle_rule
 
         horizontal_selector = "QSplitter::handle:horizontal"
@@ -283,8 +281,8 @@ def test_qss_standardizes_compact_dialog_font_size() -> None:
 def test_qss_uses_compact_file_navigator_controls() -> None:
     title_selector = 'QFrame[density="compact"] QLabel#CraniozCollapsibleSectionTitle'
     button_selector = (
-        'QToolButton#cranioz\\.file_navigator\\.back_button,\n'
-        'QToolButton#cranioz\\.file_navigator\\.forward_button'
+        "QToolButton#cranioz\\.file_navigator\\.back_button,\n"
+        "QToolButton#cranioz\\.file_navigator\\.forward_button"
     )
 
     for tokens in (DARK_TOKENS, LIGHT_TOKENS):

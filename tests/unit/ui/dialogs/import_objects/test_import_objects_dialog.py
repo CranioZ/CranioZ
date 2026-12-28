@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from PySide6.QtCore import QRect, QSize, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QRect, QSize, Qt
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QDialog,
@@ -112,10 +112,15 @@ def test_dialog_is_centered_on_parent(qtbot, fake_registry: ImportRegistry, icon
     )
     qtbot.addWidget(widget)
 
+    parent.move(100, 80)
+    with qtbot.waitExposed(parent):
+        parent.show()
+    with qtbot.waitExposed(widget):
+        widget.show()
+
     parent_geo = parent.geometry()
-    dialog_size = widget.size()
-    expected_x = parent_geo.x() + (parent_geo.width() - dialog_size.width()) // 2
-    expected_y = parent_geo.y() + (parent_geo.height() - dialog_size.height()) // 2
+    expected_x = parent_geo.x() + (parent_geo.width() - widget.width()) // 2
+    expected_y = parent_geo.y() + (parent_geo.height() - widget.height()) // 2
 
     assert widget.pos().x() == expected_x
     assert widget.pos().y() == expected_y
@@ -123,11 +128,10 @@ def test_dialog_is_centered_on_parent(qtbot, fake_registry: ImportRegistry, icon
 
 def test_dialog_centers_on_available_screen(
     dialog: ImportObjectsDialog,
-    monkeypatch,
 ) -> None:
     available_geometry = QRect(120, 80, 1400, 900)
     screen = SimpleNamespace(availableGeometry=lambda: available_geometry)
-    monkeypatch.setattr(ImportObjectsDialog, "screen", lambda _dialog: screen)
+    dialog.screen = lambda: screen  # type: ignore[method-assign]
 
     dialog._center_on_screen()
 
@@ -142,7 +146,10 @@ def test_dialog_uses_compact_external_margins(dialog: ImportObjectsDialog) -> No
     assert dialog._root_layout.spacing() == 4
 
 
-def test_content_uses_two_resizable_regions(dialog: ImportObjectsDialog) -> None:
+def test_content_uses_two_resizable_regions(qtbot, dialog: ImportObjectsDialog) -> None:
+    with qtbot.waitExposed(dialog):
+        dialog.show()
+
     content = dialog.content_widget()
     assert content is not None
     assert isinstance(content, QSplitter)
@@ -319,7 +326,7 @@ def test_category_filter_updates_visible_categories(
 def test_validation_reason_without_selection(dialog: ImportObjectsDialog) -> None:
     reason = dialog._validation_reason()
     assert reason is not None
-    assert "categoria" in reason.lower() or "category" in reason.lower()
+    assert reason == "Select a category and a subcategory."
 
 
 def test_validation_reason_without_origin(dialog: ImportObjectsDialog) -> None:
@@ -329,22 +336,24 @@ def test_validation_reason_without_origin(dialog: ImportObjectsDialog) -> None:
     # Origin not yet selected -> validation should ask for origin.
     reason = dialog._validation_reason()
     assert reason is not None
-    assert "origem" in reason.lower() or "origin" in reason.lower()
+    assert reason == "Select the data origin."
 
 
 def test_selecting_category_shows_origins_in_left_panel(
     dialog: ImportObjectsDialog,
 ) -> None:
+    assert dialog._origin_display._cards_container.isHidden()
+
     _select(dialog._tree, "scans", "arches")
     assert dialog._category_id == CategoryId("scans")
     assert dialog._subcategory_id == SubcategoryId("arches")
-    assert dialog._origin_display is not None
     # Origin cards container should be visible.
     assert not dialog._origin_display._cards_container.isHidden()
 
 
 def test_selecting_origin_shows_source_panel(dialog: ImportObjectsDialog) -> None:
     _select(dialog._tree, "scans", "arches")
+    assert dialog._file_navigator.isHidden()
     _click_origin(dialog, ImportOrigin.FROM_FILE)
 
     assert dialog._origin == ImportOrigin.FROM_FILE
@@ -411,17 +420,11 @@ def test_build_request_produces_immutable_request(
     )
     assert request.options == ImportOptions()
 
-    with pytest.raises((AttributeError, FrozenInstanceError)):
+    with pytest.raises(FrozenInstanceError):
         request.context = None  # type: ignore[misc]
 
 
-def test_accept_returns_request(qtbot, fake_registry: ImportRegistry) -> None:
-    dialog = ImportObjectsDialog(
-        _PROJECT_ID,
-        fake_registry,
-        translation_service=IdentityTranslationService(),
-    )
-    qtbot.addWidget(dialog)
+def test_accept_returns_request(dialog: ImportObjectsDialog) -> None:
     _select(dialog._tree, "scans", "arches")
     _click_origin(dialog, ImportOrigin.FROM_FILE)
     dialog._file_navigator.selection_changed.emit((Path("arch.stl"),))
@@ -432,13 +435,7 @@ def test_accept_returns_request(qtbot, fake_registry: ImportRegistry) -> None:
     assert request.context.category == CategoryId("scans")
 
 
-def test_cancel_returns_no_request(qtbot, fake_registry: ImportRegistry) -> None:
-    dialog = ImportObjectsDialog(
-        _PROJECT_ID,
-        fake_registry,
-        translation_service=IdentityTranslationService(),
-    )
-    qtbot.addWidget(dialog)
+def test_cancel_returns_no_request(dialog: ImportObjectsDialog) -> None:
     dialog.cancel_button.click()
     assert dialog.result() == QDialog.DialogCode.Rejected
     assert dialog.request() is None
@@ -459,3 +456,17 @@ def test_retranslate_preserves_selection(
     assert dialog._subcategory_id == SubcategoryId("arches")
     assert dialog._source is not None
     assert dialog.primary_button.isEnabled()
+
+
+def test_selection_title_survives_state_changes(dialog: ImportObjectsDialog) -> None:
+    # Processa o deleteLater() pendente para expor um título destruído.
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    _select(dialog._tree, "scans", "arches")
+    _click_origin(dialog, ImportOrigin.FROM_FILE)
+    dialog.retranslate_ui()
+
+    layout = dialog._selection_area.layout()
+    assert layout is not None
+    item = layout.itemAt(0)
+    assert item is not None
+    assert item.widget() is dialog._selection_title

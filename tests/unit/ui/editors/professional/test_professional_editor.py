@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 import pytest
-from PySide6.QtWidgets import QStackedWidget, QToolButton
+from PySide6.QtWidgets import QApplication, QStackedWidget, QToolButton
 from pytestqt.qtbot import QtBot
 from tests.conftest import (
     make_configuration_manager,
@@ -81,23 +81,39 @@ def editor(
     ],
 ) -> Iterator[tuple[ProfessionalEditor, ProfessionalService, ProfessionalEditorSettings]]:
     _, service, dispatcher, settings = professional_services
+    app = QApplication.instance()
+    prev_stylesheet = app.styleSheet() if app is not None else ""
+    prev_palette = app.palette() if app is not None else None
+
     theme = make_theme_service(ThemeMode.DARK)
-    editor = ProfessionalEditor()
-    editor.initialize(
+    icon_provider = make_icon_provider(theme)
+    editor_widget = ProfessionalEditor()
+    editor_widget.initialize(
         EditorContext(
-            editor_id=editor.editor_id,
+            editor_id=editor_widget.editor_id,
             command_dispatcher=dispatcher,
             theme_service=theme,
-            icon_provider=make_icon_provider(theme),
+            icon_provider=icon_provider,
             extras={
                 PROFESSIONAL_QUERIES_EXTRA: service,
                 PROFESSIONAL_SETTINGS_EXTRA: settings,
             },
         )
     )
-    content = editor.content_widget()
+    content = editor_widget.content_widget()
     qtbot.addWidget(content)
-    yield editor, service, settings
+    try:
+        yield editor_widget, service, settings
+    finally:
+        editor_widget.dispose()
+        icon_provider.invalidate_cache()
+        content.deleteLater()
+        qtbot.wait(0)
+        if app is not None:
+            if app.styleSheet() != prev_stylesheet:
+                app.setStyleSheet(prev_stylesheet)
+            if prev_palette is not None:
+                app.setPalette(prev_palette)
 
 
 def test_editor_loads_existing_profile_into_form(
@@ -207,8 +223,9 @@ def test_sidebar_navigates_and_persists_active_section(
     assert editor_widget.active_section == "budgets"
     assert sidebar.active_key() == "budgets"
     assert settings.last_section() == "budgets"
-    assert pages.currentWidget() is not None
-    assert pages.currentWidget().objectName() == "professional_editor.page.budgets"
+    current_page = pages.currentWidget()
+    assert current_page is not None
+    assert current_page.objectName() == "professional_editor.page.budgets"
 
 
 def test_sidebar_restores_last_active_section(
@@ -225,24 +242,31 @@ def test_sidebar_restores_last_active_section(
     restored_editor.initialize(context)
     restored_content = restored_editor.content_widget()
     qtbot.addWidget(restored_content)
-    sidebar = restored_content.findChild(
-        IconSidebar,
-        "professional_editor.navigation",
-    )
-    pages = restored_content.findChild(
-        QStackedWidget,
-        "professional_editor.pages",
-    )
+    try:
+        sidebar = restored_content.findChild(
+            IconSidebar,
+            "professional_editor.navigation",
+        )
+        pages = restored_content.findChild(
+            QStackedWidget,
+            "professional_editor.pages",
+        )
 
-    assert restored_editor.active_section == "schedule"
-    assert sidebar is not None
-    assert sidebar.active_key() == "schedule"
-    assert pages is not None
-    assert pages.currentWidget() is not None
-    assert pages.currentWidget().objectName() == "professional_editor.page.schedule"
+        assert restored_editor.active_section == "schedule"
+        assert sidebar is not None
+        assert sidebar.active_key() == "schedule"
+        assert pages is not None
+        current_page = pages.currentWidget()
+        assert current_page is not None
+        assert current_page.objectName() == "professional_editor.page.schedule"
+    finally:
+        restored_editor.dispose()
+        restored_content.deleteLater()
+        qtbot.wait(0)
 
 
 def test_theme_change_refreshes_sidebar_icons(
+    qtbot: QtBot,
     editor: tuple[ProfessionalEditor, ProfessionalService, ProfessionalEditorSettings],
 ) -> None:
     editor_widget, _, _ = editor
@@ -258,9 +282,11 @@ def test_theme_change_refreshes_sidebar_icons(
 
     try:
         theme_service.set_mode(ThemeMode.LIGHT)
+        qtbot.wait(0)
         light = button.icon().pixmap(20, 20).toImage()
     finally:
         theme_service.set_mode(ThemeMode.DARK)
+        qtbot.wait(0)
 
     assert light != dark
 
@@ -291,13 +317,18 @@ def test_section_expansion_state_is_persisted_and_restored(
     restored_editor.initialize(context)
     restored_content = restored_editor.content_widget()
     qtbot.addWidget(restored_content)
-    restored_address = restored_content.findChild(
-        CollapsibleSection,
-        "professional.profile.section.address",
-    )
+    try:
+        restored_address = restored_content.findChild(
+            CollapsibleSection,
+            "professional.profile.section.address",
+        )
 
-    assert restored_address is not None
-    assert restored_address.expanded is False
+        assert restored_address is not None
+        assert restored_address.expanded is False
+    finally:
+        restored_editor.dispose()
+        restored_content.deleteLater()
+        qtbot.wait(0)
 
 
 def test_profile_sections_use_svg_drag_icon(

@@ -2,13 +2,27 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+
+import pytest
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QToolButton
+from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QToolButton
 
 from cranioz.ui.icons.provider import IconProvider
 from cranioz.ui.widgets.lists import DragHandle
 from cranioz.ui.widgets.sections import CollapsibleSection
+
+
+@pytest.fixture(autouse=True)
+def _isolate_application_stylesheet(qapp: QApplication) -> Iterator[None]:
+    """Keep widget geometry independent of stylesheets applied by other tests."""
+    previous_stylesheet = qapp.styleSheet()
+    qapp.setStyleSheet("")
+    try:
+        yield
+    finally:
+        qapp.setStyleSheet(previous_stylesheet)
 
 
 def test_defaults(qtbot) -> None:

@@ -3,6 +3,8 @@
 .venv\Scripts\python.exe -m mypy src
 .venv\Scripts\python.exe -m pytest -q
 
+.venv\Scripts\python.exe -m pytest tests/unit/ui/dialogs/import_objects
+
 
 uv run pytest
 uv run ruff check .

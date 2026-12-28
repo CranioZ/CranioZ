@@ -422,13 +422,9 @@ class FileNavigator(QWidget):
         self._selection_summary.setAccessibleName(
             tr("file_navigator.selected_items", "Selected items")
         )
-        self._sidebar.section("favorites").set_title(
-            tr("file_navigator.favorites", "Favorites")
-        )
+        self._sidebar.section("favorites").set_title(tr("file_navigator.favorites", "Favorites"))
         self._sidebar.section("recent").set_title(tr("file_navigator.recent", "Recent"))
-        self._sidebar.section("locations").set_title(
-            tr("file_navigator.locations", "Locations")
-        )
+        self._sidebar.section("locations").set_title(tr("file_navigator.locations", "Locations"))
         self._sidebar.section("volumes").set_title(tr("file_navigator.volumes", "Volumes"))
 
         self._rebuild_sidebar()

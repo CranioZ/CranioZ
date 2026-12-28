@@ -21,13 +21,17 @@ origin change swaps the selection area content; source change enables
 the primary action only when all four inputs are present.
 """
 
+# Widgets são criados pelos métodos _build_*, chamados a partir do __init__.
+# pyright: reportUninitializedInstanceVariable=false
+
 from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import cast, override
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QIcon, QShowEvent
+from PySide6.QtGui import QAction, QIcon, QShowEvent
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -77,6 +81,24 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
     on acceptance, or ``None`` when rejected.
     """
 
+    _category_toolbar: QWidget
+    _categories_panel: QFrame
+    _categories_title: QLabel
+    _origin_panel: QFrame
+    _selection_area: QFrame
+    _selection_area_layout: QVBoxLayout
+    _selection_title: QLabel
+    _content_splitter: QSplitter
+    _category_toolbar_search_segment: QWidget
+    _category_filter_toggle: QToolButton
+    _category_filter: QLineEdit
+    _category_toolbar_actions_segment: QWidget
+    _expansion_toggle_button: QToolButton
+    _more_button: QToolButton
+    _more_menu: QMenu
+    _clear_filter_action: QAction
+    _clear_selection_action: QAction
+
     def __init__(
         self,
         project_id: ProjectId,
@@ -86,17 +108,17 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         icon_provider: IconProvider | None = None,
         parent: QWidget | None = None,
     ) -> None:
-        self._project_id = project_id
-        self._registry = registry
-        self._tr_service = translation_service
-        self._icon_provider = icon_provider
+        self._project_id: ProjectId = project_id
+        self._registry: ImportRegistry = registry
+        self._tr_service: TranslationService | None = translation_service
+        self._icon_provider: IconProvider | None = icon_provider
 
         super().__init__(
             self._tr("import_dialog.title", "Import"),
             parent=parent,
             window_icon=QIcon(str(default_svg_icons_root() / "buttons" / "add.svg")),
         )
-        self.setProperty("density", "compact")
+        _ = self.setProperty("density", "compact")
         self._root_layout.setContentsMargins(4, 4, 4, 4)
         self._root_layout.setSpacing(4)
         self.resize(900, 600)
@@ -107,44 +129,54 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         self._origin: ImportOrigin | None = None
         self._source: ImportSource | None = None
 
-        self._tree = ImportCategoryTree(
+        self._tree: ImportCategoryTree = ImportCategoryTree(
             registry,
             translation_service=translation_service,
         )
         self._tree.setObjectName("cranioz.import_dialog.category_tree")
         self._tree.setUniformRowHeights(True)
 
-        self._origin_display = ImportOriginDisplay(
+        self._origin_display: ImportOriginDisplay = ImportOriginDisplay(
             translation_service=translation_service,
         )
 
-        self._file_navigator = FileNavigator(
+        self._file_navigator: FileNavigator = FileNavigator(
             icon_provider=self._icon_provider,
             translation_service=self._tr_service,
         )
         self._file_navigator.setEnabled(False)
 
         self.set_content(self._build_content())
-        self.add_cancel_action()
-        self.set_primary_action(
+        _ = self.add_cancel_action()
+        _ = self.set_primary_action(
             self._tr("import_dialog.actions.import", "Import"),
             enabled=False,
         )
 
-        self._tree.selection_changed.connect(self._on_selection_changed)
-        self._tree.expansion_changed.connect(self._on_tree_expansion_changed)
-        self._origin_display.origin_selected.connect(self._on_origin_selected)
-        self._file_navigator.selection_changed.connect(self._on_file_selection_changed)
+        _ = self._tree.selection_changed.connect(self._on_selection_changed)
+        _ = self._tree.expansion_changed.connect(self._on_tree_expansion_changed)
+        _ = self._origin_display.origin_selected.connect(self._on_origin_selected)
+        _ = self._file_navigator.selection_changed.connect(self._on_file_selection_changed)
 
-    def showEvent(self, event: QShowEvent) -> None:  # noqa: N802
+    @override
+    def showEvent(self, event: QShowEvent) -> None:
         super().showEvent(event)
-        self._center_on_screen()
+        if not self._center_on_parent():
+            self._center_on_screen()
+
+    def _center_on_parent(self) -> bool:
+        parent = self.parentWidget()
+        if parent is None:
+            return False
+        parent_geo = parent.geometry()
+        dialog_size = self.size()
+        x = parent_geo.x() + (parent_geo.width() - dialog_size.width()) // 2
+        y = parent_geo.y() + (parent_geo.height() - dialog_size.height()) // 2
+        self.move(x, y)
+        return True
 
     def _center_on_screen(self) -> None:
-        screen = self.screen()
-        if screen is None:
-            return
-        available_geometry = screen.availableGeometry()
+        available_geometry = self.screen().availableGeometry()
         self.move(available_geometry.center() - self.rect().center())
 
     # ----- Layout ---------------------------------------------------
@@ -156,14 +188,14 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         # The user can drag the handle to resize at any time.
         main_splitter = QSplitter(Qt.Orientation.Horizontal, self)
         main_splitter.setObjectName("cranioz.import_dialog.main_splitter")
-        main_splitter.setProperty("class", "import_dialog_splitter")
+        _ = main_splitter.setProperty("class", "import_dialog_splitter")
         main_splitter.setHandleWidth(_SPLITTER_HANDLE_WIDTH)
         main_splitter.setChildrenCollapsible(False)
 
         # Left column: categories take remaining height; origin stays near its content size.
         left_splitter = QSplitter(Qt.Orientation.Vertical, main_splitter)
         left_splitter.setObjectName("cranioz.import_dialog.left_splitter")
-        left_splitter.setProperty("class", "import_dialog_splitter")
+        _ = left_splitter.setProperty("class", "import_dialog_splitter")
         left_splitter.setHandleWidth(_SPLITTER_HANDLE_WIDTH)
         left_splitter.setChildrenCollapsible(False)
 
@@ -176,7 +208,7 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         categories_layout.setContentsMargins(0, 0, 0, 0)
         categories_layout.setSpacing(1)
 
-        self._categories_title = QLabel(self._tr("import_dialog.regions.categories", "Categorias"))
+        self._categories_title = QLabel(self._tr("import_dialog.regions.categories", "Categories"))
         self._categories_title.setObjectName("cranioz.import_dialog.categories_title")
         categories_layout.addWidget(self._categories_title)
 
@@ -207,7 +239,7 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         self._selection_area_layout.setSpacing(1)
 
         self._selection_title = QLabel(
-            self._tr("import_dialog.regions.selection", "Seleção do objeto")
+            self._tr("import_dialog.regions.selection", "Object selection")
         )
         self._selection_title.setObjectName("cranioz.import_dialog.selection_title")
         self._selection_area_layout.addWidget(self._selection_title)
@@ -224,10 +256,11 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         self._content_splitter = main_splitter
         return main_splitter
 
-    def _build_region(self, object_name: str, parent: QWidget) -> QFrame:
+    @staticmethod
+    def _build_region(object_name: str, parent: QWidget) -> QFrame:
         region = QFrame(parent)
         region.setObjectName(object_name)
-        region.setProperty("class", "import_dialog_region rounded-panel")
+        _ = region.setProperty("class", "import_dialog_region rounded-panel")
         region.setFrameShape(QFrame.Shape.NoFrame)
         region.setSizePolicy(
             QSizePolicy.Policy.Expanding,
@@ -262,7 +295,7 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
             self._category_toolbar_search_segment,
         )
         search_layout.addWidget(self._category_filter_toggle)
-        search_layout.setAlignment(
+        _ = search_layout.setAlignment(
             self._category_filter_toggle,
             Qt.AlignmentFlag.AlignLeft,
         )
@@ -276,7 +309,7 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         self._category_filter.setPlaceholderText(
             self._tr("import_dialog.tree.filter_placeholder", "Filter categories")
         )
-        self._category_filter.textChanged.connect(self._on_category_filter_changed)
+        _ = self._category_filter.textChanged.connect(self._on_category_filter_changed)
         self._category_filter.setVisible(False)
         search_layout.addWidget(self._category_filter, 1)
         layout.addWidget(self._category_toolbar_search_segment, 1)
@@ -314,7 +347,7 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
     def _build_more_button(self, parent: QWidget) -> QToolButton:
         button = QToolButton(parent)
         button.setObjectName("cranioz.import_dialog.more")
-        button.setProperty("class", "compact-icon")
+        _ = button.setProperty("class", "compact-icon")
         button.setFixedSize(_TOOL_BUTTON_SIZE)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
         button.setIconSize(_TOOL_ICON_SIZE)
@@ -328,12 +361,12 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
             self._tr("import_dialog.tree.clear_filter", "Clear filter")
         )
         self._clear_filter_action.setEnabled(False)
-        self._clear_filter_action.triggered.connect(self._clear_category_filter)
+        _ = self._clear_filter_action.triggered.connect(self._clear_category_filter)
         self._clear_selection_action = self._more_menu.addAction(
             self._tr("import_dialog.tree.clear_selection", "Clear selection")
         )
         self._clear_selection_action.setEnabled(False)
-        self._clear_selection_action.triggered.connect(self._tree.reset_selection)
+        _ = self._clear_selection_action.triggered.connect(self._tree.reset_selection)
         button.setMenu(self._more_menu)
         button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         # The popup indicator would overlap the ellipsis icon in this compact button.
@@ -349,14 +382,14 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
     ) -> QToolButton:
         button = QToolButton(parent)
         button.setObjectName(object_name)
-        button.setProperty("class", "compact-icon")
+        _ = button.setProperty("class", "compact-icon")
         button.setFixedSize(_TOOL_BUTTON_SIZE)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
         button.setIconSize(_TOOL_ICON_SIZE)
         button.setIcon(self._icon(icon_name))
         button.setToolTip(tooltip)
         button.setAccessibleName(tooltip)
-        button.clicked.connect(slot)
+        _ = button.clicked.connect(slot)
         return button
 
     def _icon(self, name: str) -> QIcon:
@@ -439,20 +472,16 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         self._selection_area_layout.addWidget(self._file_navigator, 1)
 
     def _clear_selection_area(self) -> None:
-        while self._selection_area_layout.count():
-            item = self._selection_area_layout.takeAt(0)
+        # Index 0 holds the permanent title.
+        while self._selection_area_layout.count() > 1:
+            item = self._selection_area_layout.takeAt(1)
             if item is None:
                 continue
             widget = item.widget()
-            if widget is None:
-                continue
-            # The file navigator is a persistent child of the dialog;
-            # remove it from the layout but do not destroy it, so later
-            # calls to show()/configure on it remain valid.
-            if widget is self._file_navigator:
-                continue
-            widget.setParent(None)
-            widget.deleteLater()
+            # The file navigator is persistent: detach it, but keep it alive.
+            if widget is not None and widget is not self._file_navigator:
+                widget.setParent(None)
+                widget.deleteLater()
 
     def _configure_file_navigator(
         self,
@@ -484,8 +513,9 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
             self._on_source_changed(None)
             return
 
-        paths = tuple(path for path in selection if isinstance(path, Path))
-        if len(paths) != len(selection):
+        items = cast("tuple[object, ...]", selection)
+        paths = tuple(path for path in items if isinstance(path, Path))
+        if len(paths) != len(items):
             self._on_source_changed(None)
             return
 
@@ -567,6 +597,7 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
 
     # ----- Request --------------------------------------------------
 
+    @override
     def _build_request(self) -> ImportRequest | None:
         if (
             self._category_id is None
@@ -594,15 +625,14 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
                 return source
         return self._tr_service.tr(key, source, **params)
 
+    @override
     def retranslate_ui(self) -> None:
         previous_source = self._source
         previous_origin = self._origin
         super().retranslate_ui()
         self.setWindowTitle(self._tr("import_dialog.title", "Import"))
-        if self._tree is not None:
-            self._tree.retranslate_ui()
-        if self._origin_display is not None:
-            self._origin_display.retranslate_ui()
+        self._tree.retranslate_ui()
+        self._origin_display.retranslate_ui()
         self._category_filter.setPlaceholderText(
             self._tr("import_dialog.tree.filter_placeholder", "Filter categories")
         )
@@ -628,16 +658,16 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         self._clear_selection_action.setText(
             self._tr("import_dialog.tree.clear_selection", "Clear selection")
         )
-        self._categories_title.setText(self._tr("import_dialog.regions.categories", "Categorias"))
+        self._categories_title.setText(self._tr("import_dialog.regions.categories", "Categories"))
         self._selection_title.setText(
-            self._tr("import_dialog.regions.selection", "Seleção do objeto")
+            self._tr("import_dialog.regions.selection", "Object selection")
         )
         if previous_source is not None and self._source is None:
             self._source = previous_source
         if previous_origin is not None and self._origin is None:
             self._origin = previous_origin
         if self._primary_button is not None:
-            self.set_primary_action(
+            _ = self.set_primary_action(
                 self._tr("import_dialog.actions.import", "Import"),
                 enabled=self._primary_button.isEnabled(),
             )
