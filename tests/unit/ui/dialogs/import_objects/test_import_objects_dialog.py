@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from dataclasses import FrozenInstanceError
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QRect, QSize, Qt
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QDialog,
@@ -16,6 +17,7 @@ from PySide6.QtWidgets import (
     QSplitter,
     QTreeWidgetItem,
     QVBoxLayout,
+    QWidget,
 )
 
 from cranioz.application.importing.contracts import (
@@ -92,8 +94,52 @@ def test_primary_action_disabled_initially(dialog: ImportObjectsDialog) -> None:
 def test_dialog_uses_configured_size_and_add_icon(dialog: ImportObjectsDialog) -> None:
     add_icon = QIcon(str(default_svg_icons_root() / "buttons" / "add.svg"))
 
-    assert dialog.size() == QSize(1200, 600)
+    assert dialog.size() == QSize(900, 600)
     assert dialog.windowIcon().pixmap(12, 12).toImage() == add_icon.pixmap(12, 12).toImage()
+
+
+def test_dialog_is_centered_on_parent(qtbot, fake_registry: ImportRegistry, icon_provider) -> None:
+    parent = QWidget()
+    parent.resize(1100, 650)
+    qtbot.addWidget(parent)
+
+    widget = ImportObjectsDialog(
+        _PROJECT_ID,
+        fake_registry,
+        translation_service=IdentityTranslationService(),
+        icon_provider=icon_provider,
+        parent=parent,
+    )
+    qtbot.addWidget(widget)
+
+    parent_geo = parent.geometry()
+    dialog_size = widget.size()
+    expected_x = parent_geo.x() + (parent_geo.width() - dialog_size.width()) // 2
+    expected_y = parent_geo.y() + (parent_geo.height() - dialog_size.height()) // 2
+
+    assert widget.pos().x() == expected_x
+    assert widget.pos().y() == expected_y
+
+
+def test_dialog_centers_on_available_screen(
+    dialog: ImportObjectsDialog,
+    monkeypatch,
+) -> None:
+    available_geometry = QRect(120, 80, 1400, 900)
+    screen = SimpleNamespace(availableGeometry=lambda: available_geometry)
+    monkeypatch.setattr(ImportObjectsDialog, "screen", lambda _dialog: screen)
+
+    dialog._center_on_screen()
+
+    assert dialog.pos() == available_geometry.center() - dialog.rect().center()
+
+
+def test_dialog_uses_compact_external_margins(dialog: ImportObjectsDialog) -> None:
+    margins = dialog._root_layout.contentsMargins()
+
+    assert dialog.property("density") == "compact"
+    assert (margins.left(), margins.top(), margins.right(), margins.bottom()) == (4, 4, 4, 4)
+    assert dialog._root_layout.spacing() == 4
 
 
 def test_content_uses_two_resizable_regions(dialog: ImportObjectsDialog) -> None:
@@ -102,13 +148,16 @@ def test_content_uses_two_resizable_regions(dialog: ImportObjectsDialog) -> None
     assert isinstance(content, QSplitter)
     assert content is dialog._content_splitter
     assert content.orientation() == Qt.Orientation.Horizontal
-    assert content.handleWidth() == 4
+    assert content.handleWidth() == 2
+    assert content.property("class") == "import_dialog_splitter"
     assert not content.childrenCollapsible()
 
     # Left region: vertical splitter containing categories panel + origin display.
     left_region = content.widget(0)
     assert isinstance(left_region, QSplitter)
     assert left_region.orientation() == Qt.Orientation.Vertical
+    assert left_region.handleWidth() == 2
+    assert left_region.property("class") == "import_dialog_splitter"
 
     category_panel = dialog._categories_panel
     assert isinstance(category_panel, QFrame)
@@ -144,9 +193,18 @@ def test_content_uses_two_resizable_regions(dialog: ImportObjectsDialog) -> None
 def test_category_toolbar_uses_import_object_icons(
     dialog: ImportObjectsDialog,
 ) -> None:
+    compact_size = QSize(14, 14)
+    button_size = QSize(18, 18)
+
     assert not dialog._category_filter_toggle.icon().isNull()
     assert not dialog._expansion_toggle_button.icon().isNull()
     assert not dialog._more_button.icon().isNull()
+    assert dialog._category_filter_toggle.iconSize() == compact_size
+    assert dialog._expansion_toggle_button.iconSize() == compact_size
+    assert dialog._more_button.iconSize() == compact_size
+    assert dialog._category_filter_toggle.size() == button_size
+    assert dialog._expansion_toggle_button.size() == button_size
+    assert dialog._more_button.size() == button_size
 
     assert dialog._category_filter_toggle.objectName() == "cranioz.import_dialog.filter_toggle"
     assert dialog._expansion_toggle_button.objectName() == (

@@ -27,7 +27,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QIcon, QShowEvent
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -64,8 +64,9 @@ from cranioz.ui.icons.state import IconState
 from cranioz.ui.icons.svg import default_svg_icons_root
 from cranioz.ui.widgets.files import FileNavigator, FileSelectionMode
 
-_TOOL_ICON_SIZE = QSize(12, 12)
-_REGION_SPLITTER_HANDLE_WIDTH = 4
+_TOOL_BUTTON_SIZE = QSize(18, 18)
+_TOOL_ICON_SIZE = QSize(14, 14)
+_SPLITTER_HANDLE_WIDTH = 2
 
 
 class ImportObjectsDialog(BaseDialog[ImportRequest]):
@@ -95,7 +96,10 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
             parent=parent,
             window_icon=QIcon(str(default_svg_icons_root() / "buttons" / "add.svg")),
         )
-        self.resize(1200, 600)
+        self.setProperty("density", "compact")
+        self._root_layout.setContentsMargins(4, 4, 4, 4)
+        self._root_layout.setSpacing(4)
+        self.resize(900, 600)
 
         self._category_id: CategoryId | None = None
         self._subcategory_id: SubcategoryId | None = None
@@ -108,6 +112,7 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
             translation_service=translation_service,
         )
         self._tree.setObjectName("cranioz.import_dialog.category_tree")
+        self._tree.setUniformRowHeights(True)
 
         self._origin_display = ImportOriginDisplay(
             translation_service=translation_service,
@@ -131,22 +136,35 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         self._origin_display.origin_selected.connect(self._on_origin_selected)
         self._file_navigator.selection_changed.connect(self._on_file_selection_changed)
 
+    def showEvent(self, event: QShowEvent) -> None:  # noqa: N802
+        super().showEvent(event)
+        self._center_on_screen()
+
+    def _center_on_screen(self) -> None:
+        screen = self.screen()
+        if screen is None:
+            return
+        available_geometry = screen.availableGeometry()
+        self.move(available_geometry.center() - self.rect().center())
+
     # ----- Layout ---------------------------------------------------
 
     def _build_content(self) -> QWidget:
         self._category_toolbar = self._build_category_toolbar()
 
-        # Main horizontal splitter: left column (25% default) | right column (75% default).
+        # Main horizontal splitter: compact left column and expanding right column.
         # The user can drag the handle to resize at any time.
         main_splitter = QSplitter(Qt.Orientation.Horizontal, self)
         main_splitter.setObjectName("cranioz.import_dialog.main_splitter")
-        main_splitter.setHandleWidth(4)
+        main_splitter.setProperty("class", "import_dialog_splitter")
+        main_splitter.setHandleWidth(_SPLITTER_HANDLE_WIDTH)
         main_splitter.setChildrenCollapsible(False)
 
-        # === LEFT COLUMN (25% default): Categories (70%) + Origin (30%) ===
+        # Left column: categories take remaining height; origin stays near its content size.
         left_splitter = QSplitter(Qt.Orientation.Vertical, main_splitter)
         left_splitter.setObjectName("cranioz.import_dialog.left_splitter")
-        left_splitter.setHandleWidth(_REGION_SPLITTER_HANDLE_WIDTH)
+        left_splitter.setProperty("class", "import_dialog_splitter")
+        left_splitter.setHandleWidth(_SPLITTER_HANDLE_WIDTH)
         left_splitter.setChildrenCollapsible(False)
 
         # Categories panel: title + toolbar + tree.
@@ -175,8 +193,9 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         origin_layout.setSpacing(1)
         origin_layout.addWidget(self._origin_display, 1)
 
-        left_splitter.setStretchFactor(0, 7)  # 70%
-        left_splitter.setStretchFactor(1, 3)  # 30%
+        left_splitter.setStretchFactor(0, 1)
+        left_splitter.setStretchFactor(1, 0)
+        left_splitter.setSizes([420, 100])
 
         # === RIGHT COLUMN (75% default): Selection Area (spans both rows) ===
         self._selection_area = self._build_region(
@@ -199,8 +218,8 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         main_splitter.addWidget(left_splitter)
         main_splitter.addWidget(self._selection_area)
 
-        # Default proportion: 25% left | 75% right.
-        main_splitter.setSizes([250, 750])
+        # Default proportion: compact category column and expanding selection area.
+        main_splitter.setSizes([210, 990])
 
         self._content_splitter = main_splitter
         return main_splitter
@@ -296,6 +315,7 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         button = QToolButton(parent)
         button.setObjectName("cranioz.import_dialog.more")
         button.setProperty("class", "compact-icon")
+        button.setFixedSize(_TOOL_BUTTON_SIZE)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
         button.setIconSize(_TOOL_ICON_SIZE)
         button.setIcon(self._icon("import_object_more"))
@@ -330,6 +350,7 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         button = QToolButton(parent)
         button.setObjectName(object_name)
         button.setProperty("class", "compact-icon")
+        button.setFixedSize(_TOOL_BUTTON_SIZE)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
         button.setIconSize(_TOOL_ICON_SIZE)
         button.setIcon(self._icon(icon_name))
