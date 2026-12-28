@@ -33,7 +33,6 @@ from PySide6.QtWidgets import (
     QFileSystemModel,
     QHBoxLayout,
     QHeaderView,
-    QLabel,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
@@ -50,6 +49,7 @@ from cranioz.infrastructure.i18n.translation_service import (
     TranslationService,
 )
 from cranioz.ui.icons.provider import IconProvider
+from cranioz.ui.widgets.sections import CollapsibleSection, DragList
 
 _PATH_ROLE = Qt.ItemDataRole.UserRole
 _MAX_RECENT_DIRECTORIES = 8
@@ -97,8 +97,8 @@ class _FallbackIconProvider:
     def icon(
         self,
         name: str,
-        _size: int | None = None,
-        _state: object = None,
+        size: int | None = None,
+        state: object = None,
     ) -> QIcon:
         standard = self._STANDARD_ICONS.get(name)
         if standard is not None:
@@ -289,10 +289,32 @@ class FileNavigator(QWidget):
         layout.addWidget(navigation)
 
     def _build_browser(self, layout: QVBoxLayout) -> None:
-        self._sidebar = QListWidget(self)
+        self._sidebar = DragList(self)
         self._sidebar.setObjectName("cranioz.file_navigator.sidebar")
-        self._sidebar.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-        self._sidebar.itemClicked.connect(self._on_sidebar_item_clicked)
+        self._sidebar_lists: dict[str, QListWidget] = {}
+
+        sidebar_sections = (
+            ("favorites", self._ts.tr("file_navigator.favorites", "Favorites")),
+            ("recent", self._ts.tr("file_navigator.recent", "Recent")),
+            ("locations", self._ts.tr("file_navigator.locations", "Locations")),
+            ("volumes", self._ts.tr("file_navigator.volumes", "Volumes")),
+        )
+        for key, title in sidebar_sections:
+            path_list = QListWidget(self)
+            path_list.setObjectName(f"cranioz.file_navigator.sidebar.{key}")
+            path_list.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+            path_list.itemClicked.connect(self._on_sidebar_item_clicked)
+
+            section = CollapsibleSection(
+                title,
+                expanded=True,
+                icon_provider=self._icon_provider,
+                parent=self,
+            )
+            section.setObjectName(f"cranioz.file_navigator.sidebar.section.{key}")
+            section.set_body_widget(path_list)
+            self._sidebar_lists[key] = path_list
+            self._sidebar.add_section(key, section)
 
         self._file_view = QTableView(self)
         self._file_view.setObjectName("cranioz.file_navigator.files")
@@ -383,6 +405,14 @@ class FileNavigator(QWidget):
         self._selection_summary.setAccessibleName(
             tr("file_navigator.selected_items", "Selected items")
         )
+        self._sidebar.section("favorites").set_title(
+            tr("file_navigator.favorites", "Favorites")
+        )
+        self._sidebar.section("recent").set_title(tr("file_navigator.recent", "Recent"))
+        self._sidebar.section("locations").set_title(
+            tr("file_navigator.locations", "Locations")
+        )
+        self._sidebar.section("volumes").set_title(tr("file_navigator.volumes", "Volumes"))
 
         self._rebuild_sidebar()
         self._update_selection_summary(self._selected_paths)
@@ -642,115 +672,92 @@ class FileNavigator(QWidget):
     # ----- Sidebar --------------------------------------------------
 
     def _rebuild_sidebar(self) -> None:
-        if not hasattr(self, "_sidebar"):
+        if not hasattr(self, "_sidebar_lists"):
             return
 
-        self._sidebar.blockSignals(True)
-        self._sidebar.clear()
-        self._add_sidebar_section(
-            self._ts.tr("file_navigator.favorites", "Favorites"),
-            section_id="favorites",
-            icon_name="file_navigator.favorite",
-        )
+        for path_list in self._sidebar_lists.values():
+            path_list.blockSignals(True)
+            path_list.clear()
+
+        self._rebuild_favorites()
+        self._rebuild_recent()
+        self._rebuild_locations()
+        self._rebuild_volumes()
+
+        self._highlight_current_directory_in_sidebar()
+        for path_list in self._sidebar_lists.values():
+            path_list.blockSignals(False)
+
+    def _rebuild_favorites(self) -> None:
+        favorites = self._sidebar_lists["favorites"]
         if self._bookmarks:
             for path in self._bookmarks:
-                self._add_sidebar_path(path)
-        else:
-            self._add_sidebar_caption(self._ts.tr("file_navigator.no_favorites", "No favorites"))
-
-        if self._recent_directories:
-            self._add_sidebar_section(
-                self._ts.tr("file_navigator.recent", "Recent"),
-                section_id="recent",
-                icon_name="file_navigator.recent",
-            )
-            for path in self._recent_directories:
-                self._add_sidebar_path(path)
-
-        self._add_sidebar_section(
-            self._ts.tr("file_navigator.locations", "Locations"),
-            section_id="locations",
-            icon_name="file_navigator.folder_open",
+                self._add_sidebar_path(favorites, path)
+            return
+        self._add_sidebar_caption(
+            favorites,
+            self._ts.tr("file_navigator.no_favorites", "No favorites"),
         )
+
+    def _rebuild_recent(self) -> None:
+        recent = self._sidebar_lists["recent"]
+        if self._recent_directories:
+            for path in self._recent_directories:
+                self._add_sidebar_path(recent, path)
+            return
+        self._add_sidebar_caption(
+            recent,
+            self._ts.tr("file_navigator.no_recent", "No recent directories"),
+        )
+
+    def _rebuild_locations(self) -> None:
+        locations = self._sidebar_lists["locations"]
         for label, location in self._standard_locations():
             raw_path = QStandardPaths.writableLocation(location)
             location_path = Path(raw_path) if raw_path else None
             if location_path is not None and location_path.is_dir():
                 self._add_sidebar_path(
+                    locations,
                     location_path,
                     label=self._ts.tr(f"file_navigator.location.{label.lower()}", label),
                 )
 
-        self._add_sidebar_section(
-            self._ts.tr("file_navigator.volumes", "Volumes"),
-            section_id="volumes",
-            icon_name="file_navigator.hard_drive",
-        )
+    def _rebuild_volumes(self) -> None:
+        volumes = self._sidebar_lists["volumes"]
         for volume in QStorageInfo.mountedVolumes():
             if volume.isValid() and volume.isReady():
                 path = Path(volume.rootPath())
                 label = volume.displayName() or path.anchor or str(path)
-                self._add_sidebar_path(path, label=label)
-
-        self._highlight_current_directory_in_sidebar()
-        self._sidebar.blockSignals(False)
+                self._add_sidebar_path(volumes, path, label=label)
 
     def _highlight_current_directory_in_sidebar(self) -> None:
         if self._current_directory is None:
             return
         current = str(self._current_directory)
-        for row in range(self._sidebar.count()):
-            item = self._sidebar.item(row)
-            if item is not None and item.data(_PATH_ROLE) == current:
-                self._sidebar.setCurrentRow(row)
-                return
+        for path_list in self._sidebar_lists.values():
+            for row in range(path_list.count()):
+                item = path_list.item(row)
+                if item is not None and item.data(_PATH_ROLE) == current:
+                    path_list.setCurrentRow(row)
+                    return
 
-    def _add_sidebar_section(
-        self, title: str, *, section_id: str | None = None, icon_name: str | None = None
-    ) -> None:
-        item = QListWidgetItem()
-        item.setFlags(Qt.ItemFlag.NoItemFlags)
-        item.setSizeHint(QSize(0, 26))
-
-        container = QWidget(self._sidebar)
-        container_layout = QHBoxLayout(container)
-        container_layout.setContentsMargins(6, 2, 6, 2)
-        container_layout.setSpacing(6)
-
-        if icon_name is not None:
-            icon_label = QLabel(self._sidebar)
-            icon_label.setObjectName(
-                f"cranioz.file_navigator.sidebar.section.{section_id}.icon"
-                if section_id
-                else "cranioz.file_navigator.sidebar.section.icon"
-            )
-            pixmap = self._icon_provider.icon(icon_name).pixmap(16, 16)
-            icon_label.setPixmap(pixmap)
-            icon_label.setFixedSize(16, 16)
-            container_layout.addWidget(icon_label)
-
-        label = QLabel(title, container)
-        if section_id is not None:
-            label.setObjectName(f"cranioz.file_navigator.sidebar.section.{section_id}")
-        else:
-            label.setObjectName("cranioz.file_navigator.sidebar.section")
-        label.setAccessibleName(title)
-        container_layout.addWidget(label)
-
-        self._sidebar.addItem(item)
-        self._sidebar.setItemWidget(item, container)
-
-    def _add_sidebar_caption(self, title: str) -> None:
+    def _add_sidebar_caption(self, path_list: QListWidget, title: str) -> None:
         item = QListWidgetItem(title)
         item.setFlags(Qt.ItemFlag.NoItemFlags)
-        self._sidebar.addItem(item)
+        path_list.addItem(item)
 
-    def _add_sidebar_path(self, path: Path, *, label: str | None = None) -> None:
+    def _add_sidebar_path(
+        self,
+        path_list: QListWidget,
+        path: Path,
+        *,
+        label: str | None = None,
+    ) -> None:
         display = label or self._path_display_name(path)
         item = QListWidgetItem(self._icon_provider.icon("file_navigator.folder"), display)
         item.setData(_PATH_ROLE, str(path))
         item.setToolTip(str(path))
-        self._sidebar.addItem(item)
+        path_list.addItem(item)
 
     @staticmethod
     def _standard_locations() -> tuple[tuple[str, QStandardPaths.StandardLocation], ...]:

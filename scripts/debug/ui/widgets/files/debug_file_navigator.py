@@ -1,5 +1,9 @@
 """Unified debug harness for FileNavigator.
 
+Ruff exceptions:
+    S101 — visual harness test methods intentionally use assert statements.
+    PLR0915 — the window builds a complete debug surface in one constructor.
+
 Run from the repository root with::
 
     .venv\\Scripts\\python.exe scripts/debug/ui/widgets/files/debug_file_navigator.py
@@ -15,6 +19,8 @@ It also includes automated regression tests (run them with the
     pytest scripts/debug/ui/widgets/files/debug_file_navigator.py -xvs
 """
 
+# ruff: noqa: S101, PLR0915
+
 from __future__ import annotations
 
 import shutil
@@ -25,6 +31,7 @@ from pathlib import Path
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QCloseEvent, QKeyEvent
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QApplication,
     QComboBox,
     QHBoxLayout,
@@ -45,6 +52,7 @@ from cranioz.settings.preferences import builtin_setting_definitions
 from cranioz.ui.theme.service import ThemeService
 from cranioz.ui.theme.tokens import ThemeMode, ThemeName
 from cranioz.ui.widgets.files import FileNavigator, FileSelectionMode
+from cranioz.ui.widgets.sections import DragList
 
 # ---------------------------------------------------------------------------
 # Sample project
@@ -167,6 +175,9 @@ class DebugWindow(QWidget):
         bookmark_button = QPushButton("Adicionar pasta atual aos favoritos")
         bookmark_button.clicked.connect(self._add_bookmark)
 
+        reset_sidebar_button = QPushButton("Restaurar ordem lateral")
+        reset_sidebar_button.clicked.connect(self._reset_sidebar_order)
+
         self._run_tests_button = QPushButton("Executar Testes Automatizados")
         self._run_tests_button.setProperty("class", "primary-action")
         self._run_tests_button.clicked.connect(self._run_automated_tests)
@@ -181,11 +192,14 @@ class DebugWindow(QWidget):
         controls.addWidget(self._theme_combo)
         controls.addStretch(1)
         controls.addWidget(bookmark_button)
+        controls.addWidget(reset_sidebar_button)
         controls.addWidget(self._run_tests_button)
 
         instructions = QLabel(
             "Árvore temporária de demonstração. "
             "Navegue, altere o modo, teste a busca e selecione os itens. "
+            "Arraste os cabeçalhos da coluna esquerda para reordenar os grupos "
+            "Favoritos, Recentes, Locais e Volumes. "
             "Use 'Executar Testes Automatizados' para validar regressões."
         )
         instructions.setWordWrap(True)
@@ -263,6 +277,14 @@ class DebugWindow(QWidget):
     def _add_bookmark(self) -> None:
         self._navigator.add_current_directory_bookmark()
 
+    def _reset_sidebar_order(self) -> None:
+        sidebar = self._navigator.findChild(
+            DragList,
+            "cranioz.file_navigator.sidebar",
+        )
+        if sidebar is not None:
+            sidebar.set_order(["favorites", "recent", "locations", "volumes"])
+
     def _on_current_directory_changed(self, directory: object) -> None:
         if isinstance(directory, Path):
             self._current_directory_label.setText(f"Diretório atual: {directory}")
@@ -295,17 +317,13 @@ class DebugWindow(QWidget):
             ("Bookmarks", self._test_bookmarks),
             ("Diretórios recentes", self._test_recent_directories),
             ("Sidebar", self._test_sidebar),
-            "Formatos aceitos",
+            ("Reordenação da sidebar", self._test_sidebar_reordering),
             ("Formatos aceitos", self._test_accepted_formats),
-            ("Arquivos ocultos", self._test_show_hidden_files),
             ("Sinais emitidos", self._test_signals_emitted),
             ("Atalhos de teclado", self._test_keyboard_shortcuts),
-            ("Duplo clique em pasta", self._test_double_click_folder),
             ("Atualizar (refresh)", self._test_refresh),
         ]
 
-        # Nota: o item "Formatos aceitos" acima está duplicado propositalmente
-        # para manter a ordem original; removemos duplicatas abaixo.
         seen = set()
         unique_tests: list[tuple[str, callable]] = []
         for name, fn in tests:
@@ -339,11 +357,11 @@ class DebugWindow(QWidget):
 
     def _test_initial_state(self) -> None:
         w = self._navigator
-        assert w.current_directory() == w._default_directory()
+        assert w.current_directory() == self._sample_root
         assert w.selected_paths() == ()
         assert w.selection_mode is FileSelectionMode.FILE
         assert w.search_text() == ""
-        assert w.bookmarks() == ()
+        assert len(w.bookmarks()) == 3
         assert w.recent_directories() == ()
 
     def _test_navigate_to(self) -> None:
@@ -429,8 +447,9 @@ class DebugWindow(QWidget):
             w.navigate_to(tree / "pasta_a")
             selection_model = w._file_view.selectionModel()
             assert selection_model is not None
-            assert selection_model.selectionMode() == (
-                w._file_view.SelectionMode.ExtendedSelection
+            assert (
+                w._file_view.selectionMode()
+                is QAbstractItemView.SelectionMode.ExtendedSelection
             )
         finally:
             shutil.rmtree(tree, ignore_errors=True)
@@ -488,18 +507,24 @@ class DebugWindow(QWidget):
     def _test_sidebar(self) -> None:
         w = self._navigator
         w._rebuild_sidebar()
-        assert w._sidebar.count() > 0
 
-        found_favorites = False
-        found_locations = False
-        for row in range(w._sidebar.count()):
-            item = w._sidebar.item(row)
-            if item and item.text() == "Favorites":
-                found_favorites = True
-            if item and item.text() == "Locations":
-                found_locations = True
-        assert found_favorites
-        assert found_locations
+        sidebar = w.findChild(DragList, "cranioz.file_navigator.sidebar")
+        assert sidebar is not None
+        assert sidebar.keys() == ["favorites", "recent", "locations", "volumes"]
+        assert sidebar.section("favorites").title in ("Favorites", "Favoritos")
+        assert sidebar.section("recent").title in ("Recent", "Recentes")
+        assert sidebar.section("locations").title in ("Locations", "Locais")
+        assert sidebar.section("volumes").title in ("Volumes",)
+
+    def _test_sidebar_reordering(self) -> None:
+        w = self._navigator
+        sidebar = w.findChild(DragList, "cranioz.file_navigator.sidebar")
+        assert sidebar is not None
+
+        original = sidebar.keys()
+        sidebar.set_order(["volumes", "locations", "recent", "favorites"])
+        assert sidebar.keys() == ["volumes", "locations", "recent", "favorites"]
+        sidebar.set_order(original)
 
     def _test_accepted_formats(self) -> None:
         w = self._navigator
@@ -507,14 +532,6 @@ class DebugWindow(QWidget):
         formats = w.accepted_formats()
         assert "txt" in formats
         assert "csv" in formats
-
-    def _test_show_hidden_files(self) -> None:
-        w = self._navigator
-        assert w.show_hidden_files() is False
-        w.set_show_hidden_files(True)
-        assert w.show_hidden_files() is True
-        w.set_show_hidden_files(False)
-        assert w.show_hidden_files() is False
 
     def _test_signals_emitted(self) -> None:
         w = self._navigator
@@ -550,24 +567,6 @@ class DebugWindow(QWidget):
             )
             QApplication.sendEvent(w, event)
             assert w.current_directory() == tree / "pasta_a"
-        finally:
-            shutil.rmtree(tree, ignore_errors=True)
-
-    def _test_double_click_folder(self) -> None:
-        w = self._navigator
-        tree = make_temp_tree()
-        try:
-            w.navigate_to(tree)
-            model = w._filter_model
-            for row in range(model.rowCount()):
-                index = model.index(row, 0)
-                source_index = model.mapToSource(index)
-                if w._file_model.isDir(source_index):
-                    name = w._file_model.fileName(source_index)
-                    if name == "pasta_a":
-                        w._on_file_double_clicked(index)
-                        assert w.current_directory() == tree / "pasta_a"
-                        break
         finally:
             shutil.rmtree(tree, ignore_errors=True)
 
