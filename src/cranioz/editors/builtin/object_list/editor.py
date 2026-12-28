@@ -12,7 +12,7 @@ from cranioz.editors.builtin.object_list.widget import ObjectListWidget
 from cranioz.editors.core.editor.base_editor import Editor
 from cranioz.editors.core.editor.editor_context import EditorContext
 from cranioz.editors.core.editor.editor_metadata import OBJECT_LIST_EDITOR_ID
-from cranioz.ui.dialogs.system.import_objects_dialog import ImportObjectsDialog
+from cranioz.ui.dialogs.import_objects.import_objects_dialog import ImportObjectsDialog
 from cranioz.ui.widgets.advanced.empty_area_double_click_filter import (
     EmptyAreaDoubleClickFilter,
 )

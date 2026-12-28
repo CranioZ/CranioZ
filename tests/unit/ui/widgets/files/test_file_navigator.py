@@ -5,10 +5,11 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QItemSelectionModel
-from PySide6.QtWidgets import QTableView
+from PySide6.QtCore import QItemSelectionModel, Qt
+from PySide6.QtWidgets import QListWidget, QTableView
 
 from cranioz.ui.widgets.files import FileNavigator, FileSelectionMode
+from cranioz.ui.widgets.sections import CollapsibleSection, DragList
 
 _FILE_VIEW_NAME = "cranioz.file_navigator.files"
 
@@ -166,6 +167,36 @@ def test_navigation_updates_recent_directories(
     navigator.navigate_to(second)
 
     assert navigator.recent_directories() == (second.resolve(), first.resolve())
+
+
+def test_sidebar_uses_collapsible_sections(
+    navigator: FileNavigator,
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "favorites"
+    target.mkdir()
+    navigator.set_bookmarks((target,))
+
+    sidebar = navigator.findChild(DragList, "cranioz.file_navigator.sidebar")
+    assert sidebar is not None
+    assert sidebar.keys() == ["favorites", "recent", "locations", "volumes"]
+
+    favorites = sidebar.section("favorites")
+    assert isinstance(favorites, CollapsibleSection)
+    assert favorites.body_widget is not None
+    assert isinstance(favorites.body_widget, QListWidget)
+    assert favorites.body_widget.item(0).data(Qt.ItemDataRole.UserRole) == str(target.resolve())
+
+
+def test_sidebar_section_order_is_kept_in_memory(
+    navigator: FileNavigator,
+) -> None:
+    sidebar = navigator.findChild(DragList, "cranioz.file_navigator.sidebar")
+    assert sidebar is not None
+
+    sidebar.set_order(["volumes", "locations", "recent", "favorites"])
+
+    assert sidebar.keys() == ["volumes", "locations", "recent", "favorites"]
 
 
 def test_extension_filter_keeps_directories_visible(

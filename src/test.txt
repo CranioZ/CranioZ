@@ -1,0 +1,501 @@
+tests
+├── __init__.py
+├── architecture
+│   ├── __init__.py
+│   ├── test_configuration_boundaries.py
+│   ├── test_contrast.py
+│   ├── test_dependency_boundaries.py
+│   ├── test_no_hardcoded_appearance.py
+│   ├── test_no_hardcoded_strings_in_shell_widgets.py
+│   ├── test_no_legacy_project_delete_api.py
+│   ├── test_object_list_tag_filter_boundary.py
+│   ├── test_theme_completeness.py
+│   ├── test_theme_values.py
+│   ├── test_tokens_present.py
+│   └── test_tokens_used.py
+├── conftest.py
+├── data
+│   └── fixtures
+│       └── flows
+│           ├── facial_implants
+│           │   └── flow.json
+│           ├── orthognathic
+│           │   └── flow.json
+│           └── orthognathic_advanced
+│               └── flow.json
+├── fixtures
+│   ├── editors
+│   │   └── test_editor.py
+│   └── imaging
+│       └── reference_phantom.py
+├── infrastructure
+│   ├── i18n
+│   │   ├── README.md
+│   │   ├── conftest.py
+│   │   ├── test_catalog_loader.py
+│   │   ├── test_catalog_registry.py
+│   │   └── test_translation_service.py
+│   ├── imaging
+│   │   └── dicom
+│   │       └── test_spacing_z.py
+│   ├── material
+│   │   └── test_filesystem_material_persistence.py
+│   ├── scene
+│   │   ├── README.md
+│   │   ├── test_filesystem_scene_provider.py
+│   │   ├── test_scene_persistence.py
+│   │   └── test_scene_query_adapter.py
+│   └── visualization
+│       ├── test_vtk_image_adapter_int16.py
+│       └── test_vtk_image_adapter_ordering.py
+├── integration
+│   ├── __init__.py
+│   ├── application
+│   │   └── project
+│   │       ├── test_project_catalog_sync.py
+│   │       ├── test_project_delete_invariant.py
+│   │       └── test_project_index_stale_propagation.py
+│   ├── i18n
+│   │   ├── test_flow_catalog_translation.py
+│   │   └── test_flow_fixture_parity.py
+│   ├── imaging
+│   │   ├── test_reference_phantom.py
+│   │   ├── test_reference_phantom_3d_bounds.py
+│   │   ├── test_reference_phantom_display_orientation.py
+│   │   ├── test_reference_phantom_orientation.py
+│   │   └── test_reference_phantom_standard_dicom_orientation.py
+│   ├── importing
+│   │   ├── __init__.py
+│   │   ├── test_atomicity.py
+│   │   ├── test_mesh_pipeline.py
+│   │   ├── test_mesh_pipeline_async.py
+│   │   ├── test_volume_atomicity.py
+│   │   ├── test_volume_pipeline.py
+│   │   ├── test_volume_pipeline_async.py
+│   │   └── test_volume_pipeline_main_window.py
+│   ├── scene
+│   └── ui
+│       ├── __init__.py
+│       ├── conftest.py
+│       ├── editors
+│       │   ├── test_professional_editor_workspace.py
+│       │   ├── test_tomography_editor_active_view.py
+│       │   ├── test_tomography_editor_mpr.py
+│       │   └── test_view_layout_renderer_toolbars.py
+│       ├── home
+│       │   └── test_home_page_flows_async.py
+│       ├── test_main_window.py
+│       ├── test_main_window_bootstrap_ordering.py
+│       ├── test_main_window_debug_mesh.py
+│       ├── test_main_window_scene_persistence.py
+│       ├── test_main_window_stl_import.py
+│       ├── test_main_window_top_bar.py
+│       ├── test_main_window_workspace_rollback.py
+│       └── workspace
+│           ├── __init__.py
+│           ├── areas
+│           │   ├── test_area_layout_renderer.py
+│           │   ├── test_area_widget.py
+│           │   ├── test_area_widget_add_editor_dialog.py
+│           │   ├── test_area_widget_attach_detach.py
+│           │   └── test_tomography_editor.py
+│           ├── layout
+│           │   ├── test_layout_builder.py
+│           │   └── test_layout_renderer.py
+│           ├── test_editor_context_propagation.py
+│           ├── test_import_completed_dynamic_editor.py
+│           ├── test_material_workspace.py
+│           ├── test_module_coupling.py
+│           ├── test_object_list_editor_navigation.py
+│           ├── test_object_list_import_reconciliation.py
+│           ├── test_object_list_workspace.py
+│           └── workspace
+│               └── test_workspace.py
+├── performance
+│   ├── __init__.py
+│   └── test_vtk_image_reslice_benchmark.py
+├── ui
+│   ├── editors
+│   │   └── tomography
+│   │       └── test_volume_import_reconciliation.py
+│   └── test_main_window_bootstrap_import.py
+└── unit
+    ├── __init__.py
+    ├── application
+    │   ├── commands
+    │   │   ├── __init__.py
+    │   │   ├── test_base.py
+    │   │   ├── test_executor.py
+    │   │   ├── test_in_memory_bus.py
+    │   │   ├── test_in_memory_stack.py
+    │   │   └── test_transaction.py
+    │   ├── configuration
+    │   │   ├── __init__.py
+    │   │   ├── test_context.py
+    │   │   ├── test_manager.py
+    │   │   └── test_registry.py
+    │   ├── events
+    │   │   ├── __init__.py
+    │   │   └── test_bus_adapter.py
+    │   ├── flows
+    │   │   ├── __init__.py
+    │   │   ├── test_catalog.py
+    │   │   └── test_definition.py
+    │   ├── imaging
+    │   │   ├── __init__.py
+    │   │   └── test_import_report.py
+    │   ├── importing
+    │   │   ├── __init__.py
+    │   │   ├── conftest.py
+    │   │   ├── test_contracts.py
+    │   │   ├── test_definitions_categories.py
+    │   │   ├── test_definitions_loader.py
+    │   │   ├── test_definitions_model.py
+    │   │   ├── test_definitions_schema.py
+    │   │   ├── test_errors.py
+    │   │   ├── test_handlers_mesh.py
+    │   │   ├── test_handlers_volume.py
+    │   │   ├── test_registry.py
+    │   │   └── test_service.py
+    │   ├── material
+    │   │   └── test_material_service.py
+    │   ├── professional
+    │   │   ├── __init__.py
+    │   │   ├── test_professional_repository_contract.py
+    │   │   └── test_professional_service.py
+    │   ├── project
+    │   │   ├── __init__.py
+    │   │   ├── test_filesystem_project_repository.py
+    │   │   ├── test_project_access_policy.py
+    │   │   ├── test_project_catalog.py
+    │   │   ├── test_project_catalog_uses_index.py
+    │   │   ├── test_project_context.py
+    │   │   ├── test_project_events.py
+    │   │   ├── test_project_index_contract.py
+    │   │   ├── test_project_index_sync_bootstrap.py
+    │   │   ├── test_project_index_synchronizer.py
+    │   │   ├── test_project_manager.py
+    │   │   ├── test_project_repository_contract.py
+    │   │   └── test_project_serialization.py
+    │   ├── scene
+    │   │   ├── __init__.py
+    │   │   ├── test_import_object_handler.py
+    │   │   ├── test_object_mutation_handlers.py
+    │   │   ├── test_object_property_handlers.py
+    │   │   └── test_scene_provider.py
+    │   ├── selection
+    │   │   ├── __init__.py
+    │   │   └── test_selection_service.py
+    │   ├── tasks
+    │   │   ├── __init__.py
+    │   │   ├── test_base.py
+    │   │   └── test_noop_task_manager.py
+    │   ├── telemetry
+    │   │   ├── __init__.py
+    │   │   ├── test_base.py
+    │   │   ├── test_noop_sink.py
+    │   │   └── test_recording_sink.py
+    │   └── test_event_bus.py
+    ├── config
+    │   ├── test_loader.py
+    │   ├── test_migration.py
+    │   └── test_schema.py
+    ├── domain
+    │   ├── __init__.py
+    │   ├── geometry
+    │   │   ├── test_coordinate_frame.py
+    │   │   ├── test_mesh.py
+    │   │   └── test_transform_composition.py
+    │   ├── imaging
+    │   │   ├── __init__.py
+    │   │   ├── test_volume.py
+    │   │   └── test_volume_geometry.py
+    │   ├── material
+    │   │   └── test_material_domain.py
+    │   ├── patient
+    │   │   ├── __init__.py
+    │   │   ├── enums
+    │   │   │   ├── __init__.py
+    │   │   │   ├── test_blood_type.py
+    │   │   │   ├── test_comorbidity_category.py
+    │   │   │   ├── test_document_type.py
+    │   │   │   ├── test_patient_race.py
+    │   │   │   ├── test_patient_sex.py
+    │   │   │   └── test_phone_kind.py
+    │   │   ├── sections
+    │   │   │   ├── __init__.py
+    │   │   │   ├── test_address.py
+    │   │   │   ├── test_antecedents.py
+    │   │   │   ├── test_comorbidities.py
+    │   │   │   ├── test_complaint.py
+    │   │   │   ├── test_documents.py
+    │   │   │   ├── test_filiation.py
+    │   │   │   ├── test_habits.py
+    │   │   │   ├── test_identity.py
+    │   │   │   └── test_medications.py
+    │   │   ├── test_patient.py
+    │   │   ├── test_patient_summary.py
+    │   │   └── value_objects
+    │   │       ├── __init__.py
+    │   │       ├── test_patient_id.py
+    │   │       └── test_phone_number.py
+    │   ├── professional
+    │   │   ├── __init__.py
+    │   │   ├── test_address.py
+    │   │   ├── test_professional_profile.py
+    │   │   └── test_professional_registration.py
+    │   ├── project
+    │   │   ├── __init__.py
+    │   │   ├── test_project.py
+    │   │   ├── test_project_id.py
+    │   │   ├── test_project_metadata.py
+    │   │   ├── test_project_status.py
+    │   │   └── test_project_summary.py
+    │   └── scene
+    │       ├── test_domain_object_store.py
+    │       ├── test_object_classification.py
+    │       ├── test_scene.py
+    │       ├── test_stored_object.py
+    │       └── test_transform.py
+    ├── editors
+    │   ├── builtin
+    │   │   ├── settings
+    │   │   │   └── test_settings_editor.py
+    │   │   ├── tomography
+    │   │   │   └── test_tomography_editor_view_layouts.py
+    │   │   └── transform
+    │   │       └── test_transform_editor.py
+    │   ├── core
+    │   │   └── editor
+    │   │       └── test_editor_catalog.py
+    │   ├── material
+    │   │   ├── test_material_editor.py
+    │   │   └── test_material_preview.py
+    │   ├── object_list
+    │   │   ├── test_object_list_editor_import.py
+    │   │   ├── test_object_list_multi_selection.py
+    │   │   ├── test_object_list_property_interaction.py
+    │   │   ├── test_object_list_tag_filter.py
+    │   │   ├── test_object_list_widget_display_properties.py
+    │   │   └── test_object_list_widget_rows.py
+    │   └── object_properties
+    │       └── test_object_properties_editor.py
+    ├── infrastructure
+    │   ├── __init__.py
+    │   ├── app
+    │   │   └── test_app_path_resolver.py
+    │   ├── configuration
+    │   │   ├── __init__.py
+    │   │   ├── test_filesystem_store.py
+    │   │   └── test_in_memory_store.py
+    │   ├── flows
+    │   │   ├── __init__.py
+    │   │   ├── test_filesystem_flow_repository.py
+    │   │   └── test_flow_path_resolver.py
+    │   ├── geometry
+    │   │   ├── test_polydata_adapter.py
+    │   │   └── test_stl_reader.py
+    │   ├── imaging
+    │   │   ├── __init__.py
+    │   │   └── dicom
+    │   │       ├── __init__.py
+    │   │       ├── test_dicom_calibrator.py
+    │   │       ├── test_dicom_series_reader.py
+    │   │       ├── test_dicom_sorter.py
+    │   │       └── test_dicom_validator.py
+    │   ├── professional
+    │   │   ├── __init__.py
+    │   │   ├── test_professional_database.py
+    │   │   └── test_sqlite_professional_repository.py
+    │   ├── project
+    │   │   ├── test_material_project_paths.py
+    │   │   └── test_project_path_resolver.py
+    │   ├── rendering
+    │   │   ├── __init__.py
+    │   │   ├── test_actor_registry.py
+    │   │   ├── test_qt_opengl_config.py
+    │   │   ├── test_scene_bridge.py
+    │   │   └── test_vtk_scene_renderer.py
+    │   ├── scene
+    │   │   └── test_scene_serialization.py
+    │   ├── settings
+    │   │   ├── test_legacy_migration.py
+    │   │   └── test_settings_service.py
+    │   ├── tasks
+    │   │   ├── __init__.py
+    │   │   └── test_qt_task_manager.py
+    │   ├── telemetry
+    │   │   └── test_logging_sink.py
+    │   └── visualization
+    │       ├── __init__.py
+    │       └── test_vtk_image_adapter.py
+    ├── modules
+    │   ├── __init__.py
+    │   ├── test_module_context.py
+    │   ├── test_module_loader.py
+    │   ├── test_module_registry.py
+    │   └── test_professional_module.py
+    ├── settings
+    │   └── test_preferences.py
+    └── ui
+        ├── diagnostics
+        │   ├── test_logs_bootstrap.py
+        │   ├── test_logs_dialog.py
+        │   └── test_qt_log_handler.py
+        ├── dialogs
+        │   ├── __init__.py
+        │   ├── base
+        │   │   ├── __init__.py
+        │   │   ├── test_base_dialog.py
+        │   │   └── test_item_selection_dialog.py
+        │   ├── import_objects
+        │   │   ├── conftest.py
+        │   │   ├── test_import_category_tree.py
+        │   │   ├── test_import_objects_dialog.py
+        │   │   ├── test_import_origin_selector.py
+        │   │   └── test_import_source_panel.py
+        │   ├── settings
+        │   │   └── test_settings_dialog.py
+        │   └── workspace
+        │       ├── __init__.py
+        │       └── test_add_editor_dialog.py
+        ├── editors
+        │   ├── builtin
+        │   │   ├── __init__.py
+        │   │   └── test_dummy_editor.py
+        │   ├── object_list
+        │   │   ├── test_object_list_context_actions.py
+        │   │   ├── test_object_list_context_import.py
+        │   │   ├── test_object_list_context_tags.py
+        │   │   └── test_object_list_editor.py
+        │   ├── professional
+        │   │   ├── test_professional_editor.py
+        │   │   └── test_settings.py
+        │   ├── test_base_editor.py
+        │   ├── test_editor_active_view.py
+        │   ├── test_editor_context.py
+        │   ├── test_editor_registry.py
+        │   ├── test_mpr_view.py
+        │   ├── test_view_layout_renderer.py
+        │   ├── test_view_layout_renderer_active_only.py
+        │   ├── test_viewport_3d_mesh.py
+        │   ├── test_viewport_3d_view.py
+        │   ├── test_volume_presets.py
+        │   ├── tomography
+        │   │   └── test_reload_volume.py
+        │   └── viewport_3d
+        │       └── test_viewport_3d_editor.py
+        ├── home
+        │   ├── __init__.py
+        │   ├── test_home_page.py
+        │   ├── test_project_management_page.py
+        │   └── widgets
+        │       ├── __init__.py
+        │       ├── test_community_sidebar.py
+        │       ├── test_flow_list.py
+        │       ├── test_flow_row.py
+        │       ├── test_home_bottom_bar.py
+        │       ├── test_home_top_bar.py
+        │       └── test_project_table.py
+        ├── icons
+        │   ├── test_icon_accessibility.py
+        │   ├── test_icon_catalog.py
+        │   ├── test_icon_fallback.py
+        │   ├── test_icon_theme.py
+        │   ├── test_icon_widget_contract.py
+        │   └── test_svg_icon_provider.py
+        ├── menus
+        │   ├── __init__.py
+        │   ├── test_definition.py
+        │   ├── test_presentation.py
+        │   ├── test_preview_material.py
+        │   └── test_registry_composer.py
+        ├── settings
+        │   ├── test_catalog.py
+        │   ├── test_configuration_view.py
+        │   ├── test_controls.py
+        │   └── test_navigation.py
+        ├── test_configuration_bootstrap.py
+        ├── theme
+        │   ├── __init__.py
+        │   ├── test_compiler.py
+        │   ├── test_service.py
+        │   └── test_tokens.py
+        ├── toolbars
+        │   ├── test_item.py
+        │   ├── test_state.py
+        │   ├── test_toolbar.py
+        │   ├── test_toolbar_active_state.py
+        │   └── test_toolbars_specification.py
+        ├── tools
+        │   ├── builtin
+        │   │   ├── test_log_tool.py
+        │   │   └── test_toggle_tool.py
+        │   ├── registry
+        │   │   ├── test_tool_definition.py
+        │   │   └── test_tool_registry.py
+        │   └── test_tools_specification.py
+        ├── widgets
+        │   ├── __init__.py
+        │   ├── advanced
+        │   │   ├── __init__.py
+        │   │   ├── test_progress_bar.py
+        │   │   ├── test_search_field.py
+        │   │   └── test_task_progress_surface.py
+        │   ├── buttons
+        │   │   ├── __init__.py
+        │   │   ├── test_icon_button.py
+        │   │   └── test_primary_button.py
+        │   ├── conftest.py
+        │   ├── files
+        │   │   ├── __init__.py
+        │   │   └── test_file_navigator.py
+        │   ├── forms
+        │   │   ├── __init__.py
+        │   │   ├── test_date_field.py
+        │   │   ├── test_file_picker.py
+        │   │   ├── test_form_combo.py
+        │   │   ├── test_form_field.py
+        │   │   ├── test_form_row.py
+        │   │   └── test_signature_preview.py
+        │   ├── lists
+        │   │   ├── __init__.py
+        │   │   └── test_drag_handle.py
+        │   ├── navigation
+        │   │   ├── test_eye_toggle_button.py
+        │   │   ├── test_icon_sidebar.py
+        │   │   ├── test_segmented_control.py
+        │   │   └── test_visibility_toggle.py
+        │   ├── sections
+        │   │   ├── __init__.py
+        │   │   ├── test_collapsible_section.py
+        │   │   └── test_drag_list.py
+        │   └── sliders
+        │       ├── test_color_control.py
+        │       └── test_slice_control.py
+        └── workspace
+            ├── areas
+            │   ├── test_area.py
+            │   ├── test_area_editor_controller.py
+            │   ├── test_area_layout_spec.py
+            │   ├── test_area_manager.py
+            │   ├── test_editor_layout_spec.py
+            │   ├── test_editor_stack.py
+            │   └── test_placement.py
+            ├── layout
+            │   └── test_layout_tree.py
+            ├── overlays
+            │   ├── test_overlay.py
+            │   ├── test_overlay_manager.py
+            │   ├── test_region.py
+            │   └── test_top_overlay.py
+            ├── specs
+            │   ├── test_area_spec.py
+            │   ├── test_module_ui_spec.py
+            │   └── test_overlay_spec.py
+            ├── structure
+            │   ├── test_extras_segment.py
+            │   ├── test_home_segment.py
+            │   └── test_modules_segment.py
+            ├── test_module_controller.py
+            └── test_workspace_spec.py

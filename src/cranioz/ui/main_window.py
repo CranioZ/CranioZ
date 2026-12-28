@@ -88,8 +88,8 @@ from cranioz.editors.core.editor.editor_registry import EditorRegistry
 from cranioz.infrastructure.i18n.translation_service import TranslationService
 from cranioz.infrastructure.scene.scene_query_adapter import SceneQueryAdapter
 from cranioz.ui.diagnostics.logs_dialog import LogsDialog
+from cranioz.ui.dialogs.import_objects.import_objects_dialog import ImportObjectsDialog
 from cranioz.ui.dialogs.settings import SettingsDialog
-from cranioz.ui.dialogs.system.import_objects_dialog import ImportObjectsDialog
 from cranioz.ui.home.home_page import HomePage
 from cranioz.ui.home.project_management_page import ProjectManagementPage
 from cranioz.ui.icons.provider import IconProvider

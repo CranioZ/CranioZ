@@ -64,7 +64,7 @@ from cranioz.infrastructure.i18n.translation_service import (
     CatalogTranslationService,
     IdentityTranslationService,
 )
-from cranioz.ui.dialogs.modules.material_library_dialog import (
+from cranioz.ui.dialogs.editors.material import (
     MaterialLibraryDialog,
 )
 from cranioz.ui.widgets.lists.drag_handle import DragHandle

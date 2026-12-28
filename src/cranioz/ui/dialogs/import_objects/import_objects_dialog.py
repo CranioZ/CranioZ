@@ -56,8 +56,8 @@ from cranioz.application.importing.definitions.model import ImportSubcategoryDef
 from cranioz.application.importing.registry import ImportRegistry
 from cranioz.infrastructure.i18n.translation_service import TranslationService
 from cranioz.ui.dialogs.base.base_dialog import BaseDialog
-from cranioz.ui.dialogs.system.import_category_tree import ImportCategoryTree
-from cranioz.ui.dialogs.system.import_origin_display import ImportOriginDisplay
+from cranioz.ui.dialogs.import_objects.import_category_tree import ImportCategoryTree
+from cranioz.ui.dialogs.import_objects.import_origin_display import ImportOriginDisplay
 from cranioz.ui.icons.catalog import svg_icon_path
 from cranioz.ui.icons.provider import IconProvider
 from cranioz.ui.icons.state import IconState

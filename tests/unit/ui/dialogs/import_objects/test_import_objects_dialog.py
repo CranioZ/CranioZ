@@ -31,8 +31,8 @@ from cranioz.application.importing.contracts import (
 )
 from cranioz.application.importing.registry import ImportRegistry
 from cranioz.infrastructure.i18n.translation_service import IdentityTranslationService
-from cranioz.ui.dialogs.system.import_objects_dialog import ImportObjectsDialog
-from cranioz.ui.dialogs.system.import_origin_display import ImportOriginDisplay
+from cranioz.ui.dialogs.import_objects.import_objects_dialog import ImportObjectsDialog
+from cranioz.ui.dialogs.import_objects.import_origin_display import ImportOriginDisplay
 from cranioz.ui.icons.svg import default_svg_icons_root
 
 _PROJECT_ID = ProjectId("project-1")

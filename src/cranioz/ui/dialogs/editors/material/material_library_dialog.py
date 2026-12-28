@@ -59,10 +59,6 @@ class MaterialLibraryDialog(BaseDialog[str]):
         self._splitter.setStretchFactor(1, 3)
         self._splitter.setSizes([340, 520])
 
-        # The splitter owns all vertical space in the content: extra height
-        # goes to the panes (and their scroll areas), so inspector sections
-        # keep their natural heights instead of being compressed into a
-        # short viewport.
         content_wrapper = QWidget(self)
         content_wrapper.setObjectName("cranioz.dialog.material_library.content")
         content_layout = QVBoxLayout(content_wrapper)

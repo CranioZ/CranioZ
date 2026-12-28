@@ -17,7 +17,7 @@ from pathlib import Path
 _REPO_ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(_REPO_ROOT / "src"))
 
-from PySide6.QtWidgets import QApplication  # noqa: E402
+from PySide6.QtWidgets import QApplication, QDialog  # noqa: E402
 
 from cranioz.__main__ import _build_import_registry  # noqa: E402
 from cranioz.application.importing.contracts import ProjectId  # noqa: E402
@@ -31,7 +31,7 @@ from cranioz.infrastructure.i18n.instance import (  # noqa: E402
 from cranioz.infrastructure.i18n.translation_service import (  # noqa: E402
     CatalogTranslationService,
 )
-from cranioz.ui.dialogs.system.import_objects_dialog import ImportObjectsDialog  # noqa: E402
+from cranioz.ui.dialogs.import_objects.import_objects_dialog import ImportObjectsDialog  # noqa: E402
 from cranioz.ui.theme.compiler import ThemeCompiler  # noqa: E402
 from cranioz.ui.theme.tokens import DARK_TOKENS, LIGHT_TOKENS  # noqa: E402
 
@@ -79,10 +79,14 @@ def main() -> int:
         translation_service=translation_service,
     )
 
-    result = dialog.exec_for_result()
-    if result is None:
+    if dialog.exec() != QDialog.DialogCode.Accepted:
         print("Dialog cancelled.")
         return 0
+
+    result = dialog.request()
+    if result is None:
+        print("Dialog was accepted without producing an import request.", file=sys.stderr)
+        return 1
 
     definition = import_registry.definition(result.context.category, result.context.subcategory)
     print("ImportRequest produced:")
