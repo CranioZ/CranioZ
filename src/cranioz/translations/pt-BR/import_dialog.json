@@ -11,7 +11,7 @@
     "teeth": { "message": "Dentes", "description": "Categoria: dentes." },
     "dental_implants": { "message": "Implantes dentários", "description": "Categoria: implantes dentários." },
     "facial_implants": { "message": "Implantes faciais", "description": "Categoria: implantes faciais." },
-    "articulator": { "message": "Articulador", "description": "Categoria: articulador." }
+    "articulators": { "message": "Articuladores", "description": "Categoria: articuladores." }
   },
   "subcategories": {
     "volume": {
@@ -53,8 +53,8 @@
       "pins": { "message": "Pins", "description": "Subcategoria: pins de implante dentário." },
       "guide": { "message": "Guia", "description": "Subcategoria: guia de implante dentário." }
     },
-    "articulator": {
-      "semi_adjustable": { "message": "Semiajustável", "description": "Subcategoria: articulador semiajustável." }
+    "articulators": {
+      "semi_adjustable": { "message": "Semi-adjustable articulators", "description": "Subcategoria: articuladores semiajustáveis." }
     }
   },
   "sources": {

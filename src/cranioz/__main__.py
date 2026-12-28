@@ -290,7 +290,7 @@ def _build_import_registry() -> ImportRegistry:
             HandlerId("teeth.mesh"): MeshImportHandler(),
             HandlerId("facial_implants.mesh"): MeshImportHandler(),
             HandlerId("dental_implants.implants"): MeshImportHandler(),
-            HandlerId("articulator.mesh"): MeshImportHandler(),
+            HandlerId("articulators.mesh"): MeshImportHandler(),
             HandlerId("radiographs.image_2d"): Image2DImportHandler(
                 accepted_formats=("png", "jpg")
             ),
