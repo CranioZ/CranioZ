@@ -4,10 +4,9 @@ from __future__ import annotations
 
 from dataclasses import FrozenInstanceError
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
-from PySide6.QtCore import QCoreApplication, QEvent, QRect, QSize, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QSize, Qt
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QDialog,
@@ -17,7 +16,6 @@ from PySide6.QtWidgets import (
     QSplitter,
     QTreeWidgetItem,
     QVBoxLayout,
-    QWidget,
 )
 
 from cranioz.application.importing.contracts import (
@@ -96,46 +94,6 @@ def test_dialog_uses_configured_size_and_add_icon(dialog: ImportObjectsDialog) -
 
     assert dialog.size() == QSize(900, 600)
     assert dialog.windowIcon().pixmap(12, 12).toImage() == add_icon.pixmap(12, 12).toImage()
-
-
-def test_dialog_is_centered_on_parent(qtbot, fake_registry: ImportRegistry, icon_provider) -> None:
-    parent = QWidget()
-    parent.resize(1100, 650)
-    qtbot.addWidget(parent)
-
-    widget = ImportObjectsDialog(
-        _PROJECT_ID,
-        fake_registry,
-        translation_service=IdentityTranslationService(),
-        icon_provider=icon_provider,
-        parent=parent,
-    )
-    qtbot.addWidget(widget)
-
-    parent.move(100, 80)
-    with qtbot.waitExposed(parent):
-        parent.show()
-    with qtbot.waitExposed(widget):
-        widget.show()
-
-    parent_geo = parent.geometry()
-    expected_x = parent_geo.x() + (parent_geo.width() - widget.width()) // 2
-    expected_y = parent_geo.y() + (parent_geo.height() - widget.height()) // 2
-
-    assert widget.pos().x() == expected_x
-    assert widget.pos().y() == expected_y
-
-
-def test_dialog_centers_on_available_screen(
-    dialog: ImportObjectsDialog,
-) -> None:
-    available_geometry = QRect(120, 80, 1400, 900)
-    screen = SimpleNamespace(availableGeometry=lambda: available_geometry)
-    dialog.screen = lambda: screen  # type: ignore[method-assign]
-
-    dialog._center_on_screen()
-
-    assert dialog.pos() == available_geometry.center() - dialog.rect().center()
 
 
 def test_dialog_uses_compact_external_margins(dialog: ImportObjectsDialog) -> None:

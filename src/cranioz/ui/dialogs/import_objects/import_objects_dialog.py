@@ -161,23 +161,10 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
     @override
     def showEvent(self, event: QShowEvent) -> None:
         super().showEvent(event)
-        if not self._center_on_parent():
-            self._center_on_screen()
+        self._set_rigid_position()
 
-    def _center_on_parent(self) -> bool:
-        parent = self.parentWidget()
-        if parent is None:
-            return False
-        parent_geo = parent.geometry()
-        dialog_size = self.size()
-        x = parent_geo.x() + (parent_geo.width() - dialog_size.width()) // 2
-        y = parent_geo.y() + (parent_geo.height() - dialog_size.height()) // 2
-        self.move(x, y)
-        return True
-
-    def _center_on_screen(self) -> None:
-        available_geometry = self.screen().availableGeometry()
-        self.move(available_geometry.center() - self.rect().center())
+    def _set_rigid_position(self) -> None:
+        self.move(100, 100)
 
     # ----- Layout ---------------------------------------------------
 
