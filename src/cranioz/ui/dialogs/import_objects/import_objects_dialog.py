@@ -127,6 +127,7 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         )
 
         self._tree.selection_changed.connect(self._on_selection_changed)
+        self._tree.expansion_changed.connect(self._on_tree_expansion_changed)
         self._origin_display.origin_selected.connect(self._on_origin_selected)
         self._file_navigator.selection_changed.connect(self._on_file_selection_changed)
 
@@ -273,23 +274,17 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         actions_layout.setContentsMargins(0, 0, 0, 0)
         actions_layout.setSpacing(1)
 
-        self._expand_all_button = self._make_tool_button(
+        self._expansion_toggle_button = self._make_tool_button(
             "import_object_expand_all",
-            "cranioz.import_dialog.expand_all",
+            "cranioz.import_dialog.toggle_expansion",
             self._tr("import_dialog.tree.expand_all", "Expand all"),
-            self._tree.expand_all,
+            self._tree.toggle_expansion,
             self._category_toolbar_actions_segment,
         )
-        actions_layout.addWidget(self._expand_all_button)
-
-        self._collapse_all_button = self._make_tool_button(
-            "import_object_collapse_all",
-            "cranioz.import_dialog.collapse_all",
-            self._tr("import_dialog.tree.collapse_all", "Collapse all"),
-            self._tree.collapse_all,
-            self._category_toolbar_actions_segment,
+        actions_layout.addWidget(self._expansion_toggle_button)
+        self._update_expansion_toggle_button(
+            self._tree.all_categories_expanded,
         )
-        actions_layout.addWidget(self._collapse_all_button)
 
         self._more_button = self._build_more_button(self._category_toolbar_actions_segment)
         actions_layout.addWidget(self._more_button)
@@ -357,6 +352,20 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
     def _on_category_filter_changed(self, text: str) -> None:
         self._tree.filter_items(text)
         self._clear_filter_action.setEnabled(bool(text))
+
+    def _on_tree_expansion_changed(self, expanded: bool) -> None:
+        self._update_expansion_toggle_button(expanded)
+
+    def _update_expansion_toggle_button(self, expanded: bool) -> None:
+        if expanded:
+            icon_name = "import_object_collapse_all"
+            tooltip = self._tr("import_dialog.tree.collapse_all", "Collapse all")
+        else:
+            icon_name = "import_object_expand_all"
+            tooltip = self._tr("import_dialog.tree.expand_all", "Expand all")
+        self._expansion_toggle_button.setIcon(self._icon(icon_name))
+        self._expansion_toggle_button.setToolTip(tooltip)
+        self._expansion_toggle_button.setAccessibleName(tooltip)
 
     def _toggle_category_filter(self) -> None:
         self._set_category_filter_visible(self._category_filter.isHidden())
@@ -583,15 +592,9 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
             )
         )
         self._update_category_filter_toggle_text()
-        expand_tooltip = self._tr("import_dialog.tree.expand_all", "Expand all")
-        self._expand_all_button.setToolTip(expand_tooltip)
-        self._expand_all_button.setAccessibleName(expand_tooltip)
-        collapse_tooltip = self._tr(
-            "import_dialog.tree.collapse_all",
-            "Collapse all",
+        self._update_expansion_toggle_button(
+            self._tree.all_categories_expanded,
         )
-        self._collapse_all_button.setToolTip(collapse_tooltip)
-        self._collapse_all_button.setAccessibleName(collapse_tooltip)
         more_tooltip = self._tr(
             "import_dialog.tree.more",
             "More category actions",

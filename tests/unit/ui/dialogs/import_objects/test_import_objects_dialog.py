@@ -145,13 +145,13 @@ def test_category_toolbar_uses_import_object_icons(
     dialog: ImportObjectsDialog,
 ) -> None:
     assert not dialog._category_filter_toggle.icon().isNull()
-    assert not dialog._expand_all_button.icon().isNull()
-    assert not dialog._collapse_all_button.icon().isNull()
+    assert not dialog._expansion_toggle_button.icon().isNull()
     assert not dialog._more_button.icon().isNull()
 
     assert dialog._category_filter_toggle.objectName() == "cranioz.import_dialog.filter_toggle"
-    assert dialog._expand_all_button.objectName() == "cranioz.import_dialog.expand_all"
-    assert dialog._collapse_all_button.objectName() == "cranioz.import_dialog.collapse_all"
+    assert dialog._expansion_toggle_button.objectName() == (
+        "cranioz.import_dialog.toggle_expansion"
+    )
     assert dialog._more_button.objectName() == "cranioz.import_dialog.more"
 
 
@@ -177,9 +177,45 @@ def test_category_toolbar_aligns_search_left_and_actions_right(
 
     actions_layout = actions_segment.layout()
     assert isinstance(actions_layout, QHBoxLayout)
-    assert actions_layout.itemAt(0).widget() is dialog._expand_all_button
-    assert actions_layout.itemAt(1).widget() is dialog._collapse_all_button
-    assert actions_layout.itemAt(2).widget() is dialog._more_button
+    assert actions_layout.itemAt(0).widget() is dialog._expansion_toggle_button
+    assert actions_layout.itemAt(1).widget() is dialog._more_button
+    assert actions_layout.count() == 2
+
+
+def test_category_expansion_uses_one_toggle_button(
+    dialog: ImportObjectsDialog,
+) -> None:
+    button = dialog._expansion_toggle_button
+    expand_icon = dialog._icon("import_object_expand_all")
+    collapse_icon = dialog._icon("import_object_collapse_all")
+    icon_size = QSize(14, 14)
+
+    assert not dialog._tree.all_categories_expanded
+    assert button.toolTip() == "Expand all"
+    assert button.accessibleName() == "Expand all"
+    assert button.icon().pixmap(icon_size).toImage() == expand_icon.pixmap(icon_size).toImage()
+
+    button.click()
+
+    assert dialog._tree.all_categories_expanded
+    assert button.toolTip() == "Collapse all"
+    assert button.accessibleName() == "Collapse all"
+    assert button.icon().pixmap(icon_size).toImage() == collapse_icon.pixmap(icon_size).toImage()
+
+    _top_item_by_id(dialog._tree, "volume").setExpanded(False)
+    assert not dialog._tree.all_categories_expanded
+    assert button.toolTip() == "Expand all"
+    assert button.icon().pixmap(icon_size).toImage() == expand_icon.pixmap(icon_size).toImage()
+
+    button.click()
+
+    assert dialog._tree.all_categories_expanded
+    assert button.toolTip() == "Collapse all"
+
+    button.click()
+
+    assert not dialog._tree.all_categories_expanded
+    assert button.toolTip() == "Expand all"
 
 
 def test_category_filter_toggle_shows_and_hides_filter(

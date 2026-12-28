@@ -134,3 +134,31 @@ def test_expand_and_collapse_all(qtbot, fake_registry: ImportRegistry) -> None:
 
     tree.expand_all()
     assert all(tree.topLevelItem(index).isExpanded() for index in range(tree.topLevelItemCount()))
+
+
+def test_toggle_expansion_tracks_aggregate_category_state(
+    qtbot,
+    fake_registry: ImportRegistry,
+) -> None:
+    tree = ImportCategoryTree(fake_registry)
+    qtbot.addWidget(tree)
+    emitted_states: list[bool] = []
+    tree.expansion_changed.connect(emitted_states.append)
+
+    assert not tree.all_categories_expanded
+
+    tree.toggle_expansion()
+    assert tree.all_categories_expanded
+    assert emitted_states[-1] is True
+
+    tree.topLevelItem(0).setExpanded(False)
+    assert not tree.all_categories_expanded
+    assert emitted_states[-1] is False
+
+    tree.toggle_expansion()
+    assert tree.all_categories_expanded
+    assert emitted_states[-1] is True
+
+    tree.toggle_expansion()
+    assert not tree.all_categories_expanded
+    assert emitted_states[-1] is False

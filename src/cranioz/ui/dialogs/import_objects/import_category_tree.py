@@ -38,6 +38,8 @@ class ImportCategoryTree(QTreeWidget):
 
     # Emits (category_id, subcategory_id) or (None, None) if nothing is selected
     selection_changed = Signal(object, object)
+    # Emits whether every top-level category is expanded
+    expansion_changed = Signal(bool)
 
     def __init__(
         self,
@@ -56,7 +58,22 @@ class ImportCategoryTree(QTreeWidget):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
         self.itemSelectionChanged.connect(self._on_selection_changed)
+        self.itemExpanded.connect(self._on_item_expansion_changed)
+        self.itemCollapsed.connect(self._on_item_expansion_changed)
         self._populate()
+
+    @property
+    def all_categories_expanded(self) -> bool:
+        """Whether every top-level category is expanded."""
+        found_category = False
+        for index in range(self.topLevelItemCount()):
+            item = self.topLevelItem(index)
+            if item is None:
+                continue
+            found_category = True
+            if not item.isExpanded():
+                return False
+        return found_category
 
     def expand_all(self) -> None:
         """Expands every top-level category."""
@@ -71,6 +88,13 @@ class ImportCategoryTree(QTreeWidget):
             item = self.topLevelItem(index)
             if item is not None:
                 item.setExpanded(False)
+
+    def toggle_expansion(self) -> None:
+        """Expands all collapsed categories or collapses all expanded categories."""
+        if self.all_categories_expanded:
+            self.collapse_all()
+        else:
+            self.expand_all()
 
     def filter_items(self, text: str) -> None:
         """Filters categories and subcategories by their displayed labels."""
@@ -133,6 +157,9 @@ class ImportCategoryTree(QTreeWidget):
                 sub_item.setData(0, _SUB_ID_ROLE, sub.id)
 
             cat_item.setExpanded(False)
+
+    def _on_item_expansion_changed(self, _item: QTreeWidgetItem) -> None:
+        self.expansion_changed.emit(self.all_categories_expanded)
 
     def _on_selection_changed(self) -> None:
         items = self.selectedItems()
