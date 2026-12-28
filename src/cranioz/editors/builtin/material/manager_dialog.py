@@ -43,7 +43,7 @@ from cranioz.infrastructure.material.serialization import (
     material_library_from_dict,
     material_library_to_dict,
 )
-from cranioz.ui.dialogs.modules.material_library_dialog import MaterialLibraryDialog
+from cranioz.ui.dialogs.editors.material import MaterialLibraryDialog
 from cranioz.ui.icons.catalog import svg_icon_path
 from cranioz.ui.icons.provider import IconProvider
 from cranioz.ui.icons.state import IconState
