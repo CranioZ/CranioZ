@@ -46,7 +46,7 @@ It does not define the content or business rules of every future dialog.
 | **Dialog Window** | A `QDialog`-based interaction surface that collects input, presents choices, confirms an operation, or displays configuration. |
 | **Dialog Shell** | The common header, content area, action area, modal behavior, and lifecycle shared by dialogs. |
 | **Shared Dialog** | A complete, reusable dialog with no dependency on a specific Module or Editor. |
-| **System Dialog** | A dialog available across the application, such as importing objects. |
+| **Application-Wide Dialog** | A dialog available across the application, such as importing objects. |
 | **Workspace Dialog** | A dialog that changes or inspects Workspace composition, such as adding a Module or Editor. |
 | **Module Dialog** | A dialog specific to one Module's functionality or configuration. |
 | **Widget** | A reusable visual control that is embedded in another surface rather than acting as a standalone dialog window. |
@@ -110,7 +110,7 @@ src/cranioz/ui/dialogs/
 |   |-- __init__.py
 |   |-- base_dialog.py
 |   `-- item_selection_dialog.py
-|-- system/
+|-- import_objects/
 |   |-- __init__.py
 |   `-- import_objects_dialog.py
 |-- workspace/
@@ -141,18 +141,20 @@ Examples:
 `base/` must not import Workspace, Module, Editor, or clinical domain
 packages.
 
-### 4.2 `system/`
+### 4.2 `import_objects/`
 
-Contains application-wide dialogs that are not owned by one Module or by the
-Workspace.
+Contains the application-wide dialog and components for importing objects.
+The package is not owned by one Module or by the Workspace.
 
 Examples:
 
-- `ImportObjectsDialog`.
+- `ImportObjectsDialog`;
+- `ImportCategoryTree`;
+- `ImportOriginDisplay`;
+- `ImportSourcePanel`.
 
-The directory name `system` is preferred over `global`, because `global` is a
-Python reserved word. `app` is also avoided because it can be confused with
-the Application layer.
+The package name follows the workflow or feature it owns, rather than a
+generic `system` category.
 
 ### 4.3 `workspace/`
 
@@ -186,7 +188,8 @@ Module dialogs live in the UI layer. Declarative Module packages under
 | Package | Responsibility | May depend on | Must not depend on |
 |---|---|---|---|
 | `dialogs.base` | Shared shell, standard actions, generic selection UI | Qt, theme, i18n, `ui.widgets` | Workspace internals, Modules, concrete Editors |
-| `dialogs.system` | Application-wide workflows | `dialogs.base`, Application public contracts, `ui.widgets` | MainWindow internals, Module private implementation, other concrete dialog packages |
+| `dialogs.import_objects` | Object import workflows | `dialogs.base`, Application public contracts, `ui.widgets` | MainWindow internals, Module private implementation, other concrete dialog packages |
+| `dialogs.editors.material` | Material Editor library dialogs | `dialogs.base`, Material public Application contracts | MainWindow internals, Workspace internals, other concrete dialog packages |
 | `dialogs.workspace` | Module and Editor selection for Areas | `dialogs.base`, Workspace public contracts, EditorCatalog | Concrete Editor classes, other concrete dialog packages |
 | `dialogs.modules.<id>` | Module-specific configuration | `dialogs.base`, that Module's public Application contracts | MainWindow, Workspace internals, another Module's private code, other concrete dialog packages |
 
@@ -301,7 +304,7 @@ fallbacks owned by the shell.
 
 The caller owns each dialog instance:
 
-- the MainWindow or an application controller opens system dialogs;
+- the MainWindow or an application controller opens application-wide dialogs;
 - a Workspace controller opens Workspace dialogs;
 - a Module or Editor controller opens Module dialogs.
 
@@ -580,15 +583,16 @@ The dialog never calls `Area.add_editor()`.
 
 ---
 
-## 10. System Dialogs
+## 10. Application-Wide Import Dialog
 
-System dialogs are available across application contexts. They reside in:
+Application-wide feature dialogs reside in dedicated packages. The import
+workflow resides in:
 
 ```text
-src/cranioz/ui/dialogs/system/
+src/cranioz/ui/dialogs/import_objects/
 ```
 
-`ImportObjectsDialog` is the first documented example. It presents supported
+`ImportObjectsDialog` presents supported
 object categories, sources, and selection state. Validation and import
 execution remain outside the dialog:
 
@@ -598,7 +602,7 @@ execution remain outside the dialog:
 - the controller dispatches the appropriate import Command or Task;
 - failures are reported without corrupting existing project state.
 
-System dialogs must depend on public application contracts rather than
+Application-wide import dialogs must depend on public application contracts rather than
 importing concrete Module implementations.
 
 Discovery that can exceed a few milliseconds uses the `TaskManager`.
@@ -771,9 +775,9 @@ is possible, for example "Add Editor to Central Area".
   the workflow supports it.
 - The dialog never calls `Area.add_editor()` directly.
 
-### 14.4 System and Module Dialog Tests
+### 14.4 Application-Wide and Module Dialog Tests
 
-- A system dialog uses supplied public contracts and emits no state mutation
+- An application-wide dialog uses supplied public contracts and emits no state mutation
   before the user confirms.
 - A Module dialog cannot resolve dependencies from another Module's private
   implementation.
@@ -837,7 +841,7 @@ Implementation order:
 
 1. Dialog windows live in `src/cranioz/ui/dialogs/`, not in `ui/widgets/`.
 2. Reusable dialog infrastructure lives in `dialogs/base/`.
-3. Global dialogs live in `dialogs/system/`.
+3. Feature-specific application-wide dialogs live in dedicated packages such as `dialogs/import_objects/`.
 4. Workspace composition dialogs live in `dialogs/workspace/`.
 5. Module-specific dialogs live in `dialogs/modules/<module_id>/`.
 6. A dialog presents and returns; a controller validates and applies.

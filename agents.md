@@ -164,6 +164,7 @@ New architectural decisions or substantial scope changes require renewed approva
 - Do not introduce abstractions without a concrete need.
 - Respect dependency inversion and established architectural boundaries.
 - Keep domain, application, infrastructure, and UI responsibilities separated.
+- Do not create a new branch in Git/GitHub. Always keep `main` as the primary branch.
 
 If an adjacent bug or unrelated improvement is discovered, document and report it. Do not silently expand the approved scope or ignore the finding.
 
