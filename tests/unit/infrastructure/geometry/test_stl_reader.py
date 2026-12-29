@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import struct
+import warnings
 from pathlib import Path
 
 import pytest
@@ -88,3 +89,15 @@ def test_round_trip_preserves_topology(tmp_path: Path) -> None:
 
     assert reread.vertex_count == original.vertex_count
     assert reread.face_count == original.face_count
+
+
+def test_read_stl_emits_no_vtk_deprecation_warnings(tmp_path: Path) -> None:
+    stl_path = tmp_path / "triangle.stl"
+    _write_triangle_stl(stl_path)
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", DeprecationWarning)
+        read_stl(stl_path)
+
+    deprecations = [w for w in caught if issubclass(w.category, DeprecationWarning)]
+    assert not deprecations, [str(w.message) for w in deprecations]

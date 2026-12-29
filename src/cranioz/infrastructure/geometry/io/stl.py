@@ -18,7 +18,7 @@ from pathlib import Path
 
 import numpy as np
 from vtkmodules.util.numpy_support import vtk_to_numpy
-from vtkmodules.vtkCommonCore import vtkPoints
+from vtkmodules.vtkCommonCore import vtkIdTypeArray, vtkPoints
 from vtkmodules.vtkCommonDataModel import vtkCellArray, vtkPolyData
 from vtkmodules.vtkIOGeometry import (
     vtkSTLReader,
@@ -135,15 +135,13 @@ def _read_faces(poly: vtkPolyData) -> np.ndarray:
     if vtk_cells is None or vtk_cells.GetNumberOfCells() == 0:
         raise StlReadError("STL contains no triangles")
 
-    # TODO(vtk-10): GetData() is deprecated in VTK 9.6 and will be removed
-    # in VTK 10. Migrate to ExportLegacyFormat() with an explicit
-    # vtkIdTypeArray destination when the VTK version is bumped.
-    # Until then, GetData() is correct and avoids the extra allocation +
-    # copy that ExportLegacyFormat would introduce for large STLs.
-    #
-    # The VTK deprecation warning is expected and documented in
-    # Consolidation Plan §10.2.
-    raw = vtk_to_numpy(vtk_cells.GetData())  # type: ignore[no-untyped-call]
+    # ExportLegacyFormat replaces the deprecated GetData() (VTK 9.6).
+    # GetData() avoided the extra allocation + copy that
+    # ExportLegacyFormat introduces for large STLs, but GetData() is
+    # removed in VTK 10, so the migration is required.
+    id_array = vtkIdTypeArray()
+    vtk_cells.ExportLegacyFormat(id_array)
+    raw = vtk_to_numpy(id_array)  # type: ignore[no-untyped-call]
     # vtkCellArray's legacy representation is flat:
     # [3, i0, i1, i2, 3, i3, i4, i5, ...].
     # The reader for STL always emits triangles, so every prefix is 3.
