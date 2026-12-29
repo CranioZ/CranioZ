@@ -507,6 +507,7 @@ class FileNavigator(QWidget):
 
     def set_search_text(self, text: str) -> None:
         self._search_edit.setText(text)
+        self._filter_model.set_query(text)
 
     def search_text(self) -> str:
         return self._search_edit.text()
