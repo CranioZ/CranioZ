@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt
 from pytestqt.qtbot import QtBot
 from tests.conftest import make_icon_provider, make_theme_service
 
@@ -89,8 +89,12 @@ def test_double_click_emits_toggle_maximized_signal(
     qtbot: QtBot,
     bar: HomeTopBar,
 ) -> None:
+    # Garante uma geometria previsível para que o duplo clique caia na área
+    # de estiramento do layout (espaço vazio) e não sobre um botão.
+    bar.show()
+    bar.resize(400, bar.FIXED_HEIGHT)
     with qtbot.waitSignal(bar.toggle_maximized_requested, timeout=1000):
-        qtbot.mouseDClick(bar, Qt.MouseButton.LeftButton)
+        qtbot.mouseDClick(bar, Qt.MouseButton.LeftButton, pos=QPoint(150, 24))
 
 
 @pytest.mark.qt
