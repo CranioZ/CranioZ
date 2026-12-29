@@ -1191,17 +1191,17 @@ class MainWindow(QMainWindow):
         service = self._import_service
         registry = self._import_registry
         if service is None or registry is None:
-            QMessageBox.information(
-                self,
-                self._tr("workspace.dialog.import_unavailable", "Import unavailable"),
-                self._tr(
-                    "workspace.dialog.import_unavailable_detail",
-                    "Open a project before importing files.",
-                ),
+            _logger.warning(
+                "Import unavailable: no import service or registry; "
+                "open a project before importing files."
             )
             return
         project_id = self._current_project_id
         if project_id is None:
+            _logger.warning(
+                "Import unavailable: no open project; "
+                "open a project before importing files."
+            )
             return
         application_project_id = ImportProjectId(project_id.value)
 

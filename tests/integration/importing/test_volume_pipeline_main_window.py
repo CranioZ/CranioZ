@@ -245,7 +245,7 @@ def test_import_files_commits_a_volume_via_the_service(
     # Arrange: open a project so the per-project service exists.
     window.home().refresh()
     window.home().project_open_requested.emit(ProjectId("p-001"), "orthognathic")
-    qtbot.wait(50)
+    qtbot.waitUntil(lambda: window.import_service() is not None)
     workspace = window.current_workspace()
     assert workspace is not None
 
