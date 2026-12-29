@@ -26,7 +26,7 @@ def default_svg_icons_root() -> Path:
 
 def app_icon() -> QIcon:
     """Load the packaged application icon for windows and the taskbar."""
-    path = Path(__file__).resolve().parents[2] / "assets" / "logo" / "icon.svg"
+    path = default_svg_icons_root() / "icon.svg"
     return QIcon(str(path))
 
 
