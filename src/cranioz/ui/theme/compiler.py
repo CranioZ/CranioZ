@@ -1397,6 +1397,7 @@ QLineEdit#cranioz\\.import_dialog\\.category_filter {{
 QToolButton#cranioz\\.import_dialog\\.filter_toggle,
 QToolButton#cranioz\\.import_dialog\\.toggle_expansion,
 QToolButton#cranioz\\.import_dialog\\.more {{
+    /* 18px content plus the 1px border on each side yields a 20px outer target. */
     min-width: 18px;
     max-width: 18px;
     min-height: 18px;

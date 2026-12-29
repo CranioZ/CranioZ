@@ -9,6 +9,7 @@ import pytest
 from PySide6.QtCore import QCoreApplication, QEvent, QSize, Qt
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
+    QApplication,
     QDialog,
     QFrame,
     QHBoxLayout,
@@ -159,7 +160,7 @@ def test_category_toolbar_uses_import_object_icons(
     dialog: ImportObjectsDialog,
 ) -> None:
     compact_size = QSize(14, 14)
-    button_size = QSize(18, 18)
+    button_size = QSize(20, 20)
 
     assert not dialog._category_filter_toggle.icon().isNull()
     assert not dialog._expansion_toggle_button.icon().isNull()
@@ -176,6 +177,28 @@ def test_category_toolbar_uses_import_object_icons(
         "cranioz.import_dialog.toggle_expansion"
     )
     assert dialog._more_button.objectName() == "cranioz.import_dialog.more"
+
+
+def test_category_toolbar_keeps_twenty_pixel_buttons_with_theme_stylesheet(
+    qtbot,
+    qapp: QApplication,
+    fake_registry: ImportRegistry,
+    icon_provider,
+    theme_service,
+) -> None:
+    qapp.setStyleSheet(theme_service.compiled().qss)
+    dialog = ImportObjectsDialog(
+        _PROJECT_ID,
+        fake_registry,
+        translation_service=IdentityTranslationService(),
+        icon_provider=icon_provider,
+    )
+    qtbot.addWidget(dialog)
+
+    expected_size = QSize(20, 20)
+    assert dialog._category_filter_toggle.size() == expected_size
+    assert dialog._expansion_toggle_button.size() == expected_size
+    assert dialog._more_button.size() == expected_size
 
 
 def test_category_toolbar_aligns_search_left_and_actions_right(

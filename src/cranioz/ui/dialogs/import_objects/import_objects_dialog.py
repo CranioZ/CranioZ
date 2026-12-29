@@ -68,7 +68,7 @@ from cranioz.ui.icons.state import IconState
 from cranioz.ui.icons.svg import default_svg_icons_root
 from cranioz.ui.widgets.files import FileNavigator, FileSelectionMode
 
-_TOOL_BUTTON_SIZE = QSize(18, 18)
+_TOOL_BUTTON_SIZE = QSize(20, 20)
 _TOOL_ICON_SIZE = QSize(14, 14)
 _SPLITTER_HANDLE_WIDTH = 2
 

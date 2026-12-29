@@ -438,6 +438,17 @@ def qapp() -> QApplication:
     return QApplication([])
 
 
+@pytest.fixture(autouse=True)
+def _isolate_application_stylesheet(qapp: QApplication) -> Iterator[None]:
+    """Keep widget geometry independent of stylesheets applied by other tests."""
+    previous_stylesheet = qapp.styleSheet()
+    qapp.setStyleSheet("")
+    try:
+        yield
+    finally:
+        qapp.setStyleSheet(previous_stylesheet)
+
+
 # ----- VTK cleanup ---------------------------------------------------
 
 
