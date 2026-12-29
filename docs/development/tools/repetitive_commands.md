@@ -27,3 +27,12 @@ uv run mypy src/cranioz
 
 # Teste com log
 .venv\Scripts\python.exe -u -m pytest -v --tb=short -x 2>&1 | Tee-Object -FilePath pytest_debug.log
+
+# Suite completa
+.venv\Scripts\python.exe -m ruff check . --fix
+.venv\Scripts\python.exe -m ruff format
+.venv\Scripts\python.exe -m mypy src
+.venv\Scripts\python.exe -m pytest -q
+.venv\Scripts\python.exe -m coverage run -m pytest
+.venv\Scripts\python.exe -m coverage report
+

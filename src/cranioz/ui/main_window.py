@@ -1199,8 +1199,7 @@ class MainWindow(QMainWindow):
         project_id = self._current_project_id
         if project_id is None:
             _logger.warning(
-                "Import unavailable: no open project; "
-                "open a project before importing files."
+                "Import unavailable: no open project; open a project before importing files."
             )
             return
         application_project_id = ImportProjectId(project_id.value)
