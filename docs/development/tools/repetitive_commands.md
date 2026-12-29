@@ -3,7 +3,8 @@
 .venv\Scripts\python.exe -m mypy src
 .venv\Scripts\python.exe -m pytest -q
 
-.venv\Scripts\python.exe -m pytest tests/unit/ui/dialogs/import_objects
+
+.venv\Scripts\python.exe -m pytest tests/integration/ui/editors/test_tomography_editor_active_view.py
 
 
 uv run pytest
