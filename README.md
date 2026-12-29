@@ -5,7 +5,7 @@
 
 *Built by surgeons, for surgeons.*
 
-[![Status: Alpha](https://img.shields.io/badge/status-alpha-orange.svg)](https://github.com)
+[![Status: Alpha](https://img.shields.io/badge/status-alpha-orange.svg)](https://github.com/CranioZ/CranioZ)
 [![Python](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/)
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg)](LICENSE)
 
@@ -25,18 +25,28 @@ engineers, and software developers.
 
 ## Project Status
 
-<badge color="warning">Development — Alpha</badge>
+**Status: Development — Alpha**
 
 CranioZ is under active development. Its core architecture and desktop application foundation are being established
 progressively.
 
-The current implementation includes application infrastructure, workspace and editor management, project organization,
-object management, and initial professional tools.
+The current implementation provides a foundation for workspace and editor management, project lifecycle and
+organization, object import and management, and DICOM-to-Scene visualization through VTK.
 
-Advanced clinical workflows and their scientific validation remain under development.
+Material management and broader clinical workflows, including their scientific validation, remain under development.
 
 **CranioZ is not currently intended for independent clinical use.** It has not been established as a validated medical
 device. Its outputs must not be used as the sole basis for diagnosis, treatment planning, or clinical decision-making.
+
+## Documentation
+
+The project's technical documentation covers the architecture, accepted design decisions, implementation status, and
+development standards:
+
+- [Architecture overview](docs/architecture/overview.md)
+- [Architecture Decision Records](docs/adr/)
+- [Implementation plan and current status](docs/development/planning/implementation_plan.md)
+- [Testing standards](docs/development/standards/testing.md)
 
 ## Core Technologies
 
@@ -72,22 +82,23 @@ External dependencies are introduced according to concrete implementation requir
 Clone the repository:
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/CranioZ/CranioZ.git
 cd CranioZ
 ```
 
 Install the project dependencies:
 
 ```bash
-uv sync --locked
+uv sync --locked --extra all
 ```
 
-This installs the development environment, including the dependencies required for testing and code quality checks.
+This installs the full local development environment, including the dependencies required for testing, documentation,
+and code quality checks.
 
 ### Running CranioZ
 
 ```bash
-uv run python -m cranioz
+uv run cranioz
 ```
 
 ### Running Tests
@@ -124,20 +135,19 @@ CranioZ/
 │       ├── ui/
 │       ├── editors/
 │       ├── modules/
+│       ├── config/
 │       ├── settings/
 │       ├── assets/
 │       └── translations/
 │
 ├── tests/
-│   ├── unit/
-│   ├── integration/
-│   └── ...
 │
 ├── docs/
 │   ├── adr/
 │   ├── architecture/
-│   ├── developer/
-│   └── user/
+│   ├── development/
+│   ├── known_issues/
+│   └── README.md
 │
 ├── pyproject.toml
 ├── uv.lock
