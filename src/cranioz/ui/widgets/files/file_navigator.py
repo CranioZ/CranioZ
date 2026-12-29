@@ -66,11 +66,14 @@ _SUMMARY_ITEM_HEIGHT = 26
 
 
 def _refilter(model: QSortFilterProxyModel) -> None:
-    """Re-run the row filter, using the non-deprecated API when available."""
-    if hasattr(model, "invalidateRowsFilter"):
-        model.invalidateRowsFilter()
-    else:
-        model.invalidateFilter()
+    """Re-run the proxy model filter without deprecated invalidation APIs.
+
+    ``QSortFilterProxyModel.invalidateFilter()`` (and the per-orientation
+    variants) are deprecated in Qt 6.12. ``QAbstractProxyModel.invalidate()``
+    is the non-deprecated entry point and triggers the same refilter of the
+    proxy model contents.
+    """
+    model.invalidate()
 
 
 class _FallbackIconProvider:
@@ -144,7 +147,7 @@ class _FileSystemFilterProxyModel(QSortFilterProxyModel):
         if normalized == self._query:
             return
         self._query = normalized
-        self.invalidateFilter()
+        _refilter(self)
 
     @override
     def filterAcceptsRow(
@@ -458,7 +461,7 @@ class FileNavigator(QWidget):
         )
         name_filters = [f"*.{item}" for item in normalized] or ["*"]
         self._file_model.setNameFilters(name_filters)
-        self._filter_model.invalidateFilter()
+        _refilter(self._filter_model)
         self._file_view.clearSelection()
         self._refresh_selection()
 
@@ -559,7 +562,7 @@ class FileNavigator(QWidget):
 
     def refresh_current_directory(self) -> None:
         self._set_view_root()
-        self._filter_model.invalidateFilter()
+        _refilter(self._filter_model)
         self._file_view.viewport().update()
 
     def _on_settings_clicked(self) -> None:

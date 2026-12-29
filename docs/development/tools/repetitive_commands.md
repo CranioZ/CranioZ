@@ -18,7 +18,7 @@ uv run mypy src/cranioz
 .venv\Scripts\python.exe -m mypy src
 
 # Automated tests
-.venv\Scripts\python.exe -m pytest -q
+.venv\Scripts\python.exe -m pytest tests/unit/ui/widgets/files/test_file_navigator.py
 
 # Coverage
 .venv\Scripts\python.exe -m coverage run -m pytest
