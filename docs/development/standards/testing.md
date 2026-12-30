@@ -19,7 +19,7 @@ It is intended for contributors who need to understand, extend, or review the te
 | **ruff** | Formatting, imports, style, and common lint errors |
 | **mypy** | Static type checking |
 
-The three checks run in CI on every push:
+The following commands define the project's local quality validation workflow. They are intended to run in CI once the corresponding pipeline is implemented.
 
 ```bash
 ruff format --check .
@@ -28,239 +28,377 @@ mypy src
 pytest -q
 ```
 
-A piece is green only when all four pass.
-
-## 3. Structure
-The test tree mirrors the source tree:
-
-    src/cranioz/                      tests/
-    ├── domain/                       ├── unit/
-    │   ├── project/                  │   ├── domain/
-    │   │   ├── project.py            │   │   ├── project/
-    │   │   └── project_id.py         │   │   │   ├── test_project.py
-    │   └── patient/                  │   │   │   └── test_project_id.py
-    │       ├── enums/                │   │   └── patient/
-    │       ├── sections/             │   │       ├── enums/
-    │       └── patient.py            │   │       ├── sections/
-    ├── application/                  │   │       └── test_patient.py
-    │   └── project/                  │   ├── application/
-    │       ├── errors.py             │   │   └── project/
-    │       └── project_repository.py │   │       └── test_project_repository.py
-    ├── infrastructure/               │   └── infrastructure/
-    │   ├── app/                      │       ├── app/
-    │   │   └── app_path_resolver.py  │       │   └── test_app_path_resolver.py
-    │   └── project/                  │       └── project/
-    │       └── project_path_...py    │           └── test_project_path_...py
-    └── ui/                           ├── integration/
-        ├── editors/                  │   └── ui/
-        └── workspace/                │       └── workspace/
-                                      └── data/
-                                          └── fixtures/
-
-
-Rule: a file foo.py in src/ has a corresponding test_foo.py in tests/ at the same relative path. A source file without a corresponding test file is a visible gap.
-
-## 4. Levels
-### 4.1 Unit tests
-
-* **Location**: tests/unit/
-* **Scope:** a single isolated unit — a function, a class, a value object. No Qt, no I/O, no filesystem.
-* **Characteristics**: fast (milliseconds), independent, deterministic.
-
-Examples:
-
-* **test_project_id.py**: rejects empty values, equality by value, hashability.
-* **test_layout_tree.py**: LayoutTree.from_specs builds the correct tree from a list of AreaSpec.
-* **test_patient_identity.py**: rejects whitespace-only full_name, accepts photo_reference=None.
-
-### 4.2 Widget tests
-**Location**: tests/integration/ui/
-
-**Scope**: the behavior of an isolated Qt widget.
-
-**Characteristics**: use qtbot (which manages QApplication), slightly slower than unit tests.
-
-Examples:
-
-* test_area_widget.py: empty area shows placeholder, multi-editor area shows tabs, active_editor_changed is emitted on tab switch.
-* test_toolbar.py: clicking an action emits tool_triggered, toggling a ToggleTool changes state.
-
-### 4.3 Integration tests
-Location**: tests/integration/**
-
-**Scope**: the interaction between multiple components.
-
-**Characteristics**: combine two or three real components, frequently use qtbot, test the observable behavior of the system.
-
-Examples:
-
-* test_layout_builder.py: ModuleUISpec → LayoutBuilder.build() → BuildResult, including editor creation via EditorRegistry and tree construction.
-* test_workspace.py: load_spec materializes everything, clear removes everything, overlays are repositioned on layout change.
-
-## 5. Layer coverage
-Tests follow the architectural boundaries:
-
-    Layer	            Location	                                    What is validated
-    Domain	            tests/unit/domain/	                            Domain invariants (ProjectId non-empty, ProjectMetadata timezone ordering, cross-section rules in Patient)
-    Application	        tests/unit/application/	                        Application contracts (ProjectRepository Protocol, EventBus dispatch)
-    Infrastructure	    tests/unit/infrastructure/	                    Adapter behavior (AppPathResolver, ProjectPathResolver), using tmp_path
-    UI	                tests/unit/ui/ and tests/integration/ui/	    Widget behavior, layout composition, registry behavior
-    UI                  tests are the only tests that require QApplication. Any test that imports Qt is considered UI. Any test that does not can run in any environment.
-
-## 6. Fixtures
-Shared fixtures live in tests/conftest.py.
-
-### 6.1 qapp (session-scoped)
-
-    @pytest.fixture(scope="session")
-    def qapp() -> QApplication:
-        app = QApplication.instance()
-        if isinstance(app, QApplication):
-            return app
-        return QApplication([])
-
-Creating multiple QApplication instances breaks Qt. This fixture guarantees a single instance across the session.
-
-### 6.2 Function-scoped fixtures
-All other fixtures are function-scoped to guarantee a clean state per test:
-
-* **Factories (make_editor, make_area)**: build objects with sensible defaults so each test declares only the fields that matter.
-* **Registries (tool_registry, theme_service)**: pre-populated with default tools and services.
-* **Environment (workspace, area_manager)**: a functional instance ready for use.
-
-### 6.3 Temporary filesystem
-Tests that touch the filesystem use tmp_path (provided by pytest). No test touches the user's real home directory or real projects.
-
-## 7. Test conventions
-### 7.1 Arrange-Act-Assert
-Tests follow three explicit sections, separated by blank lines:
-
-    def test_patient_age_with_birthday_already_occurred() -> None:
-        # Arrange
-        patient = _patient(birth_date=date(1990, 5, 12))
-    
-        # Act
-        age = patient.age(at_date=date(2026, 6, 1))
-    
-        # Assert
-        assert age == 36
-
-
-### 7.2 One concept per test
-A test name with "and" is two tests. test_load_spec_builds_areas_and_registers_overlays should be split into test_load_spec_builds_areas and test_load_spec_registers_overlays. If one fails, the failure should point directly at the broken behavior.
-
-### 7.3 Test the contract, not the implementation
-A test must survive refactoring of private methods. It must break when the public contract changes.
-
-Tests do not import or inspect private attributes of the code under test. When a private attribute is referenced (for example, to verify that two extras dicts are distinct instances), the test explicitly documents the intent:
-
-
-    # We reach into the private attribute only in the test to prove
-    # the invariant; production code never does this.
-    extras_a = a.persistent_state()["extras"]
-    extras_b = b.persistent_state()["extras"]
-    assert extras_a is not extras_b
-
-### 7.4 Determinism
-time.sleep() is prohibited. Asynchronous behavior is tested with qtbot.waitSignal or qtbot.wait. No test depends on the system clock, the network, the order of test execution, or global state shared between tests.
-
-### 7.5 Frozen value objects
-Tests verify immutability using setattr with a variable attribute name, not with direct assignment:
-
-
-    def test_project_id_is_frozen() -> None:
-        pid = ProjectId("abc")
-        attr = "value"
-        with pytest.raises(dataclasses.FrozenInstanceError):
-            setattr(pid, attr, "other")
-This pattern satisfies both mypy (which would reject direct assignment to a frozen attribute) and ruff (which rejects setattr with a constant attribute name, B010).
-
-## 8. Contract tests
-Protocols (e.g., ProjectRepository) are not concrete classes and cannot be instantiated. To validate the contract, the tests define an in-memory reference implementation that satisfies the Protocol and exercises every documented rule.
-
-Examples:
-
-* ProjectRepository is a Protocol. InMemoryProjectRepository is the reference implementation. test_project_repository.py validates the contract against it: create raises ProjectAlreadyExists, get raises ProjectNotFound, list_metadata returns ProjectSummary (not Project), etc.
-* When the concrete implementation (FilesystemProjectRepository) is written, it is validated against the same contract tests. If it passes, it satisfies the Protocol.
-
-This is called a contract test: the test defines the expected behavior of any implementation, and every implementation is validated against it.
-
-## 9. Coverage
-Coverage is measured with pytest-cov but is not pursued uniformly.
-
-    Layer	                    Coverage target	                Rationale
-    Domain	                    High (>90%)	                    Dense pure logic, invariants, cross-section rules
-    Application	                High	                        Orchestration and contracts
-    Infrastructure	            Selective	                    Adapters, filesystem boundaries, error translation
-    UI (widgets)	            Integration-focused	            Widgets that compose other widgets; pixel-level assertions are out of scope
-    UI (workspace composition)	Integration-focused	            Layout composition, editor/area lifecycle
-
-Rule: if a behavior can be described in a sentence, it must have a test. Examples:
-
-* "PatientId rejects empty values." → test.
-* "LayoutBuilder creates editors from editor_ids." → test.
-* "The toolbar button is left-aligned." → not a test; design.
-
-## 10. Out of scope
-The following are intentionally not covered:
-
-* Visual design. Colors, spacing, alignment. No pixel-level tests.
-* Performance. pytest-benchmark measures specific hot paths; results are reviewed manually, not asserted.
-* External libraries. DICOM, VTK, OCCT, CGAL are tested upstream. CranioZ tests the adapters that wrap them.
-* Configuration content. ConfigurationLoader validates structure. The content of app.json, paths.json is reviewed manually.
-* Public API stability. The project is in active development. API stability tests will be introduced when external plugins exist.
-
-## 11. Definition of done
-A piece is considered tested when:
-
-* Every public behavior has a corresponding test.
-* The tests cover the documented invariants.
-* ruff format --check . passes.
-* ruff check . passes.
-* mypy src passes.
-* pytest -q passes.
-* No time.sleep() in the test suite.
-* No flaky tests.
-* No shared state between tests.
-* 
-A piece does not move to the next until these conditions hold.
-
-## 12. Why this matters
-CranioZ handles clinical data. A bug that corrupts a project can mean hours or days of lost surgical planning. A bug that miscalculates an osteotomy can mean a poorly planned surgery.
-
-The tests are the primary defense against regressions that affect clinicians and patients. A well-tested domain (Project, Patient, Scene) is the foundation on which the rest of the system — UI, flows, plugins — can evolve with confidence.
-
-The question is not whether coverage is 100%. It is whether the critical behaviors are protected. In CranioZ, that answer is built piece by piece, block by block.
-
-text
+A change is considered to have passed local quality validation only when all four checks pass.
 
 ---
 
-## Passo 3 — Validar
+## 3. Structure
 
-O arquivo é Markdown puro, sem código Python, então `ruff`, `mypy` e `pytest` não são afetados. Mas vale confirmar que nada quebrou:
+The test tree is organized by test level and architectural or functional area. It does not require a strict one-to-one correspondence between source files and test files.
 
-```bash
-.venv\Scripts\python.exe -m ruff check .
-.venv\Scripts\python.exe -m mypy src
-.venv\Scripts\python.exe -m pytest -q
-Esperado: tudo verde, 620 passed.
+The following tree illustrates the main organization:
+
+```text
+tests/
+├── unit/
+│   ├── domain/
+│   ├── application/
+│   ├── infrastructure/
+│   └── ui/
+├── integration/
+│   ├── ui/
+│   ├── infrastructure/
+│   └── i18n/
+├── infrastructure/
+│   └── imaging/
+│       └── dicom/
+├── conftest.py
+└── data/
+    └── fixtures/
 ```
-#### Passo 4 — Commit
 
-    git status
-    git add docs/developer/testing.md
-    git commit -m "docs(developer): add testing guide"
-    git log --oneline -3
-    Mensagem sugerida:
+The actual test directories may evolve as the project grows. Tests should be placed according to the behavior being validated, the dependencies involved, and the appropriate test level.
 
+A source module may be covered by one or more test files. Conversely, a single test file may validate behavior involving multiple source modules.
 
-    docs(developer): add testing guide
-    
-    - Document tools (pytest, pytest-qt, ruff, mypy)
-      - Document test structure (mirrors src/)
-      - Document levels (unit, widget, integration)
-      - Document layer coverage
-      - Document fixtures and conventions
-      - Document contract tests and out-of-scope items
-      - Document definition of done
+The absence of a correspondingly named test file does not automatically indicate an uncovered module. Coverage and behavioral requirements should be used to identify actual testing gaps.
+
+---
+
+## 4. Levels
+
+### 4.1 Unit tests
+
+- **Location**: primarily `tests/unit/`.
+- **Scope**: a single isolated unit — a function, a class, or a value object.
+- **Characteristics**: fast, independent, deterministic, and focused on a well-defined contract.
+
+Unit tests should avoid unnecessary dependencies on Qt, external services, real user data, or persistent filesystem state.
+
+Temporary filesystem usage may be appropriate when filesystem behavior is itself part of the unit's contract, provided that the test remains isolated through fixtures such as `tmp_path`.
+
+Examples:
+
+- **test_project_id.py**: rejects empty values, equality by value, hashability.
+- **test_layout_tree.py**: `LayoutTree.from_specs` builds the correct tree from a list of `AreaSpec`.
+- **test_patient_identity.py**: rejects whitespace-only `full_name`, accepts `photo_reference=None`.
+
+### 4.2 Widget tests
+
+- **Location**: primarily `tests/integration/ui/`.
+- **Scope**: the behavior of an isolated Qt widget or a small UI component.
+- **Characteristics**: use `qtbot` (which manages `QApplication`), slightly slower than unit tests.
+
+Examples:
+
+- `test_area_widget.py`: empty area shows placeholder, multi-editor area shows tabs, `active_editor_changed` is emitted on tab switch.
+- `test_toolbar.py`: clicking an action emits `tool_triggered`, toggling a `ToggleTool` changes state.
+
+### 4.3 Integration tests
+
+- **Location**: primarily `tests/integration/`, with additional specialized tests organized under relevant architectural or functional directories.
+- **Scope**: the interaction between multiple components, adapters, services, or infrastructure boundaries.
+- **Characteristics**: combine real components, may use `qtbot` or temporary filesystem resources, and test observable system behavior.
+
+Integration tests should verify that components work together through their intended contracts. They should avoid dependence on developer-specific paths, private datasets, external services, or uncontrolled environment state.
+
+Examples:
+
+- `test_layout_builder.py`: `ModuleUISpec` → `LayoutBuilder.build()` → `BuildResult`, including editor creation via `EditorRegistry` and tree construction.
+- `test_workspace.py`: `load_spec` materializes everything, `clear` removes everything, overlays are repositioned on layout change.
+- `test_spacing_z.py`: verifies that `DicomSeriesReader` calculates Z spacing from `ImagePositionPatient` rather than relying on `SliceThickness`, using a synthetic DICOM series.
+
+### 4.4 Infrastructure and adapter tests
+
+Infrastructure tests validate the behavior of project-owned adapters and integrations with external systems and libraries.
+
+They may be implemented as unit tests when the adapter can be isolated, or as integration tests when the behavior depends on interactions between multiple components or external data formats.
+
+Examples include:
+
+- DICOM parsing and metadata interpretation.
+- Filesystem repository behavior.
+- Application path resolution.
+- VTK image adaptation.
+- Serialization and persistence boundaries.
+
+Tests must use synthetic data or controlled fixtures whenever practical. External datasets must not be required for the default test suite unless their use is explicitly documented and their availability is reliably managed.
+
+---
+
+## 5. Layer coverage
+
+Tests follow the architectural boundaries while allowing the test level to reflect the behavior under validation.
+
+| Architectural layer | Typical test locations | What is validated |
+|---|---|---|
+| Domain | `tests/unit/domain/` | Domain invariants (`ProjectId` non-empty, `ProjectMetadata` timezone ordering, cross-section rules in `Patient`) |
+| Application | `tests/unit/application/` and relevant integration tests | Application contracts (`ProjectRepository` Protocol, `EventBus` dispatch), orchestration and use cases |
+| Infrastructure | `tests/unit/infrastructure/`, `tests/infrastructure/`, and relevant integration tests | Adapter behavior (`AppPathResolver`, `ProjectPathResolver`), persistence, DICOM handling, serialization and external-library integration |
+| UI | `tests/unit/ui/` and `tests/integration/ui/` | Widget behavior, layout composition, registry behavior and UI lifecycle |
+
+The locations above describe the intended organization, not exclusive boundaries. A test may belong to a different directory when its scope or dependencies justify that placement.
+
+UI tests are the tests that require a functioning Qt application environment. Importing a Qt module does not, by itself, make a test a UI test; the relevant criterion is whether the test requires Qt runtime behavior or a `QApplication` instance.
+
+Tests that do not require Qt should remain runnable in environments without a graphical display.
+
+---
+
+## 6. Fixtures
+
+Shared fixtures live in `tests/conftest.py`. More specialized fixtures may be defined in local `conftest.py` files or directly in test modules when their scope is limited.
+
+### 6.1 qapp (session-scoped)
+
+```python
+@pytest.fixture(scope="session")
+def qapp() -> QApplication:
+    app = QApplication.instance()
+    if isinstance(app, QApplication):
+        return app
+    return QApplication([])
+```
+
+Creating multiple `QApplication` instances breaks Qt. This fixture guarantees a single instance across the session.
+
+### 6.2 Function-scoped fixtures
+
+All other fixtures should generally be function-scoped to guarantee a clean state per test, unless a broader scope is explicitly justified.
+
+- **Factories (`make_editor`, `make_area`)**: build objects with sensible defaults so each test declares only the fields that matter.
+- **Registries (`tool_registry`, `theme_service`)**: pre-populated with default tools and services.
+- **Environment (`workspace`, `area_manager`)**: a functional instance ready for use.
+
+### 6.3 Temporary filesystem
+
+Tests that touch the filesystem use `tmp_path` (provided by pytest) or another explicitly managed temporary resource.
+
+No test should depend on the user's real home directory, real projects, or developer-specific paths.
+
+Tests that require external resources must declare that dependency explicitly and must not silently rely on a developer's local environment.
+
+### 6.4 Synthetic data
+
+When practical, tests involving external data formats should generate synthetic inputs within the test itself.
+
+Synthetic data should:
+
+- Contain only the metadata and payload required by the behavior under test.
+- Be deterministic and independent of external datasets.
+- Use valid format identifiers and internally consistent metadata.
+- Be created in temporary locations.
+- Reproduce the relevant boundary condition or regression scenario.
+
+For example, DICOM reader tests may generate synthetic DICOM instances using `pydicom` and `tmp_path`, rather than relying on a private CT dataset.
+
+---
+
+## 7. Test conventions
+
+### 7.1 Arrange-Act-Assert
+
+Tests follow three explicit sections, separated by blank lines:
+
+```python
+def test_patient_age_with_birthday_already_occurred() -> None:
+    # Arrange
+    patient = _patient(birth_date=date(1990, 5, 12))
+
+    # Act
+    age = patient.age(at_date=date(2026, 6, 1))
+
+    # Assert
+    assert age == 36
+```
+
+### 7.2 One concept per test
+
+A test name with "and" may indicate two independent behaviors that should be tested separately.
+
+For example, `test_load_spec_builds_areas_and_registers_overlays` should be split into `test_load_spec_builds_areas` and `test_load_spec_registers_overlays` when the behaviors can fail independently.
+
+If one assertion fails, the failure should point directly at the broken behavior.
+
+### 7.3 Test the contract, not the implementation
+
+A test must survive refactoring of private methods. It must break when the public contract changes.
+
+Tests should not import or inspect private attributes of the code under test unless there is a specific, documented reason.
+
+When a private attribute is referenced (for example, to verify that two extras dicts are distinct instances), the test explicitly documents the intent:
+
+```python
+# We reach into the private attribute only in the test to prove
+# the invariant; production code never does this.
+extras_a = a.persistent_state()["extras"]
+extras_b = b.persistent_state()["extras"]
+assert extras_a is not extras_b
+```
+
+### 7.4 Determinism
+
+`time.sleep()` is prohibited. Asynchronous behavior is tested with `qtbot.waitSignal` or `qtbot.wait`.
+
+No test should depend on:
+
+- The system clock without a controlled time source.
+- The network or an uncontrolled external service.
+- Developer-specific paths or private datasets.
+- The order of test execution.
+- Global mutable state shared between tests.
+- Uncontrolled random values.
+
+When randomness is required, it must be seeded or otherwise controlled.
+
+### 7.5 Frozen value objects
+
+Tests verify immutability using `setattr` with a variable attribute name, not with direct assignment:
+
+```python
+def test_project_id_is_frozen() -> None:
+    pid = ProjectId("abc")
+    attr = "value"
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        setattr(pid, attr, "other")
+```
+
+This pattern satisfies both mypy (which would reject direct assignment to a frozen attribute) and ruff (which rejects `setattr` with a constant attribute name, B010).
+
+---
+
+## 8. Contract tests
+
+Protocols (e.g., `ProjectRepository`) are not concrete classes and cannot be instantiated. To validate the contract, the tests define an in-memory reference implementation that satisfies the Protocol and exercises every documented rule.
+
+Examples:
+
+- `ProjectRepository` is a Protocol. `InMemoryProjectRepository` is the reference implementation. `test_project_repository.py` validates the contract against it: `create` raises `ProjectAlreadyExists`, `get` raises `ProjectNotFound`, `list_metadata` returns `ProjectSummary` (not `Project`), etc.
+- When the concrete implementation (`FilesystemProjectRepository`) is written, it is validated against the same contract tests. If it passes, it satisfies the Protocol's tested behavioral contract.
+
+This is called a contract test: the test defines the expected behavior of any implementation, and every implementation is validated against it.
+
+Passing contract tests does not establish that an implementation is correct in every possible scenario. They validate the documented behaviors covered by the contract suite.
+
+---
+
+## 9. Coverage
+
+Coverage is measured with pytest-cov but is not pursued uniformly.
+
+| Layer | Coverage target | Rationale |
+|---|---|---|
+| Domain | High (>90%) | Dense pure logic, invariants, cross-section rules |
+| Application | High | Orchestration and contracts |
+| Infrastructure | Selective | Adapters, filesystem boundaries, error translation and external-library integration |
+| UI (widgets) | Integration-focused | Widgets that compose other widgets; pixel-level assertions are out of scope |
+| UI (workspace composition) | Integration-focused | Layout composition, editor/area lifecycle |
+
+Coverage percentages are indicators of which code paths have been exercised. They do not measure the quality of assertions, the correctness of expected results, or clinical validity.
+
+Coverage targets are goals for progressive improvement, not evidence that a specific threshold is already enforced by CI.
+
+Coverage should be interpreted alongside architectural criticality, complexity, risk, and the quality of the tests.
+
+Rule: if a behavior can be described in a sentence, it should have an appropriate test when that behavior is part of a defined project contract.
+
+Examples:
+
+- "PatientId rejects empty values." → test.
+- "LayoutBuilder creates editors from editor_ids." → test.
+- "The toolbar button is left-aligned." → not a test; design.
+
+---
+
+## 10. Out of scope
+
+The following are intentionally not covered by the default automated test suite:
+
+- **Visual design.** Colors, spacing, alignment. No pixel-level tests.
+- **Performance.** `pytest-benchmark` measures specific hot paths; results are reviewed manually, not asserted as part of the default suite.
+- **External library internals.** CranioZ does not duplicate the internal test suites of external libraries such as pydicom, VTK, OCCT, and CGAL. However, project-owned adapters, integrations, data transformations, and domain behavior involving these libraries must be tested.
+- **Configuration content.** `ConfigurationLoader` validates structure. The content of `app.json` and `paths.json` is reviewed according to the project's configuration and validation procedures.
+- **Public API stability.** The project is in active development. API stability tests will be introduced when external plugins exist.
+
+Automated engineering tests do not replace scientific or clinical validation. Geometric accuracy, segmentation performance, registration accuracy, anatomical validity, surgical planning accuracy, and clinical outcomes require dedicated validation methods, reference data, protocols, and appropriate evidence.
+
+---
+
+## 11. Definition of done
+
+A piece is considered tested when:
+
+- Every relevant public behavior has a corresponding test.
+- The tests cover the documented invariants and expected failure conditions.
+- `ruff format --check .` passes.
+- `ruff check .` passes.
+- `mypy src` passes.
+- `pytest -q` passes, with any temporary exclusions explicitly documented in Section 13.
+- No `time.sleep()` in the test suite.
+- No unexplained flaky tests.
+- No uncontrolled shared state between tests.
+- Relevant coverage gaps have been evaluated.
+
+A piece does not move to the next until these conditions hold.
+
+The Definition of Done applies to engineering quality. It does not imply clinical or scientific validation.
+
+---
+
+## 12. Why this matters
+
+CranioZ handles clinical data. A bug that corrupts a project can mean hours or days of lost surgical planning. A bug that miscalculates an osteotomy can compromise the quality of a surgical plan.
+
+Automated tests protect software behavior and engineering quality. They are an essential defense against regressions, but they do not, by themselves, establish clinical validity, diagnostic accuracy, surgical planning accuracy, or patient safety.
+
+Scientific and clinical validation require dedicated methods, reference datasets, measurable acceptance criteria, and appropriate evidence.
+
+The question is not whether coverage is 100%. It is whether critical software behaviors are protected and whether the scientific and clinical claims made by the project are supported by appropriate validation.
+
+In CranioZ, these responsibilities are addressed through distinct but complementary quality processes.
+
+---
+
+## 13. Temporary Test Exclusion Register
+
+This register documents all temporarily excluded tests. Each entry includes the stable pytest node ID, classification, technical reason, responsible role, reference, and concrete removal or reactivation criterion.
+
+Decorators in test files contain only concise technical reasons; complete metadata lives here.
+
+### Classification Legend
+
+| Code | Meaning |
+|---|---|
+| ENV | Environment-dependent skip (external dataset, service, or configuration not available in a clean or CI environment) |
+| TDF | Temporarily disabled functionality (feature intentionally disabled or deferred during development) |
+| KFD | Known functional defect (reproducible failure with tracking issue) |
+
+### Register
+
+| # | Test Node ID | Classification | Technical Reason | Responsible | Reference | Removal / Reactivation Criterion |
+|---|---|---|---|---|---|---|
+| 1 | `tests/integration/ui/editors/test_tomography_editor_active_view.py::test_activating_view_emphasizes_its_view_level_toolbars` | TDF | View-level toolbars temporarily disabled (Block 5.5) to reduce visual noise in prototype | Editor maintainer | Block 5.5 | Reactivate when view-level toolbars are re-enabled and toolbar emphasis behavior is implemented |
+| 2 | `tests/integration/ui/editors/test_tomography_editor_active_view.py::test_editor_level_always_toolbar_unaffected` | TDF | Editor-level toolbars temporarily disabled (Block 5.5) to reduce visual noise in prototype | Editor maintainer | Block 5.5 | Reactivate when editor-level toolbars are re-enabled and toolbar emphasis behavior is implemented |
+| 3 | `tests/integration/i18n/test_flow_fixture_parity.py::test_fixtures_match_production_keys` | ENV | Production `flows_root` is not guaranteed to be available in a clean checkout; the test depends on developer home directory defaults, and broad exception handling can mask configuration errors | Configuration maintainer | ADR-0019, Section 3.6 | Resolve the source-of-truth decision for production flow definitions: repository-managed canonical definitions, explicit external test input, or removal of the external comparison. Then remove or redesign the exclusion accordingly |
+
+### Decorator Convention
+
+Test decorators must state only the concise technical justification. They may reference `testing.md` for additional context but must not duplicate the complete register metadata.
+
+Examples:
+
+```python
+@pytest.mark.skip(
+    reason="View-level toolbars temporarily disabled (Block 5.5); see testing.md"
+)
+
+@pytest.mark.skip(
+    reason="Production flows_root not available in clean checkout; see testing.md Section 13, entry 3"
+)
+```
+
+Do not use `pytest.mark.xfail(strict=True)` for intentionally disabled functionality.
+
+Use `xfail(strict=True)` only for reproducible known defects where an unexpected pass must fail the suite. Such exclusions must have a documented cause, responsible role, tracking reference, and explicit removal criterion.
+
+Every temporary exclusion must be reviewed periodically. A skip is not a permanent substitute for implementing, fixing, or redesigning the behavior under test.

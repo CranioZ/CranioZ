@@ -55,7 +55,7 @@ Docker is not required for the initial implementation.
 | Operating systems | Ubuntu and Windows |
 | Python versions | 3.12 and 3.13 |
 | Package manager | uv |
-| Dependency management | `uv.lock` |
+| Dependency management | `../../../uv.lock` |
 | Static analysis | Ruff |
 | Formatting | Ruff format |
 | Type checking | mypy strict |
@@ -78,7 +78,7 @@ uv run mypy
 uv run pytest -q
 ```
 
-Coverage execution will follow the configuration established in `pyproject.toml`.
+Coverage execution will follow the configuration established in `../../../pyproject.toml`.
 
 CI jobs must use non-mutating validation commands.
 
@@ -135,7 +135,7 @@ The difference in skipped tests is explained by environmental dependencies:
 
 ### 4.3 Deliverables
 
-- `docs/development/standards/quality-assurance-baseline.md`
+- `../standards/quality-assurance-baseline.md`
 - Updated implementation plan.
 - Recorded environmental limitations and follow-up actions.
 
@@ -512,5 +512,5 @@ Clinical and scientific validation remains an independent, ongoing responsibilit
 ## 10. Related Documents
 
 - `docs/adr/ADR-0019-independent-quality-assurance.md`
-- `docs/development/standards/quality-assurance-baseline.md`
+- `../standards/quality-assurance-baseline.md`
 

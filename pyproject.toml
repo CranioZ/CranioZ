@@ -282,11 +282,6 @@ module = [
     "vtkmodules.*",
     "PySide6.*",
     "pydicom.*",
-    "reportlab.*",
-    "numba.*",
-    "cupy.*",
-    "cv2.*",
-    "scipy.*",
     "yaml.*",
 ]
 ignore_missing_imports = true
