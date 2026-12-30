@@ -21,12 +21,12 @@ from cranioz.infrastructure.imaging.dicom.dicom_series_reader import (
 
 def _write_synthetic_dcm(
     path: Path,
+    *,
     study_uid: str,
     series_uid: str,
     implementation_uid: str,
     instance_number: int,
     z_position: float,
-    *,
     rows: int = 4,
     cols: int = 4,
     slice_thickness: float = 1.0,
@@ -83,11 +83,11 @@ def spacing_regression_series(tmp_path: Path) -> Path:
     for instance_number, z_position in enumerate(positions, start=1):
         _write_synthetic_dcm(
             tmp_path / f"slice_{instance_number:03d}.dcm",
-            study_uid,
-            series_uid,
-            implementation_uid,
-            instance_number,
-            z_position,
+            study_uid=study_uid,
+            series_uid=series_uid,
+            implementation_uid=implementation_uid,
+            instance_number=instance_number,
+            z_position=z_position,
             slice_thickness=1.0,
         )
 
