@@ -22,13 +22,15 @@ It is intended for contributors who need to understand, extend, or review the te
 The following commands define the project's local quality validation workflow. They are intended to run in CI once the corresponding pipeline is implemented.
 
 ```bash
-ruff format --check .
-ruff check .
-mypy src
-pytest -q
+uv run ruff check .
+uv run ruff format --check
+uv run mypy
+uv run pytest -q
 ```
 
 A change is considered to have passed local quality validation only when all four checks pass.
+
+These commands must be executed in the project's configured development environment, using the dependency versions defined by the lockfile.
 
 ---
 
@@ -40,34 +42,40 @@ The following tree illustrates the principal groups. It is not an exhaustive inv
 
 ```text
 tests/
-├── unit/
-│   ├── domain/
-│   ├── application/
-│   ├── infrastructure/
-│   ├── ui/
-│   └── ...
-├── integration/
-│   ├── ui/
-│   ├── application/
-│   ├── imaging/
-│   ├── importing/
-│   ├── scene/
-│   └── i18n/
-├── infrastructure/
-│   ├── imaging/
-│   │   └── dicom/
-│   ├── i18n/
-│   ├── material/
-│   ├── scene/
-│   └── visualization/
-├── ui/
-│   └── editors/
-│       └── tomography/
 ├── architecture/
 ├── data/
 │   └── fixtures/
 ├── fixtures/
+├── infrastructure/
+│   ├── i18n/
+│   ├── imaging/
+│   │   └── dicom/
+│   ├── material/
+│   ├── scene/
+│   └── visualization/
+├── integration/
+│   ├── application/
+│   ├── i18n/
+│   ├── imaging/
+│   ├── importing/
+│   ├── scene/
+│   └── ui/
+│       ├── editors/
+│       ├── home/
+│       └── workspace/
 ├── performance/
+├── ui/
+│   └── editors/
+│       └── tomography/
+├── unit/
+│   ├── application/
+│   ├── config/
+│   ├── domain/
+│   ├── editors/
+│   ├── infrastructure/
+│   ├── modules/
+│   ├── settings/
+│   └── ui/
 ├── conftest.py
 └── ...
 ```
@@ -100,9 +108,9 @@ Examples:
 
 ### 4.2 Widget tests
 
-- **Location**: `tests/unit/ui/` when widget behavior can be validated without a running `QApplication`; `tests/integration/ui/` when the test requires `qtbot` and the Qt application lifecycle. Editor UI tests live under `tests/ui/editors/` and follow the same convention.
-- **Scope**: the behavior of an isolated Qt widget or a small UI component.
-- **Characteristics**: widget tests that need Qt runtime behavior use `qtbot` (which manages `QApplication`) and are slightly slower than pure unit tests. Importing a Qt module does not, by itself, make a test a widget test.
+- **Location**: editor UI tests are organized under `tests/ui/editors/` for the existing editor UI test group, and under `tests/integration/ui/editors/` for editor integration tests. Other widget tests live under `tests/unit/ui/` when they validate an isolated component or contract, or under `tests/integration/ui/` when they validate interactions between components or subsystems.
+- **Scope**: the behavior of an isolated Qt widget or a small UI component (unit scope), or the interaction between multiple widgets/components (integration scope).
+- **Qt runtime requirement**: a test that requires a running `QApplication` or `qtbot` needs the Qt application lifecycle; this is a runtime characteristic, not a test-level classification. A test requiring `QApplication` or `qtbot` is not automatically an integration test, and a test that does not require Qt runtime is not automatically a unit test. Importing a Qt module does not, by itself, make a test a widget test.
 
 Examples:
 
@@ -145,20 +153,22 @@ Tests must use synthetic data or controlled fixtures whenever practical. Externa
 
 Tests follow the architectural boundaries while allowing the test level to reflect the behavior under validation.
 
-| Architectural layer | Typical test locations | What is validated |
-|---|---|---|
-| Domain | `tests/unit/domain/` | Domain invariants (`ProjectId` non-empty, `ProjectMetadata` timezone ordering, cross-section rules in `Patient`) |
-| Application | `tests/unit/application/` and relevant integration tests | Application contracts (`ProjectRepository` Protocol, `EventBus` dispatch), orchestration and use cases |
-| Infrastructure | `tests/unit/infrastructure/`, `tests/infrastructure/`, and relevant integration tests | Adapter behavior (`AppPathResolver`, `ProjectPathResolver`), persistence, DICOM handling, serialization and external-library integration |
-| UI | `tests/unit/ui/` and `tests/integration/ui/` | Widget behavior, layout composition, registry behavior and UI lifecycle |
+| Area | Type | Typical test locations | What is validated |
+|---|---|---|---|
+| Domain | Architectural layer | `tests/unit/domain/` and relevant integration tests | Domain invariants (`ProjectId` non-empty, `ProjectMetadata` timezone ordering, cross-section rules in `Patient`) |
+| Application | Architectural layer | `tests/unit/application/` and `tests/integration/application/` | Application contracts (`ProjectRepository` Protocol, `EventBus` dispatch), orchestration and use cases |
+| Infrastructure | Architectural layer | `tests/unit/infrastructure/`, `tests/infrastructure/`, and relevant integration tests | Adapter behavior (`AppPathResolver`, `ProjectPathResolver`), persistence, DICOM handling, serialization and external-library integration |
+| UI | Architectural layer | `tests/unit/ui/` and `tests/integration/ui/` | Widget behavior, layout composition, registry behavior and UI lifecycle |
+| Editors | Functional subsystem | `tests/unit/editors/`, `tests/ui/editors/`, and `tests/integration/ui/editors/` | Editor UI behavior, lifecycle, and registry integration |
+| Modules | Functional subsystem | `tests/unit/modules/` | Module specs, registration, and capability behavior |
+| Config | Supporting component | `tests/unit/config/` | Configuration loading, schema validation, path resolution |
+| Settings | Supporting component | `tests/unit/settings/` | Setting definitions, preferences, and defaults |
+
+Architectural layers (Domain, Application, Infrastructure, UI) are distinct from functional subsystems (Editors, Modules) and supporting components (Config, Settings). This distinction is organizational: tests for all of them follow the same level conventions (unit or integration) described in Section 4.
 
 The locations above describe the intended organization, not exclusive boundaries. A test may belong to a different directory when its scope or dependencies justify that placement.
 
-Editors and modules are functional subsystems, and config and settings are supporting components rather than top-level architectural layers. Their tests live under `tests/unit/editors/`, `tests/unit/modules/`, `tests/unit/config/`, `tests/unit/settings/` (and `tests/ui/editors/` for editor UI tests) and follow the same level conventions as the layers above.
-
-UI tests are the tests that require a functioning Qt application environment. Importing a Qt module does not, by itself, make a test a UI test; the relevant criterion is whether the test requires Qt runtime behavior or a `QApplication` instance.
-
-Tests that do not require Qt should remain runnable in environments without a graphical display.
+A test requiring a running `QApplication` or `qtbot` has a Qt runtime requirement; this is separate from its classification as a unit or integration test. Tests that do not require Qt should remain runnable in environments without a graphical display.
 
 ---
 
@@ -293,7 +303,7 @@ Examples:
 - `ProjectRepository` is a Protocol. `InMemoryProjectRepository` is the reference implementation. `test_project_repository.py` validates the contract against it: `create` raises `ProjectAlreadyExists`, `get` raises `ProjectNotFound`, `list_metadata` returns `ProjectSummary` (not `Project`), etc.
 - When the concrete implementation (`FilesystemProjectRepository`) is written, it is validated against the same contract tests. If it passes, it satisfies the Protocol's tested behavioral contract.
 
-This is called a contract test: the test defines the expected behavior of any implementation, and every implementation is validated against it.
+This is called a contract test: the test defines the expected behavior of any implementation, and every implementation is validated against this contract.
 
 Passing contract tests does not establish that an implementation is correct in every possible scenario. They validate the documented behaviors covered by the contract suite.
 
@@ -347,10 +357,10 @@ A piece is considered tested when:
 
 - Every relevant public behavior has a corresponding test.
 - The tests cover the documented invariants and expected failure conditions.
-- `ruff format --check .` passes.
-- `ruff check .` passes.
-- `mypy src` passes.
-- `pytest -q` passes, with any temporary exclusions explicitly documented in Section 13.
+- `uv run ruff format --check` passes.
+- `uv run ruff check .` passes.
+- `uv run mypy` passes.
+- `uv run pytest -q` passes, with any temporary exclusions explicitly documented in Section 13.
 - No `time.sleep()` in the test suite.
 - No unexplained flaky tests.
 - No uncontrolled shared state between tests.
@@ -378,7 +388,7 @@ In CranioZ, these responsibilities are addressed through distinct but complement
 
 ## 13. Temporary Test Exclusion Register
 
-This register documents all temporarily excluded tests. Each entry includes the stable pytest node ID, classification, technical reason, responsible role, reference, and concrete removal or reactivation criterion.
+This register documents all temporarily excluded tests. Each entry includes the stable pytest node ID, classification, technical reason, responsible role, reference, review milestone, and concrete removal or reactivation criterion.
 
 Decorators in test files contain only concise technical reasons; complete metadata lives here.
 
@@ -388,17 +398,17 @@ Decorators in test files contain only concise technical reasons; complete metada
 |---|---|
 | ENV | Environment-dependent skip (external dataset, service, or configuration not available in a clean or CI environment) |
 | TDF | Temporarily disabled functionality (feature intentionally disabled or deferred during development) |
-| KFD | Known functional defect (reproducible failure with tracking issue) |
+| KFD | Known functional defect (reproducible failure with a tracking issue) |
 
 Exclusions are an engineering-quality concern. Scientific and clinical validation are separate processes and do not alter this register.
 
 ### Register
 
-| # | Test Node ID | Classification | Technical Reason | Responsible | Reference | Removal / Reactivation Criterion |
-|---|---|---|---|---|---|---|
-| 1 | `tests/integration/ui/editors/test_tomography_editor_active_view.py::test_activating_view_emphasizes_its_view_level_toolbars` | TDF | View-level toolbars temporarily disabled (Block 5.5) to reduce visual noise in prototype | Editor maintainer | Block 5.5 | Reactivate when view-level toolbars are re-enabled and toolbar emphasis behavior is implemented and the test passes |
-| 2 | `tests/integration/ui/editors/test_tomography_editor_active_view.py::test_editor_level_always_toolbar_unaffected` | TDF | Editor-level toolbars temporarily disabled (Block 5.5) to reduce visual noise in prototype | Editor maintainer | Block 5.5 | Reactivate when editor-level toolbars are re-enabled and toolbar emphasis behavior is implemented and the test passes |
-| 3 | `tests/integration/i18n/test_flow_fixture_parity.py::test_fixtures_match_production_keys` | ENV | Production `flows_root` is not guaranteed to be available in a clean checkout; the test depends on developer home directory defaults, and broad exception handling can mask configuration errors | Configuration maintainer | `docs/development/planning/local_quality_ratchet.md`, Section 3.6 | Remove or redesign the exclusion after the production-flow source-of-truth decision is made (repository-managed definitions, explicit external test input, or removal of the external comparison) and the test is executable in a clean checkout |
+| # | Test Node ID | Classification | Technical Reason | Responsible | Reference | Review Milestone | Removal / Reactivation Criterion |
+|---|---|---|---|---|---|---|---|
+| 1 | `tests/integration/ui/editors/test_tomography_editor_active_view.py::test_activating_view_emphasizes_its_view_level_toolbars` | TDF | View-level toolbars temporarily disabled (Block 5.5) to reduce visual noise in prototype | Editor maintainer | Block 5.5 | Review when Block 5.5 toolbar behavior is revisited | Reactivate when view-level toolbars are re-enabled and toolbar emphasis behavior is implemented and the test passes |
+| 2 | `tests/integration/ui/editors/test_tomography_editor_active_view.py::test_editor_level_always_toolbar_unaffected` | TDF | Editor-level toolbars temporarily disabled (Block 5.5) to reduce visual noise in prototype | Editor maintainer | Block 5.5 | Review when Block 5.5 toolbar behavior is revisited | Reactivate when editor-level toolbars are re-enabled and toolbar emphasis behavior is implemented and the test passes |
+| 3 | `tests/integration/i18n/test_flow_fixture_parity.py::test_fixtures_match_production_keys` | ENV | Production `flows_root` is not guaranteed to be available in a clean checkout; the test depends on developer home directory defaults, and broad exception handling can mask configuration errors | Configuration maintainer | `docs/development/planning/local_quality_ratchet.md`, Section 3.6 | Review when the production-flow source-of-truth decision is made; this investigation is independent of Phase 1A acceptance | Remove or redesign the exclusion after the production-flow source-of-truth decision is made (repository-managed definitions, explicit external test input, or removal of the external comparison) and the test is executable in a clean checkout |
 
 ### Decorator Convention
 
