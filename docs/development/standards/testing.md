@@ -36,7 +36,7 @@ A change is considered to have passed local quality validation only when all fou
 
 The test tree is organized by test level and architectural or functional area. It does not require a strict one-to-one correspondence between source files and test files.
 
-The following tree illustrates the main organization:
+The following tree illustrates the principal groups. It is not an exhaustive inventory of the repository: ellipses mark groups with additional subdivisions, and subdirectories evolve as the project grows.
 
 ```text
 tests/
@@ -44,20 +44,35 @@ tests/
 │   ├── domain/
 │   ├── application/
 │   ├── infrastructure/
-│   └── ui/
+│   ├── ui/
+│   └── ...
 ├── integration/
 │   ├── ui/
-│   ├── infrastructure/
+│   ├── application/
+│   ├── imaging/
+│   ├── importing/
+│   ├── scene/
 │   └── i18n/
 ├── infrastructure/
-│   └── imaging/
-│       └── dicom/
+│   ├── imaging/
+│   │   └── dicom/
+│   ├── i18n/
+│   ├── material/
+│   ├── scene/
+│   └── visualization/
+├── ui/
+│   └── editors/
+│       └── tomography/
+├── architecture/
+├── data/
+│   └── fixtures/
+├── fixtures/
+├── performance/
 ├── conftest.py
-└── data/
-    └── fixtures/
+└── ...
 ```
 
-The actual test directories may evolve as the project grows. Tests should be placed according to the behavior being validated, the dependencies involved, and the appropriate test level.
+Tests should be placed according to the behavior being validated, the dependencies involved, and the appropriate test level.
 
 A source module may be covered by one or more test files. Conversely, a single test file may validate behavior involving multiple source modules.
 
@@ -81,13 +96,13 @@ Examples:
 
 - **test_project_id.py**: rejects empty values, equality by value, hashability.
 - **test_layout_tree.py**: `LayoutTree.from_specs` builds the correct tree from a list of `AreaSpec`.
-- **test_patient_identity.py**: rejects whitespace-only `full_name`, accepts `photo_reference=None`.
+- **test_identity.py**: rejects whitespace-only `full_name`, accepts `photo_reference=None`.
 
 ### 4.2 Widget tests
 
-- **Location**: primarily `tests/integration/ui/`.
+- **Location**: `tests/unit/ui/` when widget behavior can be validated without a running `QApplication`; `tests/integration/ui/` when the test requires `qtbot` and the Qt application lifecycle. Editor UI tests live under `tests/ui/editors/` and follow the same convention.
 - **Scope**: the behavior of an isolated Qt widget or a small UI component.
-- **Characteristics**: use `qtbot` (which manages `QApplication`), slightly slower than unit tests.
+- **Characteristics**: widget tests that need Qt runtime behavior use `qtbot` (which manages `QApplication`) and are slightly slower than pure unit tests. Importing a Qt module does not, by itself, make a test a widget test.
 
 Examples:
 
@@ -106,19 +121,19 @@ Examples:
 
 - `test_layout_builder.py`: `ModuleUISpec` → `LayoutBuilder.build()` → `BuildResult`, including editor creation via `EditorRegistry` and tree construction.
 - `test_workspace.py`: `load_spec` materializes everything, `clear` removes everything, overlays are repositioned on layout change.
-- `test_spacing_z.py`: verifies that `DicomSeriesReader` calculates Z spacing from `ImagePositionPatient` rather than relying on `SliceThickness`, using a synthetic DICOM series.
 
 ### 4.4 Infrastructure and adapter tests
 
-Infrastructure tests validate the behavior of project-owned adapters and integrations with external systems and libraries.
+- **Location**: `tests/infrastructure/` for project-owned adapters and their integrations; `tests/unit/infrastructure/` for isolated adapter units.
+- **Scope**: the behavior of project-owned adapters and integrations with external systems and libraries.
+- **Characteristics**: they may be implemented as unit tests when the adapter can be isolated, or as integration tests when the behavior depends on interactions between multiple components or external data formats.
 
-They may be implemented as unit tests when the adapter can be isolated, or as integration tests when the behavior depends on interactions between multiple components or external data formats.
+Examples:
 
-Examples include:
-
+- `test_spacing_z.py` (`tests/infrastructure/imaging/dicom/`): verifies that `DicomSeriesReader` calculates Z spacing from `ImagePositionPatient` rather than relying on `SliceThickness`, using a synthetic DICOM series created with `pydicom` in `tmp_path`.
 - DICOM parsing and metadata interpretation.
 - Filesystem repository behavior.
-- Application path resolution.
+- Application path resolution (`AppPathResolver`, `ProjectPathResolver`).
 - VTK image adaptation.
 - Serialization and persistence boundaries.
 
@@ -138,6 +153,8 @@ Tests follow the architectural boundaries while allowing the test level to refle
 | UI | `tests/unit/ui/` and `tests/integration/ui/` | Widget behavior, layout composition, registry behavior and UI lifecycle |
 
 The locations above describe the intended organization, not exclusive boundaries. A test may belong to a different directory when its scope or dependencies justify that placement.
+
+Editors and modules are functional subsystems, and config and settings are supporting components rather than top-level architectural layers. Their tests live under `tests/unit/editors/`, `tests/unit/modules/`, `tests/unit/config/`, `tests/unit/settings/` (and `tests/ui/editors/` for editor UI tests) and follow the same level conventions as the layers above.
 
 UI tests are the tests that require a functioning Qt application environment. Importing a Qt module does not, by itself, make a test a UI test; the relevant criterion is whether the test requires Qt runtime behavior or a `QApplication` instance.
 
@@ -316,7 +333,7 @@ The following are intentionally not covered by the default automated test suite:
 
 - **Visual design.** Colors, spacing, alignment. No pixel-level tests.
 - **Performance.** `pytest-benchmark` measures specific hot paths; results are reviewed manually, not asserted as part of the default suite.
-- **External library internals.** CranioZ does not duplicate the internal test suites of external libraries such as pydicom, VTK, OCCT, and CGAL. However, project-owned adapters, integrations, data transformations, and domain behavior involving these libraries must be tested.
+- **External library internals.** CranioZ does not duplicate the internal test suites of external libraries such as pydicom, VTK, OCCT, and CGAL; their correctness is the responsibility of those projects and is covered by their own test suites. This is distinct from **CranioZ integration testing**: project-owned adapters, integrations, data transformations, and domain behavior involving these libraries (for example, VTK image adaptation and DICOM metadata interpretation) are tested through the project's own contracts.
 - **Configuration content.** `ConfigurationLoader` validates structure. The content of `app.json` and `paths.json` is reviewed according to the project's configuration and validation procedures.
 - **Public API stability.** The project is in active development. API stability tests will be introduced when external plugins exist.
 
@@ -341,7 +358,7 @@ A piece is considered tested when:
 
 A piece does not move to the next until these conditions hold.
 
-The Definition of Done applies to engineering quality. It does not imply clinical or scientific validation.
+The Definition of Done applies to engineering quality. It does not imply scientific or clinical validation; those require dedicated validation protocols, datasets, and evidence (ADR-0019, Section 8; quality-assurance-baseline.md, Section 8).
 
 ---
 
@@ -373,13 +390,15 @@ Decorators in test files contain only concise technical reasons; complete metada
 | TDF | Temporarily disabled functionality (feature intentionally disabled or deferred during development) |
 | KFD | Known functional defect (reproducible failure with tracking issue) |
 
+Exclusions are an engineering-quality concern. Scientific and clinical validation are separate processes and do not alter this register.
+
 ### Register
 
 | # | Test Node ID | Classification | Technical Reason | Responsible | Reference | Removal / Reactivation Criterion |
 |---|---|---|---|---|---|---|
-| 1 | `tests/integration/ui/editors/test_tomography_editor_active_view.py::test_activating_view_emphasizes_its_view_level_toolbars` | TDF | View-level toolbars temporarily disabled (Block 5.5) to reduce visual noise in prototype | Editor maintainer | Block 5.5 | Reactivate when view-level toolbars are re-enabled and toolbar emphasis behavior is implemented |
-| 2 | `tests/integration/ui/editors/test_tomography_editor_active_view.py::test_editor_level_always_toolbar_unaffected` | TDF | Editor-level toolbars temporarily disabled (Block 5.5) to reduce visual noise in prototype | Editor maintainer | Block 5.5 | Reactivate when editor-level toolbars are re-enabled and toolbar emphasis behavior is implemented |
-| 3 | `tests/integration/i18n/test_flow_fixture_parity.py::test_fixtures_match_production_keys` | ENV | Production `flows_root` is not guaranteed to be available in a clean checkout; the test depends on developer home directory defaults, and broad exception handling can mask configuration errors | Configuration maintainer | ADR-0019, Section 3.6 | Resolve the source-of-truth decision for production flow definitions: repository-managed canonical definitions, explicit external test input, or removal of the external comparison. Then remove or redesign the exclusion accordingly |
+| 1 | `tests/integration/ui/editors/test_tomography_editor_active_view.py::test_activating_view_emphasizes_its_view_level_toolbars` | TDF | View-level toolbars temporarily disabled (Block 5.5) to reduce visual noise in prototype | Editor maintainer | Block 5.5 | Reactivate when view-level toolbars are re-enabled and toolbar emphasis behavior is implemented and the test passes |
+| 2 | `tests/integration/ui/editors/test_tomography_editor_active_view.py::test_editor_level_always_toolbar_unaffected` | TDF | Editor-level toolbars temporarily disabled (Block 5.5) to reduce visual noise in prototype | Editor maintainer | Block 5.5 | Reactivate when editor-level toolbars are re-enabled and toolbar emphasis behavior is implemented and the test passes |
+| 3 | `tests/integration/i18n/test_flow_fixture_parity.py::test_fixtures_match_production_keys` | ENV | Production `flows_root` is not guaranteed to be available in a clean checkout; the test depends on developer home directory defaults, and broad exception handling can mask configuration errors | Configuration maintainer | `docs/development/planning/local_quality_ratchet.md`, Section 3.6 | Remove or redesign the exclusion after the production-flow source-of-truth decision is made (repository-managed definitions, explicit external test input, or removal of the external comparison) and the test is executable in a clean checkout |
 
 ### Decorator Convention
 
