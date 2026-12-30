@@ -2,9 +2,12 @@
 
 - **Status:** Proposed
 - **Date:** 2026-12-28
+- **Last Updated:** 2026-12-29
 - **Decision Owners:** Project Maintainer
 - **Scope:** Repository governance, development infrastructure, automated testing, and software quality assurance
-- **Related Documents:** `quality-assurance-implementation-plan.md`
+- **Related Documents:**
+    - `docs/development/planning/quality-assurance-implementation-plan.md`
+    - `docs/development/standards/quality-assurance-baseline.md`
 
 ## 1. Context
 
@@ -136,6 +139,12 @@ reliable.
 
 Coverage percentages shall not replace assessment of test quality or meaningful behavioral verification.
 
+Coverage measurement shall include branch coverage. Global coverage and architectural-layer coverage shall be treated as
+separate indicators.
+
+Architectural coverage classification must account for all relevant source directories before comprehensive layer-level
+gates are established.
+
 ### 4.4. Platform Compatibility
 
 The CI infrastructure shall progressively verify the project across the supported operating systems and Python versions.
@@ -162,6 +171,9 @@ Separate baselines shall be maintained for:
 The baseline shall identify existing violations rather than relying exclusively on aggregate counts.
 
 This prevents new violations from replacing resolved violations while preserving the same total.
+
+Coverage baselines shall record both global and architectural-layer measurements. The classification rules and
+measurement configuration must remain consistent between comparisons.
 
 ### 5.2. Regression Prevention
 
@@ -204,7 +216,10 @@ Quarantine shall not be used to conceal environmental failures or avoid investig
 
 The use of `skip` shall not replace the quarantine policy for known, reproducible failures.
 
-Quarantined tests shall remain part of the project's technical debt monitoring.
+Existing skipped tests shall be separately documented and investigated. Their status must not be confused with passing
+tests or with quarantined expected failures.
+
+Quarantined and skipped tests shall remain part of the project's technical debt monitoring.
 
 ## 7. Pull Request and Main Branch Governance
 
@@ -315,12 +330,92 @@ Activities:
 - Identify the exact baseline commit.
 - Record Python, uv, and dependency versions.
 - Execute the complete test suite.
-- Identify and classify failing tests.
+- Identify and classify skipped and failing tests.
 - Measure Ruff and mypy violations.
-- Record test coverage.
-- Distinguish reproducible failures from environmental failures.
+- Record global test coverage.
+- Calculate coverage by architectural layer.
+- Inspect and document the effective coverage configuration.
+- Preserve the reference results and associate them with the exact commit.
+- Reproduce the baseline in Linux and investigate platform-specific differences.
+- Classify remaining source directories for comprehensive architectural coverage reporting.
 
 Deliverable: documented and reproducible initial quality baseline.
+
+#### 10.1.1. Initial Baseline Assessment — 2026-12-29
+
+The first baseline assessment was performed on Windows and is documented in:
+
+`docs/development/standards/quality-assurance-baseline.md`
+
+Reference commit:
+
+`6b0175343469f5c8a2472408070cc6de741b9e68`
+
+The repository working tree was clean when the reference commit was identified.
+
+Observed environment:
+
+| Component              | Result           |
+|------------------------|------------------|
+| Operating system       | Windows          |
+| Python                 | 3.12.16          |
+| pytest                 | 8.4.2            |
+| PySide6 / Qt           | 6.12.0           |
+| Coverage configuration | `pyproject.toml` |
+
+Test results:
+
+| Metric          | Result |
+|-----------------|-------:|
+| Passed          |  3,262 |
+| Skipped         |      2 |
+| Failed          |      0 |
+| Total collected |  3,264 |
+
+The two skipped tests are associated with toolbars temporarily disabled in Block 5.5 and require continued tracking.
+
+Static quality results:
+
+| Tool        | Result                        |
+|-------------|-------------------------------|
+| Ruff check  | Passed                        |
+| Ruff format | 930 files formatted           |
+| mypy        | No errors in 464 source files |
+
+Coverage results:
+
+| Metric                   | Result |
+|--------------------------|-------:|
+| Statements               | 27,817 |
+| Missed statements        |  3,174 |
+| Branches                 |  6,630 |
+| Partial branches         |  1,252 |
+| Global combined coverage |    85% |
+
+Initial directory-based coverage measurements:
+
+| Layer          | Coverage |
+|----------------|---------:|
+| Domain         |   92.52% |
+| Application    |   86.72% |
+| Infrastructure |   84.37% |
+| UI             |   89.34% |
+
+Coverage.py branch measurement is enabled. The current configuration has `fail_under = 0.0`, so no minimum coverage gate
+is enforced.
+
+These results establish an initial Windows measurement baseline. They do not yet constitute a fully validated
+cross-platform baseline.
+
+The following activities remain pending:
+
+- Reproduce the baseline on Linux.
+- Classify `editors/`, `modules/`, `settings/`, and `config/` within the architectural coverage model.
+- Confirm comparable results across supported environments.
+- Complete the documentation of skipped-test resolution criteria.
+
+No minimum coverage threshold shall be established until the baseline classification and reproducibility requirements
+have been addressed.
 
 ### Phase 1 — Local Regression Ratchet
 
@@ -332,6 +427,7 @@ Activities:
 - Implement test quarantine.
 - Prevent increases in accepted violations.
 - Integrate regression checks into the local development workflow.
+- Preserve stable violation identities and documented exceptions.
 
 Deliverable: executable local regression-control mechanisms.
 
@@ -426,17 +522,19 @@ Public and anonymized datasets shall be preferred for automated testing and vali
 This architectural decision shall be considered implemented when:
 
 1. A documented baseline exists and can be reproduced.
-2. Regression-control mechanisms are operational.
-3. GitHub Actions executes mandatory quality checks independently.
-4. Verification results are associated with commits and Pull Requests.
-5. Linux and Windows compatibility checks are operational.
-6. Python 3.12 and 3.13 are included in the supported verification matrix.
-7. Mandatory quality checks are enforced before normal integration into `main`.
-8. Existing technical debt is monitored through explicit baselines.
-9. Engineering quality and clinical validation have distinct acceptance criteria.
+2. Architectural coverage classification and measurement rules are documented.
+3. Regression-control mechanisms are operational.
+4. GitHub Actions executes mandatory quality checks independently.
+5. Verification results are associated with commits and Pull Requests.
+6. Linux and Windows compatibility checks are operational.
+7. Python 3.12 and 3.13 are included in the supported verification matrix.
+8. Mandatory quality checks are enforced before normal integration into `main`.
+9. Existing technical debt is monitored through explicit baselines.
+10. Engineering quality and clinical validation have distinct acceptance criteria.
 
-Implementation progress and phase-specific acceptance criteria shall be maintained in
-`quality-assurance-implementation-plan.md`.
+Implementation progress and phase-specific acceptance criteria shall be maintained in:
+
+`docs/development/planning/quality-assurance-implementation-plan.md`
 
 ## 14. References
 
