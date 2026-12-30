@@ -33,6 +33,23 @@ Follow these rules strictly:
 
 If repository instructions conflict with this task, identify the conflict before proceeding.
 
+### Documentation Modification Boundaries
+
+Only the following documentation changes are authorized for this task:
+
+- `docs/development/planning/local_quality_ratchet.md`: update to keep this implementation scope accurate.
+- `docs/development/standards/testing.md`: update only for the test-exclusion policy defined in Section 3.3.
+
+The following documents must not be modified during this task:
+
+- `docs/adr/ADR-0019_Independent_Quality_Assurance.md`.
+- `docs/development/standards/quality-assurance-implementation-plan.md`.
+- Other planning documents, unless the maintainer provides specific authorization.
+- Any other document not listed above.
+
+These boundaries govern documentation changes only. Implementation changes remain limited to the files explicitly
+approved in the implementation plan.
+
 ## 2. Current Quality Baseline
 
 The reference commit is:
@@ -162,7 +179,9 @@ Required changes:
 
 Do not modify `AppPathResolver` production behavior merely to make the test pass.
 
-No change to the parity test is authorized until the source-of-truth decision is explicit.
+No change to the parity test is authorized until the source-of-truth decision is explicit. This restriction blocks
+only production-flow parity work. It does not block the DICOM test, exclusion governance, static-configuration cleanup,
+or coverage preparation.
 
 ### 3.3 Skipped Test Governance
 
@@ -189,14 +208,18 @@ Use `pytest.mark.xfail(strict=True)` only for reproducible known failures where 
 Do not convert every existing skip to xfail.
 
 Record the policy in the existing `docs/development/standards/testing.md`; do not create a separate exclusion framework.
-Prefer a short register over new automation. Each register entry and decorator should contain the stable pytest node ID,
+Prefer a short register over new automation. Store the complete metadata in `testing.md`: stable pytest node ID,
 classification, technical reason, responsible role, reference, and concrete removal or reactivation criterion.
+
+Keep each test decorator concise. Its reason must state only the technical justification and may refer to `testing.md`
+when additional context is useful. Do not duplicate the complete registry metadata or its management fields in the
+decorator.
 
 For the two toolbar tests:
 
 - Preserve the existing skips and classify them as temporary functional exclusions, not known test failures.
-- Replace generic “Block 5.5” reasons with a reason that identifies the temporarily disabled view-level or editor-level
-  toolbar behavior, the responsible maintenance role, and the reactivation criterion.
+- Keep concise decorator reasons that identify whether view-level or editor-level toolbars are temporarily disabled.
+  Put the responsible role, reference, and reactivation criterion only in the `testing.md` register.
 - Reactivate each test only after the corresponding toolbar functionality is restored.
 - Do not use `xfail` for behavior that is intentionally disabled before its implementation exists.
 
@@ -272,6 +295,10 @@ Before the flow parity test can be implemented consistently, the maintainer must
 Record the selected option in this document after approval. Do not make an architectural choice implicitly while
 implementing another item.
 
+This decision is an independent blocker for production-flow parity work only. Its absence must be reported separately
+and must not prevent completion of the DICOM, exclusion-governance, static-configuration, or coverage-preparation
+items in Phase 1A.
+
 ## 4. Explicitly Out of Scope
 
 Do not implement:
@@ -318,7 +345,9 @@ product failure or as a passing verification.
 
 ### Step 3 — Implementation Plan
 
-Create or update the project planning artifacts only after approval.
+Present the implementation plan before modifying code or tests. After approval, update
+`docs/development/planning/local_quality_ratchet.md` only if needed to keep the implemented scope accurate. Do not
+modify the ADR, the canonical plan, or another planning document.
 
 Present:
 
@@ -328,8 +357,9 @@ Present:
 - Expected behavior.
 - Risks and alternatives.
 
-Call out the unresolved flow source-of-truth decision as a blocking item. Do not present implementation as ready when it
-depends on that decision.
+Call out the unresolved flow source-of-truth decision as an independent blocker. It must block only production-flow
+parity work; do not present that work as ready while the decision is absent. Continue planning and implementing the
+other approved Phase 1A items independently.
 
 Then stop and wait for explicit approval.
 
@@ -341,7 +371,7 @@ After approval:
 - Preserve architectural boundaries.
 - Avoid unrelated refactoring.
 - Apply the synthetic DICOM test and mypy cleanup independently from the flow decision.
-- Update relevant documentation.
+- Update only the documentation authorized in Section 1.
 - Add or adjust tests when necessary.
 
 ### Step 5 — Verification
@@ -356,8 +386,9 @@ uv run mypy src/cranioz
 uv run pytest -q
 ```
 
-The manual verification must also execute the focused DICOM and flow tests. Record their exact pytest node IDs and
-outcomes. If any remaining optional test was skipped, report the documented reason.
+The manual verification must also execute focused tests for the approved changes. Record their exact pytest node IDs
+and outcomes. If any remaining optional test was skipped, report the documented reason. Production-flow parity
+verification remains deferred while its independent gate is open.
 
 Do not claim full validation when a test was skipped.
 
@@ -375,25 +406,28 @@ Report:
 5. Commands executed and their results.
 6. Remaining skips and their reasons.
 7. Outstanding issues.
-8. Whether the unresolved flow source-of-truth decision blocks any part of the implementation.
+8. Status of the independent production-flow parity gate, without treating it as a blocker for the other Phase 1A
+   items.
 
-Report Phase 1 as incomplete after this task. A successful Phase 1A result can satisfy only the bounded criteria in
-Section 6.
+Report the production-flow parity decision separately from the completed Phase 1A items. An open flow decision does
+not make the unblocked Phase 1A work incomplete. Report Phase 1 as incomplete after this task; successful Phase 1A
+work can satisfy only the bounded criteria in Section 6.1.
 
 Do not commit or push.
 
-## 6. Acceptance Criteria
+## 6. Acceptance Criteria and Independent Decision Gates
 
-Phase 1A is complete only when:
+### 6.1 Phase 1A Acceptance Criteria
+
+Phase 1A is complete when all unblocked criteria are satisfied:
 
 - The DICOM spacing regression runs without a personal dataset or environment-specific default.
 - A synthetic DICOM series uses distinct `ImagePositionPatient` spacing and `SliceThickness` values and verifies the
   correct source of Z spacing.
 - The DICOM test documentation and messages are in English.
-- Flow parity has an explicitly approved source-of-truth decision before its test changes are implemented.
-- No flow parity test depends on mutable user data, swallows configuration errors, or misidentifies unrelated resolver
-  failures as an inaccessible flow directory.
-- Temporary exclusions have a documented reason, responsible role, reference, and removal or reactivation criterion.
+- Temporary exclusions have complete metadata in `testing.md`, including reason, responsible role, reference, and
+  removal or reactivation criterion.
+- Test decorators contain concise technical reasons without duplicating the complete registry metadata.
 - The two toolbar exclusions remain classified as temporarily disabled functionality rather than failures.
 - Unused mypy overrides listed in Section 3.4 are removed without weakening checks for used modules.
 - Ruff and strict mypy remain compliant.
@@ -402,6 +436,21 @@ Phase 1A is complete only when:
 - No coverage threshold is added or changed.
 - Documentation accurately reflects the implemented behavior and does not claim more than local verification observed.
 - Phase 1 remains marked incomplete in the canonical plan.
+
+Production-flow parity is not an acceptance criterion for Phase 1A completion.
+
+### 6.2 Independent Production-Flow Parity Gate
+
+Production-flow parity remains pending until the maintainer explicitly selects a source of truth from Section 3.6.
+Until then:
+
+- Do not modify `tests/integration/i18n/test_flow_fixture_parity.py`.
+- Do not add repository-managed production flow assets.
+- Do not weaken or remove the existing parity test implicitly.
+- Do not report production-flow parity as corrected or validated.
+
+After the decision, the corresponding test or asset changes require their own implementation plan and explicit
+approval. An open production-flow parity gate does not prevent completion of Phase 1A.
 
 ## 7. Final Instruction
 
