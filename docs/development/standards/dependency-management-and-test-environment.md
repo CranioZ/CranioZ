@@ -2,7 +2,7 @@
 
 **Document type:** Development Standard and Implementation Specification  
 **Project:** CranioZ  
-**Status:** Proposed
+**Status:** Implemented
 
 ## 1. Objective
 
@@ -22,13 +22,13 @@ Inspect all declared dependencies and their actual usage before proposing change
 
 The initial investigation must prioritize:
 
-| Dependency | Proposed direction | Considerations |
-|---|---|---|
-| OpenCV | Optional | Evaluate `opencv-python-headless` and compatibility with Qt and VTK. |
-| Numba | Optional | Must provide a NumPy fallback when used only for acceleration. |
-| ReportLab | Optional | Separate PDF export functionality. |
-| HTTPX | Evaluate | Determine whether it is restricted to optional network operations. |
-| Pydantic | Evaluate | Consider actual usage and refactoring cost before changing its classification. |
+| Dependency | Direction | Status | Considerations |
+|---|---|---|---|
+| OpenCV | Optional | Implemented | Moved to `opencv` extra using `opencv-python-headless` to avoid Qt/VTK conflicts. |
+| Numba | Optional | Implemented | Moved to `numba` extra; not used by the nucleus. |
+| ReportLab | Optional | Implemented | Moved to `reporting` extra; PDF export is a specialized feature. |
+| HTTPX | Optional | Implemented | Moved to `network` extra; restricted to optional network operations. |
+| Pydantic | Optional | Implemented | Moved to `validation` extra; not used by the nucleus. |
 
 Also review the remaining mandatory dependencies, particularly PySide6, VTK, NumPy, SciPy, and pydicom.
 
