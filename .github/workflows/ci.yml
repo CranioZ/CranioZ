@@ -70,3 +70,32 @@ jobs:
 
       - name: Run tests
         run: uv run pytest -q
+
+  test-windows:
+    name: Windows CI
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python and uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          enable-cache: true
+          python-version: "3.12"
+
+      - name: Install locked project dependencies
+        run: uv sync --locked --extra dev
+
+      - name: Run Ruff
+        run: uv run ruff check .
+
+      - name: Check formatting
+        run: uv run ruff format --check
+
+      - name: Run mypy
+        run: uv run mypy
+
+      - name: Run tests
+        run: uv run pytest -q
