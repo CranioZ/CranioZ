@@ -2,31 +2,40 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [ main ]
   pull_request:
-    branches: [main]
+    branches: [ main ]
+
+permissions:
+  contents: read
 
 env:
-  # Qt sem display (headless) — necessário no Linux do GitHub Actions.
+  # Qt headless execution.
   QT_QPA_PLATFORM: offscreen
-  # Força renderização OpenGL por software (sem GPU) no Linux.
+
+  # Software OpenGL rendering.
   LIBGL_ALWAYS_SOFTWARE: "1"
-  # Silencia reports de erros OpenGL do VTK durante os testes.
+
+  # Suppress VTK OpenGL error reports.
   VTK_REPORT_OPENGL_ERRORS: "0"
 
 jobs:
   test-linux:
+    name: Linux CI
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
       - name: Install system dependencies for Qt / VTK / OpenGL
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             libegl1 \
-            libgl1-mesa-glx \
+            libgl1 \
             libgl1-mesa-dri \
+            libglx-mesa0 \
             libxkbcommon-x11-0 \
             libxcb-cursor0 \
             libxcb-icccm4 \
@@ -47,16 +56,31 @@ jobs:
           enable-cache: true
           python-version: "3.12"
 
-      - name: Install dependencies
-        run: uv sync --locked
+      - name: Install locked project dependencies
+        run: uv sync --locked --extra dev
+
+      - name: Run Ruff
+        run: uv run ruff check .
+
+      - name: Check formatting
+        run: uv run ruff format --check
+
+      - name: Run mypy
+        run: uv run mypy
 
       - name: Run tests
         run: uv run pytest -q
 
   test-windows:
+    name: Windows CI
     runs-on: windows-latest
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Configure Git line endings
+        run: git config --global core.autocrlf false
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
       - name: Set up Python and uv
         uses: astral-sh/setup-uv@v4
@@ -64,8 +88,26 @@ jobs:
           enable-cache: true
           python-version: "3.12"
 
-      - name: Install dependencies
-        run: uv sync --locked
+      - name: Install locked project dependencies
+        run: uv sync --locked --extra dev
+
+      - name: Diagnose Git line endings
+        shell: pwsh
+        run: |
+          git config --show-origin --show-scope --get-all core.autocrlf
+          git config --show-origin --show-scope --get-all core.eol
+          git ls-files --eol docs/adr/ADR-0004_Patient_Domain.md
+          git ls-files --eol src/cranioz/__init__.py
+          uv run ruff --version
+
+      - name: Run Ruff
+        run: uv run ruff check .
+
+      - name: Check formatting
+        run: uv run ruff format --check
+
+      - name: Run mypy
+        run: uv run mypy
 
       - name: Run tests
         run: uv run pytest -q

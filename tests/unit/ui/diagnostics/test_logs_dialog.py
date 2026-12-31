@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QIcon, QTextOption
@@ -188,22 +188,32 @@ def test_copy_active_log_adds_trailing_newline(qtbot: QtBot) -> None:
     dialog = _dialog(qtbot, handler)
     dialog.select_tab(TAB_BOOT)
 
-    QApplication.clipboard().clear()
-    QTest.mouseClick(dialog._copy_button, Qt.MouseButton.LeftButton)  # noqa: SLF001
+    clipboard = QApplication.clipboard()
+    with patch.object(
+        clipboard, "setText", MagicMock()
+    ) as mock_set_text:  # Avoid depending on the system clipboard
+        QTest.mouseClick(dialog._copy_button, Qt.MouseButton.LeftButton)  # noqa: SLF001
 
-    copied = QApplication.clipboard().text()
-    assert "copy me" in copied
-    assert copied.endswith("\n")
-    assert not copied.endswith("\n\n")
+        mock_set_text.assert_called_once()
+        copied = mock_set_text.call_args[0][0]
+        assert "copy me" in copied
+        assert copied.endswith("\n")
+        assert not copied.endswith("\n\n")
 
 
 def test_copy_does_nothing_for_empty_tab(qtbot: QtBot) -> None:
     dialog = _dialog(qtbot, QtLogHandler())
-    QApplication.clipboard().setText("unchanged")
+    clipboard = QApplication.clipboard()
+    with (
+        patch.object(
+            clipboard, "setText", MagicMock()
+        ) as mock_set_text,  # Avoid depending on the system clipboard
+        patch.object(clipboard, "text", MagicMock(return_value="unchanged")),
+    ):
+        dialog.copy_active_log()
 
-    dialog.copy_active_log()
-
-    assert QApplication.clipboard().text() == "unchanged"
+        mock_set_text.assert_not_called()
+        assert clipboard.text() == "unchanged"
 
 
 def test_exit_button_hides_without_destroying_dialog(qtbot: QtBot) -> None:
