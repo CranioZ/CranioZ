@@ -1,42 +1,40 @@
 # ADR-0019: Independent Quality Assurance and Automated Quality Gates
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-28
-- **Last Updated:** 2026-12-29
+- **Last Updated:** 2026-12-31
 - **Decision Owners:** Project Maintainer
 - **Scope:** Repository governance, development infrastructure, automated testing, and software quality assurance
 - **Related Documents:**
     - `docs/development/planning/quality-assurance-implementation-plan.md`
     - `docs/development/standards/quality-assurance-baseline.md`
+    - `docs/development/standards/testing.md`
 
 ## 1. Context
 
 CranioZ has an established development structure based on automated tests, static analysis, type checking, and
-architectural documentation. However, these verification mechanisms currently depend primarily on manual execution by
+architectural documentation. However, these verification mechanisms initially depended primarily on manual execution by
 the developer.
 
-There is no centralized Continuous Integration (CI) infrastructure ensuring that every relevant change undergoes the
-same verification procedures in a controlled and independent environment.
+This created several limitations:
 
-The current process presents several limitations:
+- Verification depended on the developer's initiative.
+- Results could vary according to the local development environment.
+- Existing failures were not consistently classified or monitored.
+- Static analysis and type-checking tolerances were not enforced through an independent mechanism.
+- Test results were manually recorded and could become outdated.
+- Unverified changes could be integrated into the main branch without mandatory automated checks.
+- Compatibility across supported operating systems was not continuously verified.
 
-- Verification depends on the developer's initiative.
-- Results may vary according to the local development environment.
-- Existing failures are not consistently classified or monitored.
-- Static analysis and type-checking tolerances are not enforced through an independent mechanism.
-- Test results are manually recorded and may become outdated.
-- There is no automated mechanism preventing unverified changes from being integrated into the main branch.
-- Compatibility across supported operating systems and Python versions is not continuously verified.
+The problem was therefore not merely the absence of CI. It was the absence of an independent, reproducible, and
+auditable quality assurance process.
 
-This creates a structural dependency: the person or agent implementing a change is also primarily responsible for
-executing, interpreting, and reporting its verification.
-
-The problem is therefore not merely the absence of CI. It is the absence of an independent, reproducible, and auditable
-quality assurance process.
+The project has since established GitHub Actions workflows for Linux and Windows. The initial cross-platform CI
+implementation is operational, but several quality governance mechanisms remain incomplete.
 
 ## 2. Decision
 
-CranioZ shall establish an independent quality assurance infrastructure based on automated verification, with GitHub
+CranioZ shall maintain an independent quality assurance infrastructure based on automated verification, using GitHub
 Actions as its Continuous Integration platform.
 
 The infrastructure shall progressively reduce dependence on developer-controlled validation and establish objective,
@@ -49,76 +47,88 @@ The system shall follow these principles:
 2. **Reproducibility:** Verification environments must be configured using version-controlled dependencies and
    deterministic installation procedures whenever possible.
 3. **Auditability:** Every verification result must be associated with the corresponding commit or Pull Request.
-4. **Regression prevention:** Existing technical debt must not increase as a consequence of new changes.
+4. **Regression prevention:** New changes must not increase accepted technical debt.
 5. **Progressive improvement:** Existing failures may be temporarily tolerated under explicit and measurable conditions,
-   but the accepted debt must progressively decrease.
-6. **Platform compatibility:** Supported operating systems and Python versions must be verified through automated
-   execution.
+   but accepted debt must progressively decrease.
+6. **Platform compatibility:** Supported operating systems must be verified through automated execution.
 7. **Separation of responsibilities:** Developers produce changes, automated infrastructure verifies objective criteria,
    and maintainers govern acceptance decisions.
+8. **Proportionate enforcement:** Quality gates must be introduced progressively and must be supported by reproducible
+   measurements.
 
 ## 3. CI Platform and Execution Environment
 
 ### 3.1. GitHub Actions
 
-GitHub Actions shall be the primary CI platform.
+GitHub Actions is the project's CI platform.
 
-Workflows shall be stored in the repository under:
+Workflows are stored in:
 
 `.github/workflows/`
 
-Workflow definitions shall be version-controlled and reviewed together with other project changes.
+Workflow definitions are version-controlled and reviewed together with other project changes.
 
-The initial infrastructure shall prioritize the following events:
+The initial workflow is triggered by:
 
-- Push to the main branch.
-- Pull Request targeting the main branch.
-- Manual workflow execution when necessary.
+- Pushes to the `main` branch.
+- Pull Requests targeting `main`.
+
+The CI workflow executes the project's mandatory static analysis, formatting, type checking, and automated test suite.
 
 ### 3.2. Native Runners
 
-The initial implementation shall use GitHub-hosted native runners.
+The implementation uses GitHub-hosted native runners.
 
-Supported environments shall progressively include:
+The currently configured environments are:
 
 - Ubuntu Linux.
 - Microsoft Windows.
 
-Docker and container-based execution are explicitly excluded from the initial implementation.
+Docker and container-based execution are excluded from the current CI architecture.
 
-The decision to use native runners prioritizes direct verification of operating-system compatibility and reduces
-unnecessary infrastructure complexity.
+Native runners were selected to verify operating-system compatibility directly and avoid unnecessary infrastructure
+complexity.
+
+Linux execution includes the system dependencies required for Qt and VTK headless testing. Windows execution includes
+configuration to prevent Git line-ending conversion from interfering with repository formatting checks.
 
 ### 3.3. Python Environment Management
 
-Python dependencies shall be managed through the existing `uv` configuration.
+Python dependencies are managed through the existing `uv` configuration.
 
-The committed `uv.lock` file shall be used to reproduce dependency installation.
+The committed `uv.lock` file is used to reproduce dependency installation.
 
-The initial Python compatibility targets shall be:
+The officially validated Python version for the current CI configuration is:
 
 - Python 3.12.
-- Python 3.13.
 
-CI environments shall use clean installations rather than relying on previously configured developer machines.
+Python 3.13 is deferred. It is not part of the current mandatory compatibility matrix and its absence must not block the
+current quality assurance roadmap.
+
+Future Python versions may be introduced after an explicit compatibility assessment and corresponding CI validation.
+
+CI environments must use clean installations rather than relying on previously configured developer machines.
 
 ## 4. Quality Assurance Architecture
 
-The quality assurance infrastructure shall progressively incorporate the following verification categories.
+The quality assurance infrastructure incorporates the following verification categories.
 
 ### 4.1. Static Analysis
 
-Automated checks shall include:
+Automated checks include:
 
 - Ruff linting.
 - Ruff formatting verification.
 - Strict mypy type checking.
 
-Existing violations shall be measured and controlled through explicit baselines.
+The current CI workflow executes these checks on both configured operating systems.
+
+Existing violations must be measured and controlled through explicit baselines whenever baseline-based enforcement is
+introduced.
 
 ### 4.2. Automated Testing
 
-The test infrastructure shall include:
+The test infrastructure includes:
 
 - Unit tests.
 - Application and integration tests.
@@ -126,74 +136,97 @@ The test infrastructure shall include:
 - GUI tests using Qt offscreen execution when applicable.
 - Complete test suite execution.
 
-Tests shall execute using the project's established testing configuration.
+Tests execute using the project's established testing configuration.
 
-Known failures shall be explicitly classified and monitored.
+Known failures and skipped tests must be explicitly classified and monitored. A skipped test must not be interpreted as
+a passing test.
 
 ### 4.3. Coverage Monitoring
 
-Coverage shall initially be monitored against a documented baseline.
+Coverage is monitored against a documented initial baseline.
 
-The minimum coverage threshold shall be progressively established and enforced as the existing test suite becomes more
-reliable.
+The current configuration enables branch coverage. The existing configuration does not enforce a minimum coverage
+threshold.
 
-Coverage percentages shall not replace assessment of test quality or meaningful behavioral verification.
+The initial global coverage measurement is approximately 85%. This value is a historical baseline, not an enforced
+acceptance threshold.
 
-Coverage measurement shall include branch coverage. Global coverage and architectural-layer coverage shall be treated as
-separate indicators.
+Coverage percentages must not replace assessment of test quality or meaningful behavioral verification.
+
+Global coverage and architectural-layer coverage shall be treated as separate indicators.
 
 Architectural coverage classification must account for all relevant source directories before comprehensive layer-level
 gates are established.
 
+No new minimum coverage threshold shall be imposed until:
+
+- The measurement configuration is stable and reproducible.
+- Relevant source directories are classified.
+- Global and architectural-layer measurements are clearly distinguished.
+- The impact of a proposed threshold has been evaluated.
+
+Coverage governance is part of Progressive Quality Hardening.
+
 ### 4.4. Platform Compatibility
 
-The CI infrastructure shall progressively verify the project across the supported operating systems and Python versions.
+The current CI configuration verifies the project on Linux and Windows using Python 3.12.
 
-Compatibility failures shall be reported separately from application-level test failures.
+Compatibility failures must be distinguishable from application-level test failures.
+
+Additional operating systems or Python versions may be introduced when supported by an explicit compatibility decision
+and validated dependencies.
 
 ## 5. Regression Control: The Quality Ratchet
 
-CranioZ shall adopt a regression-control principle referred to as the **Quality Ratchet**.
+CranioZ adopts a regression-control principle referred to as the **Quality Ratchet**.
 
 The ratchet establishes that existing technical debt may be temporarily tolerated, but new changes must not increase it.
 
-The baseline shall represent the accepted state of the project at a specific commit and shall be progressively reduced.
+The baseline represents the accepted state of the project at a specific commit and must be progressively reduced.
+
+The policy is adopted, but its complete automated enforcement remains pending.
 
 ### 5.1. Baseline Requirements
 
 Separate baselines shall be maintained for:
 
-- Pytest failures.
+- Pytest failures and relevant test exclusions.
 - Ruff violations.
 - Mypy errors.
 - Test coverage.
 
-The baseline shall identify existing violations rather than relying exclusively on aggregate counts.
+The baseline should identify existing violations rather than relying exclusively on aggregate counts.
 
 This prevents new violations from replacing resolved violations while preserving the same total.
 
-Coverage baselines shall record both global and architectural-layer measurements. The classification rules and
-measurement configuration must remain consistent between comparisons.
+Coverage baselines shall record global and architectural-layer measurements. Classification rules and measurement
+configuration must remain consistent between comparisons.
 
 ### 5.2. Regression Prevention
 
-New changes shall not introduce additional violations beyond the accepted baseline.
+New changes shall not introduce additional violations beyond the approved baseline.
 
-The verification system shall compare the current results against the approved baseline.
+The intended verification system shall compare current results against the approved baseline.
 
-A change that increases technical debt shall fail the corresponding quality gate.
+A change that increases technical debt shall fail the corresponding quality gate once that gate has been implemented and
+enabled.
 
 Improvements shall be accepted when existing violations are resolved without introducing new ones.
 
 ### 5.3. Baseline Modification
 
-Baseline modifications shall require explicit maintainer approval.
+Baseline modifications require explicit maintainer approval.
 
 Baseline increases shall not be accepted as a routine mechanism for accommodating regressions.
 
-Any exceptional modification must include a documented technical justification and an associated corrective plan.
+Any exceptional modification must include:
 
-## 6. Test Quarantine Policy
+- A documented technical justification.
+- Identification of the affected violations or measurements.
+- An associated corrective plan.
+- Explicit maintainer approval.
+
+## 6. Test Exclusion and Quarantine Policy
 
 Known failing tests may be temporarily isolated through an explicit quarantine mechanism.
 
@@ -202,7 +235,7 @@ Where appropriate, pytest's `xfail(strict=True)` shall be used.
 This mechanism provides two important guarantees:
 
 - Known failures remain visible in test reports.
-- Tests unexpectedly passing shall cause verification failure, requiring removal of the quarantine classification.
+- Tests unexpectedly passing cause verification failure, requiring removal of the quarantine classification.
 
 Each quarantined test shall have:
 
@@ -217,15 +250,18 @@ Quarantine shall not be used to conceal environmental failures or avoid investig
 The use of `skip` shall not replace the quarantine policy for known, reproducible failures.
 
 Existing skipped tests shall be separately documented and investigated. Their status must not be confused with passing
-tests or with quarantined expected failures.
+tests or quarantined expected failures.
+
+Known exclusion categories and existing exclusions are documented in the testing standards. However, complete ownership,
+follow-up criteria, and automated quarantine governance remain part of the implementation work.
 
 Quarantined and skipped tests shall remain part of the project's technical debt monitoring.
 
 ## 7. Pull Request and Main Branch Governance
 
-The main branch shall progressively become a protected integration branch.
+The `main` branch is the project's integration branch.
 
-The target workflow shall require:
+The target governance model requires:
 
 - Pull Requests for changes targeting `main`.
 - Successful completion of mandatory CI checks.
@@ -236,7 +272,11 @@ A Pull Request failing mandatory quality gates shall not be eligible for normal 
 The maintainer remains responsible for reviewing architectural, functional, scientific, and clinical implications that
 cannot be established through automated checks.
 
-Branch protection shall be enabled after the CI pipeline has demonstrated sufficient reliability.
+The Linux and Windows CI workflows are operational. However, repository branch protection and mandatory status-check
+enforcement remain pending configuration and verification.
+
+Until branch protection is enabled, successful CI execution provides verification evidence but does not, by itself,
+technically prevent direct integration into `main`.
 
 ## 8. Separation of Engineering Quality and Clinical Validation
 
@@ -254,6 +294,8 @@ This category includes:
 - Dependency reproducibility.
 - Coverage monitoring.
 - Performance and regression testing.
+- Packaging and build verification.
+- Security-oriented engineering checks.
 
 These criteria may be progressively automated through GitHub Actions.
 
@@ -271,6 +313,10 @@ This category includes requirements such as:
 - Clinical workflow validation.
 
 These requirements shall have dedicated validation protocols, datasets, acceptance criteria, and documented evidence.
+
+Engineering tests involving coordinate systems, transformations, numerical tolerances, serialization, or geometric
+invariants provide software verification evidence. They do not, by themselves, establish scientific validity or clinical
+accuracy.
 
 Passing engineering quality gates shall not be interpreted as proof of clinical safety, clinical effectiveness, or
 regulatory compliance.
@@ -299,10 +345,12 @@ Responsible for:
 
 - Preparing controlled execution environments.
 - Running mandatory verification procedures.
-- Comparing results against approved baselines.
 - Reporting failures and verification results.
 - Associating evidence with commits and Pull Requests.
-- Preventing normal integration when mandatory quality gates fail.
+- Enforcing configured quality gates.
+
+Automated comparison against approved technical-debt baselines will be introduced as the corresponding mechanisms become
+operational.
 
 ### 9.3. Project Maintainer
 
@@ -314,85 +362,39 @@ Responsible for:
 - Evaluating unresolved technical debt.
 - Approving Pull Requests.
 - Governing scientific and clinical validation requirements.
+- Configuring and maintaining repository governance policies.
 
 The maintainer shall not be required to manually execute routine verification procedures for every change.
 
 ## 10. Implementation Strategy
 
-The infrastructure shall be implemented incrementally.
+The infrastructure is implemented incrementally. Operational progress and phase-specific acceptance criteria are
+maintained in the Quality Assurance Implementation Plan.
 
 ### Phase 0 — Baseline Assessment
 
-Establish the actual quality state of the repository.
+**Status: Completed as an initial assessment; some classification and reproducibility work remains.**
 
-Activities:
-
-- Identify the exact baseline commit.
-- Record Python, uv, and dependency versions.
-- Execute the complete test suite.
-- Identify and classify skipped and failing tests.
-- Measure Ruff and mypy violations.
-- Record global test coverage.
-- Calculate coverage by architectural layer.
-- Inspect and document the effective coverage configuration.
-- Preserve the reference results and associate them with the exact commit.
-- Reproduce the baseline in Linux and investigate platform-specific differences.
-- Classify remaining source directories for comprehensive architectural coverage reporting.
-
-Deliverable: documented and reproducible initial quality baseline.
-
-#### 10.1.1. Initial Baseline Assessment — 2026-12-29
-
-The first baseline assessment was performed on Windows and is documented in:
-
-`docs/development/standards/quality-assurance-baseline.md`
+The initial baseline was established using a clean Windows working tree and a reference commit.
 
 Reference commit:
 
 `6b0175343469f5c8a2472408070cc6de741b9e68`
 
-The repository working tree was clean when the reference commit was identified.
+The initial assessment recorded:
 
-Observed environment:
+- Python 3.12.16.
+- PySide6 / Qt 6.12.0.
+- 3,262 passed tests.
+- 2 skipped tests.
+- 0 failed tests.
+- Ruff check passed.
+- Ruff formatting verification completed.
+- Strict mypy passed across 464 source files.
+- Approximately 85% global combined coverage.
+- Branch coverage enabled.
 
-| Component              | Result           |
-|------------------------|------------------|
-| Operating system       | Windows          |
-| Python                 | 3.12.16          |
-| pytest                 | 8.4.2            |
-| PySide6 / Qt           | 6.12.0           |
-| Coverage configuration | `pyproject.toml` |
-
-Test results:
-
-| Metric          | Result |
-|-----------------|-------:|
-| Passed          |  3,262 |
-| Skipped         |      2 |
-| Failed          |      0 |
-| Total collected |  3,264 |
-
-The two skipped tests are associated with toolbars temporarily disabled in Block 5.5 and require continued tracking.
-
-Static quality results:
-
-| Tool        | Result                        |
-|-------------|-------------------------------|
-| Ruff check  | Passed                        |
-| Ruff format | 930 files formatted           |
-| mypy        | No errors in 464 source files |
-
-Coverage results:
-
-| Metric                   | Result |
-|--------------------------|-------:|
-| Statements               | 27,817 |
-| Missed statements        |  3,174 |
-| Branches                 |  6,630 |
-| Partial branches         |  1,252 |
-| Global combined coverage |    85% |
-
-Initial directory-based coverage measurements:
+Initial directory-based coverage measurements were:
 
 | Layer          | Coverage |
 |----------------|---------:|
@@ -401,78 +403,139 @@ Initial directory-based coverage measurements:
 | Infrastructure |   84.37% |
 | UI             |   89.34% |
 
-Coverage.py branch measurement is enabled. The current configuration has `fail_under = 0.0`, so no minimum coverage gate
-is enforced.
+These measurements are historical directory-based results. They do not establish a complete architectural coverage
+classification.
 
-These results establish an initial Windows measurement baseline. They do not yet constitute a fully validated
-cross-platform baseline.
+The two skipped tests were associated with toolbars temporarily disabled in Block 5.5 and require continued tracking.
 
-The following activities remain pending:
+The initial baseline and its environment are documented in:
 
-- Reproduce the baseline on Linux.
-- Classify `editors/`, `modules/`, `settings/`, and `config/` within the architectural coverage model.
-- Confirm comparable results across supported environments.
-- Complete the documentation of skipped-test resolution criteria.
+`docs/development/standards/quality-assurance-baseline.md`
 
-No minimum coverage threshold shall be established until the baseline classification and reproducibility requirements
-have been addressed.
+Remaining activities include:
 
-### Phase 1 — Local Regression Ratchet
+- Completing architectural classification of relevant source directories.
+- Reviewing test exclusion ownership and resolution criteria.
+- Maintaining consistent coverage measurement rules.
+- Distinguishing historical baseline measurements from current CI results.
 
-Establish local mechanisms for controlling technical debt.
+### Phase 1 — Local Quality Ratchet
+
+**Status: Partially completed.**
 
 Activities:
 
-- Introduce explicit violation baselines.
-- Implement test quarantine.
-- Prevent increases in accepted violations.
-- Integrate regression checks into the local development workflow.
+- Replace environment-dependent tests with portable fixtures where applicable.
+- Document test exclusion categories and known exclusions.
+- Remove unnecessary static-analysis exceptions.
+- Maintain explicit quality baselines.
+- Establish automated regression comparison.
+- Introduce and govern test quarantine.
 - Preserve stable violation identities and documented exceptions.
 
-Deliverable: executable local regression-control mechanisms.
+The DICOM spacing test was converted to use a synthetic DICOM series generated within the test environment, removing
+dependence on a developer-specific absolute path.
+
+Testing documentation includes an exclusion register for known categories.
+
+Ruff and strict mypy checks are integrated into the CI workflow, and unnecessary mypy overrides have been removed.
+
+The following work remains pending:
+
+- Review production-flow fixture portability and parity.
+- Complete governance metadata for existing exclusions.
+- Implement executable local regression-control mechanisms.
+- Implement automated comparison against approved violation baselines.
+- Complete coverage governance preparation.
+
+The existence of documentation and successful CI checks does not mean the full local Quality Ratchet is operational.
 
 ### Phase 2 — Basic GitHub Actions CI
 
-Establish the first independent CI workflow.
+**Status: Completed.**
 
-Activities:
+The initial GitHub Actions infrastructure was established with:
 
-- Create the initial GitHub Actions workflow.
-- Configure Ubuntu runners.
-- Install Python and uv.
-- Execute Ruff, mypy, and Pytest.
-- Configure Qt offscreen execution where applicable.
-- Publish verification results.
+- Version-controlled workflow definitions.
+- Native GitHub-hosted runners.
+- Python and `uv` setup.
+- Locked dependency installation.
+- Ruff linting.
+- Ruff formatting verification.
+- Strict mypy type checking.
+- Pytest execution.
+- Qt offscreen configuration where applicable.
 
-Deliverable: automated CI execution for relevant repository changes.
+Linux CI is operational.
 
-### Phase 3 — Platform Compatibility and Branch Protection
+### Phase 3 — Cross-Platform CI and Branch Governance
 
-Expand the verification environment.
+**Status: Partially completed.**
 
-Activities:
+The CI workflow has been expanded to include:
 
-- Introduce Windows runners.
-- Expand the Python matrix to versions 3.12 and 3.13.
-- Evaluate compatibility-related failures.
-- Configure branch protection and mandatory status checks.
-- Establish the branch → Pull Request → merge workflow.
+- Ubuntu Linux runners.
+- Microsoft Windows runners.
+- Python 3.12.
+- Native operating-system execution.
+- Platform-specific environment configuration.
+- Automated execution of static analysis, type checking, formatting, and tests.
 
-Deliverable: protected integration workflow with automated platform verification.
+The cross-platform workflow completed successfully in GitHub Actions.
+
+Python 3.13 has been deferred and is not a current compatibility requirement.
+
+The following activities remain pending:
+
+- Configure branch protection for `main`.
+- Require successful completion of the appropriate CI checks.
+- Verify the resulting Pull Request and merge restrictions.
 
 ### Phase 4 — Progressive Quality Hardening
 
-Gradually strengthen quality requirements.
+**Status: Pending.**
 
-Activities:
+This phase will strengthen the quality infrastructure without introducing arbitrary or unsupported acceptance
+thresholds.
 
-- Reduce existing violation baselines.
-- Establish and enforce coverage thresholds.
-- Introduce pre-commit where appropriate.
-- Expand integration and performance testing.
-- Introduce dedicated scientific and clinical validation workflows.
+It includes five work areas:
 
-Deliverable: progressively hardened and extensible quality assurance infrastructure.
+1. **Coverage Governance**
+    - Confirm reproducibility of line and branch coverage.
+    - Complete architectural source classification.
+    - Assess coverage by module and architectural layer.
+    - Establish gradual and evidence-based quality gates.
+
+2. **Test Reliability**
+    - Improve test determinism.
+    - Review skipped and quarantined tests.
+    - Improve fixture isolation and test diagnostics.
+    - Monitor execution time and environmental dependencies.
+
+3. **Domain and Geometry Validation**
+    - Verify RAS/LPS coordinate transformations.
+    - Test rigid transformation invariants.
+    - Verify inverse and composition operations.
+    - Validate serialization and numerical tolerances.
+    - Distinguish engineering invariants from scientific and clinical acceptance criteria.
+
+4. **Developer Quality Tooling**
+    - Evaluate lightweight pre-commit checks.
+    - Avoid unnecessarily duplicating the complete CI pipeline during every local commit.
+    - Keep local tooling proportionate to its measurable benefit.
+
+5. **Advanced Engineering Checks**
+    - Evaluate performance and regression testing.
+    - Review dependency security.
+    - Verify packaging and build integrity.
+    - Evaluate static security analysis.
+    - Assess compatibility and repository integrity.
+
+Each activity shall be introduced only when its scope, expected benefit, and acceptance criteria are sufficiently
+defined.
+
+Scientific and clinical validation remains a separate workstream and shall not be considered completed merely through
+engineering quality hardening.
 
 ## 11. Consequences
 
@@ -482,7 +545,7 @@ Deliverable: progressively hardened and extensible quality assurance infrastruct
 - Earlier detection of regressions.
 - Reproducible verification environments.
 - Objective and auditable quality evidence.
-- Improved confidence in Windows compatibility.
+- Automated verification on Linux and Windows.
 - Controlled reduction of existing technical debt.
 - More reliable external contributions.
 - Consistent verification of AI-generated changes.
@@ -495,8 +558,10 @@ Deliverable: progressively hardened and extensible quality assurance infrastruct
 - Additional work to resolve platform-specific dependency issues.
 - Potential complexity associated with Qt and VTK headless execution.
 - Need to maintain workflow definitions and third-party Actions.
-- Existing failures may initially prevent some quality gates from passing until the baseline and quarantine mechanisms
-  are established.
+- Existing failures may initially prevent some quality gates from passing until baseline and quarantine mechanisms are
+  established.
+- Additional governance work is required before branch protection and automated baseline enforcement are fully
+  operational.
 
 These trade-offs are considered acceptable given the project's long-term quality and reproducibility requirements.
 
@@ -515,22 +580,41 @@ Requirements include:
 
 The CI system shall not require access to clinical patient data.
 
-Public and anonymized datasets shall be preferred for automated testing and validation.
+Synthetic, public, or appropriately anonymized datasets shall be preferred for automated testing and validation.
+
+Clinical datasets and other sensitive patient information must remain outside the repository and CI environment unless a
+separately approved governance process explicitly permits their use.
 
 ## 13. Acceptance Criteria
 
-This architectural decision shall be considered implemented when:
+The implementation of this architectural decision shall be evaluated in two levels.
 
-1. A documented baseline exists and can be reproduced.
-2. Architectural coverage classification and measurement rules are documented.
+### 13.1. Initial CI Infrastructure
+
+The initial CI infrastructure is considered operational when:
+
+1. A documented initial quality baseline exists.
+2. GitHub Actions executes independently of the developer's local environment.
+3. Linux and Windows workflows execute the mandatory static analysis, formatting, type checking, and test suite.
+4. Verification results are associated with commits and Pull Requests.
+5. Dependency installation uses the committed lockfile.
+6. CI execution does not require access to clinical patient data.
+
+These initial infrastructure criteria have been achieved.
+
+### 13.2. Complete Quality Assurance Roadmap
+
+The broader quality assurance roadmap will be considered implemented when:
+
+1. Baseline measurements and classification rules are reproducible.
+2. Architectural coverage classification and measurement rules are complete.
 3. Regression-control mechanisms are operational.
-4. GitHub Actions executes mandatory quality checks independently.
-5. Verification results are associated with commits and Pull Requests.
-6. Linux and Windows compatibility checks are operational.
-7. Python 3.12 and 3.13 are included in the supported verification matrix.
-8. Mandatory quality checks are enforced before normal integration into `main`.
-9. Existing technical debt is monitored through explicit baselines.
-10. Engineering quality and clinical validation have distinct acceptance criteria.
+4. Test exclusion and quarantine governance is operational.
+5. Automated quality gates prevent increases in accepted technical debt.
+6. Mandatory CI checks are enforced through repository branch governance.
+7. Existing technical debt is monitored through explicit baselines.
+8. Engineering quality and clinical validation have distinct acceptance criteria.
+9. Progressive Quality Hardening activities have defined and verified acceptance criteria.
 
 Implementation progress and phase-specific acceptance criteria shall be maintained in:
 
@@ -550,7 +634,8 @@ Implementation progress and phase-specific acceptance criteria shall be maintain
 
 ---
 
-**Decision status:** Proposed.
+**Decision status:** Accepted.
 
-This ADR establishes the architectural direction for independent quality assurance in CranioZ. Implementation details,
-operational procedures, and phase-specific acceptance criteria are defined in the associated implementation plan.
+This ADR establishes the architectural direction for independent quality assurance in CranioZ. The initial
+cross-platform CI infrastructure is operational. Remaining implementation details, operational procedures, and
+phase-specific acceptance criteria are defined in the associated Quality Assurance Implementation Plan.

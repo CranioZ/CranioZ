@@ -45,6 +45,12 @@ CranioZ ADRs live under `docs/adr/` and follow a numbered convention (`ADR-0001`
 
 ### Area
 
+A structural container provided by the Workspace. It occupies a position in the Area Layout Tree and hosts one or more Editors, organized in its own internal Editor Layout Tree. There is no `EditorHost` — the Area manages its Editors directly.
+
+**Distinguish from:** *Editor* (functional unit), *Region* (a geometric grouping of Areas), *Overlay* (a floating layer).
+
+**See:** `architecture/workspace` §2, ADR-0001
+
 ### Application Layer
 
 The layer that coordinates system operations: Commands, Services, Tasks, Flows, Events, transactions, and
@@ -57,14 +63,20 @@ application-level state. It orchestrates the Domain and Infrastructure layers.
 An operational capability that can be applied to an Object, resolved by the system from the Object's Datatype, Semantic
 Type, Components, and context. Capabilities are not statically stored on the Object.
 
+**Status:** Planned — declared in the Module contract (`modules.md` v10) but without a concrete domain class in the current implementation. The term is used architecturally to describe what a Module can contribute.
+
 **Distinguish from:** *Tool* (a user-facing interaction), *Component* (data/structure the Object has).
 
-**See:** `docs/architecture/objects/objects.md` §5
+**See:** `docs/architecture/objects/objects.md` §5, `docs/architecture/modules/modules.md`
 
 ### Command
 
 An executable application operation. Every persistent state-changing operation in CranioZ passes through the Command
 mechanism, which provides validation, transaction boundaries, undo/redo, event publication, and auditability.
+
+A Command is an immutable intent (dataclass). A `CommandHandler` executes a specific Command type (`handle(command)`).
+A `CommandExecutor` is the single entry point that opens a transaction, dispatches via the `CommandBus`, commits,
+publishes post-commit events, and manages the undo/redo stack.
 
 **Distinguish from:** *Tool* (an interaction interface that may produce a Command), *Service* (reusable functionality).
 
@@ -128,7 +140,9 @@ Components, and Capabilities.
 An external extension that provides Modules, Tools, Services, Data Types, UI components, Flows, or Capabilities through
 public extension points. Plugins must use versioned public APIs, not internal implementation details.
 
-**See:** `docs/architecture/overview.md` §17`
+**Status:** Planned — described in `docs/architecture/overview.md` §17 but without a concrete `plugins/` implementation in the current codebase.
+
+**See:** `docs/architecture/overview.md` §17
 
 ### Ports and Adapters
 
@@ -214,6 +228,57 @@ an Editor).
 
 **See:** `architecture/editors`, ADR-0001, ADR-0002
 
+### View
+
+A visual representation of an aspect of the Scene, hosted by an Editor. A View is not an Editor itself; the Editor
+coordinates its Views, manages its Toolbars, and handles user interaction. A View may declare its own Toolbars and
+Control Panels (typically with `ToolbarVisibilityMode.ACTIVE_ONLY`).
+
+**Distinguish from:** *Editor* (the functional unit that hosts Views), *Toolbar* (presented around a View's content).
+
+**See:** `architecture/editors` §14 (ADR-0013), `editors/core/view/view.md`
+
+### ViewLayoutSpec
+
+The declarative N-ary split tree that organizes Views inside an Editor. Uses the same node model as the Area Layout
+Tree and the Editor Layout Tree (`LEAF` and `SPLIT` nodes).
+
+**Distinguish from:** *Editor Layout Tree* (organizes Editors inside an Area), *Area Layout Tree* (organizes Areas inside
+the Workspace).
+
+**See:** `architecture/editors` §14 (ADR-0013), `editors/core/view/view_layout_spec.md`
+
+### ViewLayoutRenderer
+
+The component that materializes a `ViewLayoutSpec` into Qt widgets. It creates View containers, materializes View
+Toolbars and Control Panels, and applies the `ACTIVE_ONLY` visibility policy based on the Editor's active View.
+
+**Distinguish from:** *LayoutRenderer* (materializes Areas and the Workspace layout tree), *LayoutBuilder* (pure
+composition step for the Workspace layout).
+
+**See:** `architecture/editors` §14 (ADR-0013), `editors/core/view/view_layout_renderer.md`
+
+### Control Panel
+
+A specialized Toolbar (same `ToolbarSpec` contract) used for display settings (window/level, LUT, visibility, etc.).
+Semantically distinct from a View Toolbar even though both use the same data type; the distinction is a UI convention,
+not an architectural one.
+
+**Distinguish from:** *Toolbar* (general-purpose tool presentation), *View Toolbar* (interaction tools for a View).
+
+**See:** `architecture/editors` §14 (ADR-0013), `editors/core/view/view.md`
+
+### EditorStack
+
+A compact switcher for multiple Editors in a single Area Leaf. It is a `QStackedWidget` with a dedicated switcher
+(widget row/column of buttons) and the active Editor's content placed into the stacked page. Lazy materialization: only
+the active Editor's content is materialized eagerly.
+
+**Distinguish from:** *QTabWidget* (the EditorStack is intentionally not a QTabWidget), *Area* (the structural container
+that hosts Editors).
+
+**See:** `architecture/workspace` §5 (ADR-0013 §2.5), `ui/workspace/areas/editor_stack.md`
+
 ### Editor Layout Tree
 
 The N-ary split tree internal to an Area that organizes the Editors hosted by that Area. It uses the same node types as
@@ -234,7 +299,12 @@ context?" It considers the active Scene, Project, Area, and required capabilitie
 
 The controlled set of dependencies an Editor receives at insertion time. Created once per Editor (hybrid model): fields
 specific to the Editor (identity, view state, extras) are isolated; shared services (SceneQuery, CommandDispatcher,
-EventSubscription, EditorServices) are propagated by reference.
+EventSubscription, TranslationService, ThemeService, IconProvider, TaskManager, TelemetrySink) are propagated by
+reference.
+
+Fields include: `editor_id`, `command_dispatcher`, `task_manager`, `event_subscription`, `tool_registry`,
+`import_registry`, `import_service`, `material_service`, `project_id`, `selection_service`, `domain_object_store`,
+`scene_query`, `translation_service`, `theme_service`, `icon_provider`, `correlation_id`, `extras`, `telemetry`.
 
 **See:** `architecture/editors` §15, ADR-0002
 
@@ -267,10 +337,20 @@ sole materializer of widgets: Areas, Splits, Editors, and Toolbars.
 
 ### LayoutState
 
-The presentation state associated with a Workspace layout: proportions (`QSplitter` sizes per node), visibility (which
-Areas are shown or hidden), and the active Editor per Area. Stored separately from the structural trees.
+See *WorkspaceLayoutState*.
 
 **Distinguish from:** *OverlayState* (state of Overlays), *ViewStateStore* (per-Editor presentation state).
+
+**See:** `architecture/workspace` §5.3
+
+### WorkspaceLayoutState
+
+The runtime presentation state associated with a Workspace layout: proportions (`QSplitter` sizes per node), visibility
+(which Areas are shown or hidden), and the active Editor per Area. Stored separately from the structural trees. It is
+runtime-only and is not persisted.
+
+**Distinguish from:** *OverlayState* (state of Overlays), *ViewStateStore* (per-Editor presentation state), *LayoutState*
+(generic reference — see *WorkspaceLayoutState*).
 
 **See:** `architecture/workspace` §5.3
 
@@ -433,7 +513,10 @@ a project should be created, updated, opened, or deleted.
 The infrastructure responsible for the physical representation of a project (filesystem, database, institutional
 storage, remote storage, etc.).
 
-**See:** `architecture/project` §11`
+**Status:** Planned — described in `architecture/project` §11 but without a concrete implementation class in the current
+codebase. The `ProjectRepository` is the persistence port; the physical storage adapter is delivered separately.
+
+**See:** `architecture/project` §11
 
 ### ProjectContext
 
@@ -469,10 +552,14 @@ The interface through which an Editor or Tool dispatches Commands. Part of the `
 
 ### CommandHandler / CommandExecutor
 
-The component responsible for validating a Command, opening a transaction, applying changes to the Domain/Scene,
-committing, and publishing events.
+The `CommandHandler` is responsible for executing a specific Command type: it validates and applies the state change,
+returning a `CommandResult` (which may carry a compensating Command for undo).
 
-**See:** `architecture/workspace` §3.4`
+The `CommandExecutor` is the single entry point for state-changing operations: it opens a transaction, dispatches the
+Command to its Handler via the `CommandBus`, commits the transaction, publishes post-commit events, and manages the
+undo/redo `CommandStack`.
+
+**See:** `docs/architecture/commands/commands.md`
 
 ### Event Bus
 
@@ -497,17 +584,22 @@ Scene.
 
 ### ToolContext
 
-A strict subset of the `EditorContext` provided to a Tool. Contains `SceneQuery`, `SelectionService`,
-`CommandDispatcher`, and `ToolServices`. Does not contain `EventSubscription`, `ViewStateStore`, or `EditorServices`.
+A minimal execution context passed to a Tool. The current implementation carries only `extras: dict[str, Any]`.
+Additional fields (SceneQuery, SelectionService, CommandDispatcher) are planned but not yet implemented.
+
+**Distinguish from:** *EditorContext* (the full set of dependencies provided to an Editor).
 
 **See:** `architecture/editors` §15
 
 ### ViewStateStore
 
 Per-Editor presentation state (zoom, camera, current slice, visual selection, presentation mode). It is not clinical
-state and not the same as `LayoutState`.
+state and not the same as `WorkspaceLayoutState`.
 
-**See:** `architecture/editors` §15`
+**Status:** Planned — described in `architecture/editors` §15 but without a concrete implementation class in the current
+codebase.
+
+**See:** `architecture/editors` §15
 
 ---
 
@@ -575,6 +667,14 @@ on the displayed text or a specific UI widget.
 **See:** `docs/architecture/internationalization/internationalization.md` §4
 
 ### TopBar
+
+The Top Bar is a structural component of the Workspace, fixed at the top, not repositionable or closeable. It contains
+three segments: Left (menu, Home, toggle Left), Center (module tabs, `+` button), Right (Extras, toggle Right, window
+controls). It is UI terminology, not an i18n-specific concept; it is listed here only because it appeared as a stub.
+
+**Distinguish from:** *Overlay* (repositionable, closeable).
+
+**See:** `architecture/workspace` §3.3
 
 ### TranslationCatalogRegistry
 
@@ -649,12 +749,15 @@ separate concept.
 | Area Layout Tree | `workspace.md` §5                     | —                  |
 | Capability       | `objects.md` §5                       | —                  |
 | Command          | `commands.md`                         | —                  |
+| CommandExecutor  | `commands.md`                         | —                  |
 | Component        | `objects.md` §4                       | —                  |
+| Control Panel    | `view.md`                             | ADR-0013           |
 | Datatype         | `datatypes.md`                        | —                  |
 | Editor           | `editors.md`                          | ADR-0001, ADR-0002 |
 | EditorCatalog    | `editors.md` §6                       | —                  |
 | EditorContext    | `editors.md` §15                      | ADR-0002           |
 | EditorRegistry   | `editors.md` §5                       | ADR-0002           |
+| EditorStack      | `editor_stack.md`                     | ADR-0013           |
 | Flow             | `clinical_workflows.md`               | —                  |
 | LayoutBuilder    | `workspace.md` §3.5                   | ADR-0002           |
 | LayoutRenderer   | `workspace-implementation.md` Phase 6 | ADR-0002           |
@@ -664,6 +767,7 @@ separate concept.
 | Patient          | `patient.md`                          | ADR-0004           |
 | Project          | `project.md`                          | —                  |
 | ProjectContext   | `project.md` §17                      | —                  |
+| Project Storage  | `project.md` §11                      | —                  |
 | Scene            | `scene.md`                            | —                  |
 | Semantic Type    | `datatypes.md`, `objects.md` §3       | —                  |
 | Service          | `overview.md` §9                      | —                  |
@@ -672,8 +776,12 @@ separate concept.
 | Tool             | `tools.md`                            | —                  |
 | Toolbar          | `toolbar.md`                          | ADR-0002           |
 | Top Bar          | `workspace.md` §3.3                   | —                  |
+| View             | `view.md`                             | ADR-0013           |
+| ViewLayoutRenderer | `view_layout_renderer.md`           | ADR-0013           |
+| ViewLayoutSpec   | `view_layout_spec.md`                 | ADR-0013           |
 | Widget           | `widget-system.md`                    | ADR-0003           |
 | Workspace        | `workspace.md`                        | —                  |
+| WorkspaceLayoutState | `workspace.md` §5.3                | —                  |
 
 ---
 

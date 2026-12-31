@@ -22,7 +22,7 @@ that resolved the conflict wins, and the losing document is corrected.
     │ ├── ADR-0003_UI_Widgets_and_Editor_Overlays.md
     │ ├── ADR-0004_Patient_Domain.md
     │ ├── ADR-0005_TopBar_Structural_and_Floating.md
-    │ ├── ADR-0006_MainWindow_Navigation_and_Window-Lifecycl_Orchestrator.md
+    │ ├── ADR-0006_MainWindow_Navigation_and_Window-Lifecycle_Orchestrator.md
     │ ├── ADR-0007_Commands_and_Transactions.md
     │ ├── ADR-0008_Scene_and_DomainObjectStore.md
     │ ├── ADR-0009_Project_Persistence_Format.md
@@ -32,48 +32,64 @@ that resolved the conflict wins, and the losing document is corrected.
     │ ├── ADR-0013_Editor_Layout_Tree_View_Layout_Tree_and_Toolbar_Placement.md
     │ ├── ADR-0014-widget-toolkit-selection.md
     │ ├── ADR-0015_Editor_and_Module_Package_Reorganization.md
-    │ ├── startup_project_opening_workflow.md
-    │ └── startup_project_opening_workflow_pt.md
+    │ ├── ADR-0016_Project_Catalog_Synchronization.md
+    │ ├── ADR-0017_startup_project_opening_workflow.md
+    │ ├── ADR-0018_Professional_Module_SQLite_Persistence.md
+    │ ├── ADR-0019_Independent_Quality_Assurance.md
+    │ └── startup_project_opening_workflow.md Boot-to-Workspace flow
     ├── architecture/ Architecture contracts and specifications
-    │ ├── README.md
-    │ ├── overview.md High-level system architecture
-    │ ├── implementation_plan.md Phased execution plan and status
-    │ ├── next_steps.md Immediate priorities and handoff
-    │ ├── refactoring_plan.md Structural refactoring execution plan
-    │ ├── architectural_consolidation_plan.md
-    │ ├── commands/ Command mechanism (ADR-0007)
-    │ ├── scene/ Scene and DomainObjectStore (ADR-0008)
-    │ ├── modules/ Module contract and lifecycle
+    │ ├── README.md High-level system architecture
+    │ ├── appearance/ Themes, tokens, surfaces, overlays, icons
+    │ ├── animation/ History Playback & Animation Editor
     │ ├── clinical_workflows/ Flows, steps_panel, orthognathic reference
-    │ ├── domain/ Patient and Project domain specifications
-    │ ├── objects/ Object model and Datatypes
-    │ ├── ui/ Workspace, Areas, Editors, Toolbars, Tools
-    │ ├── appearance/ Themes, tokens, surfaces, overlays, widgets
-    │ ├── internationalization/ i18n contract and catalog format
-    │ ├── main_window/ MainWindow responsibilities
+    │ ├── commands/ Command mechanism (ADR-0007)
+    │ ├── dialogs/ Dialog system
+    │ ├── editors/ Editor implementations
+    │ ├── geometry/ Geometry infrastructure
+    │ ├── gizmos/ Spatial interaction framework
     │ ├── home_page/ HomePage responsibilities
-    │ └── config/ Configuration and folder structure
-    ├── developer/ Contributor-facing guides
-    │ └── testing.md Testing strategy and conventions
-    └── adr/startup_project_opening_workflow.md Boot-to-Workspace flow
+    │ ├── imaging/ Medical imaging infrastructure
+    │ ├── import_objets/ Import objects
+    │ ├── internationalization/ i18n contract and catalog format
+    │ ├── library/ Library module
+    │ ├── logs/ Monitor logs
+    │ ├── main_window/ MainWindow responsibilities
+    │ ├── menus/ Menu system
+    │ ├── modules/ Module contract and lifecycle
+    │ ├── objects/ Object model and Datatypes
+    │ ├── patient/ Patient domain specification
+    │ ├── project/ Project domain specification
+    │ ├── scene/ Scene and DomainObjectStore (ADR-0008)
+    │ ├── settings/ Configuration and settings
+    │ ├── toolbar/ Toolbar system
+    │ ├── tools/ Tool infrastructure
+    │ ├── ui/ Workspace, Areas, Editors, Toolbars, Tools
+    │ └── widgets/ Widget catalog
+    ├── development/ Contributor-facing guides
+    │ ├── planning/ Execution plans and design decisions
+    │ ├── standards/ Coding standards and conventions
+    │ └── tools/ Development tools documentation
+    └── known_issues/ Known issues and bug notes
 
+---
 
 ## 2. Where to start
 
     If you need to…	                                    Read
     Understand the project's founding rules	            PRINCIPLES.md
     Understand what a term means	                    GLOSSARY.md
-    Understand the layers and boundaries	            architecture/overview.md
+    Understand the layers and boundaries	            architecture/README.md
     Understand why a decision was made	                adr/ (start at ADR-0001)
-    Understand the current implementation status	    architecture/implementation_plan.md
+    Understand the current implementation status	    development/planning/implementation_plan.md
     Work on the Workspace or Editors	                architecture/ui/workspace/workspace.md, architecture/ui/editors/editors.md
     Work on Commands, Tasks, or Telemetry	            adr/ADR-0007, adr/ADR-0011, adr/ADR-0012
     Work on the Scene	                                adr/ADR-0008, architecture/scene/scene.md
-    Work on the Patient or Project domain	            architecture/domain/patient/patient.md, architecture/domain/project/project.md
+    Work on the Patient or Project domain	            architecture/patient/patient.md, architecture/project/project.md
     Work on Editor and Module package boundaries        adr/ADR-0015
-    Write or review tests	                            developer/testing.md
+    Write or review tests	                            development/standards/testing.md
 
 ## 3. Document types
+
 Every document declares its type in its header. The types are:
 
 * **Principle** — a founding rule that other documents must not contradict
@@ -86,6 +102,7 @@ Every document declares its type in its header. The types are:
 * **Developer guide** — practical guidance for contributors (testing.md).
 
 ## 4. Conventions
+
 * **Language**. All documentation is written in English. User-facing labels are localized; identifiers and internal terminology are not.
 * **Normative terms**. MUST, MUST NOT, SHOULD, SHOULD NOT, and MAY follow RFC 2119.
 * **Cross-references**. Documents reference each other by relative path and section, never by page number.
@@ -94,9 +111,10 @@ Every document declares its type in its header. The types are:
 * **Status fields**. ADRs and specifications declare Status: (Proposed, Accepted, Deprecated) and Last updated:. A document without a status is a draft and must not be used as a contract.
 
 ## 5. Keeping documentation in sync
+
 Documentation is part of the code. A change that alters a contract must update
 the documents in the same commit. The Definition of Done in
-architecture/implementation_plan.md §8 makes this explicit:
+development/planning/implementation_plan.md §8 makes this explicit:
 
 Documentation is updated (including ADRs if a new decision was made).
 
@@ -106,6 +124,7 @@ When the code and the document disagree:
 2. If the code reflects a new decision, write a new ADR and update the affected document. Do not silently edit the old ADR.
 
 ## 6. Reviewing documentation
+
 A document is reviewable when:
 
 * It declares its type, status, and scope.
@@ -116,7 +135,8 @@ A document is reviewable when:
 * It distinguishes what is a contract from what is an implementation.
 
 ## 7. Known gaps
-The following are tracked in architecture/implementation_plan.md §10:
+
+The following are tracked in development/planning/implementation_plan.md §10:
 
 * ADR-0003 is Proposed, not Accepted.
 * Some documents still reference EditorHost, which ADR-0001 removed.

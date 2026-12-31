@@ -6,6 +6,8 @@ This document describes how CranioZ is tested: the tools, the structure, the lev
 
 It is intended for contributors who need to understand, extend, or review the test suite. It is not a tutorial on writing tests in general; it documents the specific decisions of this project.
 
+This document also defines the relationship between local quality validation and the automated GitHub Actions workflows.
+
 ---
 
 ## 2. Tools
@@ -19,7 +21,9 @@ It is intended for contributors who need to understand, extend, or review the te
 | **ruff** | Formatting, imports, style, and common lint errors |
 | **mypy** | Static type checking |
 
-The following commands define the project's local quality validation workflow. They are intended to run in CI once the corresponding pipeline is implemented.
+### 2.1 Local quality validation
+
+The following commands define the project's local quality validation workflow:
 
 ```bash
 uv run ruff check .
@@ -31,6 +35,41 @@ uv run pytest -q
 A change is considered to have passed local quality validation only when all four checks pass.
 
 These commands must be executed in the project's configured development environment, using the dependency versions defined by the lockfile.
+
+### 2.2 Continuous integration
+
+GitHub Actions provides automated quality validation on native Linux and Windows runners.
+
+The current mandatory CI configuration uses:
+
+- Python 3.12.
+- Dependencies installed from `uv.lock`.
+- Linux and Windows GitHub-hosted runners.
+- Qt/VTK headless execution configuration.
+- Non-mutating Ruff commands.
+- Strict mypy type checking.
+- The default pytest suite.
+
+The CI workflow executes the same four quality checks defined in Section 2.1.
+
+The CI environment must not depend on developer-specific datasets, local filesystem paths, or uncommitted configuration.
+
+Python 3.13 compatibility is deferred. It is not currently part of the mandatory CI matrix.
+
+### 2.3 Validation commands and mutation policy
+
+Quality validation must not modify source files.
+
+The following commands are appropriate for validation:
+
+```bash
+uv run ruff check .
+uv run ruff format --check
+uv run mypy
+uv run pytest -q
+```
+
+Automatic formatting and fix operations, such as `ruff format` without `--check` and `ruff check --fix`, must be executed separately from CI validation.
 
 ---
 
@@ -147,6 +186,8 @@ Examples:
 
 Tests must use synthetic data or controlled fixtures whenever practical. External datasets must not be required for the default test suite unless their use is explicitly documented and their availability is reliably managed.
 
+The DICOM Z-spacing test was converted to a synthetic fixture to eliminate its previous dependency on a developer-local reference dataset.
+
 ---
 
 ## 5. Layer coverage
@@ -218,6 +259,8 @@ Synthetic data should:
 - Reproduce the relevant boundary condition or regression scenario.
 
 For example, DICOM reader tests may generate synthetic DICOM instances using `pydicom` and `tmp_path`, rather than relying on a private CT dataset.
+
+Synthetic data must be sufficiently realistic for the contract being tested. Simplified fixtures must not be interpreted as evidence of clinical or scientific validity.
 
 ---
 
@@ -323,9 +366,15 @@ Coverage is measured with pytest-cov but is not pursued uniformly.
 
 Coverage percentages are indicators of which code paths have been exercised. They do not measure the quality of assertions, the correctness of expected results, or clinical validity.
 
+The initial global line-and-branch coverage measurement was 85% on Windows at reference commit `6b0175343469f5c8a2472408070cc6de741b9e68`.
+
+This value is a historical baseline, not a minimum threshold enforced by CI.
+
 Coverage targets are goals for progressive improvement, not evidence that a specific threshold is already enforced by CI.
 
 Coverage should be interpreted alongside architectural criticality, complexity, risk, and the quality of the tests.
+
+Future coverage gates must be introduced progressively through the Quality Ratchet described in ADR-0019 and the Quality Assurance Implementation Plan. They must be based on reproducible measurements and meaningful test assertions.
 
 Rule: if a behavior can be described in a sentence, it should have an appropriate test when that behavior is part of a defined project contract.
 
@@ -366,9 +415,13 @@ A piece is considered tested when:
 - No uncontrolled shared state between tests.
 - Relevant coverage gaps have been evaluated.
 
+For changes subject to the project's CI workflow, the corresponding GitHub Actions checks must also pass on the configured Linux and Windows runners.
+
+A local pass does not replace CI verification. Likewise, a CI pass does not replace review of the change's functional and architectural correctness.
+
 A piece does not move to the next until these conditions hold.
 
-The Definition of Done applies to engineering quality. It does not imply scientific or clinical validation; those require dedicated validation protocols, datasets, and evidence (ADR-0019, Section 8; quality-assurance-baseline.md, Section 8).
+The Definition of Done applies to engineering quality. It does not imply scientific or clinical validation; those require dedicated validation protocols, datasets, and evidence (ADR-0019, Section 8; `quality-assurance-baseline.md`, Section 8).
 
 ---
 
@@ -431,3 +484,5 @@ Do not use `pytest.mark.xfail(strict=True)` for intentionally disabled functiona
 Use `xfail(strict=True)` only for reproducible known defects where an unexpected pass must fail the suite. Such exclusions must have a documented cause, responsible role, tracking reference, and explicit removal criterion.
 
 Every temporary exclusion must be reviewed periodically. A skip is not a permanent substitute for implementing, fixing, or redesigning the behavior under test.
+
+The DICOM Z-spacing test is not listed as an active exclusion because it was converted to a synthetic fixture and no longer requires the developer-local dataset.

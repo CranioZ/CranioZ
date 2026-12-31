@@ -1,13 +1,14 @@
 # Quality Assurance Baseline
 
-**Status:** Initial Baseline  
+**Status:** Initial Baseline — Updated 2026-12-31  
 **Reference commit:** `6b0175343469f5c8a2472408070cc6de741b9e68`  
 **Assessment date:** 2026-12-29  
-**Platforms assessed:** Windows and Linux (Ubuntu 24.04 LTS on WSL 2)
+**Last updated:** 2026-12-31  
+**Platforms assessed:** Windows and Linux (Ubuntu 24.04 LTS on WSL 2); GitHub-hosted Linux and Windows CI runners
 
 ## 1. Purpose
 
-This document records the initial engineering quality baseline for CranioZ.
+This document records the initial engineering quality baseline for CranioZ and subsequent implementation evidence relevant to its interpretation.
 
 Its purpose is to establish a reproducible reference for automated quality assurance, independent of the developer's machine, operating system, or execution time.
 
@@ -19,8 +20,11 @@ The baseline provides evidence for:
 - Test coverage, including branch coverage.
 - Cross-platform compatibility.
 - Known environmental limitations and temporary test exclusions.
+- The transition from local baseline assessment to independent GitHub Actions verification.
 
-This document describes the observed state of the repository at the reference commit. It does not establish clinical or scientific validation.
+This document distinguishes historical measurements at the reference commit from later CI results. Later successful CI runs do not retroactively change the measurements recorded at the reference commit.
+
+This document describes engineering quality. It does not establish clinical or scientific validation.
 
 ## 2. Reference Environment
 
@@ -30,7 +34,7 @@ This document describes the observed state of the repository at the reference co
 |---|---|
 | Repository | `CranioZ/CranioZ` |
 | Reference commit | `6b0175343469f5c8a2472408070cc6de741b9e68` |
-| Working tree | Clean |
+| Working tree | Clean when the reference commit was identified |
 | Python target | 3.12 |
 | Package manager | uv |
 | Dependency lock | `uv.lock` |
@@ -61,9 +65,19 @@ This document describes the observed state of the repository at the reference co
 
 The Linux environment was configured using the repository's locked dependencies.
 
+### 2.4 Automated CI Environment
+
+GitHub Actions workflows were subsequently established for native GitHub-hosted Linux and Windows runners.
+
+The CI configuration uses Python 3.12 and installs dependencies from the committed lockfile. It executes Ruff linting, Ruff formatting verification, mypy, and the complete pytest suite.
+
+The workflows include platform-specific configuration for Qt/VTK headless execution and Windows line-ending consistency.
+
+The CI implementation is separate from the historical reference measurements in Sections 3–6.
+
 ## 3. Test Suite Baseline
 
-### 3.1 Windows Results
+### 3.1 Windows Results — Reference Commit
 
 | Metric | Result |
 |---|---:|
@@ -74,7 +88,7 @@ The Linux environment was configured using the repository's locked dependencies.
 | Execution time (`pytest -q`) | 251.56 seconds |
 | Execution time (with coverage) | 416.39 seconds |
 
-### 3.2 Linux Results
+### 3.2 Linux Results — Reference Commit
 
 | Metric | Result |
 |---|---:|
@@ -93,6 +107,22 @@ The difference of two passed tests between Windows and Linux is explained by two
 No test failures were observed on either platform.
 
 Execution times are recorded for reference only. They must not be interpreted as a direct performance comparison because the environments and hardware conditions differ.
+
+### 3.4 Subsequent GitHub Actions Verification
+
+After the reference baseline was established, GitHub Actions workflows were implemented for Linux and Windows.
+
+The cross-platform workflow completed successfully, including:
+
+- Dependency installation from `uv.lock`.
+- Ruff linting.
+- Ruff formatting verification.
+- Strict mypy type checking.
+- Pytest execution.
+
+This successful run demonstrates that the configured CI checks execute successfully on the tested GitHub-hosted environments. It does not replace the historical test counts or coverage measurements recorded above.
+
+The current CI compatibility target is Python 3.12. Python 3.13 is deferred and is not part of the mandatory verification matrix.
 
 ## 4. Skipped Tests and Environmental Limitations
 
@@ -114,42 +144,25 @@ Reasons:
 
 **Follow-up:** Re-enable these tests when the corresponding toolbar functionality is restored. The tests must pass before the associated functionality is considered complete.
 
-These exclusions must not be counted as successful validation.
+These exclusions must not be counted as successful validation. Their ownership, tracking, and removal criteria remain subject to the test exclusion governance process described in `docs/development/standards/testing.md`.
 
-### 4.2 DICOM Reference Dataset Unavailable on Linux
+### 4.2 DICOM Z-Spacing Test Portability
 
 Test:
 
 `tests/infrastructure/imaging/dicom/test_spacing_z.py`
 
-The test uses a local reference DICOM dataset to verify that the Z-axis spacing is calculated from `ImagePositionPatient`, rather than relying on `SliceThickness`.
+The test verifies that Z-axis spacing is calculated from `ImagePositionPatient`, rather than relying on `SliceThickness`.
 
-The Windows environment has the dataset available locally. Its current location is:
+At the time of the initial baseline assessment, the test depended on a developer-local DICOM dataset and was skipped on Linux when that dataset was unavailable.
 
-`C:\Users\JozeiasNote2026\Downloads\TC`
+**Subsequent change:** The test was converted to use a synthetic DICOM series generated within the test's temporary directory. The fixture provides controlled slice positions and metadata, removing the dependency on a developer-specific absolute path and local clinical dataset.
 
-This path is a developer-local test resource and must not become a production dependency or be committed to the repository.
+**Classification:** Portability issue addressed.
 
-The test already supports an environment variable:
+**Current implication:** The test can execute without `CRANIOZ_TEST_DICOM_PATH` or a developer-local DICOM directory. This change improves engineering test portability; it does not constitute clinical validation of DICOM geometry.
 
-`CRANIOZ_TEST_DICOM_PATH`
-
-On Linux, this variable was not configured and the reference dataset was unavailable.
-
-**Classification:** Environment-dependent skip.
-
-**Impact:** The DICOM spacing regression test was not executed on Linux.
-
-**Follow-up:**
-
-- Remove the machine-specific default path from the test.
-- Retain explicit configuration through `CRANIOZ_TEST_DICOM_PATH`.
-- Consider a synthetic DICOM fixture or a controlled public and anonymized reference dataset for reproducible automated execution.
-- Ensure that GitHub Actions does not depend on developer-local clinical datasets.
-
-The absence of this dataset does not indicate a failure in DICOM loading or spacing calculation.
-
-### 4.3 Production Flow Directory Unavailable on Linux
+### 4.3 Production Flow Directory and Fixture Parity
 
 Test:
 
@@ -167,15 +180,16 @@ The test initializes the resolver with `create=False`. Consequently, it skips wh
 
 **Classification:** Environment-dependent skip.
 
-**Impact:** Production-to-fixture localization parity was not verified on Linux.
+**Impact:** Production-to-fixture localization parity is not guaranteed by the current portable test setup.
 
 **Follow-up:**
 
 - Determine whether production flow definitions should be available in the development environment.
 - Ensure that the test's behavior is explicit and reproducible.
-- Evaluate whether the production flow definitions can be supplied as a repository-managed test resource without introducing runtime dependencies on developer-specific directories.
+- Evaluate whether production flow definitions can be supplied as a repository-managed test resource without introducing runtime dependencies on developer-specific directories.
+- Review `_production_flows_root()` and the associated exception-handling behavior as part of the portability investigation.
 
-The current result does not demonstrate a localization defect.
+The current result does not demonstrate a localization defect. Production-flow fixture parity remains an open portability item.
 
 ## 5. Static Quality Baseline
 
@@ -193,7 +207,7 @@ uv run ruff format --check
 | Windows | Passed | Passed |
 | Linux | Passed | Passed |
 
-Observed Linux result:
+Observed Linux result at the reference baseline:
 
 ```text
 All checks passed!
@@ -202,7 +216,11 @@ All checks passed!
 
 The Windows formatting verification reported 930 files already formatted.
 
-The difference in reported file counts is not currently associated with a formatting violation. Both environments completed the formatting check successfully.
+The difference in reported file counts was not associated with a formatting violation. Both environments completed the formatting check successfully.
+
+Subsequent GitHub Actions execution also completed Ruff linting and formatting verification on Linux and Windows.
+
+The Windows workflow required explicit handling of Git line-ending conversion. The CI setup configures `core.autocrlf` to `false` before checkout so that repository formatting checks operate on consistent file contents.
 
 CI must use non-mutating commands. Automatic formatting and fix operations must not be executed by validation jobs.
 
@@ -229,15 +247,19 @@ Both platforms reported:
 Success: no issues found in 464 source files
 ```
 
-The following configuration note was observed:
+The initial configuration also produced an unused-section warning for module overrides:
 
 ```text
 unused section(s): module = ['cupy.*', 'cv2.*', 'numba.*', 'reportlab.*', 'scipy.*']
 ```
 
-This is a configuration warning rather than a type-checking failure.
+This was a configuration warning rather than a type-checking failure.
 
-It should be reviewed separately, without weakening strict type checking.
+**Subsequent change:** The unused mypy override sections were removed while retaining the necessary overrides for dependencies that still require them.
+
+Strict type checking remains enabled. The removal of unused overrides did not require weakening strictness.
+
+Subsequent GitHub Actions execution completed mypy successfully on both configured operating systems.
 
 ## 6. Test Coverage Baseline
 
@@ -265,7 +287,7 @@ The coverage configuration excludes test files, `__main__.py`, `conftest.py`, do
 
 No minimum coverage gate is currently enforced.
 
-The Linux coverage measurement was not repeated as part of this cross-platform assessment. Therefore, the 85% result remains the Windows reference measurement and must not be interpreted as a verified Linux coverage result.
+The Linux coverage measurement was not repeated as part of the initial cross-platform assessment. Therefore, the 85% result remains the Windows reference measurement and must not be interpreted as a verified Linux coverage result.
 
 ### 6.2 Coverage by Architectural Layer and Subsystem
 
@@ -314,18 +336,20 @@ Coverage alone does not establish correctness. Prioritization must consider arch
 
 The initial global coverage result is 85%.
 
-This value is a reference measurement, not a permanent quality target.
+This value is a reference measurement, not a permanent quality target or an enforced threshold.
 
 Future coverage gates must:
 
 - Be introduced only after the baseline is stable.
-- Never exceed the measured baseline without an explicit justification.
-- Prevent new code from reducing established coverage.
+- Never accommodate a reduction in coverage without explicit justification.
+- Prevent new code from reducing established coverage when the corresponding gate is implemented.
 - Consider architectural layers and critical subsystems separately.
 - Prioritize domain logic, application commands, persistence, and data import.
 - Avoid rewarding superficial tests that increase coverage without meaningful assertions.
 
-Coverage thresholds must be introduced progressively through the quality ratchet defined in ADR-0019.
+Coverage thresholds must be introduced progressively through the Quality Ratchet defined in ADR-0019.
+
+The complete architectural classification and reproducible cross-platform coverage comparison remain pending. No minimum threshold is currently enforced.
 
 ## 8. Engineering Quality vs. Clinical and Scientific Validation
 
@@ -360,34 +384,46 @@ Automated quality assurance must follow these principles:
 - Review third-party Actions before adoption.
 - Treat code from untrusted pull requests as untrusted input.
 
-The local DICOM reference dataset used during this baseline assessment is not part of the production configuration and must not be included in the repository.
+The local DICOM reference dataset used during the initial baseline assessment is not part of the production configuration and must not be included in the repository.
+
+The synthetic DICOM fixture introduced for the Z-spacing test is suitable for deterministic engineering tests and does not contain patient-identifiable information.
 
 ## 10. Baseline Completion Status
 
 | Assessment item | Status |
 |---|---|
 | Reference commit established | Complete |
-| Windows test suite | Complete |
-| Linux test suite | Complete |
+| Windows test suite at reference commit | Complete |
+| Linux test suite at reference commit | Complete |
 | Windows Ruff validation | Complete |
 | Linux Ruff validation | Complete |
 | Windows mypy validation | Complete |
 | Linux mypy validation | Complete |
 | Windows global coverage | Complete |
-| Windows architectural coverage analysis | Complete |
+| Windows layer/subsystem coverage measurements | Complete |
 | Linux coverage comparison | Not performed |
-| Linux environmental skips classified | Complete |
-| Temporary toolbar skips documented | Complete |
-| Cross-platform comparison | Complete |
+| Initial Linux environmental skips classified | Complete |
+| Temporary toolbar skips documented | Complete; resolution pending |
+| DICOM Z-spacing test portability | Addressed with synthetic fixture |
+| Production-flow fixture parity portability | Pending |
+| Cross-platform reference comparison | Complete |
+| GitHub Actions Linux workflow | Operational; successful run recorded |
+| GitHub Actions Windows workflow | Operational; successful run recorded |
+| Python 3.13 CI verification | Deferred |
+| Automated Quality Ratchet enforcement | Pending |
+| Branch protection and mandatory status checks | Pending |
+| Complete architectural coverage classification | Pending |
 
-The initial engineering baseline has been established for Windows and Linux.
+The initial engineering baseline has been established for Windows and Linux at the reference commit.
 
-The remaining limitations are documented and do not represent observed test failures.
+Subsequent GitHub Actions workflows provide independent verification on native Linux and Windows runners using Python 3.12. The successful CI run confirms the configured checks passed in that run; it does not establish Linux coverage equivalence or complete the remaining governance work.
 
-The baseline can be used as the reference for the next quality assurance implementation phase, subject to the follow-up actions described in this document and ADR-0019.
+The DICOM Z-spacing portability issue has been addressed through a synthetic fixture. Production-flow fixture parity, automated baseline enforcement, complete coverage governance, and branch protection remain open items.
+
+The baseline can be used as the reference for subsequent quality assurance work, subject to the limitations and follow-up actions described in this document and ADR-0019.
 
 ## 11. Related Documents
 
 - `docs/adr/ADR-0019-independent-quality-assurance.md`
 - `docs/development/planning/quality-assurance-implementation-plan.md`
-
+- `docs/development/standards/testing.md`
