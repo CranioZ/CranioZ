@@ -9,12 +9,18 @@ on:
 permissions:
   contents: read
 
+env:
+  # Qt sem display (headless) — necessário no Linux do GitHub Actions.
+  QT_QPA_PLATFORM: offscreen
+  # Força renderização OpenGL por software (sem GPU) no Linux.
+  LIBGL_ALWAYS_SOFTWARE: "1"
+  # Silencia reports de erros OpenGL do VTK durante os testes.
+  VTK_REPORT_OPENGL_ERRORS: "0"
+
 jobs:
   test:
     name: Linux CI
     runs-on: ubuntu-latest
-    env:
-      QT_QPA_PLATFORM: offscreen
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -32,7 +38,9 @@ jobs:
             libgl1
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v3
+        uses: astral-sh/setup-uv@v4
+        with:
+          enable-cache: true
 
       - name: Install locked project dependencies
         run: uv sync --locked --extra dev
