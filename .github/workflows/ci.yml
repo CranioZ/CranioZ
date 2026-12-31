@@ -76,8 +76,20 @@ jobs:
     runs-on: windows-latest
 
     steps:
+      - name: Configure Git line endings
+        run: git config --global core.autocrlf false
+
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Diagnose Git line endings
+        shell: pwsh
+        run: |
+          git config --show-origin --show-scope --get-all core.autocrlf
+          git config --show-origin --show-scope --get-all core.eol
+          git ls-files --eol docs/adr/ADR-0004_Patient_Domain.md
+          git ls-files --eol src/cranioz/__init__.py
+          uv run ruff --version
 
       - name: Set up Python and uv
         uses: astral-sh/setup-uv@v4
