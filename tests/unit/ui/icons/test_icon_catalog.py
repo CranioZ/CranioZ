@@ -54,8 +54,8 @@ def test_svg_catalog_names_have_unicode_fallbacks() -> None:
 
 
 def test_split_icon_assets_match_the_split_direction() -> None:
-    assert SVG_ICON_ASSETS["split_horizontal"] == "workspace/areas/view_column.svg"
-    assert SVG_ICON_ASSETS["split_vertical"] == "workspace/areas/horizontal_view.svg"
+    assert SVG_ICON_ASSETS["split_horizontal"] == "common/view/view_column.svg"
+    assert SVG_ICON_ASSETS["split_vertical"] == "common/view/horizontal_view.svg"
 
 
 def test_editor_header_icons_use_common_actions_assets() -> None:

@@ -35,7 +35,7 @@ SVG_ICON_ASSETS: Final[dict[str, str]] = {
     # Workspace shell.
     "toggle_left": "common/navigation/dock_to_left.svg",
     "menu": "common/actions/menu_home.svg",
-    "home": "workspace/home_segment/home.svg",
+    "home": "home_page/home.svg",
     "more_options": "common/actions/more_options.svg",
     "toggle_bottom": "common/navigation/dock_to_bottom.svg",
     "toggle_right": "common/navigation/dock_to_right.svg",
@@ -46,8 +46,8 @@ SVG_ICON_ASSETS: Final[dict[str, str]] = {
     "close": "common/actions/close_area.svg",
     "expand_content": "common/actions/expand_content.svg",
     "minimize": "common/actions/collapse_content.svg",
-    "split_horizontal": "workspace/areas/view_column.svg",
-    "split_vertical": "workspace/areas/horizontal_view.svg",
+    "split_horizontal": "common/view/view_column.svg",
+    "split_vertical": "common/view/horizontal_view.svg",
     # Right Area editor headers.
     "editor_header_collapse_all": "common/actions/collapse_all_editor.svg",
     "editor_header_expand_all": "common/actions/expand_all_editor.svg",
