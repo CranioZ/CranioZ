@@ -450,7 +450,7 @@ def test_embedded_library_selection_preserves_cancelled_edits(
 def test_material_editor_has_user_facing_metadata() -> None:
     assert EDITOR_TITLES[MATERIAL_EDITOR_ID] == "Materials"
     assert EDITOR_CATEGORIES[MATERIAL_EDITOR_ID] == "Materials"
-    assert EDITOR_COMPATIBILITY[MATERIAL_EDITOR_ID] == frozenset(Placement)
+    assert EDITOR_COMPATIBILITY[MATERIAL_EDITOR_ID] == frozenset({Placement.RIGHT})
 
 
 def test_material_editor_handles_missing_material_service(

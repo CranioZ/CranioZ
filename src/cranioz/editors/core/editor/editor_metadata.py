@@ -30,14 +30,7 @@ EDITOR_COMPATIBILITY: Final[dict[str, frozenset[Placement]]] = {
     PROFESSIONAL_EDITOR_ID: frozenset({Placement.CENTRAL}),
     OBJECT_LIST_EDITOR_ID: frozenset({Placement.LEFT}),
     OBJECT_PROPERTIES_EDITOR_ID: frozenset({Placement.RIGHT}),
-    MATERIAL_EDITOR_ID: frozenset(
-        {
-            Placement.LEFT,
-            Placement.CENTRAL,
-            Placement.RIGHT,
-            Placement.BOTTOM,
-        }
-    ),
+    MATERIAL_EDITOR_ID: frozenset({Placement.RIGHT}),
     SETTINGS_EDITOR_ID: frozenset({Placement.RIGHT}),
     # Internal registrations remain available to the application but are
     # never candidates for user-facing Editor selection.
