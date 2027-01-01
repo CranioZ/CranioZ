@@ -91,7 +91,7 @@ def test_primary_action_disabled_initially(dialog: ImportObjectsDialog) -> None:
 
 
 def test_dialog_uses_configured_size_and_add_icon(dialog: ImportObjectsDialog) -> None:
-    add_icon = QIcon(str(default_svg_icons_root() / "buttons" / "add.svg"))
+    add_icon = QIcon(str(default_svg_icons_root() / "common" / "actions" / "add.svg"))
 
     assert dialog.size() == QSize(900, 600)
     assert dialog.windowIcon().pixmap(12, 12).toImage() == add_icon.pixmap(12, 12).toImage()

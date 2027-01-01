@@ -58,22 +58,22 @@ def test_split_icon_assets_match_the_split_direction() -> None:
     assert SVG_ICON_ASSETS["split_vertical"] == "workspace/areas/horizontal_view.svg"
 
 
-def test_editor_header_icons_use_editor_assets() -> None:
+def test_editor_header_icons_use_common_actions_assets() -> None:
     editor_header_icons = {
-        "editor_header_collapse_all": "editors/collapse_all.svg",
-        "editor_header_expand_all": "editors/expand_all.svg",
-        "editor_header_more": "editors/more_vert.svg",
+        "editor_header_collapse_all": "common/actions/collapse_all_editor.svg",
+        "editor_header_expand_all": "common/actions/expand_all_editor.svg",
+        "editor_header_more": "common/actions/more_vert_editor.svg",
     }
 
     assert {name: SVG_ICON_ASSETS[name] for name in editor_header_icons} == editor_header_icons
 
 
-def test_widget_icons_use_widget_assets() -> None:
+def test_widget_icons_use_common_assets() -> None:
     widget_icons = {
-        "arrow_drop_down": "widgets/arrow_drop_down.svg",
-        "arrow_left": "widgets/arrow_left.svg",
-        "arrow_right": "widgets/arrow_right.svg",
-        "drag": "widgets/drag.svg",
+        "arrow_drop_down": "common/navigation/arrow_down.svg",
+        "arrow_left": "common/navigation/arrow_left.svg",
+        "arrow_right": "common/navigation/arrow_right.svg",
+        "drag": "common/file/drag_file.svg",
     }
 
     assert {name: SVG_ICON_ASSETS[name] for name in widget_icons} == widget_icons
@@ -81,14 +81,14 @@ def test_widget_icons_use_widget_assets() -> None:
 
 def test_dialog_and_material_icons_use_expected_assets() -> None:
     expected = {
-        "dialog.close": "dialog/close.svg",
-        "dialog.expand": "dialog/expand.svg",
-        "material.filter": "editors/right/material/filter.svg",
-        "material.open_in_window": "editors/right/material/open_in_window.svg",
+        "dialog.close": "common/window/close.svg",
+        "dialog.expand": "common/window/expand.svg",
+        "material.filter": "common/actions/filter_material.svg",
+        "material.open_in_window": "common/window/open_in_window_material.svg",
         "material.preview.cube": "editors/right/material/preview/cube.svg",
         "material.preview.cylinder": "editors/right/material/preview/cylinder.svg",
         "material.preview.sphere": "editors/right/material/preview/sphere.svg",
-        "material.search": "editors/right/material/search.svg",
+        "material.search": "common/actions/search_material.svg",
     }
     assert {name: SVG_ICON_ASSETS[name] for name in expected} == expected
 
@@ -113,55 +113,55 @@ def test_professional_icons_use_editor_assets() -> None:
     )
 
 
-def test_object_list_sort_icons_use_editor_assets() -> None:
+def test_object_list_sort_icons_use_common_actions_assets() -> None:
     sort_icons = {
         "object_list_sort": "sort.svg",
-        "object_list_sort_alpha": "sort_by_alpha.svg",
+        "object_list_sort_alpha": "sort_by_alpha_object.svg",
         "object_list_sort_newest": "timer_arrow_down.svg",
         "object_list_sort_oldest": "timer_arrow_up_.svg",
     }
 
     assert {
-        name: SVG_ICON_ASSETS[name].removeprefix("editors/left/objects/") for name in sort_icons
+        name: SVG_ICON_ASSETS[name].removeprefix("common/actions/") for name in sort_icons
     } == sort_icons
 
 
-def test_object_list_property_icons_use_editor_assets() -> None:
+def test_object_list_property_icons_use_common_actions_assets() -> None:
     property_icons = {
-        "object_list_lock": "lock.svg",
+        "object_list_lock": "lock_object.svg",
         "object_list_unlock": "lock_open.svg",
         "object_list_visibility_off": "visibility_off.svg",
         "object_list_visibility_on": "visibility_on.svg",
     }
 
     assert {
-        name: SVG_ICON_ASSETS[name].removeprefix("editors/left/objects/") for name in property_icons
+        name: SVG_ICON_ASSETS[name].removeprefix("common/actions/") for name in property_icons
     } == property_icons
 
 
-def test_object_list_context_icons_use_menu_assets() -> None:
+def test_object_list_context_icons_use_common_actions_assets() -> None:
     context_icons = {
         "object_list_copy": "file_copy.svg",
         "object_list_paste": "file_paste.svg",
-        "object_list_duplicate": "duplicate.svg",
+        "object_list_duplicate": "duplicate_menu.svg",
         "object_list_rename": "rename.svg",
-        "object_list_delete": "delete.svg",
+        "object_list_delete": "delete_menu.svg",
         "object_list_group": "group.svg",
         "object_list_export": "file_export.svg",
         "object_list_explorer": "explorer.svg",
         "object_list_show_hide": "show_hide.svg",
         "object_list_lock_unlock": "lock_unlock.svg",
         "object_list_boolean": "boolean.svg",
-        "object_list_tags": "tags.svg",
+        "object_list_tags": "tags_menu.svg",
     }
 
     assert {
-        name: SVG_ICON_ASSETS[name].removeprefix("editors/left/objects/menu/")
+        name: SVG_ICON_ASSETS[name].removeprefix("common/actions/")
         for name in context_icons
     } == context_icons
 
 
-def test_import_object_icons_use_dialog_assets() -> None:
+def test_import_object_icons_use_common_actions_assets() -> None:
     import_object_icons = {
         "import_object_collapse_all": "collapse_all.svg",
         "import_object_expand_all": "expand_all.svg",
@@ -170,5 +170,5 @@ def test_import_object_icons_use_dialog_assets() -> None:
     }
 
     assert {
-        name: SVG_ICON_ASSETS[name].removeprefix("import_object/") for name in import_object_icons
+        name: SVG_ICON_ASSETS[name].removeprefix("common/actions/") for name in import_object_icons
     } == import_object_icons

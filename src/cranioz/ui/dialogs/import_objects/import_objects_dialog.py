@@ -116,7 +116,7 @@ class ImportObjectsDialog(BaseDialog[ImportRequest]):
         super().__init__(
             self._tr("import_dialog.title", "Import"),
             parent=parent,
-            window_icon=QIcon(str(default_svg_icons_root() / "buttons" / "add.svg")),
+            window_icon=QIcon(str(default_svg_icons_root() / "common" / "actions" / "add.svg")),
         )
         _ = self.setProperty("density", "compact")
         self._root_layout.setContentsMargins(4, 4, 4, 4)

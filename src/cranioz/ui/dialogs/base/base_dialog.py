@@ -156,7 +156,7 @@ class BaseDialog(QDialog, Generic[TRequest]):
             self.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
             self.setProperty("in_window_header", True)
         if window_icon is None:
-            default_icon_path = default_svg_icons_root() / "main_window" / "expand.svg"
+            default_icon_path = default_svg_icons_root() / "common" / "window" / "expand.svg"
             window_icon = QIcon(str(default_icon_path))
         self.set_window_icon(window_icon)
 
@@ -197,7 +197,7 @@ class BaseDialog(QDialog, Generic[TRequest]):
 
     @staticmethod
     def _packaged_dialog_icon(name: str) -> QIcon:
-        return QIcon(str(default_svg_icons_root() / "dialog" / f"{name}.svg"))
+        return QIcon(str(default_svg_icons_root() / "common" / "window" / f"{name}.svg"))
 
     @staticmethod
     def _window_control_button(
